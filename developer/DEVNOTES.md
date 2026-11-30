@@ -1,5 +1,12 @@
 
 
+## v0.99.110
+- CREATURE_TYPES (30-replacement-effects.js): the full creature-type list joins choicePool, so openChoose never refuses a real type; deck types sorted by count, 40 shown.
+- landManaAbilities cache key includes c.chosen; manaSources filters a restricted land's colours by spendOnlyOk for PAY_CTX.
+- costAdjustmentsRaw reads 'spells (you cast) of the chosen type cost {N} less'.
+- etbExtraCounters: 'Each other <subject> enters with an additional +1/+1 counter on it' (Metallic Mimic).
+- 99-rules-transmute.js: defCard for the Transmute Artifact wording (must sort before 99-tail.js, which closes the app's wrapper).
+
 ## v0.99.109
 - Upright phone safe areas: the 760px .lib-top rule had dropped the safe-area top padding; body pinned (position fixed) in html.portrait-ui so iOS standalone doesn't leave a blank strip; .pk-ov / .lbx-ov / .lib-main keep the insets.
 - 99-backup.js: makeBackup / applyBackup (localStorage mtgpt.* minus caches, plus IDB card art / playmat / sleeves).

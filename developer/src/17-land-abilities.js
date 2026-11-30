@@ -7,7 +7,7 @@ const LAND_AB_CACHE = new Map();
 function landManaAbilities(c) {
   if (!c || c.token || !isLandName(c.name)) return [];
   const i = cardInfo(c.name), tx = sagaStrip(((i && i.tx) || '') + (c.gained && c.gained.length ? '\n' + c.gained.join('\n') : '')); if (!tx) return [];
-  const key = norm(c.name) + '|' + tx.length + '|' + tx.slice(-40);
+  const key = norm(c.name) + '|' + tx.length + '|' + tx.slice(-40) + '|' + (c.chosen || '');   // v0.99.110 the chosen type is part of the ability (two Caverns naming different types)
   if (LAND_AB_CACHE.has(key)) return LAND_AB_CACHE.get(key);
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const t = tx.replace(/\([^)]*\)/g, ' ').replace(selfNameRe(selfNm(c)), '~');   // v0.96.6: "this land" / "this artifact" as well as the printed name
@@ -112,7 +112,19 @@ function applyLandCost(c, k) {
   else if (k.oppGain) { state.oppLife = (state.oppLife ?? 20) + k.oppGain; log(`${c.name}: each opponent gains ${k.oppGain} life → ${state.oppLife}`); }
 }
 // "enters with N <kind> counters on it" (Dark Depths: ten ice counters)
+// v0.99.110 "Each other creature you control of the chosen type enters with an additional +1/+1 counter on it" (Metallic Mimic) and the like: a replacement effect of
+// another permanent (CR 614.1c), applied as the creature enters, tokens included.
+function etbExtraCounters(c) {
+  if (!state || !c || !/\bCreature\b/.test(permTypeLine(c) || '')) return;
+  for (const g of state.battlefield) { if (g === c || g.id === c.id) continue;
+    for (const ln of String(cardText(g) || '').replace(/[\u2019]/g, "'").split('\n')) {
+      const q = /^Each other (.+?) enters(?: the battlefield)? with an additional (\+1\/\+1) counter on it\.?$/i.exec(ln.trim()); if (!q) continue;
+      let subj = null; try { subj = parseSubject(q[1], g); } catch (e) { subj = null; } if (!subj || !subj.test(c)) continue;
+      c.counters = c.counters || { plus: 0, minus: 0 }; const adj = adjustCounterAdd(c, 'plus', 1, false); c.counters.plus = (c.counters.plus || 0) + adj; log(`${c.name} entered with an additional +1/+1 counter (${g.name})`);
+    } }
+}
 function etbCounters(c) {
+  try { etbExtraCounters(c); } catch (e) { console.error(e); }
   if (!c || c.token) return;
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let tx = cardText(c).replace(selfNameRe(selfNm(c)), '~');
@@ -186,7 +198,10 @@ function manaSources() {
     { const om = ovrLandMana(c); if (om) { if (!om.length) continue; om.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:om.length})); continue; } }   // a land that lost its abilities (Song of the Dryads, Imprisoned in the Moon)
     const lm=landMulti(c);
     if(lm){ lm.fixed.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:lm.fixed.length})); continue; }
-    const cols=landManaColors(c);
+    let cols=landManaColors(c);
+    // v0.99.110 a land whose coloured mana has a spending restriction (Cavern of Souls: "only to cast a creature spell of the chosen type") offers only the colours
+    // of the abilities that may pay for this spell, so its any-colour mana is not used for a spell it can't pay for
+    if(PAY_CTX){ const abs=landManaAbilities(c); if(abs.some(ab=>ab.only)){ const ok=new Set(abs.filter(ab=>landAbUsable(ab,c)&&(!ab.only||spendOnlyOk(ab.only,PAY_CTX))).flatMap(ab=>ab.fixed&&ab.fixed.length===1?ab.fixed:abColors(ab))); cols=cols.filter(x=>ok.has(x)); if(abs.some(ab=>ab.fixed&&ab.fixed.includes('C')&&!ab.only)&&!cols.includes('C')) cols.push('C'); } }
     if(!cols.length) continue;
     out.push({card:c, colors:new Set(cols), any:true});
   }

@@ -2265,6 +2265,35 @@ const { setup } = require('./common.js');
       d.openBackupWindow(); out.win = [...document.querySelectorAll('#modalRoot .modal header')].map(x => x.innerText.split('\n')[0]).pop(); document.getElementById('modalRoot').innerHTML = '';
       localStorage.removeItem('mtgpt.collection'); localStorage.removeItem('mtgpt.packs'); return out; });
     return { ok: r.summary.decks >= 1 && r.summary.pictures === 2 && !r.hasCache && r.pics === 'cart:BackupDeck|Lightning Bolt,playmat' && r.decks.join() === 'true,false' && r.packs === 3 && r.coll && r.newKey === null && r.art && r.art[0] === 8 && r.art[1] === 'image/png' && r.art[2] === 'mine' && r.art[3] === '137,80,78,71,1,2,3,250' && r.pm === 8 && r.later === 0 && /not a backup/.test(r.bad[0]) && /not a Library of Alexandria backup/.test(r.bad[1]) && r.win === 'Backup and restore', why: JSON.stringify(r) }; });
+  await T('205.3m + 106.6', 'Choosing a creature type (Cavern of Souls): any real creature type can be named, even one no loaded card has (typing Human works); the window lists your deck\'s types; Cavern\'s coloured mana pays only for creature spells of the chosen type (and only then makes them uncounterable), and two choices are not mixed up by the ability cache. Herald\'s Horn and Urza\'s Incubator reduce only the chosen type; Metallic Mimic gives only the chosen type an extra +1/+1 counter', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
+      if (s.phase === 'pregame') d.finishPregame(); const clr = () => { document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; }; clr();
+      s.hand = ['Goblin Guide', 'Cavern of Souls', 'Bonesplitter'].map(mk); s.battlefield = []; s.landsPlayed = 0; s.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+      const cav = s.hand.find(c => c.name === 'Cavern of Souls'); d.playLand(cav.id); await W(300);
+      const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop(); out.head = bd && bd.querySelector('header').innerText.split('\n')[0]; out.deckBtn = [...bd.querySelectorAll('.mana-choice-btn')].some(b => b.textContent === 'Goblin');
+      const inp = bd.querySelector('input'); inp.value = 'human'; inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await W(200);
+      out.chosen = cav.chosen; out.open = document.querySelectorAll('#modalRoot .backdrop').length;
+      const srcs = n => d.withCtx(d.newCard(n), () => d.manaSources().map(x => [...x.colors].sort().join('')).join(' '));
+      out.ggHuman = srcs('Goblin Guide'); out.bone = srcs('Bonesplitter'); cav.chosen = 'Goblin'; out.ggGoblin = srcs('Goblin Guide');
+      clr(); const res = [];
+      for (const [name, ch, who] of [['Herald\'s Horn', 'Wurm', 'Wurmcoil Engine'], ['Herald\'s Horn', 'Goblin', 'Wurmcoil Engine'], ['Urza\'s Incubator', 'Wurm', 'Wurmcoil Engine'], ['Metallic Mimic', 'Goblin', 'Goblin Guide'], ['Metallic Mimic', 'Goblin', 'Wurmcoil Engine']]) {
+        s.battlefield = []; s.hand = []; const x = mk(name); x.chosen = ch; s.battlefield.push(x); const w = mk(who); s.hand.push(w); const ec = d.effectiveCost(w); s.hand = []; d.enterBattlefield(w); await W(50); res.push(ec.cost + '/' + w.counters.plus); }
+      out.res = res.join(' '); clr(); s.battlefield = []; return out; });
+    return { ok: /choose a creature type/.test(r.head) && r.deckBtn && r.chosen === 'Human' && r.open === 0 && r.ggHuman === 'C' && r.bone === 'C' && /BCGRUW/.test(r.ggGoblin) && r.res === '{5}/0 {6}/0 {4}/0 {R}/1 {6}/0', got: JSON.stringify(r) }; });
+  await T('701.21 + 118', 'Transmute Artifact: you sacrifice the artifact you choose, search for an artifact card; one with a mana value no higher enters free, a costlier one asks you to pay the difference (paid: it enters; not paid: your graveyard), then the library is shuffled', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
+      const top = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop(); const click = (re, sel = 'button, .frow') => { if (!top()) return false; const b = [...top().querySelectorAll(sel)].find(x => re.test(x.textContent.trim())); if (b) b.click(); return !!b; };
+      for (const [want, pay] of [['Wurmcoil Engine', true], ['Wurmcoil Engine', false], ['Bonesplitter', null]]) {
+        if (s.phase === 'pregame') d.finishPregame(); document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; s.graveyard = []; s.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+        s.battlefield = [mk('Sol Ring'), ...Array(6).fill('Island').map(mk)]; s.library = ['Bonesplitter', 'Wurmcoil Engine', 'Goblin Guide', 'Island'].map(mk);
+        d.transmuteRun('Transmute Artifact', 'artifact', 'artifact'); await W(100); click(/Sol Ring/); click(/^Confirm$/); await W(100);
+        click(new RegExp(want)); click(/^Confirm$/); await W(100);
+        if (pay === true) { click(/^Pay \{5\}$/); await W(150); click(/pay the difference/); await W(150); } else if (pay === false) { click(/Don't pay/); await W(100); }
+        out.push([s.battlefield.map(c => c.name).filter(n => n !== 'Island').join('+') || '-', s.graveyard.map(c => c.name).join('+'), s.battlefield.filter(c => c.tapped).length, document.querySelectorAll('#modalRoot .backdrop').length].join('|')); }
+      s.battlefield = []; return out; });
+    return { ok: r[0] === 'Wurmcoil Engine|Sol Ring|5|0' && r[1] === '-|Sol Ring+Wurmcoil Engine|0|0' && r[2] === 'Bonesplitter|Sol Ring|0|0', got: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));

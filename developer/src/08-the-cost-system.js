@@ -131,13 +131,17 @@ function costAdjustments(c) { return c && c.id != null ? renderMemo('ca:' + c.id
 function costAdjustmentsRaw(c) {
   const out = []; if (!state || !c) return out;
   if (c.fromCmd && (c.cmdCasts || 0) > 0) out.push({ src: 'Commander tax (CR 903.8)', dir: 'more', amt: 2 * c.cmdCasts });
+  let x0 = false;
   const test = (src, dir, amt, subj) => { if (amt > 0 && spellSubjTest(subj)(c)) out.push({ src, dir, amt }); };
   for (const g of state.battlefield) {
     if (g.token) continue;
     const i = cardInfo(g.name); if (!i || !i.tx) continue;
     for (const raw of i.tx.replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n')) for (const seg of raw.split(/(?<=\.)\s+/)) {
-      const m = seg.trim().match(/^(.*?)\s*\bspells?\s+(you cast\s+|your opponents cast\s+)?cost\s+((?:\{[^}]+\})+)\s+(more|less)\s+to cast\b/i);
+      // v0.99.110 "Creature spells you cast of the chosen type cost {1} less" (Herald's Horn), "Creature spells of the chosen type cost {2} less" (Urza's Incubator)
+      const m = seg.trim().replace(/\bspells? (you cast )?of the chosen type /i, (x, y) => { x0 = true; return 'spells ' + (y || ''); }).match(/^(.*?)\s*\bspells?\s+(you cast\s+|your opponents cast\s+)?cost\s+((?:\{[^}]+\})+)\s+(more|less)\s+to cast\b/i);
+      const ofChosen = x0; x0 = false;
       if (!m || /opponents/i.test(m[2] || '')) continue;
+      if (ofChosen) { const ti = permTypeInfo(c), ch = String(g.chosen || '').toLowerCase(); if (!ch || !(ti.subs.has(ch) || ti.changeling || /\bChangeling\b/i.test(cardText(c) || ''))) continue; }
       test(g.name, m[4].toLowerCase(), (m[3].match(/\{(\d+)\}/g) || []).reduce((a, x) => a + parseInt(x.slice(1), 10), 0), m[1]);
     }
   }

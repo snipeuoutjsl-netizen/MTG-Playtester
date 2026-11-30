@@ -2682,13 +2682,17 @@ function costAdjustments(c) { return c && c.id != null ? renderMemo('ca:' + c.id
 function costAdjustmentsRaw(c) {
   const out = []; if (!state || !c) return out;
   if (c.fromCmd && (c.cmdCasts || 0) > 0) out.push({ src: 'Commander tax (CR 903.8)', dir: 'more', amt: 2 * c.cmdCasts });
+  let x0 = false;
   const test = (src, dir, amt, subj) => { if (amt > 0 && spellSubjTest(subj)(c)) out.push({ src, dir, amt }); };
   for (const g of state.battlefield) {
     if (g.token) continue;
     const i = cardInfo(g.name); if (!i || !i.tx) continue;
     for (const raw of i.tx.replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n')) for (const seg of raw.split(/(?<=\.)\s+/)) {
-      const m = seg.trim().match(/^(.*?)\s*\bspells?\s+(you cast\s+|your opponents cast\s+)?cost\s+((?:\{[^}]+\})+)\s+(more|less)\s+to cast\b/i);
+      // v0.99.110 "Creature spells you cast of the chosen type cost {1} less" (Herald's Horn), "Creature spells of the chosen type cost {2} less" (Urza's Incubator)
+      const m = seg.trim().replace(/\bspells? (you cast )?of the chosen type /i, (x, y) => { x0 = true; return 'spells ' + (y || ''); }).match(/^(.*?)\s*\bspells?\s+(you cast\s+|your opponents cast\s+)?cost\s+((?:\{[^}]+\})+)\s+(more|less)\s+to cast\b/i);
+      const ofChosen = x0; x0 = false;
       if (!m || /opponents/i.test(m[2] || '')) continue;
+      if (ofChosen) { const ti = permTypeInfo(c), ch = String(g.chosen || '').toLowerCase(); if (!ch || !(ti.subs.has(ch) || ti.changeling || /\bChangeling\b/i.test(cardText(c) || ''))) continue; }
       test(g.name, m[4].toLowerCase(), (m[3].match(/\{(\d+)\}/g) || []).reduce((a, x) => a + parseInt(x.slice(1), 10), 0), m[1]);
     }
   }
@@ -5435,7 +5439,7 @@ const LAND_AB_CACHE = new Map();
 function landManaAbilities(c) {
   if (!c || c.token || !isLandName(c.name)) return [];
   const i = cardInfo(c.name), tx = sagaStrip(((i && i.tx) || '') + (c.gained && c.gained.length ? '\n' + c.gained.join('\n') : '')); if (!tx) return [];
-  const key = norm(c.name) + '|' + tx.length + '|' + tx.slice(-40);
+  const key = norm(c.name) + '|' + tx.length + '|' + tx.slice(-40) + '|' + (c.chosen || '');   // v0.99.110 the chosen type is part of the ability (two Caverns naming different types)
   if (LAND_AB_CACHE.has(key)) return LAND_AB_CACHE.get(key);
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const t = tx.replace(/\([^)]*\)/g, ' ').replace(selfNameRe(selfNm(c)), '~');   // v0.96.6: "this land" / "this artifact" as well as the printed name
@@ -5540,7 +5544,19 @@ function applyLandCost(c, k) {
   else if (k.oppGain) { state.oppLife = (state.oppLife ?? 20) + k.oppGain; log(`${c.name}: each opponent gains ${k.oppGain} life → ${state.oppLife}`); }
 }
 // "enters with N <kind> counters on it" (Dark Depths: ten ice counters)
+// v0.99.110 "Each other creature you control of the chosen type enters with an additional +1/+1 counter on it" (Metallic Mimic) and the like: a replacement effect of
+// another permanent (CR 614.1c), applied as the creature enters, tokens included.
+function etbExtraCounters(c) {
+  if (!state || !c || !/\bCreature\b/.test(permTypeLine(c) || '')) return;
+  for (const g of state.battlefield) { if (g === c || g.id === c.id) continue;
+    for (const ln of String(cardText(g) || '').replace(/[\u2019]/g, "'").split('\n')) {
+      const q = /^Each other (.+?) enters(?: the battlefield)? with an additional (\+1\/\+1) counter on it\.?$/i.exec(ln.trim()); if (!q) continue;
+      let subj = null; try { subj = parseSubject(q[1], g); } catch (e) { subj = null; } if (!subj || !subj.test(c)) continue;
+      c.counters = c.counters || { plus: 0, minus: 0 }; const adj = adjustCounterAdd(c, 'plus', 1, false); c.counters.plus = (c.counters.plus || 0) + adj; log(`${c.name} entered with an additional +1/+1 counter (${g.name})`);
+    } }
+}
 function etbCounters(c) {
+  try { etbExtraCounters(c); } catch (e) { console.error(e); }
   if (!c || c.token) return;
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let tx = cardText(c).replace(selfNameRe(selfNm(c)), '~');
@@ -5614,7 +5630,10 @@ function manaSources() {
     { const om = ovrLandMana(c); if (om) { if (!om.length) continue; om.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:om.length})); continue; } }   // a land that lost its abilities (Song of the Dryads, Imprisoned in the Moon)
     const lm=landMulti(c);
     if(lm){ lm.fixed.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:lm.fixed.length})); continue; }
-    const cols=landManaColors(c);
+    let cols=landManaColors(c);
+    // v0.99.110 a land whose coloured mana has a spending restriction (Cavern of Souls: "only to cast a creature spell of the chosen type") offers only the colours
+    // of the abilities that may pay for this spell, so its any-colour mana is not used for a spell it can't pay for
+    if(PAY_CTX){ const abs=landManaAbilities(c); if(abs.some(ab=>ab.only)){ const ok=new Set(abs.filter(ab=>landAbUsable(ab,c)&&(!ab.only||spendOnlyOk(ab.only,PAY_CTX))).flatMap(ab=>ab.fixed&&ab.fixed.length===1?ab.fixed:abColors(ab))); cols=cols.filter(x=>ok.has(x)); if(abs.some(ab=>ab.fixed&&ab.fixed.includes('C')&&!ab.only)&&!cols.includes('C')) cols.push('C'); } }
     if(!cols.length) continue;
     out.push({card:c, colors:new Set(cols), any:true});
   }
@@ -7154,8 +7173,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.109';
+const APP_VERSION = '0.99.110';
 const CHANGELOG = [
+  { v: '0.99.110', title: 'Cavern of Souls and creature-type choices, Transmute Artifact', notes: ['FIX (Cavern of Souls and every "choose a creature type" card): you can now name any creature type. Before, only the types of the cards loaded right now were accepted, so a type like Human could be refused and the window could not be closed, which froze the game. Your deck\'s most common types are listed first.', 'FIX: Cavern of Souls\' coloured mana now pays only for creature spells of the type you chose (it was offered for any creature spell), and only those become uncounterable. Two Caverns naming different types are kept apart.', 'FIX: Herald\'s Horn and Urza\'s Incubator now make spells of the chosen type cheaper, and Metallic Mimic gives creatures of the chosen type their extra +1/+1 counter.', 'FIX (Transmute Artifact): you now sacrifice an artifact first. A card you find with a higher mana value asks you to pay the difference: pay it and the card enters the battlefield; don\'t and it goes to your graveyard. Before, any artifact entered for free and nothing was sacrificed.'] },
   { v: '0.99.109', title: 'Fits the iPhone screen, and backups', notes: ['UPRIGHT IPHONE: the Library\'s top bar now sits below the notch and status bar instead of under them, and the page fills the whole screen (no more empty strip at the bottom). The deck box and pack screens keep clear of the notch and the home bar too.', 'BACKUP AND RESTORE: Settings → Card data & updates → Backup (or Back up your library in the Library sidebar) saves your decks, settings, puzzles, packs, Archive and custom card art to one file. Restore it on any device to pick up where you left off.', 'FIX: starting a new puzzle right after solving one could show the old puzzle\'s "Solved!" pop-up over the new one.'] },
   { v: '0.99.108', title: 'Your decks on the shelf, and accessibility on the Library', notes: ['THE SHELF: with no deck picked, All decks shows every deck as its floating 3D deck box, the decks you played most recently first. The boxes get smaller the more decks you have, and the page scrolls when they don\'t fit. Pick a box to open that deck\'s page; All decks, or the ← Decks link at the top of the page, brings you back. Favorites shows your favorite decks the same way. The Recently opened list is gone: the shelf does its job.', 'ACCESSIBILITY on the new Library, the Archive, packs, the deck box and the dungeon map: High contrast gives solid dark panels, white text, bright secondary text and gold borders (the mana curve stays readable); Calm motion stops the boxes floating; Larger click targets enlarge the sidebar rows, chips and tabs; Strong keyboard focus outlines every Library button and deck box.', 'Settings: the Library tab is removed. Its room looks belonged to the shelved 3D Library, and "Open the Library when the app starts" is in the Library sidebar.', 'PACKS FIX: puzzles you solved before packs existed (before v0.99.106) never paid their pack, so the Pack screen had nothing to open. Each built-in puzzle you had already solved now pays one pack, once. If a pack can\'t be opened (no internet, Scryfall busy), the pack screen now says why, and the pack is kept.', 'PACKS: a loading bar shows what is happening while a pack opens, with a line on why it takes a moment: the first pack from a set downloads that set\'s card list from Scryfall (a few seconds); it is kept on this device, so later packs from that set open at once.', 'GOD PACKS: about 1 pack in 100 is a God Pack: fifteen foils, in the set\'s full-art, borderless, showcase and extended-art printings where it has them, always with a rare or mythic.'] },
   { v: '0.99.107', title: 'Eight new puzzles', notes: ['NEW PUZZLES, each about a different part of the game: Double trouble (double strike), Every land counts twice (a fetch land is two landfalls), Cascade order (a spell cast by cascade is still cast), Back from the graveyard (Snapcaster Mage), The trap is set (a dungeon: pick the room that hurts), Storm warning (Grapeshot and storm), Burn the boats (Fireblast for free by sacrificing Mountains) and Feed the fiend (Kiln Fiend and Manamorphose). Each one\'s solution is played through by the tests, so every one can be solved.', 'FIX: Snapcaster Mage (and any "target instant or sorcery card in your graveyard") found no card to target. Graveyard targets listing kinds with "or" now match any of them.', 'A puzzle (and a moment you save as one) can start inside a dungeon.'] },
@@ -9176,11 +9196,13 @@ function openDiscardInstead(cardId, what) {
   m.foot.append(h('button', { text: 'Don’t discard: put it in the graveyard', onclick: () => { m.close(); toGy(); } }));
 }
 // "As ~ enters the battlefield, choose a creature type / nonland card name / color ..." The choice is stored on the permanent (c.chosen).
+// v0.99.110 every creature type (CR 205.3m), so a choice is never limited to the types of the cards loaded right now (Cavern of Souls could not name Human when no Human was loaded, and the window could not be closed)
+const CREATURE_TYPES = 'Advisor|Aenar|Aetherborn|Alien|Ally|Andorian|Android|Angel|Antelope|Ape|Archer|Archon|Armadillo|Artificer|Assassin|Assembly-Worker|Astartes|Athlete|Atog|Aurochs|Avatar|Azra|Badger|Bajoran|Barbarian|Bard|Basilisk|Bat|Bear|Beast|Beaver|Beeble|Beholder|Berserker|Betazoid|Bird|Bison|Boar|Bolian|Book|Borg|Brikar|Bringer|Brushwagg|C\'tan|Caitian|Camel|Capybara|Cardassian|Carrier|Cat|Centaur|Champion|Chimera|Citizen|Cleric|Clown|Cockatrice|Construct|Cow|Coward|Coyote|Crab|Crocodile|Custodes|Cyberman|Cyclops|Dalek|Dauthi|Demigod|Demon|Denobulan|Detective|Devil|Dinosaur|Djinn|Doctor|Dog|Dragon|Drake|Dreadnought|Drix|Drone|Druid|Dryad|Dwarf|Echidna|Edosian|Efreet|Egg|El-Aurian|Elder|Eldrazi|Elemental|Elephant|Elf|Elk|Eternal|Excalbian|Eye|Faerie|Ferengi|Ferret|Fish|Flagbearer|Fox|Fractal|Frog|Fungus|Gamer|Gamma|Gargoyle|Germ|Giant|Giraffe|Gith|Glimmer|Gnoll|Gnome|Goat|Goblin|God|Golem|Gorgon|Gorn|Gremlin|Griffin|Hag|Halfling|Hamster|Harpy|Hedgehog|Hellion|Hero|Hippo|Hippogriff|Hirogen|Homarid|Homunculus|Horror|Horse|Human|Hydra|Hyena|Illusion|Illyrian|Imp|Incarnation|Inhuman|Inkling|Inquisitor|Insect|Jackal|Jellyfish|Jem\'Hadar|Juggernaut|Kangaroo|Kavu|Kelpien|Kirin|Kithkin|Klingon|Knight|Kobold|Kor|Kraken|Kree|Kwejian|Lamia|Lammasu|Lanthanite|Leech|Lemur|Leviathan|Lhurgoyf|Licid|Lizard|Lobster|Manticore|Masticore|Medusan|Melkotian|Mercenary|Merfolk|Metathran|Minion|Minotaur|Mite|Mole|Monger|Mongoose|Monk|Monkey|Moogle|Moonfolk|Mount|Mouse|Mutant|Myr|Mystic|Na\'kuhl|Nautilus|Necron|Nephilim|Nightmare|Nightstalker|Ninja|Noble|Noggle|Nomad|Nymph|Ocampa|Octopus|Officer|Ogre|Ooze|Orc|Orgg|Orion|Otter|Ouphe|Ox|Oyster|Pangolin|Peasant|Pegasus|Performer|Pest|Phelddagrif|Phoenix|Phyrexian|Pilot|Pirate|Plant|Platypus|Pony|Porcupine|Possum|Praetor|Primarch|Processor|Q|Qu|Rabbit|Raccoon|Ranger|Rat|Rebel|Reflection|Rhino|Rigger|Robot|Rogue|Romulan|Sable|Salamander|Samurai|Sand|Saproling|Satyr|Scarecrow|Scientist|Scorpion|Scout|Seal|Serpent|Shade|Shaman|Shapeshifter|Shark|Sheep|Shi\'ar|Siren|Skeleton|Skrull|Skunk|Slith|Sliver|Sloth|Slug|Snail|Snake|Soldier|Soltari|Sorcerer|Spawn|Specter|Spellshaper|Sphinx|Spider|Spike|Spirit|Sponge|Spuzzem|Spy|Squid|Squirrel|Starfish|Surrakar|Survivor|Symbiote|Synth|Talaxian|Talosian|Tamarian|Tellarite|Thalakos|Tholian|Thopter|Thrull|Tiefling|Time Lord|Tosk|Toy|Treefolk|Tribble|Trill|Trilobite|Troll|Turtle|Tyranid|Unicorn|Utrom|Vampire|Varmint|Vau-N\'Akat|Vedalken|Villain|Volver|Vorta|Vulcan|Wall|Walrus|Warlock|Warrior|Weasel|Weird|Werewolf|Whale|Wizard|Wolf|Wolverine|Wombat|Worm|Wraith|Wurm|Xindi|Yeti|Zombie|Zubera'.split('|');
 let _typePool = null, _namePool = null;
 function choicePool(kind) {
   if (/color/.test(kind)) return ['White', 'Blue', 'Black', 'Red', 'Green'];
   if (/basic land type/.test(kind)) return ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
-  if (/creature type/.test(kind)) { if (!_typePool) { const st = new Set(); for (const v of CARDS.values()) { if (!v || !/\bCreature\b/.test((v.t || '').split(' // ')[0])) continue; const sub = ((v.t || '').split(' // ')[0].split('—')[1] || '').trim(); for (const w of sub.split(/\s+/)) if (w) st.add(w); } _typePool = [...st].sort(); } return _typePool; }
+  if (/creature type/.test(kind)) { if (!_typePool) { const st = new Set(); for (const v of CARDS.values()) { if (!v || !/\bCreature\b/.test((v.t || '').split(' // ')[0])) continue; const sub = ((v.t || '').split(' // ')[0].split('—')[1] || '').trim(); for (const w of sub.split(/\s+/)) if (w) st.add(w); } for (const w of CREATURE_TYPES) st.add(w); _typePool = [...st].sort(); } return _typePool; }
   if (!_namePool) { const nm = new Set(); for (const v of CARDS.values()) if (v && v.name) nm.add(v.name); _namePool = [...nm].sort(); }
   return /nonland/.test(kind) ? _namePool.filter(n => !isLandName(n)) : _namePool;
 }
@@ -9190,18 +9212,18 @@ function openChoose(cardId, kind) {
   m.body.append(h('div', { class: 'psub', text: `As ${c.name} enters the battlefield you choose a ${kind}. The choice is remembered on the card.` }));
   const pool = choicePool(kind), fixed = pool.length <= 8, isType = /creature type/.test(kind);
   const done = v => { m.close(); snap(); c.chosen = v; log(`${c.name}: chose ${v}`); render(); if (state.pendingTriggers.length) resolvePendingTrigger(); };
-  const inPlay = [], inDeck = [], seen = new Set();   // creature types: first the ones on the battlefield, then the ones in your deck, then anything typed
+  const inPlay = [], inDeck = [], seen = new Set(), cnt = new Map();   // creature types: first the ones on the battlefield, then the ones in your deck, then anything typed
   const subsOf = t => (String(t || '').split(' // ')[0].split('\u2014')[1] || '').trim().split(/\s+/).filter(Boolean);
   if (isType) {
     const poolLc = new Map(pool.map(x => [x.toLowerCase(), x]));
     for (const p of state.battlefield) for (const w of permTypeInfo(p).subs) { const nm = poolLc.get(w) || (w === '*' ? null : w[0].toUpperCase() + w.slice(1)); if (nm && poolLc.has(nm.toLowerCase()) && !seen.has(nm)) { seen.add(nm); inPlay.push(nm); } }
-    for (const z of ['library', 'hand', 'graveyard', 'exile']) for (const p of state[z]) { const info = cardInfo(p.name); if (!info || !/\bCreature\b|\bKindred\b|\bTribal\b/.test((info.t || '').split(' // ')[0])) continue; for (const w of subsOf(info.t)) if (poolLc.has(w.toLowerCase()) && !seen.has(poolLc.get(w.toLowerCase()))) { const nm = poolLc.get(w.toLowerCase()); seen.add(nm); inDeck.push(nm); } }
-    inPlay.sort(); inDeck.sort();
+    for (const z of ['library', 'hand', 'graveyard', 'exile']) for (const p of state[z]) { const info = cardInfo(p.name); if (!info || !/\bCreature\b|\bKindred\b|\bTribal\b/.test((info.t || '').split(' // ')[0])) continue; for (const w of subsOf(info.t)) { const nm = poolLc.get(w.toLowerCase()); if (!nm) continue; cnt.set(nm, (cnt.get(nm) || 0) + 1); if (!seen.has(nm)) { seen.add(nm); inDeck.push(nm); } } }
+    inPlay.sort(); inDeck.sort((a, b) => (cnt.get(b) - cnt.get(a)) || a.localeCompare(b));   // v0.99.110 your deck's most common types first
   }
   if (fixed) { const row = h('div', { class: 'mana-choice' }); for (const v of pool) row.append(h('button', { class: 'mana-choice-btn', text: v, onclick: () => done(v) })); m.body.append(row); }
   else {
     const inp = h('input', { type: 'text', placeholder: `Type a ${kind}…`, style: 'width:100%;margin:6px 0', 'aria-label': `Type a ${kind}` }), list = h('div', { class: 'fetchgrid' }), msg = h('div', { class: 'muted small', text: '' });
-    const grp = (title, arr) => { if (!arr.length) return; m.body.append(h('div', { class: 'psub', style: 'margin-top:8px', text: title })); const row = h('div', { class: 'mana-choice' }); for (const v of arr.slice(0, 24)) row.append(h('button', { class: 'mana-choice-btn', text: v, onclick: () => done(v) })); m.body.append(row); };
+    const grp = (title, arr) => { if (!arr.length) return; m.body.append(h('div', { class: 'psub', style: 'margin-top:8px', text: title })); const row = h('div', { class: 'mana-choice' }); for (const v of arr.slice(0, 40)) row.append(h('button', { class: 'mana-choice-btn', text: v, onclick: () => done(v) })); m.body.append(row); };
     if (isType) { grp('On the battlefield', inPlay); grp('In your deck', inDeck.filter(x => !inPlay.includes(x))); }
     const draw = () => { list.replaceChildren(); const q = inp.value.trim().toLowerCase(); if (isType && !q) { list.append(h('div', { class: 'muted', text: 'Not listed above? Type any creature type.' })); return; } const hits = pool.filter(n => !q || n.toLowerCase().includes(q)).sort((x, y) => (x.toLowerCase().startsWith(q) ? 0 : 1) - (y.toLowerCase().startsWith(q) ? 0 : 1)).slice(0, 14); for (const n of hits) list.append(h('div', { class: 'frow on', onclick: () => done(n) }, h('span', { class: 'nm', text: n }))); if (!hits.length) list.append(h('div', { class: 'muted', text: isType ? 'No creature type like that. Check the spelling.' : 'No match. Press Enter to use exactly what you typed.' })); };
     inp.addEventListener('input', draw);
@@ -16858,6 +16880,47 @@ function roomBadge(c) {
     return b;
   }));
 }
+// v0.99.110 "Sacrifice an artifact. If you do, search your library for an artifact card. If that card's mana value is less than or equal to the sacrificed
+// artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference. If you do, put it onto the battlefield.
+// If you don't, put it into its owner's graveyard. Then shuffle." (Transmute Artifact). Read from the wording, for any card type it names.
+// Before this, the general reader skipped the sacrifice and put any artifact onto the battlefield for free.
+const TRANSMUTE_RE = /^Sacrifice an? (\w+)\. If you do, search your library for an? (\w+) card\. If that card's mana value is less than or equal to the sacrificed \w+'s mana value, put it onto the battlefield\. If it's greater, you may pay \{X\}, where X is the difference\. If you do, put it onto the battlefield\. If you don't, put it into its owner's graveyard\. Then shuffle\.?$/i;
+function permMV(c) { return !c || c.token ? 0 : mvOf(cardInfo(c.name)); }
+function transmuteRun(src, sacType, findType, done) {
+  const finish = () => { render(); if (done) done(); };
+  const isT = (c, ty) => new RegExp('\\b' + ty + '\\b', 'i').test(c.token ? permTypeLine(c) : ((cardInfo(c.name) || {}).t || '').split(' // ')[0]);
+  const mine = state.battlefield.filter(c => isT(c, sacType));
+  if (!mine.length) { log(`${src}: you control no ${sacType.toLowerCase()} to sacrifice, so nothing happens`); toast(src, `You control no ${sacType.toLowerCase()}, so nothing happens.`); finish(); return; }
+  openPickCards({ title: `${src}: sacrifice ${/^[aeiou]/i.test(sacType) ? 'an' : 'a'} ${sacType.toLowerCase()}`, note: `Choose the ${sacType.toLowerCase()} to sacrifice. Its mana value decides whether the card you find enters for free. If you sacrifice nothing, the spell does nothing else.`,
+    cards: mine, max: 1, nothing: 'Sacrifice nothing',
+    done: picked => {
+      if (!picked.length) { log(`${src}: nothing was sacrificed, so you don't search`); finish(); return; }
+      const sac = state.battlefield.find(x => x.id === picked[0].id); if (!sac) { finish(); return; }
+      snap(); const mv = permMV(sac); kwSacrifice(sac, src); render();
+      const shuffleEnd = () => { shuffleLib(); log(`${src}: library shuffled`); flushTriggers(); finish(); };
+      if (!state.library.length) { shuffleEnd(); return; }
+      openPickCards({ title: `${src}: search your library`, note: `You sacrificed ${sac.name} (mana value ${mv}). Choose ${/^[aeiou]/i.test(findType) ? 'an' : 'a'} ${findType.toLowerCase()} card. With mana value ${mv} or less it enters the battlefield; with more you may pay the difference. Your library is shuffled afterwards.`,
+        cards: state.library.slice(), max: 1, isOk: c => isT(c, findType), nothing: 'Find nothing',
+        done: got => {
+          const card = got[0] && state.library.find(x => x.id === got[0].id);
+          if (!card || !isT(card, findType)) { if (got.length) toast(src, `${got[0].name} is not ${/^[aeiou]/i.test(findType) ? 'an' : 'a'} ${findType.toLowerCase()} card.`); log(`${src}: found nothing`); shuffleEnd(); return; }
+          const put = () => { const i = state.library.findIndex(x => x.id === card.id); if (i >= 0) { const [x] = state.library.splice(i, 1); enterBattlefield(x, { from: 'library', logMsg: `${src}: ${x.name} put onto the battlefield` }); } };
+          const toGy = () => { moveCard(card.id, 'graveyard'); log(`${src}: ${card.name} put into the graveyard (the difference was not paid)`); };
+          const diff = permMV(card) - mv;
+          if (diff <= 0) { put(); shuffleEnd(); return; }
+          // the question stays open until the difference is paid (a cancelled payment comes back to it)
+          const m = modal(`${src}: pay {${diff}}?`, { width: 520, sticky: true, noClose: true });
+          m.body.append(h('div', { class: 'psub', text: `${card.name} has mana value ${permMV(card)}, ${diff} more than ${sac.name}. Pay {${diff}} to put it onto the battlefield; if you don't, it goes to your graveyard.` }));
+          m.foot.append(h('button', { text: `Don't pay: put it in the graveyard`, onclick: () => { m.close(); toGy(); shuffleEnd(); } }),
+            h('button', { class: 'primary', text: `Pay {${diff}}`, onclick: () => { payManaThen({ name: src, id: -1 }, `{${diff}}`, `${src}: pay the difference`, () => { m.close(); put(); shuffleEnd(); }); } }));
+        } });
+    } });
+}
+defCard('Transmute Artifact', { lines: [{
+  re: TRANSMUTE_RE,
+  note: 'sacrifices the artifact you choose, searches for an artifact card and puts it onto the battlefield, asking you to pay the difference in mana value when the found card costs more (or putting it into your graveyard if you don\'t).',
+  options(obj, text) { const m = TRANSMUTE_RE.exec(String(text || '').replace(/\s+/g, ' ').trim()) || [null, 'artifact', 'artifact']; const src = (obj && obj.sourceName) || 'Transmute Artifact';
+    return [{ label: `Sacrifice ${/^[aeiou]/i.test(m[1]) ? 'an' : 'a'} ${m[1].toLowerCase()}, search for ${/^[aeiou]/i.test(m[2]) ? 'an' : 'a'} ${m[2].toLowerCase()} card (pay the difference if it costs more), then shuffle`, fn: () => transmuteRun(src, m[1], m[2]) }]; } }] });
 init();
 
 })();
