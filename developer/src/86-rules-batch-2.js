@@ -21,8 +21,9 @@ function batch2Options(txs, obj) {
       for (const id of ids) addCounter(id, n, 'plus'); log(`${src}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${ids.length} permanent${ids.length === 1 ? '' : 's'}`); render(); } });
   }
   // 2. "Each opponent loses N life. You gain life equal to the life lost this way." / "Target player loses N life and you gain life equal to the life lost this way." (CR 119.3)
-  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x) life(?:\.\s*| and )you gain life equal to the life lost this way\.?/i.exec(t))) {
-    const raw = m[2].toLowerCase(), n = raw === 'x' ? (obj.xValue || 0) : +raw, who = m[1].toLowerCase(), self = who === 'target player' && obj.target === 'you', each = who === 'each player';
+  // v0.99.113 also "loses two times X life" (Debt to the Deathless)
+  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x|(?:two|three|\d+) times (?:x|\d+)|twice (?:x|\d+)) life(?:\.\s*| and )you gain life equal to the life lost this way\.?/i.exec(t))) {
+    const raw = m[2].toLowerCase(), xv = +(obj.xValue || 0), mul = /^(?:two|twice)\b/.test(raw) ? 2 : /^three\b/.test(raw) ? 3 : +((/^(\d+) times/.exec(raw) || [0, 1])[1]), base = (/(\d+|x)$/.exec(raw) || [0, 'x'])[1], n = /times|twice/.test(raw) ? mul * (base === 'x' ? xv : +base) : (raw === 'x' ? xv : +raw), who = m[1].toLowerCase(), self = who === 'target player' && obj.target === 'you', each = who === 'each player';
     out.push({ full: m[0].length >= t.length - 1, covers: m[0].split(/(?<=\.)\s+/), label: self ? `You lose ${n} life and gain ${n} life` : `Opponent loses ${n} life; you gain ${n} life${each ? ' (and you lose ' + n + ')' : ''}`, fn: () => {
       if (self) { changeLife(-n, true); changeLife(n, true); } else { changeOppLife(-n); if (each) changeLife(-n, true); changeLife(each ? 2 * n : n, true); }
       log(`${src}: ${self ? 'you' : 'the opponent'} lost ${n} life${each ? ' (you too)' : ''}; you gained life equal to the life lost (${each ? 2 * n : n})`); render(); } });
@@ -33,6 +34,14 @@ function batch2Options(txs, obj) {
     const n = +m[1], tgt = (obj.targets || []).find(x => x.kind === 'perm'), f = tgt && findCard(tgt.id), mine = !!(f && !f.card.opp);
     out.push({ covers: [m[0]], label: `${src} deals ${n} damage to that ${m[2]}'s controller (${tgt ? (mine ? 'you' : 'your opponent') : 'its controller'})`, fn: () => { if (mine) changeLife(-n, true); else changeOppLife(-n); log(`${src}: ${n} damage to ${mine ? 'you' : 'the opponent'} (the controller of ${tgt ? tgt.name : 'that ' + m[2]})`); render(); } });
   }
+  // v0.99.113 "You gain life equal to the damage dealt this way" (Corrupt) / "the life lost this way" / old Drain Life wording: the amount this resolution dealt or made the opponent lose
+  { const wl = sents.find(x => /^you gain life equal to the (?:damage dealt|life lost)(?: this way)?\b/i.test(x));
+    if (wl && !out.some(o => (o.covers || []).some(c => /life equal to the life lost/i.test(c)))) { const dmg = /damage dealt/i.test(wl);
+      out.push({ covers: [wl], label: `Gain life equal to the ${dmg ? 'damage dealt' : 'life lost'} this way`, fn: () => { const v = Math.max(0, dmg ? (state.wayDamage || 0) : (state.wayLost || 0)); if (v) changeLife(v, true); log(`${src}: you gained ${v} life (the ${dmg ? 'damage dealt' : 'life lost'} this way)`); render(); } }); } }
+  // v0.99.113 "You gain X plus 3 life." (Vitalizing Cascade) / "You gain X plus 1 life, where X is the number of green creatures on the battlefield." (An-Havva Inn)
+  { const gp = sents.map(x => /^you gain (x|\d+) plus (\d+) life(?:, where x is (?:the number of )?(.+?))?\.?$/i.exec(x)).find(Boolean);
+    if (gp) { const amt = () => { let x = /^\d+$/.test(gp[1]) ? +gp[1] : (obj.xValue || 0); if (gp[3]) { let q = null; try { q = eachQty(gp[3], obj); } catch (e) { q = null; } x = q || 0; } return x + (+gp[2]); };
+      out.push({ covers: [gp[0]], label: `Gain ${amt()} life`, fn: () => { const v = amt(); changeLife(v, true); log(`${src}: you gained ${v} life`); render(); } }); } }
   // 4. "You gain life equal to <amount>": the number of <things>, the greatest power among creatures you control, its/~'s power or toughness
   if ((m = /^you gain life equal to (?:the number of ([^.]+?)|(the greatest power among creatures you control)|(?:its|~'s) (power|toughness))\.?$/i.exec(sents.find(x => /^you gain life equal to /i.test(x)) || ''))) {
     let amt = null, what = '';
