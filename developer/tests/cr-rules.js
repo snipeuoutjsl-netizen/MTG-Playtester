@@ -1852,7 +1852,7 @@ const { setup } = require('./common.js');
     const r = await ev(async () => { const s = __d.state; s.battlefield = []; s.stack = []; s.pendingTriggers = []; const c = Object.assign(__d.newCard("Stormchaser's Talent"), { id: s.nextId++ }); s.battlefield.push(c);
       const cast = () => { s.pendingTriggers = []; s.stack = []; const b = Object.assign(__d.newCard('Lightning Bolt'), { id: s.nextId++ }); s.stack.push(b); __d.fireTrigger('cast', { card: b }); const n = s.pendingTriggers.length + s.stack.filter(x => /Talent/.test(x.name)).length; s.pendingTriggers = []; s.stack = []; return n; };
       const ready = () => __d.activatedAbilitiesFor(c).map(a => __d.abilityReady(c, a)); const out = { l1: cast(), r1: ready(), has1: /Whenever you cast/.test(__d.cardText(c)) };
-      document.querySelectorAll('.backdrop').forEach(x => x.remove()); __d.effectOptions('~ becomes level 2.', { sourceName: c.name, sourceId: c.id })[0].fn(); await new Promise(r => setTimeout(r, 250));
+      document.querySelectorAll('.backdrop').forEach(x => x.remove()); s.graveyard = [Object.assign(__d.newCard('Lightning Bolt'), { id: s.nextId++ })];   /* v0.99.111 its level-2 trigger targets a card in the graveyard: with none it is removed (CR 603.3d) */ __d.effectOptions('~ becomes level 2.', { sourceName: c.name, sourceId: c.id })[0].fn(); await new Promise(r => setTimeout(r, 250));
       out.trig2 = /became level 2/.test((document.querySelector('.modal') || {}).innerText || '') || s.stack.some(x => /Talent/.test(x.name)); document.querySelectorAll('.backdrop').forEach(x => x.remove());
       out.l2 = cast(); out.r2 = ready(); __d.effectOptions('~ becomes level 3.', { sourceName: c.name, sourceId: c.id })[0].fn(); document.querySelectorAll('.backdrop').forEach(x => x.remove()); out.l3 = cast();
       __d.moveCard(c.id, 'graveyard'); out.reset = c.classLevel === undefined; return out; });
@@ -2294,6 +2294,34 @@ const { setup } = require('./common.js');
         out.push([s.battlefield.map(c => c.name).filter(n => n !== 'Island').join('+') || '-', s.graveyard.map(c => c.name).join('+'), s.battlefield.filter(c => c.tapped).length, document.querySelectorAll('#modalRoot .backdrop').length].join('|')); }
       s.battlefield = []; return out; });
     return { ok: r[0] === 'Wurmcoil Engine|Sol Ring|5|0' && r[1] === '-|Sol Ring+Wurmcoil Engine|0|0' && r[2] === 'Bonesplitter|Sol Ring|0|0', got: JSON.stringify(r) }; });
+  await T('UI deck save', 'Saving the deck editor keeps every change: a new name renames the deck (no leftover copy under the old name) and carries its favorite, recent-play place and notes; the list change is saved; the Library page shows the renamed deck. Choosing a different deck puts a sideboarded deck back to its saved list', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.RenA = { text: '4 Lightning Bolt\n20 Mountain' }; dk.SbB = { text: '4 Grizzly Bears\n20 Forest\n\nSideboard\n2 Naturalize' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));
+      localStorage.setItem('mtgpt.favDecks', JSON.stringify(['RenA'])); localStorage.setItem('mtgpt.deckNotes', JSON.stringify({ RenA: { note: 'x' } })); localStorage.setItem('mtgpt.current', JSON.stringify('RenA'));
+      d.openDeckEditor(); await W(100); const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop(); const inp = bd.querySelector('input[type=text]'), ta = bd.querySelector('textarea');
+      inp.value = 'RenA renamed'; ta.value = '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain'; [...bd.querySelectorAll('button')].find(b => b.textContent === 'Save').click(); await W(300);
+      const after = JSON.parse(localStorage.getItem('mtgpt.decks')); out.names = [!!after.RenA, !!after['RenA renamed']]; out.text = (after['RenA renamed'] || {}).text; out.fav = JSON.parse(localStorage.getItem('mtgpt.favDecks')); out.notes = Object.keys(JSON.parse(localStorage.getItem('mtgpt.deckNotes'))); out.cur = JSON.parse(localStorage.getItem('mtgpt.current'));
+      // sideboard SbB, then choose another deck
+      const a2 = JSON.parse(localStorage.getItem('mtgpt.decks')); a2.SbB.sb = { main: [{ n: 2, name: 'Naturalize' }], side: [] }; localStorage.setItem('mtgpt.decks', JSON.stringify(a2)); d.lsSet('mtgpt.current', 'SbB'); out.sbKeptOnSame = !!JSON.parse(localStorage.getItem('mtgpt.decks')).SbB.sb;
+      d.lsSet('mtgpt.current', 'RenA renamed'); out.sbAfter = !!JSON.parse(localStorage.getItem('mtgpt.decks')).SbB.sb;
+      const a3 = JSON.parse(localStorage.getItem('mtgpt.decks')); delete a3['RenA renamed']; delete a3.SbB; localStorage.setItem('mtgpt.decks', JSON.stringify(a3)); localStorage.removeItem('mtgpt.favDecks'); localStorage.removeItem('mtgpt.deckNotes'); document.getElementById('modalRoot').innerHTML = ''; return out; });
+    return { ok: r.names.join() === 'false,true' && /Goblin Guide/.test(r.text) && r.fav.join() === 'RenA renamed' && r.notes.join() === 'RenA renamed' && r.cur === 'RenA renamed' && r.sbKeptOnSame && !r.sbAfter, got: JSON.stringify(r) }; });
+  await T('603.3d + 110 sweep', 'Found by the all-cards sweep: Fumigate gains 1 life per creature it destroyed (it crashed); Crescent Island Temple makes one Monk per Shrine, not a Monk for every Monk (an endless loop); a triggered ability with no legal target (Mithril Coat with no legendary creature) is removed instead of asking again; "Sacrifice a permanent" (Claws of Gix) can use any permanent, and an instant card is never a permanent card', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
+      const reset = () => { if (s.phase === 'pregame') d.finishPregame(); document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; s.manaPool = { W: 4, U: 4, B: 4, R: 4, G: 4, C: 6 }; };
+      const settle = async () => { for (let k = 0; k < 30; k++) { await W(60); const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop();
+        if (bd) { const b = [...bd.querySelectorAll('button')].find(x => /^(Pay and cast|Put on the stack|Ask every time|Confirm|Do it|OK)$/.test(x.textContent.trim()) && !x.disabled); if (b) { b.click(); continue; } bd.remove(); continue; }
+        if (s.stack.length) { d.resolveTopOfStack(); continue; } if (s.pendingTriggers.length) { d.flushTriggers(); continue; } break; } };
+      reset(); s.life = 20; s.battlefield = ['Grizzly Bears', 'Grizzly Bears', 'Llanowar Elves', 'Island'].map(mk); const fu = mk('Fumigate'); s.hand = [fu]; d.castSpell(fu.id); await settle();
+      out.fumigate = [s.battlefield.map(c => c.name).join(), s.life];
+      reset(); s.battlefield = ['Island'].map(mk); const te = mk('Crescent Island Temple'); s.hand = [te]; d.castSpell(te.id); await settle();
+      out.monks = s.battlefield.filter(c => c.token).length;
+      reset(); s.battlefield = ['Grizzly Bears'].map(mk); const mc = mk('Mithril Coat'); s.hand = [mc]; d.castSpell(mc.id); await settle();
+      out.coat = [(d.findCard(mc.id) || {}).zone, s.stack.length, document.querySelectorAll('#modalRoot .backdrop').length];
+      s.battlefield = ['Island', 'Grizzly Bears', 'Sol Ring', 'Claws of Gix'].map(mk); const f = d.parseCostFilter('permanent'); out.perm = s.battlefield.filter(c => d.cardMatchesFilter(c, f, 0)).length; out.bolt = d.cardMatchesFilter(mk('Lightning Bolt'), f, 0);
+      reset(); s.battlefield = []; return out; });
+    return { ok: r.fumigate[0] === 'Island' && r.fumigate[1] === 23 && r.monks === 1 && r.coat.join() === 'battlefield,0,0' && r.perm === 4 && r.bolt === false, got: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));

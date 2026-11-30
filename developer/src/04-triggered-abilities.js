@@ -132,8 +132,22 @@ function filterMatches(filter, card) {
   // v0.99.53 "or" separates alternatives; type words side by side all apply ("an artifact creature" is both, CR 205.2b)
   const partTypes = f.split(/\s+or\s+|,\s*/).map(part => words.filter(([w]) => w !== 'instant or sorcery' && new RegExp('(?<!non-?)\\b' + w + '\\b').test(part)));
   const withTypes = partTypes.filter(m => m.length);
+  if (!subtypeFilterOk(f, card, t)) return false;   // v0.99.111 "another Shrine you control enters" (Crescent Island Temple) is not any permanent
   if (!withTypes.length) return true;
   return withTypes.some(m => m.every(([, re]) => re.test(t)));
+}
+// v0.99.111 subtypes named in a trigger's filter ("a Shrine", "an Elf or Warrior", "another Equipment") must be on the entering object (changelings have every creature type).
+// Before, a filter with no card-type word matched anything, so Crescent Island Temple made a Monk for every Monk it made, forever.
+const OTHER_SUBTYPES = new Set(['shrine', 'equipment', 'aura', 'vehicle', 'food', 'treasure', 'clue', 'blood', 'map', 'powerstone', 'saga', 'class', 'case', 'room', 'curse', 'cartouche', 'rune', 'role', 'background', 'plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'cave', 'sphere', 'town', 'lesson', 'adventure', 'arcane', 'trap']);
+let _ctLower = null;
+function subtypeFilterOk(f, card, t) {
+  const m = f.match(/^(?:when|whenever)\s+(?:another|an?|one or more(?: other)?)\s+(.+?)\s+(?:you control\s+)?(?:enters|enter|dies|die|attacks|attack|leaves|is put)\b/); if (!m) return true;
+  if (!_ctLower) { _ctLower = new Set(); try { for (const w of CREATURE_TYPES) _ctLower.add(w.toLowerCase()); } catch (e) {} }
+  const alts = m[1].split(/\s+or\s+|,\s*(?:or\s+)?/).map(part => part.split(/\s+/).map(w => singularWord(w.replace(/[^a-z'-]/g, ''))).filter(w => w && (_ctLower.has(w) || OTHER_SUBTYPES.has(w))));
+  if (!alts.some(a => a.length)) return true;
+  const subs = new Set(((String(t || '').split(' // ')[0].split('\u2014')[1]) || '').toLowerCase().split(/\s+/).filter(Boolean)); if (card && card.token && card.tk && card.tk.subs) for (const x of card.tk.subs) subs.add(String(x).toLowerCase());
+  const chg = !!(card && /\bChangeling\b/i.test(cardText(card) || ''));
+  return alts.some(a => !a.length || a.every(w => subs.has(w) || (chg && _ctLower.has(w))));
 }
 function fireTrigger(ev, ctx = {}) {
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
@@ -418,7 +432,7 @@ function openTriggerBatch(batch) {
   const putWith = (t, text) => {
     const specs = t.special ? [] : parseTargetSpecs(text);
     if (specs.length) {   // a trigger's targets are chosen as it goes on the stack
-      chooseTargets(t.cardName, specs, picked => { if (t._ayRefresh) { t._ayRefresh.targets = picked.map(x => ({ ...x })); t._ayRefresh.sig = legalSig(specs, t.cardId); log(`Always yield: ${t.cardName}'s remembered targets were updated`); } pushWith(t, text, picked); }, { srcId: t.cardId, auto: true, onCancel: () => draw() }); return;
+      chooseTargets(t.cardName, specs, picked => { if (t._ayRefresh) { t._ayRefresh.targets = picked.map(x => ({ ...x })); t._ayRefresh.sig = legalSig(specs, t.cardId); log(`Always yield: ${t.cardName}'s remembered targets were updated`); } pushWith(t, text, picked); }, { onNone: sp => { remaining.splice(remaining.indexOf(t), 1); log(`${t.cardName}: its triggered ability has no legal target (${sp.label}), so it is removed from the stack (CR 603.3d)`); toast('No legal target', `${t.cardName}'s ability needs a ${sp.label}. There is none, so it is removed from the stack.`); if (!remaining.length) finish(); else draw(); }, srcId: t.cardId, auto: true, onCancel: () => draw() }); return;
     }
     pushWith(t, text, null);
   };
@@ -806,7 +820,7 @@ function effectOptionsBase(tx, obj) {
     opts.push({ label: lab, fn: () => { const n = fd.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fd.what}". Draw the right number of cards by hand.`); return; } snap(); const d = drawCards(n); log(`${src}: drew ${d} (for each ${fd.what} = ${n})`); render(); } });
   }
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
-  if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, n = per * (eachQty(mm[2], obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${mm[2].trim()})`, fn: () => changeLife(per * (eachQty(mm[2], obj) || 0), true) }); }
+  if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
   else if ((mm = tx.match(/\byou lose (\d+|X) life(?! for each)/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Lose ${v} life`, fn: () => changeLife(-v) }); }

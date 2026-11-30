@@ -3447,3 +3447,10 @@ html.portrait-ui body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; h
 }
 .pk-ov { padding-top: max(26px, calc(env(safe-area-inset-top, 0px) * var(--vpk, 1) + 10px)); padding-bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) * var(--vpk, 1) + 10px)); }
 @media (max-width: 760px) { #hall.lib2 .lbx-ov { padding-top: max(12px, calc(env(safe-area-inset-top, 0px) * var(--vpk, 1) + 8px)); padding-bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) * var(--vpk, 1) + 8px)); } }
+/* v0.99.111 the app icon is the one logo everywhere */
+img.app-icon { display: block; object-fit: contain; border-radius: 18%; user-select: none; -webkit-user-drag: none; }
+#hall.lib2 .lib-logo img.app-icon { width: 40px; height: 40px; }
+.brand-mark img.app-icon { width: 100%; height: 100%; }
+.pk-logo img.app-icon { width: 100%; height: auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.pk-back img.app-icon { width: 46%; height: auto; opacity: .95; }
+#hall .hall-logo img.app-icon { width: 78px; height: 78px; }

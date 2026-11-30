@@ -143,6 +143,7 @@ function chooseTargets(title, specs, done, o) {
   o = o || {};
   const lists = specs.map(sp => legalTargets(sp, o));
   const bad = specs.findIndex((sp, i) => sp.min > 0 && !lists[i].length);
+  if (bad >= 0 && o.onNone) { o.onNone(specs[bad]); return; }   // v0.99.111 a triggered ability with no legal target is removed (CR 603.3d), not asked again
   if (bad >= 0) { toast('No legal target', `${title} needs a ${specs[bad].label}, and there is nothing it can legally target. A spell or ability cannot be put on the stack without a legal target.`); if (o.onCancel) o.onCancel(); return; }
   if (o.auto && specs.every((sp, i) => sp.min === sp.max && lists[i].length === sp.min && lists[i].every(t => t.kind !== 'opp' && t.kind !== 'opp-perm'))) {   // CR 603.3d: with exactly one way to choose, the choice is made for you
     log(`${title}: only one legal target (${lists.flat().map(t => t.name).join(', ')}), chosen automatically`); done(lists.flatMap((l, i) => l.map(t => ({ kind: t.kind, id: t.id, name: t.name, spec: i })))); return;
@@ -199,7 +200,7 @@ function destroyPerm(c, src, noRegen) {
   if (!state) return;
   if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible, so it is not destroyed`); toast('Not destroyed', `${c.name} has indestructible.`); return; }
   if (!noRegen && tryRegenerate(c, src)) { render(); return; }
-  snap(); log(`${src}: destroyed ${c.name}`); leaveBattlefield(c, 'graveyard'); render(); flushTriggers();
+  snap(); log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); render(); flushTriggers();
 }
 // The effects of a resolving spell/ability, bound to the targets that were chosen for it.
 function targetedOptions(tx, obj) {
@@ -309,7 +310,7 @@ function finishResolving() {   // the spell whose effect was just applied (or sk
 }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.stack.length) return; snap();
+  if(!state||!state.stack.length) return; snap(); state.wayDestroyed = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
   // v0.99.94 no flight off the stack: the card dissolves from the top of the pile (src/91) and simply appears where it goes
   const c=state.stack.pop(); state.priority={active:false,passed:false};
   if(c.opp && practiceResolve(c)) return;   // v0.99.91 the practice opponent's own Counterspell

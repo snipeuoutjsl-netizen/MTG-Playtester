@@ -87,18 +87,25 @@ function openDeckEditor(opts) {
       refreshDeckSelect(); m.close(); render();
     } }) : null,
     h('button', { text: 'Cancel', onclick: () => m.close() }),
-    h('button', { class: 'primary', text: 'Save', onclick: () => {
+    h('button', { class: 'primary', text: 'Save', onclick: async () => {
       const name = nameIn.value.trim();
       if (!name) { appNotice('No name', 'Give the deck a name.'); nameIn.focus(); return; }
       const d = parseDeck(ta.value);
       if (!d.main.length) { appNotice('Empty decklist', 'The decklist is empty.'); return; }
       const all = loadDecks();
-      const keepSb = all[name] && all[name].text === ta.value ? all[name].sb : undefined;   // editing the list itself discards any sideboard changes
-      all[name] = Object.assign({}, all[name] || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
+      // v0.99.111 a new name renames the deck you were editing (it used to save a copy under the new name and leave the old deck as it was)
+      const renaming = !!(curName && all[curName] && name !== curName);
+      if (renaming && all[name] && !(await appAsk('Replace deck', `A deck called "${name}" already exists. Replace it with this one?`, 'Replace', true))) return;
+      const base = renaming ? all[curName] : all[name];
+      const keepSb = base && base.text === ta.value ? base.sb : undefined;   // editing the list itself discards any sideboard changes
+      all[name] = Object.assign({}, base || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
+      if (renaming) { delete all[curName]; try { renameDeckData(curName, name); } catch (e) { console.error(e); } }
       saveDecks(all);
       lsSet('mtgpt.current', name);
       refreshDeckSelect();
       m.close(); render();
+      try { if (typeof libSel !== 'undefined' && curName && (libSel === curName || libSel === name)) libSel = name; if (hallOpen()) drawHall(); } catch (e) { /* the Library is not open */ }   // the deck page shows what was saved
+      if (renaming) toast('Deck renamed', `"${curName}" is now "${name}".`);
       prepareImages();
     } })
   );
@@ -106,6 +113,16 @@ function openDeckEditor(opts) {
   nameIn.focus();
 }
 
+// v0.99.111 everything kept under a deck's name follows it to its new name: favorite, recently played, notes and game recaps, chosen printings, custom card art.
+function renameDeckData(from, to) {
+  const swap = arr => (arr || []).map(x => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
+  lsSet('mtgpt.favDecks', swap(lsGet('mtgpt.favDecks', []))); lsSet('mtgpt.recentDecks', swap(lsGet('mtgpt.recentDecks', [])));
+  for (const k of ['mtgpt.deckNotes', 'mtgpt.prints']) { const o = lsGet(k, null); if (o && o[from] !== undefined) { o[to] = o[from]; delete o[from]; lsSet(k, o); } }
+  const ks = [...CUSTOM.keys()].filter(k => k.startsWith(from + '|'));
+  for (const k of ks) { const nk = to + k.slice(from.length); CUSTOM.set(nk, CUSTOM.get(k)); CUSTOM.delete(k);
+    idbGet('cart:' + k).then(v => v ? idbSet('cart:' + nk, v).then(() => idbDelete(['cart:' + k])) : null).catch(() => {}); }
+  if (state && state.deckName === from) state.deckName = to;
+}
 // Zone viewer (library search, graveyard, exile, sideboard)
 function openZone(zone) {
   if (!state) return;
