@@ -2319,6 +2319,71 @@ const { setup } = require('./common.js');
       s.battlefield = []; s.life = 20; s.oppLife = 20; return out; });
     const want = { 'Collective Brutality': '2/-2', 'Soul Spike': '4/-4', 'Lightning Helix': '3/-3', 'Corrupt': '3/-3', 'Debt to the Deathless': '4/-4', 'Extended Absence': '1/-1', 'Deadly Riposte': '2/0', 'Infuse with Vitality': '2/0', 'Bake into a Pie': '0/0' };
     return { ok: Object.keys(want).every(k => r[k] === want[k]) && !r['Soul Spike-window'], why: JSON.stringify(r) }; });
+  await T('702.10 + 702.20 + 702.15 + 702.4 + 702.3', 'Creature keywords in an attack, through the Declare attackers window: haste creatures that came in this turn may attack (Goblin Guide, Raging Goblin), a creature without haste may not (Grizzly Bears), defender never may (Wall of Omens); vigilance does not tap (Serra Angel); double strike deals damage twice (Fencing Ace); lifelink gains its damage (Vampire Nighthawk)', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; window.__noGameEnd = true; if (s.phase === 'pregame') d.finishPregame();
+      const mk = (n, now) => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = now ? s.turn : s.turn - 1; s.battlefield.push(c); return c; };
+      document.getElementById('modalRoot').innerHTML = ''; s.battlefield = []; s.life = 20; s.oppLife = 20; s.fx = []; delete s.puzzle;
+      const gg = mk('Goblin Guide', true), rg = mk('Raging Goblin', true), gb = mk('Grizzly Bears', true), wall = mk('Wall of Omens'), serra = mk('Serra Angel'), fa = mk('Fencing Ace'), vn = mk('Vampire Nighthawk');
+      const step0 = s.step; s.step = d.STEPS.findIndex(x => x.id === 'attack'); s.combat = { attackers: [], blockers: {}, declared: false };
+      d.openCombatHelper(); await W(80); const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop();
+      [...bd.querySelectorAll('button')].find(b => /^Attack with all/.test(b.textContent)).click(); await W(30); [...bd.querySelectorAll('button')].find(b => b.textContent === 'Declare attackers').click(); await W(80);
+      document.getElementById('modalRoot').innerHTML = ''; s.pendingTriggers.length = 0; s.stack.length = 0;
+      out.atk = s.combat.attackers.map(id => d.findCard(id).card.name).sort().join(','); out.serraTapped = serra.tapped; out.othersTapped = [gg, rg, fa, vn].every(c => c.tapped);
+      d.dealCombatDamage(); out.opp = s.oppLife; out.life = s.life; document.querySelectorAll('.lethal,.confetti,.cbfx').forEach(x => x.remove());
+      s.battlefield = []; s.combat = null; s.step = step0; s.life = 20; s.oppLife = 20; return out; });
+    return { ok: r.atk === 'Fencing Ace,Goblin Guide,Raging Goblin,Serra Angel,Vampire Nighthawk' && r.serraTapped === false && r.othersTapped && r.opp === 9 && r.life === 22, why: JSON.stringify(r) }; });
+  await T('702.19 + 702.9 + 702.111 + 702.2', 'Against the practice opponent\'s 1/1 chump blocker: trample deals the rest to the player (Colossal Dreadmaw 6 → 5); trample with double strike tramples over 1 then all of it (a 3/3 double strike trampler → 2 + 3); lifelink still gains for the damage dealt to the blocker (Child of Night); it never blocks flying (Serra Angel) or menace (Boggart Brute)', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, out = {}; window.__noGameEnd = true; if (s.phase === 'pregame') d.finishPregame(); delete s.puzzle;
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; s.battlefield.push(c); return c; };
+      localStorage.setItem('mtgpt.practice', JSON.stringify({ style: 'midrange', level: 3 })); const rnd = Math.random; Math.random = () => 0;   // it blocks every time it can
+      const run = (cards, extra) => { s.battlefield = []; s.oppLife = 20; s.life = 20; s.fx = []; const cs = cards.map(mk); if (extra) extra(cs); s.pOpp = { blocks: 3 }; s.combat = { attackers: cs.map(c => c.id), blockers: {}, declared: true }; d.dealCombatDamage(); document.querySelectorAll('.lethal,.confetti,.cbfx').forEach(x => x.remove()); return [20 - s.oppLife, s.life - 20]; };
+      out.trample = run(['Colossal Dreadmaw']); out.dsTrample = run(['Colossal Dreadmaw'], cs => { s.fx.push({ kind: 'kw', targetId: cs[0].id, kw: 'double strike', until: 'eot' }); }); out.dsTrample2 = true;
+      out.lifelinkBlocked = run(['Child of Night']); out.evasive = run(['Serra Angel', 'Boggart Brute']);
+      Math.random = rnd; localStorage.removeItem('mtgpt.practice'); s.battlefield = []; s.combat = null; s.oppLife = 20; s.life = 20; s.fx = []; return out; });
+    return { ok: r.trample.join() === '5,0' && (!r.dsTrample2 || r.dsTrample.join() === '11,0') && r.lifelinkBlocked.join() === '0,2' && r.evasive.join() === '7,0', why: JSON.stringify(r) }; });
+  await T('702.12 + 702.11 + 702.18 + 702.21 + 702.73', 'Indestructible survives Wrath of God (Darksteel Myr); your own spells may target your hexproof creature (Slippery Bogle) but nothing may target a shroud creature (Argothian Enchantress); ward asks nothing of your own spells (Tolarian Terror); a changeling is every creature type (Changeling Outcast gets Goblin Chieftain\'s +1/+1)', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; if (s.phase === 'pregame') d.finishPregame();
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; s.battlefield.push(c); return c; };
+      document.getElementById('modalRoot').innerHTML = ''; s.battlefield = []; s.stack.length = 0; const myr = mk('Darksteel Myr'), gb = mk('Grizzly Bears');
+      const w = Object.assign(d.newCard('Wrath of God'), { id: s.nextId++ }); s.stack.push(w); d.resolveTopOfStack(); await W(150); document.getElementById('modalRoot').innerHTML = '';
+      out.wrath = s.battlefield.map(c => c.name).join(',');
+      s.battlefield = []; const bog = mk('Slippery Bogle'), ench = mk('Argothian Enchantress'), terror = mk('Tolarian Terror');
+      const spec = d.parseTargetSpecs("Target creature gets +3/+3 until end of turn.")[0]; const lt = d.legalTargets(spec, { srcId: 0 }).map(t => t.name);
+      out.bogle = lt.includes('Slippery Bogle'); out.ench = lt.includes('Argothian Enchantress'); out.terror = lt.includes('Tolarian Terror');
+      s.battlefield = []; const co = mk('Changeling Outcast'); mk('Goblin Chieftain'); out.outcast = d.ptCalc(co).p + '/' + d.ptCalc(co).t;
+      s.battlefield = []; return out; });
+    return { ok: r.wrath === 'Darksteel Myr' && r.bogle && !r.ench && r.terror && r.outcast === '2/2', why: JSON.stringify(r) }; });
+  await T('702.27 + 702.160 + 702.35', 'Buyback, prototype and madness with real cards: Whispers of the Muse with buyback paid ({U} + {5}) returns to your hand, without it goes to the graveyard; Phyrexian Fleshgorger cast for its prototype ({1}{B}{B}) is a black 3/3; discarding Fiery Temper exiles it and offers to cast it for {R} (3 damage to the opponent), or to put it into your graveyard', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; if (s.phase === 'pregame') d.finishPregame(); d.settings.teaching.stackGuidance = true;
+      const mk = (n, zone) => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; (zone || s.hand).push(c); return c; };
+      const top = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop();
+      const drive = async (pickRe, extra) => { for (let k = 0; k < 14; k++) { await W(70); const bd = top();
+        if (bd) { const opt = pickRe && [...bd.querySelectorAll('label, .route, .prelist .row, button')].find(x => pickRe.test(x.textContent.trim())); if (opt && !bd.dataset.p) { bd.dataset.p = 1; (opt.querySelector('input') || opt).click(); continue; }
+          const tg = [...bd.querySelectorAll('.tg-row')].find(x => /Opponent/.test(x.textContent)); if (tg && !bd.dataset.t) { bd.dataset.t = 1; (tg.querySelector('button') || tg).click(); continue; }
+          const b = [...bd.querySelectorAll('button')].find(x => (extra || /^(Pay and cast|Continue|Confirm targets|Cast it for|Put on the stack|Ask every time)/).test(x.textContent.trim()) && !x.disabled); if (b) { b.click(); continue; } bd.remove(); continue; }
+        if (s.pendingTriggers.length) { d.flushTriggers(); continue; } if (s.stack.length) { d.resolveTopOfStack(); continue; } break; } };
+      const reset = pool => { document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; s.battlefield = []; s.hand = []; s.graveyard = []; s.exile = []; s.oppLife = 20; s.manaPool = pool; };
+      reset({ W: 0, U: 1, B: 0, R: 0, G: 0, C: 5 }); let c = mk('Whispers of the Muse'); d.castSpell(c.id); await drive(/^Optional: Buyback/); out.bb = d.findCard(c.id).zone;
+      reset({ W: 0, U: 1, B: 0, R: 0, G: 0, C: 5 }); c = mk('Whispers of the Muse'); d.castSpell(c.id); await drive(null); out.noBb = d.findCard(c.id).zone;
+      reset({ W: 0, U: 0, B: 2, R: 0, G: 0, C: 1 }); c = mk('Phyrexian Fleshgorger'); d.castSpell(c.id); await drive(/^Prototype/); { const f = d.findCard(c.id); const pt = d.ptCalc(f.card); out.proto = f.zone + ' ' + pt.p + '/' + pt.t + ' ' + [...d.cardColorSet(f.card)].join(''); }
+      reset({ W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 }); c = mk('Fiery Temper'); d.moveCard(c.id, 'graveyard'); out.madEx = d.findCard(c.id).zone; await drive(null); out.mad = d.findCard(c.id).zone + ' ' + s.oppLife;
+      reset({ W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 }); c = mk('Fiery Temper'); d.moveCard(c.id, 'graveyard'); await drive(null, /^(Put it in my graveyard)/); out.madNo = d.findCard(c.id).zone + ' ' + s.oppLife;
+      reset({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }); return out; });
+    return { ok: r.bb === 'hand' && r.noBb === 'graveyard' && r.proto === 'battlefield 3/3 B' && r.madEx === 'exile' && r.mad === 'graveyard 17' && r.madNo === 'graveyard 20', why: JSON.stringify(r) }; });
+  await T('702.42 + 702.102 + 702.81 + 702.133', 'Entwine, fuse, retrace and jump-start: Barbed Lightning may choose both modes, which adds {2}; Wear // Tear can be cast fused for {1}{R}{W} and destroys both an artifact and an enchantment; Raven\'s Crime offers retrace from the graveyard (discard a land card) and goes back to the graveyard; Radical Idea offers jump-start (discard a card) and is exiled afterwards', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; if (s.phase === 'pregame') d.finishPregame();
+      const mk = (n, zone) => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; (zone || s.hand).push(c); return c; };
+      const md = d.parseModal(d.cardInfo('Barbed Lightning').tx); out.entwine = [md.entwine, md.max, d.modalCost(md, [0, 1]), d.modalCost(md, [0]), md.modes.at(-1).text.includes('Entwine')].join('|');
+      document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.battlefield = []; s.hand = []; s.graveyard = []; s.manaPool = { W: 1, U: 0, B: 0, R: 1, G: 0, C: 1 };
+      mk('Ornithopter', s.battlefield); mk('Seal of Fire', s.battlefield); const wt = mk('Wear // Tear'); out.halves = d.halfOptions(wt).map(o => o.label).join('|'); d.castSpell(wt.id);
+      for (let k = 0; k < 10; k++) { await W(70); const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop(); if (!bd) { if (s.stack.length) { d.resolveTopOfStack(); continue; } break; }
+        const fu = [...bd.querySelectorAll('.prelist .row')].find(x => /fuse/i.test(x.textContent)); if (fu) { fu.click(); continue; }
+        for (const row of bd.querySelectorAll('.tg-row')) if (/Ornithopter|Seal of Fire/.test(row.textContent) && !row.dataset.x) { row.dataset.x = 1; (row.querySelector('button') || row).click(); await W(30); }
+        const b = [...bd.querySelectorAll('button')].find(x => /^(Confirm targets|Pay and cast)$/.test(x.textContent.trim()) && !x.disabled); if (b) { b.click(); continue; } bd.remove(); }
+      out.fuse = s.battlefield.length + ' ' + s.graveyard.map(x => x.name).sort().join(',');
+      const rc = mk("Raven's Crime", s.graveyard), ri = mk('Radical Idea', s.graveyard); out.gyOpts = d.gyCastOptions(rc).map(o => o.kind).join(',') + '|' + d.gyCastOptions(ri).map(o => o.kind).join(',');
+      s.battlefield = []; s.graveyard = []; s.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }; return out; });
+    return { ok: r.entwine === '{2}|2|{2}||false' && /Both halves \(fuse\)/.test(r.halves) && r.fuse === '0 Ornithopter,Seal of Fire,Wear // Tear' && r.gyOpts === 'retrace|jump-start', why: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));

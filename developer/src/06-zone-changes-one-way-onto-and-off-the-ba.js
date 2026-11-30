@@ -87,6 +87,11 @@ function gyPush(c, from) {
   if (c.gyExile) { delete c.gyExile; state.exile.push(c); log(`${c.faceOf || c.name} was cast from the graveyard, so it is exiled instead of going anywhere else`); if (from === 'battlefield') fireTrigger('leaves', { card: c }); if (c.half && from !== 'stack') restoreHalf(c); return 'exile'; }
   if (c.half && from !== 'stack') restoreHalf(c);
   if (c.exileInstead && from === 'battlefield') { delete c.exileInstead; delete c.exileAtEnd; state.exile.push(c); log(`${c.name} would leave the battlefield, so it is exiled instead`); fireTrigger('leaves', { card: c }); return 'exile'; }   // (leaveBattlefield normally handles this first)
+  // v0.99.115 madness (CR 702.35a): a discarded card with madness is discarded into exile instead, and its trigger lets you cast it for its madness cost
+  { const mad = from === 'hand' && !silentGy && !c.token ? madnessCost(c) : null;
+    if (mad) { state.exile.push(c); c.madness = mad; log(`${c.name} was discarded into exile (madness ${mad})`); fireTrigger('discard', { card: c, how: discardHow || 'discard' });
+      queueTrigger({ kind: 'ability', cardId: c.id, cardName: c.name, noYield: true, special: 'kw', kw: 'madness', n: 0, optional: false, why: `You discarded ${c.name}, which has madness (rule 702.35).`, text: `Madness (keyword, CR 702.35): you may cast ${c.name} by paying ${mad}. If you don't, it goes to your graveyard.`, effect: 'You may cast it for its madness cost.' });
+      return 'exile'; } }
   const fx = staticFx();
   if (fx.gyExile && !(c.id === undefined)) {
     state.exile.push(c);
@@ -101,3 +106,14 @@ function gyPush(c, from) {
   return 'graveyard';
 }
 
+
+// v0.99.115 madness: the cost on the card, the offer when its trigger resolves, and the cast (it ignores the usual timing: CR 702.35a casts it as the trigger resolves)
+function madnessCost(c) { const tx = String(cardText(c) || '').replace(/\([^)]*\)/g, ''); const m = tx.match(/^Madness\s+((?:\{[^}]+\})+)\s*$/im) || tx.match(/^Madness\s*[\u2014-]\s*(.+?)\.?$/im); return m ? m[1] : null; }
+function madnessToGy(c) { const i = state.exile.indexOf(c); if (i >= 0) state.exile.splice(i, 1); delete c.madness; delete c.madnessCast; state.graveyard.push(c); log(`${c.name}: not cast for madness, so it goes to your graveyard`); render(); }
+function madnessOffer(id) {
+  const c = state.exile.find(x => x.id === id); if (!c || !c.madness) return;
+  const m = modal(`Madness: cast ${c.name}?`, { width: 520, sticky: true, noClose: true });
+  m.body.append(h('div', { class: 'psub', text: `You discarded ${c.name} into exile. You may cast it now by paying its madness cost, ${c.madness}, whatever the phase. If you don't, it goes to your graveyard.` }));
+  m.foot.append(h('button', { text: 'Put it in my graveyard', onclick: () => { m.close(); madnessToGy(c); } }),
+    h('button', { class: 'primary', text: `Cast it for ${c.madness}`, onclick: () => { m.close(); const i = state.exile.indexOf(c); if (i < 0) return; state.exile.splice(i, 1); c.fromExile = true; c.madnessCast = true; state.hand.push(c); state.halfChosen = c.id; castSpell(c.id); } }));
+}

@@ -274,7 +274,14 @@ function openLegendRule(c, list) {
 // ---- modal cards: "Choose one —", "Choose two —", "Choose one or both —", "Choose up to one —", Spree (v0.38) ----------------
 // Modes are chosen as the spell is cast (or as the ability goes on the stack), BEFORE paying costs (rule 601.2b), and
 // the chosen modes resolve in the order they are printed (rule 700.2).
+// v0.99.115 entwine (CR 702.42): "Choose one —" modes plus "Entwine {N}": you may choose all the modes by paying the entwine cost as well
 function parseModal(tx) {
+  const md = parseModal0(tx); const em = String(tx || '').match(/^Entwine\s+((?:\{[^}]+\})+)/im) || String(tx || '').match(/\bEntwine\s+((?:\{[^}]+\})+)/i);
+  if (!md || !em || md.spree || md.repeat || !md.modes || md.modes.length < 2) return md;
+  const modes = md.modes.map(mo => Object.assign({}, mo, { text: String(mo.text).replace(/\s*Entwine\s+(?:\{[^}]+\})+(?:\s*\([^)]*\))?\s*$/i, '').trim() }));
+  return Object.assign({}, md, { modes, entwine: em[1], max: modes.length, label: `${md.max === 1 ? 'one' : md.max} (or all of them with entwine ${em[1]})`, entwineBase: md.max });
+}
+function parseModal0(tx) {
   tx = String(tx || '').replace(/\s*\n\s*(?=[•‣])/g, ' ').replace(/,\n/g, ', ');
   let m;
   const spreeLines = tx.split('\n').map(l => l.trim()).filter(l => /^\+\s*(?:\{[^}]+\})+\s*—/.test(l));
@@ -327,7 +334,7 @@ function modalText(md, idxs) {
   return out.join(' ');
 }
 function mergeGeneric(cost) { let n = 0; const rest = []; for (const m of String(cost || '').match(/\{[^}]+\}/g) || []) { if (/^\{\d+\}$/.test(m)) n += +m.slice(1, -1); else rest.push(m); } return (n ? `{${n}}` : '') + rest.join(''); }
-function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : ''; }
+function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : md.entwine && idxs.length === md.modes.length ? md.entwine : ''; }
 // v0.99.78 is the condition that lets you choose more modes met right now? true / false / null (the app cannot tell: you say)
 function modeUpgradeMet(cond, name) {
   const c = String(cond || '').replace(/\s+as you cast this spell$/i, '').trim(); let m;
@@ -357,8 +364,8 @@ function openModeChoice(name, md, cb, baseCost, onCancel) {
     info.textContent = md.spree ? `Pick one or more extras. Each one adds its cost to the spell. (${n} chosen)` : md.min === md.max ? `Choose ${md.max}. (${n} of ${md.max} chosen)` : `Choose ${md.min === 0 ? 'up to ' + md.max : md.label.replace(/^./, c => c.toLowerCase())}. (${n} chosen)`;
     if (md.repeat) for (const r of rows) { r.plus.disabled = n >= md.max; r.minus.disabled = !(counts[r.i] > 0); r.num.textContent = String(counts[r.i] || 0); }
     else for (const r of rows) r.box.disabled = !chosen.has(r.i) && n >= md.max;
-    ok.disabled = n < md.min || n > md.max;
-    if (md.spree || md.escalate) total.textContent = `Total cost: ${mergeGeneric((baseCost || '') + modalCost(md, [...chosen])).replace(/[{}]/g, '') || '0'}`;
+    ok.disabled = n < md.min || n > md.max || (md.entwine && n !== md.entwineBase && n !== md.modes.length);
+    if (md.spree || md.escalate || md.entwine) total.textContent = `Total cost: ${mergeGeneric((baseCost || '') + modalCost(md, [...chosen])).replace(/[{}]/g, '') || '0'}`;
   };
   md.modes.forEach((mo, i) => {
     const box = md.repeat ? h('span', { class: 'mode-count' }) : h('input', { type: 'checkbox' });

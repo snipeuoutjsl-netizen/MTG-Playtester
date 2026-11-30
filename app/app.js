@@ -353,10 +353,17 @@ function halfOptions(c) {   // the ways this card in your hand can be cast: fi n
   const p = cardInfo(c.name); if (!p || !p.fc || !p.kind || p.kind === 'prepare') return [];
   if (p.kind === 'adventure') return [{ fi: null, rec: p.fc[0], label: p.fc[0].name }, { fi: 1, rec: p.fc[1], label: p.fc[1].name + ' (adventure)' }];
   if (p.kind === 'aftermath') return [{ fi: 0, rec: p.fc[0], label: p.fc[0].name }];   // the other half can only be cast from the graveyard
-  return p.fc.map((r, i) => ({ fi: i, rec: r, label: r.name }));
+  const hs = p.fc.map((r, i) => ({ fi: i, rec: r, label: r.name }));
+  if (p.kind === 'split' && p.fc.length === 2 && p.fc.some(r => /^Fuse\b/im.test(r.tx || ''))) { const fr = fusedRecord(p); if (fr) hs.push({ fi: 'fuse', rec: fr, label: 'Both halves (fuse)' }); }   // v0.99.115 CR 702.102: from your hand, both halves at once
+  return hs;
 }
-function castAsHalf(c, fi) { const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
-function restoreHalf(c) { if (c && c.half) { if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
+// v0.99.115 fuse (CR 702.102): a fused split spell has the combined mana cost and does both halves, left first (CR 702.102d)
+function fusedRecord(p) { const nm = p.fc[0].name + ' // ' + p.fc[1].name + ' (fused)', k = norm(nm); if (FACES.has(k)) return FACES.get(k);
+  const strip = t => String(t || '').split('\n').filter(l => !/^Fuse\b/i.test(l.trim())).join('\n');
+  const mc = (p.fc[0].mc || '') + (p.fc[1].mc || ''), r = Object.assign({}, p.fc[0], { name: nm, mc, cmc: (p.fc[0].cmc || 0) + (p.fc[1].cmc || 0), tx: strip(p.fc[0].tx) + '\n' + strip(p.fc[1].tx), col: [...new Set([...(p.fc[0].col || []), ...(p.fc[1].col || [])])], fi: 'fuse', fused: true });
+  FACES.set(k, r); return r; }
+function castAsHalf(c, fi) { if (fi === 'fuse') { const p0 = halfParent(c); const fr = p0 && fusedRecord(p0); if (!fr) return; if (!c.faceOf) c.faceOf = c.name; c.name = fr.name; c.face = 0; c.half = true; c.fused = true; return; } const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
+function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
 function withHalf(c, fi, fn) {
   if (fi === null || fi === undefined) return fn();
   const was = { n: c.name, f: c.faceOf, fc: c.face, h: c.half }; castAsHalf(c, fi);
@@ -369,6 +376,7 @@ function healHalves() {
   for (const c of state.hand.slice()) {
     if (state.halfChosen === c.id) continue;
     if (c.half && c.prepCopy === undefined) restoreHalf(c);   // a prepared spell's copy stays the spell half
+    if (c.fromExile && c.madnessCast) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; delete c.madnessCast; delete c.madness; state.graveyard.push(c); log(`${c.name}: madness cast abandoned, so it goes to your graveyard`); } continue; }
     if (c.fromExile) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; state.exile.push(c); } }
     if (c.fromCmd) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromCmd; state.command.push(c); } }   // a cancelled cast from the command zone goes back there
     if (c.fromGy) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); if (c.fromGy.kind === 'disturb' && c.face) setFace(c, 0); delete c.fromGy; state.graveyard.push(c); } }
@@ -394,6 +402,9 @@ function gyCastOptions(c) {
     else if ((m = line.match(/^Flashback\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'flashback', label: 'Flashback \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
     else if ((m = line.match(/^Escape\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'escape', label: 'Escape \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
   }
+  // v0.99.115 retrace (CR 702.81a): cast it from your graveyard by discarding a land card as well; jump-start (CR 702.133a): by discarding any card, and it is exiled afterwards
+  if (/^Retrace\b/im.test(tx) && info.mc && !info.land) { const cs = parseCostComps('Discard a land card', c.name); out.push({ kind: 'retrace', label: 'Retrace (also discard a land card)', mana: info.mc.split(' // ')[0], comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
+  if (/^Jump-start\b/im.test(tx) && info.mc && !info.land) { const cs = parseCostComps('Discard a card', c.name); out.push({ kind: 'jump-start', label: 'Jump-start (also discard a card)', mana: info.mc.split(' // ')[0], comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
   if (/^you may cast (?:this card|~|[^.\n]+?) from your graveyard\.?$/im.test(tx.replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~')) && info.mc && !info.land) out.push({ kind: 'static', label: 'Cast from your graveyard', mana: info.mc.split(' // ')[0], comps: [], fi: null });   // v0.99.45 Hogaak, Arisen Necropolis (CR 601.3: a permission to cast it from there)
   if (/you may cast this card from your graveyard using its warp ability/i.test(tx)) { for (const w of altCostsFor(c).filter(a => a.kind === 'warp')) out.push({ kind: 'warp', label: w.label + ' (from your graveyard)', mana: w.mana, comps: w.comps, fi: null }); }
   { const gm = tx.match(/you may cast (?:this card|~|[^.\n]*?) from your graveyard as long as you control an? ([a-z]+)/i);   // v0.94.1 Gravecrawler
@@ -603,6 +614,7 @@ function canPlayLandNow() {
 // v0.91.2 Split second (rule 702.61): while a spell with split second is on the stack, nobody can cast spells or activate abilities that are not mana abilities.
 function splitSecondOn() { return !!state && state.stack.some(x => !x.ability && !x.opp && String(cardText(x) || '').split('\n').some(l => /^split second\b/i.test(l.trim()))); }
 function canCastNow(c) {
+  if (c && c.madnessCast && state && state.phase === 'play') return true;   // v0.99.115 cast as its madness trigger resolves, whatever the timing
   if (!state || state.phase !== 'play' || holdForTriggers() || state.discarding) return false;
   if (splitSecondOn()) return false;
   if (b5OneSpellHit()) return false;   // v0.99.94 High Noon, Archon of Emeria: one spell each turn
@@ -941,6 +953,7 @@ function cdaValues(c) {
 function ptCalc(c) {
   let pt = c.token ? (c.tk && c.tk.pt) : (cardInfo(c.name) || {}).pt;
   const printed = pt; let setBy = '';   // v0.99.32 keep the PRINTED value: an effect that sets base P/T is a change from it (it used to be taken as the printed value, so a picture showed no P/T box)
+  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
   { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
   const parts = String(pt || '').split('/');
@@ -1513,7 +1526,14 @@ function openLegendRule(c, list) {
 // ---- modal cards: "Choose one —", "Choose two —", "Choose one or both —", "Choose up to one —", Spree (v0.38) ----------------
 // Modes are chosen as the spell is cast (or as the ability goes on the stack), BEFORE paying costs (rule 601.2b), and
 // the chosen modes resolve in the order they are printed (rule 700.2).
+// v0.99.115 entwine (CR 702.42): "Choose one —" modes plus "Entwine {N}": you may choose all the modes by paying the entwine cost as well
 function parseModal(tx) {
+  const md = parseModal0(tx); const em = String(tx || '').match(/^Entwine\s+((?:\{[^}]+\})+)/im) || String(tx || '').match(/\bEntwine\s+((?:\{[^}]+\})+)/i);
+  if (!md || !em || md.spree || md.repeat || !md.modes || md.modes.length < 2) return md;
+  const modes = md.modes.map(mo => Object.assign({}, mo, { text: String(mo.text).replace(/\s*Entwine\s+(?:\{[^}]+\})+(?:\s*\([^)]*\))?\s*$/i, '').trim() }));
+  return Object.assign({}, md, { modes, entwine: em[1], max: modes.length, label: `${md.max === 1 ? 'one' : md.max} (or all of them with entwine ${em[1]})`, entwineBase: md.max });
+}
+function parseModal0(tx) {
   tx = String(tx || '').replace(/\s*\n\s*(?=[•‣])/g, ' ').replace(/,\n/g, ', ');
   let m;
   const spreeLines = tx.split('\n').map(l => l.trim()).filter(l => /^\+\s*(?:\{[^}]+\})+\s*—/.test(l));
@@ -1566,7 +1586,7 @@ function modalText(md, idxs) {
   return out.join(' ');
 }
 function mergeGeneric(cost) { let n = 0; const rest = []; for (const m of String(cost || '').match(/\{[^}]+\}/g) || []) { if (/^\{\d+\}$/.test(m)) n += +m.slice(1, -1); else rest.push(m); } return (n ? `{${n}}` : '') + rest.join(''); }
-function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : ''; }
+function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : md.entwine && idxs.length === md.modes.length ? md.entwine : ''; }
 // v0.99.78 is the condition that lets you choose more modes met right now? true / false / null (the app cannot tell: you say)
 function modeUpgradeMet(cond, name) {
   const c = String(cond || '').replace(/\s+as you cast this spell$/i, '').trim(); let m;
@@ -1596,8 +1616,8 @@ function openModeChoice(name, md, cb, baseCost, onCancel) {
     info.textContent = md.spree ? `Pick one or more extras. Each one adds its cost to the spell. (${n} chosen)` : md.min === md.max ? `Choose ${md.max}. (${n} of ${md.max} chosen)` : `Choose ${md.min === 0 ? 'up to ' + md.max : md.label.replace(/^./, c => c.toLowerCase())}. (${n} chosen)`;
     if (md.repeat) for (const r of rows) { r.plus.disabled = n >= md.max; r.minus.disabled = !(counts[r.i] > 0); r.num.textContent = String(counts[r.i] || 0); }
     else for (const r of rows) r.box.disabled = !chosen.has(r.i) && n >= md.max;
-    ok.disabled = n < md.min || n > md.max;
-    if (md.spree || md.escalate) total.textContent = `Total cost: ${mergeGeneric((baseCost || '') + modalCost(md, [...chosen])).replace(/[{}]/g, '') || '0'}`;
+    ok.disabled = n < md.min || n > md.max || (md.entwine && n !== md.entwineBase && n !== md.modes.length);
+    if (md.spree || md.escalate || md.entwine) total.textContent = `Total cost: ${mergeGeneric((baseCost || '') + modalCost(md, [...chosen])).replace(/[{}]/g, '') || '0'}`;
   };
   md.modes.forEach((mo, i) => {
     const box = md.repeat ? h('span', { class: 'mode-count' }) : h('input', { type: 'checkbox' });
@@ -2398,6 +2418,11 @@ function gyPush(c, from) {
   if (c.gyExile) { delete c.gyExile; state.exile.push(c); log(`${c.faceOf || c.name} was cast from the graveyard, so it is exiled instead of going anywhere else`); if (from === 'battlefield') fireTrigger('leaves', { card: c }); if (c.half && from !== 'stack') restoreHalf(c); return 'exile'; }
   if (c.half && from !== 'stack') restoreHalf(c);
   if (c.exileInstead && from === 'battlefield') { delete c.exileInstead; delete c.exileAtEnd; state.exile.push(c); log(`${c.name} would leave the battlefield, so it is exiled instead`); fireTrigger('leaves', { card: c }); return 'exile'; }   // (leaveBattlefield normally handles this first)
+  // v0.99.115 madness (CR 702.35a): a discarded card with madness is discarded into exile instead, and its trigger lets you cast it for its madness cost
+  { const mad = from === 'hand' && !silentGy && !c.token ? madnessCost(c) : null;
+    if (mad) { state.exile.push(c); c.madness = mad; log(`${c.name} was discarded into exile (madness ${mad})`); fireTrigger('discard', { card: c, how: discardHow || 'discard' });
+      queueTrigger({ kind: 'ability', cardId: c.id, cardName: c.name, noYield: true, special: 'kw', kw: 'madness', n: 0, optional: false, why: `You discarded ${c.name}, which has madness (rule 702.35).`, text: `Madness (keyword, CR 702.35): you may cast ${c.name} by paying ${mad}. If you don't, it goes to your graveyard.`, effect: 'You may cast it for its madness cost.' });
+      return 'exile'; } }
   const fx = staticFx();
   if (fx.gyExile && !(c.id === undefined)) {
     state.exile.push(c);
@@ -2412,6 +2437,17 @@ function gyPush(c, from) {
   return 'graveyard';
 }
 
+
+// v0.99.115 madness: the cost on the card, the offer when its trigger resolves, and the cast (it ignores the usual timing: CR 702.35a casts it as the trigger resolves)
+function madnessCost(c) { const tx = String(cardText(c) || '').replace(/\([^)]*\)/g, ''); const m = tx.match(/^Madness\s+((?:\{[^}]+\})+)\s*$/im) || tx.match(/^Madness\s*[\u2014-]\s*(.+?)\.?$/im); return m ? m[1] : null; }
+function madnessToGy(c) { const i = state.exile.indexOf(c); if (i >= 0) state.exile.splice(i, 1); delete c.madness; delete c.madnessCast; state.graveyard.push(c); log(`${c.name}: not cast for madness, so it goes to your graveyard`); render(); }
+function madnessOffer(id) {
+  const c = state.exile.find(x => x.id === id); if (!c || !c.madness) return;
+  const m = modal(`Madness: cast ${c.name}?`, { width: 520, sticky: true, noClose: true });
+  m.body.append(h('div', { class: 'psub', text: `You discarded ${c.name} into exile. You may cast it now by paying its madness cost, ${c.madness}, whatever the phase. If you don't, it goes to your graveyard.` }));
+  m.foot.append(h('button', { text: 'Put it in my graveyard', onclick: () => { m.close(); madnessToGy(c); } }),
+    h('button', { class: 'primary', text: `Cast it for ${c.madness}`, onclick: () => { m.close(); const i = state.exile.indexOf(c); if (i < 0) return; state.exile.splice(i, 1); c.fromExile = true; c.madnessCast = true; state.hand.push(c); state.halfChosen = c.id; castSpell(c.id); } }));
+}
 // ---------------------------------------------------------------- planeswalkers
 function isPlaneswalker(c) { return /\bPlaneswalker\b/.test(frontType(c)); }
 function pwAbilities(c) {
@@ -2763,6 +2799,7 @@ function altCostsFor(c) {
   for (const raw of tx.split('\n')) {
     const line = raw.trim();
     { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
+    if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
     if ((m = line.match(/^Evoke\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'evoke', label: 'Evoke', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'warp', label: 'Warp', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'warp', label: 'Warp \u2014 ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana') }); }
@@ -2791,7 +2828,9 @@ function additionalCosts(c) {
       if (sides.length > 1 && sides.every(x => x.ok)) { req.choice = sides.map(({ label, mana, comps }) => ({ label, mana, comps })); continue; }
       const cs = parseCostComps(m[2].replace(/^pay (?=(?:\{[^}]+\})+$)/i, ''), c.name), mana = manaOf(cs), rest = cs.filter(k => k.k !== 'mana');
       if (m[1]) optional.push({ label: m[2], mana, comps: rest }); else { req.mana += mana; req.comps.push(...rest); }
-    } else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
+    } else if ((m = line.match(/^Buyback\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Buyback', mana: m[1], comps: [], buyback: true });   // v0.99.115 CR 702.27
+    else if ((m = line.match(/^Buyback\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Buyback \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), buyback: true }); }
+    else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -2814,6 +2853,7 @@ function castRoutes(c, extra) {
     return r;
   };
   const chs = ad.req.choice && ad.req.choice.length ? ad.req.choice : [null];   // one way to cast per choice of additional cost (CR 601.2b; it applies to flashback too)
+  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.madness, comps: [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }   // v0.99.115
   if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }
   const routes = [];
   for (const ch of chs) routes.push(mk(alts.length || ad.optional.length || ch ? 'Normal cost' : 'Cast', ec.cost, null, '', ch));
@@ -2983,7 +3023,9 @@ function applyCostInfo(c, ci) {
     if (ci.splice && ci.splice.length) spliceApply(c, ci.splice);
     if (ci.squad) { c.squadN = ci.squad; log(`${c.name}: squad cost paid ${ci.squad} time${ci.squad === 1 ? '' : 's'}`); }
     if (ci.offspring) { c.offspringPaid = true; log(`${c.name}: offspring cost paid`); }
+    if (ci.buyback) { c.buybackPaid = true; log(`${c.name}: buyback cost paid (it returns to your hand as it resolves)`); }
     if (ci.alt === 'impending') c.impended = true;
+    if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
@@ -3051,7 +3093,7 @@ function runCast(c, reopen, modes, route, kicks) {
   gatherCosts(c, comps, picks => {
     let manaE = mana; if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     runReducers(c, manaE, reducerKinds(c), (mana2, rpicks) => {
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, undefined, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
       if (noManaSpend(c) && (symCmc(full) > 0 || /\{[WUBRGCSP]/i.test(full))) { toast("You can't spend mana on this spell", `${c.name} must be paid for entirely by tapping creatures (convoke) and exiling cards from your graveyard (delve). ${full} is still unpaid, so it is not cast.`); return; }
@@ -3334,7 +3376,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static') c.gyExile=true; log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
+  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 722.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }
@@ -3531,6 +3573,7 @@ function permTypeLine(c) { return c.token ? (c.tk && c.tk.type ? c.tk.type : c.t
 function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
   if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split(''));
+  if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 718.3b)
   const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }
 const CARD_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -3785,8 +3828,10 @@ function finishAbilityResolving() {
 function finishResolving() {   // the spell whose effect was just applied (or skipped) now leaves the stack
   const c = state && state.resolving; if (!c) return;
   if (state.discarding || handPick) { state.resolvingWait = true; render(); return; }   // wait until the chosen cards have been discarded
-  state.resolving = null; state.resolvingWait = false; state.resLines = []; if (c.copy) { log(`Resolved a copy of ${c.name}; the copy ceases to exist`); render(); return; } const where = reboundOnResolve(c) || shuffleSelfOnResolve(c) || exileSelfOnResolve(c) || gyPush(c, 'stack'); restoreHalf(c); log(`Resolved ${c.name} \u2192 ${where}`); render();
+  state.resolving = null; state.resolvingWait = false; state.resLines = []; if (c.copy) { log(`Resolved a copy of ${c.name}; the copy ceases to exist`); render(); return; } const where = buybackOnResolve(c) || reboundOnResolve(c) || shuffleSelfOnResolve(c) || exileSelfOnResolve(c) || gyPush(c, 'stack'); restoreHalf(c); log(`Resolved ${c.name} \u2192 ${where}`); render();
 }
+// v0.99.115 buyback (CR 702.27a): a spell whose buyback cost was paid goes to its owner's hand as it resolves (not when countered)
+function buybackOnResolve(c) { if (!c || c.copy || !c.buybackPaid) return null; delete c.buybackPaid; if (c.gyExile) return null; state.hand.push(c); log(`${c.name}: buyback paid, so it returns to your hand`); return 'hand'; }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
   if(!state||!state.stack.length) return; snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
@@ -3826,7 +3871,7 @@ function resolveTopOfStack() {
       if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0}; delete c.targets; }
     if(eff && !adv0 && layoutOn('resolveFirst')){ state.resolving=c; log(`${nm0} is resolving`); }
     else if(c.copy){ log(`Resolved a copy of ${nm0}; the copy ceases to exist`); }
-    else { const where=adv0?exileOnAdventure(c):(reboundOnResolve(c)||shuffleSelfOnResolve(c)||gyPush(c,'stack')); log(`Resolved ${nm0} → ${where}${adv0?' (on an adventure)':''}`); }
+    else { const where=adv0?exileOnAdventure(c):(buybackOnResolve(c)||reboundOnResolve(c)||shuffleSelfOnResolve(c)||gyPush(c,'stack')); log(`Resolved ${nm0} → ${where}${adv0?' (on an adventure)':''}`); }
   }
   if(!state.resolving) restoreHalf(c);
   render();
@@ -4269,7 +4314,7 @@ function moveCard(id, to, pos) {
   } else {
     [c] = state[f.zone].splice(f.idx, 1);
     if (c.token) { log(`Token ${c.name} removed`); render(); return; }
-    delete c.xValue; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
+    delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
     delete c.exiledWith;
     c.tapped = false; delete c.mt; c.counters = to === 'battlefield' ? (c.counters || { plus: 0, minus: 0 }) : { plus: 0, minus: 0 };
     if (to === 'battlefield') enterBattlefield(c, { from: f.zone });
@@ -6509,10 +6554,15 @@ function openCombatHelper(){
 // Goldfish combat damage: the opponent has no blockers, so every attacker connects.
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
-  let total=0, poisonAdd=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
+  let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
-    if(id===blk){ const tr=hasKw(f.card,'trample'), over=tr?Math.max(0,powerOf(f.card).n-1)*(hasKw(f.card,'double strike')?2:1):0; parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); total+=over; continue; }
+    if(id===blk){ const p=Math.max(0,powerOf(f.card).n), ds=hasKw(f.card,'double strike'), tr=hasKw(f.card,'trample');
+      // v0.99.115 trample (CR 702.19c): 1 to the 1/1, the rest to the player; with double strike the blocker is gone in the second step, so all of it tramples over (CR 702.19e)
+      const over=tr?Math.max(0,p-1)+(ds?p:0):0, dealt=p*(ds?2:1);
+      if(hasKw(f.card,'infect')){ poisonAdd+=over; } else total+=over;
+      if(dealt>0 && hasKw(f.card,'lifelink')){ blkLife=dealt; blkLifeName=f.card.name; }   // lifelink counts the damage dealt to the blocker too (CR 702.15b)
+      parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
     // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
@@ -6528,6 +6578,7 @@ function dealCombatDamage(){
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];
   for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
+  if(blkLife>0){ lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
   const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
   state.dmgHistory=state.dmgHistory||[]; state.dmgHistory.push({turn:state.turn,dmg:total});
@@ -7238,8 +7289,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.114';
+const APP_VERSION = '0.99.115';
 const CHANGELOG = [
+  { v: '0.99.115', title: 'Keyword checks: combat and casting', notes: ['NEW: Buyback (Whispers of the Muse returns to your hand when you pay it), Prototype (Phyrexian Fleshgorger as a black 3/3 for {1}{B}{B}), Madness (a discarded madness card is exiled and you may cast it for its madness cost), Entwine (choose all modes for the extra cost), Fuse (cast both halves of a split card from your hand), Retrace and Jump-start (cast from your graveyard by discarding a card).', 'FIX: a trampler with double strike blocked by the practice opponent now tramples over the full amount; lifelink gains life for damage dealt to a blocker too.', 'TESTS: rules tests now cover haste, vigilance, lifelink, double strike, defender, trample, flying, menace, indestructible, hexproof, shroud, ward and changeling with real cards. 119 keywords and actions are tested.'] },
   { v: '0.99.114', title: 'Life goes to the right player', notes: ['FIX: "Target opponent loses 2 life and you gain 2 life" (Collective Brutality, and every card worded like it) gave the opponent the life. The engine now reads who each part of a sentence is about: the target, its controller, or you.', 'FIX: Soul Spike asked a question when it resolved and could stop there: its alternative cost (exile two black cards) belongs to casting it, not to its effect. It now deals 4 damage and you gain 4 life.', 'FIX: spells that make a Food (Bake into a Pie, Tainted Treats, Savor and others) gave you 3 life at once: reminder text in parentheses is never an effect now.', 'FIX: Extended Absence now also deals 1 damage to each opponent; Deadly Riposte at an opponent\'s creature still gives you 2 life; Infuse with Vitality no longer gives the opponent life.', 'NEW: "you gain life equal to the damage dealt / life lost this way" (Corrupt, Drain Life), "loses two times X life" (Debt to the Deathless), and "You gain X plus N life" now work.', 'CHECKED: about 800 instants and sorceries that gain, lose or deal damage were each resolved and their life changes compared with what the card says.'] },
   { v: '0.99.113', title: 'Logo fix, infect and toxic', notes: ['FIX: the logo showed as a broken picture in the desktop app. It is now built into the app itself, so it shows everywhere, after every update.', 'INFECT AND TOXIC: an infect creature hitting your opponent now gives them poison counters instead of costing them life, and toxic adds poison counters on top of its damage. A new "Opponent poison" icon shows the count; at ten it is a goldfish kill.', 'PRACTICE OPPONENT: its blocker no longer blocks creatures with horsemanship, fear or intimidate.', 'The in-app rules table was refreshed: 93 keywords and actions now have rules tests.'] },
   { v: '0.99.112', title: 'The classic 3D Library is gone, a cleaner library menu, update from the version number', notes: ['REMOVED: the classic 3D Library (the room with bookcases, the desk, the room looks and their sounds) and the old deck bookcase window. The Library screen is the only one now; the Commander deck button on the table opens it too. The app is about a quarter smaller to load.', 'LIBRARY MENU: clicking your library opens a tidier panel: the card count and a close button at the top, then Draw (Draw cards, with how many), Top of library (Look at top N, Scry N, Surveil N, Mill N, each with its own number, remembered between games) and Library (Search library, Shuffle library).', 'UPDATES: click the version number at the top of the Library to check for a new version, in the desktop app too (a newer one opens its update window). The Update app item in the gear menu and in Settings is gone.'] },
@@ -10800,7 +10852,7 @@ const RULES_TABLE = [
   ['701.25', 'Surveil', 'action', 'named'],
   ['701.26', 'Tap and Untap', 'action', 'tested'],
   ['701.27', 'Transform', 'action', 'named'],
-  ['701.28', 'Convert', 'action', 'named'],
+  ['701.28', 'Convert', 'action', 'tested'],
   ['701.29', 'Fateseal', 'action', 'none'],
   ['701.30', 'Clash', 'action', 'none'],
   ['701.31', 'Planeswalk', 'action', 'named'],
@@ -10845,47 +10897,47 @@ const RULES_TABLE = [
   ['701.70', 'Recruit', 'action', 'none'],
   ['701.71', 'Empower Jace', 'action', 'none'],
   ['701.72', 'Assimilate', 'action', 'tested'],
-  ['702.2', 'Deathtouch', 'ability', 'named'],
-  ['702.3', 'Defender', 'ability', 'named'],
-  ['702.4', 'Double Strike', 'ability', 'named'],
+  ['702.2', 'Deathtouch', 'ability', 'tested'],
+  ['702.3', 'Defender', 'ability', 'tested'],
+  ['702.4', 'Double Strike', 'ability', 'tested'],
   ['702.5', 'Enchant', 'ability', 'named'],
   ['702.6', 'Equip', 'ability', 'tested'],
   ['702.7', 'First Strike', 'ability', 'named'],
   ['702.8', 'Flash', 'ability', 'tested'],
-  ['702.9', 'Flying', 'ability', 'named'],
-  ['702.10', 'Haste', 'ability', 'named'],
-  ['702.11', 'Hexproof', 'ability', 'named'],
-  ['702.12', 'Indestructible', 'ability', 'named'],
+  ['702.9', 'Flying', 'ability', 'tested'],
+  ['702.10', 'Haste', 'ability', 'tested'],
+  ['702.11', 'Hexproof', 'ability', 'tested'],
+  ['702.12', 'Indestructible', 'ability', 'tested'],
   ['702.13', 'Intimidate', 'ability', 'named'],
   ['702.14', 'Landwalk', 'ability', 'named'],
-  ['702.15', 'Lifelink', 'ability', 'named'],
+  ['702.15', 'Lifelink', 'ability', 'tested'],
   ['702.16', 'Protection', 'ability', 'tested'],
   ['702.17', 'Reach', 'ability', 'named'],
-  ['702.18', 'Shroud', 'ability', 'named'],
-  ['702.19', 'Trample', 'ability', 'named'],
-  ['702.20', 'Vigilance', 'ability', 'named'],
-  ['702.21', 'Ward', 'ability', 'named'],
+  ['702.18', 'Shroud', 'ability', 'tested'],
+  ['702.19', 'Trample', 'ability', 'tested'],
+  ['702.20', 'Vigilance', 'ability', 'tested'],
+  ['702.21', 'Ward', 'ability', 'tested'],
   ['702.22', 'Banding', 'ability', 'none'],
   ['702.23', 'Rampage', 'ability', 'none'],
   ['702.24', 'Cumulative Upkeep', 'ability', 'tested'],
   ['702.25', 'Flanking', 'ability', 'none'],
   ['702.26', 'Phasing', 'ability', 'none'],
-  ['702.27', 'Buyback', 'ability', 'named'],
+  ['702.27', 'Buyback', 'ability', 'tested'],
   ['702.28', 'Shadow', 'ability', 'named'],
-  ['702.29', 'Cycling', 'ability', 'named'],
+  ['702.29', 'Cycling', 'ability', 'tested'],
   ['702.30', 'Echo', 'ability', 'tested'],
   ['702.31', 'Horsemanship', 'ability', 'named'],
   ['702.32', 'Fading', 'ability', 'tested'],
   ['702.33', 'Kicker', 'ability', 'tested'],
   ['702.34', 'Flashback', 'ability', 'named'],
-  ['702.35', 'Madness', 'ability', 'named'],
+  ['702.35', 'Madness', 'ability', 'tested'],
   ['702.36', 'Fear', 'ability', 'named'],
   ['702.37', 'Morph', 'ability', 'named'],
   ['702.38', 'Amplify', 'ability', 'none'],
   ['702.39', 'Provoke', 'ability', 'none'],
   ['702.40', 'Storm', 'ability', 'tested'],
   ['702.41', 'Affinity', 'ability', 'named'],
-  ['702.42', 'Entwine', 'ability', 'named'],
+  ['702.42', 'Entwine', 'ability', 'tested'],
   ['702.43', 'Modular', 'ability', 'tested'],
   ['702.44', 'Sunburst', 'ability', 'none'],
   ['702.45', 'Bushido', 'ability', 'none'],
@@ -10916,7 +10968,7 @@ const RULES_TABLE = [
   ['702.70', 'Poisonous', 'ability', 'none'],
   ['702.71', 'Transfigure', 'ability', 'none'],
   ['702.72', 'Champion', 'ability', 'named'],
-  ['702.73', 'Changeling', 'ability', 'named'],
+  ['702.73', 'Changeling', 'ability', 'tested'],
   ['702.74', 'Evoke', 'ability', 'named'],
   ['702.75', 'Hideaway', 'ability', 'tested'],
   ['702.76', 'Prowl', 'ability', 'tested'],
@@ -10924,7 +10976,7 @@ const RULES_TABLE = [
   ['702.78', 'Conspire', 'ability', 'none'],
   ['702.79', 'Persist', 'ability', 'tested'],
   ['702.80', 'Wither', 'ability', 'named'],
-  ['702.81', 'Retrace', 'ability', 'named'],
+  ['702.81', 'Retrace', 'ability', 'tested'],
   ['702.82', 'Devour', 'ability', 'tested'],
   ['702.83', 'Exalted', 'ability', 'tested'],
   ['702.84', 'Unearth', 'ability', 'tested'],
@@ -10936,7 +10988,7 @@ const RULES_TABLE = [
   ['702.90', 'Infect', 'ability', 'tested'],
   ['702.91', 'Battle Cry', 'ability', 'tested'],
   ['702.92', 'Living Weapon', 'ability', 'named'],
-  ['702.93', 'Undying', 'ability', 'named'],
+  ['702.93', 'Undying', 'ability', 'tested'],
   ['702.94', 'Miracle', 'ability', 'tested'],
   ['702.95', 'Soulbond', 'ability', 'tested'],
   ['702.96', 'Overload', 'ability', 'tested'],
@@ -10945,7 +10997,7 @@ const RULES_TABLE = [
   ['702.99', 'Cipher', 'ability', 'none'],
   ['702.100', 'Evolve', 'ability', 'tested'],
   ['702.101', 'Extort', 'ability', 'named'],
-  ['702.102', 'Fuse', 'ability', 'named'],
+  ['702.102', 'Fuse', 'ability', 'tested'],
   ['702.103', 'Bestow', 'ability', 'tested'],
   ['702.104', 'Tribute', 'ability', 'named'],
   ['702.105', 'Dethrone', 'ability', 'named'],
@@ -10954,7 +11006,7 @@ const RULES_TABLE = [
   ['702.108', 'Prowess', 'ability', 'tested'],
   ['702.109', 'Dash', 'ability', 'tested'],
   ['702.110', 'Exploit', 'ability', 'tested'],
-  ['702.111', 'Menace', 'ability', 'named'],
+  ['702.111', 'Menace', 'ability', 'tested'],
   ['702.112', 'Renown', 'ability', 'tested'],
   ['702.113', 'Awaken', 'ability', 'none'],
   ['702.114', 'Devoid', 'ability', 'tested'],
@@ -10976,7 +11028,7 @@ const RULES_TABLE = [
   ['702.130', 'Afflict', 'ability', 'none'],
   ['702.131', 'Ascend', 'ability', 'named'],
   ['702.132', 'Assist', 'ability', 'none'],
-  ['702.133', 'Jump-Start', 'ability', 'named'],
+  ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
   ['702.135', 'Afterlife', 'ability', 'named'],
   ['702.136', 'Riot', 'ability', 'named'],
@@ -11003,11 +11055,11 @@ const RULES_TABLE = [
   ['702.157', 'Squad', 'ability', 'tested'],
   ['702.158', 'Space Sculptor', 'ability', 'none'],
   ['702.159', 'Visit', 'ability', 'none'],
-  ['702.160', 'Prototype', 'ability', 'named'],
+  ['702.160', 'Prototype', 'ability', 'tested'],
   ['702.161', 'Living Metal', 'ability', 'none'],
   ['702.162', 'More Than Meets the Eye', 'ability', 'none'],
   ['702.163', 'For Mirrodin!', 'ability', 'none'],
-  ['702.164', 'Toxic', 'ability', 'named'],
+  ['702.164', 'Toxic', 'ability', 'tested'],
   ['702.165', 'Backup', 'ability', 'named'],
   ['702.166', 'Bargain', 'ability', 'none'],
   ['702.167', 'Craft', 'ability', 'named'],
@@ -11101,6 +11153,7 @@ const KW_EFFECTS = {
   'modular': obj => { const f = findCard(obj.sourceId) || { card: { counters: {} } }, k = (typeof f.card.counters === 'object' && f.card.counters && f.card.counters.plus) || (obj.lastCounters || 0); return state.battlefield.filter(c => /\bArtifact\b/.test(permTypeLine(c)) && /\bCreature\b/.test(permTypeLine(c))).map(c => ({ full: true, label: `Put ${k || 'its'} +1/+1 counter${k === 1 ? '' : 's'} on ${c.name}`, fn: () => { if (k) addCounter(c.id, k, 'plus'); } })); },
   'bloodthirst': obj => [{ full: true, label: `An opponent was dealt damage this turn: put ${obj.n || 1} +1/+1 counter${(obj.n || 1) === 1 ? '' : 's'} on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, obj.n || 1, 'plus') }],
   'miracle': obj => { const f = findCard(obj.sourceId); return f && f.zone === 'hand' ? [{ full: true, label: `Reveal ${f.card.name} and cast it for its miracle cost`, fn: () => { f.card.miracleNow = true; castSpell(f.card.id); } }] : []; },
+  'madness': obj => { const c = state.exile.find(x => x.id === obj.sourceId && x.madness); return c ? [{ full: true, label: `Choose: cast ${c.name} for ${c.madness}, or put it into your graveyard`, fn: () => madnessOffer(c.id) }] : []; },   // v0.99.115
   'extort': obj => [{ full: true, label: 'I paid {W/B} (tap the mana first): each opponent loses 1 life and you gain 1', fn: () => { changeOppLife(-1); changeLife(1, true); } }],
   'riot': obj => [{ full: true, label: `Put a +1/+1 counter on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, 1, 'plus') }, { full: true, label: `${obj.sourceName} gains haste`, fn: () => addKwFx(obj.sourceId, 'haste', { until: 'permanent' }) }]
 };
