@@ -193,6 +193,7 @@ function altCostsFor(c) {
   for (const raw of tx.split('\n')) {
     const line = raw.trim();
     { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
+    if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
     if ((m = line.match(/^Evoke\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'evoke', label: 'Evoke', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'warp', label: 'Warp', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'warp', label: 'Warp \u2014 ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana') }); }
@@ -221,7 +222,9 @@ function additionalCosts(c) {
       if (sides.length > 1 && sides.every(x => x.ok)) { req.choice = sides.map(({ label, mana, comps }) => ({ label, mana, comps })); continue; }
       const cs = parseCostComps(m[2].replace(/^pay (?=(?:\{[^}]+\})+$)/i, ''), c.name), mana = manaOf(cs), rest = cs.filter(k => k.k !== 'mana');
       if (m[1]) optional.push({ label: m[2], mana, comps: rest }); else { req.mana += mana; req.comps.push(...rest); }
-    } else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
+    } else if ((m = line.match(/^Buyback\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Buyback', mana: m[1], comps: [], buyback: true });   // v0.99.115 CR 702.27
+    else if ((m = line.match(/^Buyback\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Buyback \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), buyback: true }); }
+    else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -244,6 +247,7 @@ function castRoutes(c, extra) {
     return r;
   };
   const chs = ad.req.choice && ad.req.choice.length ? ad.req.choice : [null];   // one way to cast per choice of additional cost (CR 601.2b; it applies to flashback too)
+  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.madness, comps: [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }   // v0.99.115
   if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }
   const routes = [];
   for (const ch of chs) routes.push(mk(alts.length || ad.optional.length || ch ? 'Normal cost' : 'Cast', ec.cost, null, '', ch));
@@ -413,7 +417,9 @@ function applyCostInfo(c, ci) {
     if (ci.splice && ci.splice.length) spliceApply(c, ci.splice);
     if (ci.squad) { c.squadN = ci.squad; log(`${c.name}: squad cost paid ${ci.squad} time${ci.squad === 1 ? '' : 's'}`); }
     if (ci.offspring) { c.offspringPaid = true; log(`${c.name}: offspring cost paid`); }
+    if (ci.buyback) { c.buybackPaid = true; log(`${c.name}: buyback cost paid (it returns to your hand as it resolves)`); }
     if (ci.alt === 'impending') c.impended = true;
+    if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
@@ -481,7 +487,7 @@ function runCast(c, reopen, modes, route, kicks) {
   gatherCosts(c, comps, picks => {
     let manaE = mana; if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     runReducers(c, manaE, reducerKinds(c), (mana2, rpicks) => {
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, undefined, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
       if (noManaSpend(c) && (symCmc(full) > 0 || /\{[WUBRGCSP]/i.test(full))) { toast("You can't spend mana on this spell", `${c.name} must be paid for entirely by tapping creatures (convoke) and exiling cards from your graveyard (delve). ${full} is still unpaid, so it is not cast.`); return; }
@@ -764,7 +770,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static') c.gyExile=true; log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
+  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 722.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }

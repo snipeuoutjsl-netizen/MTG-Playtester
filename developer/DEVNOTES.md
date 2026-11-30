@@ -1,5 +1,10 @@
 
 
+## v0.99.115
+- Buyback (additionalCosts optional + buybackOnResolve), Prototype (altCostsFor kind 'prototype' -> c.prototyped pt/colours), Madness (gyPush from hand -> exile + KW 'madness' trigger -> madnessOffer; castRoutes route; canCastNow bypass), Entwine (parseModal wrapper, modalCost), Fuse (fusedRecord in FACES, halfOptions 'fuse'), Retrace / Jump-start (gyCastOptions; retrace not exiled).
+- dealCombatDamage: trample+double strike over a chump = (p-1)+p; lifelink counts damage to the blocker.
+- rules-audit.py counts every rule number in a test name. developer/tools/audit holds the session's audit and release helpers.
+
 ## v0.99.114
 - targetedOptions: only the target's own clause is read (", and you gain …" cut off); a sentence starting with "You …" is skipped; gain/lose branches need the target/controller as subject; sentences split after .".
 - effectOptions strips reminder text first (Food).

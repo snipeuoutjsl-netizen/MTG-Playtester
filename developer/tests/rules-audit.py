@@ -9,7 +9,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--refresh':
     import re as _re
     base=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(base,'..','src')
     app=''.join(open(os.path.join(src,f)).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-'))).lower()
-    tests=open(os.path.join(base,'cr-rules.js')).read(); tested=set(_re.findall(r"T\('[^']*?(70[12]\.\d+)",tests))
+    tests=open(os.path.join(base,'cr-rules.js')).read(); tested=set(n for name in _re.findall(r"T\('([^']*)'",tests) for n in _re.findall(r'70[12]\.\d+',name))   # every rule number in a test's name
     p40=os.path.join(src,'40-rules-table.js'); t=open(p40).read()
     def st(m):
         num,name,kind=m.group(1),m.group(2),m.group(3); nm=name.replace("\\'","'").lower().split(' (')[0]

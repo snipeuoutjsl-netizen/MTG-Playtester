@@ -267,10 +267,17 @@ function halfOptions(c) {   // the ways this card in your hand can be cast: fi n
   const p = cardInfo(c.name); if (!p || !p.fc || !p.kind || p.kind === 'prepare') return [];
   if (p.kind === 'adventure') return [{ fi: null, rec: p.fc[0], label: p.fc[0].name }, { fi: 1, rec: p.fc[1], label: p.fc[1].name + ' (adventure)' }];
   if (p.kind === 'aftermath') return [{ fi: 0, rec: p.fc[0], label: p.fc[0].name }];   // the other half can only be cast from the graveyard
-  return p.fc.map((r, i) => ({ fi: i, rec: r, label: r.name }));
+  const hs = p.fc.map((r, i) => ({ fi: i, rec: r, label: r.name }));
+  if (p.kind === 'split' && p.fc.length === 2 && p.fc.some(r => /^Fuse\b/im.test(r.tx || ''))) { const fr = fusedRecord(p); if (fr) hs.push({ fi: 'fuse', rec: fr, label: 'Both halves (fuse)' }); }   // v0.99.115 CR 702.102: from your hand, both halves at once
+  return hs;
 }
-function castAsHalf(c, fi) { const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
-function restoreHalf(c) { if (c && c.half) { if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
+// v0.99.115 fuse (CR 702.102): a fused split spell has the combined mana cost and does both halves, left first (CR 702.102d)
+function fusedRecord(p) { const nm = p.fc[0].name + ' // ' + p.fc[1].name + ' (fused)', k = norm(nm); if (FACES.has(k)) return FACES.get(k);
+  const strip = t => String(t || '').split('\n').filter(l => !/^Fuse\b/i.test(l.trim())).join('\n');
+  const mc = (p.fc[0].mc || '') + (p.fc[1].mc || ''), r = Object.assign({}, p.fc[0], { name: nm, mc, cmc: (p.fc[0].cmc || 0) + (p.fc[1].cmc || 0), tx: strip(p.fc[0].tx) + '\n' + strip(p.fc[1].tx), col: [...new Set([...(p.fc[0].col || []), ...(p.fc[1].col || [])])], fi: 'fuse', fused: true });
+  FACES.set(k, r); return r; }
+function castAsHalf(c, fi) { if (fi === 'fuse') { const p0 = halfParent(c); const fr = p0 && fusedRecord(p0); if (!fr) return; if (!c.faceOf) c.faceOf = c.name; c.name = fr.name; c.face = 0; c.half = true; c.fused = true; return; } const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
+function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
 function withHalf(c, fi, fn) {
   if (fi === null || fi === undefined) return fn();
   const was = { n: c.name, f: c.faceOf, fc: c.face, h: c.half }; castAsHalf(c, fi);
@@ -283,6 +290,7 @@ function healHalves() {
   for (const c of state.hand.slice()) {
     if (state.halfChosen === c.id) continue;
     if (c.half && c.prepCopy === undefined) restoreHalf(c);   // a prepared spell's copy stays the spell half
+    if (c.fromExile && c.madnessCast) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; delete c.madnessCast; delete c.madness; state.graveyard.push(c); log(`${c.name}: madness cast abandoned, so it goes to your graveyard`); } continue; }
     if (c.fromExile) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; state.exile.push(c); } }
     if (c.fromCmd) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromCmd; state.command.push(c); } }   // a cancelled cast from the command zone goes back there
     if (c.fromGy) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); if (c.fromGy.kind === 'disturb' && c.face) setFace(c, 0); delete c.fromGy; state.graveyard.push(c); } }
@@ -308,6 +316,9 @@ function gyCastOptions(c) {
     else if ((m = line.match(/^Flashback\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'flashback', label: 'Flashback \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
     else if ((m = line.match(/^Escape\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'escape', label: 'Escape \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
   }
+  // v0.99.115 retrace (CR 702.81a): cast it from your graveyard by discarding a land card as well; jump-start (CR 702.133a): by discarding any card, and it is exiled afterwards
+  if (/^Retrace\b/im.test(tx) && info.mc && !info.land) { const cs = parseCostComps('Discard a land card', c.name); out.push({ kind: 'retrace', label: 'Retrace (also discard a land card)', mana: info.mc.split(' // ')[0], comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
+  if (/^Jump-start\b/im.test(tx) && info.mc && !info.land) { const cs = parseCostComps('Discard a card', c.name); out.push({ kind: 'jump-start', label: 'Jump-start (also discard a card)', mana: info.mc.split(' // ')[0], comps: cs.filter(k => k.k !== 'mana'), fi: null }); }
   if (/^you may cast (?:this card|~|[^.\n]+?) from your graveyard\.?$/im.test(tx.replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~')) && info.mc && !info.land) out.push({ kind: 'static', label: 'Cast from your graveyard', mana: info.mc.split(' // ')[0], comps: [], fi: null });   // v0.99.45 Hogaak, Arisen Necropolis (CR 601.3: a permission to cast it from there)
   if (/you may cast this card from your graveyard using its warp ability/i.test(tx)) { for (const w of altCostsFor(c).filter(a => a.kind === 'warp')) out.push({ kind: 'warp', label: w.label + ' (from your graveyard)', mana: w.mana, comps: w.comps, fi: null }); }
   { const gm = tx.match(/you may cast (?:this card|~|[^.\n]*?) from your graveyard as long as you control an? ([a-z]+)/i);   // v0.94.1 Gravecrawler
@@ -517,6 +528,7 @@ function canPlayLandNow() {
 // v0.91.2 Split second (rule 702.61): while a spell with split second is on the stack, nobody can cast spells or activate abilities that are not mana abilities.
 function splitSecondOn() { return !!state && state.stack.some(x => !x.ability && !x.opp && String(cardText(x) || '').split('\n').some(l => /^split second\b/i.test(l.trim()))); }
 function canCastNow(c) {
+  if (c && c.madnessCast && state && state.phase === 'play') return true;   // v0.99.115 cast as its madness trigger resolves, whatever the timing
   if (!state || state.phase !== 'play' || holdForTriggers() || state.discarding) return false;
   if (splitSecondOn()) return false;
   if (b5OneSpellHit()) return false;   // v0.99.94 High Noon, Archon of Emeria: one spell each turn
@@ -855,6 +867,7 @@ function cdaValues(c) {
 function ptCalc(c) {
   let pt = c.token ? (c.tk && c.tk.pt) : (cardInfo(c.name) || {}).pt;
   const printed = pt; let setBy = '';   // v0.99.32 keep the PRINTED value: an effect that sets base P/T is a change from it (it used to be taken as the printed value, so a picture showed no P/T box)
+  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
   { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
   const parts = String(pt || '').split('/');

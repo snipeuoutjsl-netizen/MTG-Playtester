@@ -611,10 +611,15 @@ function openCombatHelper(){
 // Goldfish combat damage: the opponent has no blockers, so every attacker connects.
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
-  let total=0, poisonAdd=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
+  let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
-    if(id===blk){ const tr=hasKw(f.card,'trample'), over=tr?Math.max(0,powerOf(f.card).n-1)*(hasKw(f.card,'double strike')?2:1):0; parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); total+=over; continue; }
+    if(id===blk){ const p=Math.max(0,powerOf(f.card).n), ds=hasKw(f.card,'double strike'), tr=hasKw(f.card,'trample');
+      // v0.99.115 trample (CR 702.19c): 1 to the 1/1, the rest to the player; with double strike the blocker is gone in the second step, so all of it tramples over (CR 702.19e)
+      const over=tr?Math.max(0,p-1)+(ds?p:0):0, dealt=p*(ds?2:1);
+      if(hasKw(f.card,'infect')){ poisonAdd+=over; } else total+=over;
+      if(dealt>0 && hasKw(f.card,'lifelink')){ blkLife=dealt; blkLifeName=f.card.name; }   // lifelink counts the damage dealt to the blocker too (CR 702.15b)
+      parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
     // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
@@ -630,6 +635,7 @@ function dealCombatDamage(){
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];
   for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
+  if(blkLife>0){ lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
   const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
   state.dmgHistory=state.dmgHistory||[]; state.dmgHistory.push({turn:state.turn,dmg:total});
