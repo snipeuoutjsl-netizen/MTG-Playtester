@@ -6503,16 +6503,21 @@ function openCombatHelper(){
 // Goldfish combat damage: the opponent has no blockers, so every attacker connects.
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
-  let total=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
+  let total=0, poisonAdd=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
     if(id===blk){ const tr=hasKw(f.card,'trample'), over=tr?Math.max(0,powerOf(f.card).n-1)*(hasKw(f.card,'double strike')?2:1):0; parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); total+=over; continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
+    // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
+    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult} as poison (infect)`); continue; }
+    { const tx=/\btoxic (\d+)/i.exec(cardText(f.card)||''); if(pw.n>0 && tx) poisonAdd+=(+tx[1])*mult; }
     total+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
   }
   cb.dealt=true;
   const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
+  if(poisonAdd>0){ const gs=state.gs=state.gs||{}; gs.oppPoison=(gs.oppPoison||0)+poisonAdd; log(`Opponent gets ${poisonAdd} poison counter${poisonAdd===1?'':'s'} (${gs.oppPoison} in all)`);
+    if(gs.oppPoison>=10 && !state.oppPoisoned){ state.oppPoisoned=true; log(`Goldfish kill on turn ${state.turn}: the opponent has ten poison counters (CR 704.5c)`); try { lethalFx('opp','Opponent has ten poison counters','In a real game they lose (rule 704.5c).'); } catch(e) {} } }
   { const fog=(state.fx||[]).find(e=>e.kind==='fog'); if(fog && total>0){ log(`Combat damage: ${parts.join(', ')} = ${total}, all prevented (${fog.srcName||'an effect'}: prevent all combat damage this turn)`); toast('Combat damage prevented',`${fog.srcName||'An effect'} prevents all combat damage this turn.`); return; } }   // v0.99.79 Fog (CR 615)
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];
@@ -7227,8 +7232,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.112';
+const APP_VERSION = '0.99.113';
 const CHANGELOG = [
+  { v: '0.99.113', title: 'Logo fix, infect and toxic', notes: ['FIX: the logo showed as a broken picture in the desktop app. It is now built into the app itself, so it shows everywhere, after every update.', 'INFECT AND TOXIC: an infect creature hitting your opponent now gives them poison counters instead of costing them life, and toxic adds poison counters on top of its damage. A new "Opponent poison" icon shows the count; at ten it is a goldfish kill.', 'PRACTICE OPPONENT: its blocker no longer blocks creatures with horsemanship, fear or intimidate.', 'The in-app rules table was refreshed: 93 keywords and actions now have rules tests.'] },
   { v: '0.99.112', title: 'The classic 3D Library is gone, a cleaner library menu, update from the version number', notes: ['REMOVED: the classic 3D Library (the room with bookcases, the desk, the room looks and their sounds) and the old deck bookcase window. The Library screen is the only one now; the Commander deck button on the table opens it too. The app is about a quarter smaller to load.', 'LIBRARY MENU: clicking your library opens a tidier panel: the card count and a close button at the top, then Draw (Draw cards, with how many), Top of library (Look at top N, Scry N, Surveil N, Mill N, each with its own number, remembered between games) and Library (Search library, Shuffle library).', 'UPDATES: click the version number at the top of the Library to check for a new version, in the desktop app too (a newer one opens its update window). The Update app item in the gear menu and in Settings is gone.'] },
   { v: '0.99.111', title: 'One logo, deck saving, sideboards, and a sweep of every common card', notes: ['LOGO: the app icon is now the only logo: the Library top bar, the game\'s top bar, the old hall plaque and the pack wrappers all use it.', 'SAVING A DECK: a new name in the deck editor now renames the deck, instead of saving a copy under the new name and leaving the old one unchanged. Its favorite star, recently played place, notes and game recaps, chosen printings and custom card pictures go with it, and the Library page shows the saved deck straight away.', 'SIDEBOARDS: choosing a different deck puts a sideboarded deck back to its saved list. A sideboarded list lasts only while you keep playing that deck.', 'DECK REPORT: Library sidebar → Deck report (also Settings → Card data & updates, and Help). It opens in a window: copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).', 'RULES SWEEP: over 1,400 real cards (the most played cards plus the test cards) were each cast or played, with every window answered and every activated ability used once. Fixed from it: Fumigate crashed when it resolved (and now gains 1 life per creature it destroyed); Crescent Island Temple made a Monk for every Monk it made, forever (abilities that name a subtype, such as "another Shrine", now check it); a triggered ability with no legal target, such as Mithril Coat with no legendary creature, kept asking again instead of being removed (CR 603.3d); an instant or sorcery card no longer counts as a "permanent card".'] },
   { v: '0.99.110', title: 'Cavern of Souls and creature-type choices, Transmute Artifact', notes: ['FIX (Cavern of Souls and every "choose a creature type" card): you can now name any creature type. Before, only the types of the cards loaded right now were accepted, so a type like Human could be refused and the window could not be closed, which froze the game. Your deck\'s most common types are listed first.', 'FIX: Cavern of Souls\' coloured mana now pays only for creature spells of the type you chose (it was offered for any creature spell), and only those become uncounterable. Two Caverns naming different types are kept apart.', 'FIX: Herald\'s Horn and Urza\'s Incubator now make spells of the chosen type cheaper, and Metallic Mimic gives creatures of the chosen type their extra +1/+1 counter.', 'FIX (Transmute Artifact): you now sacrifice an artifact first. A card you find with a higher mana value asks you to pay the difference: pay it and the card enters the battlefield; don\'t and it goes to your graveyard. Before, any artifact entered for free and nothing was sacrificed.'] },
@@ -9269,6 +9275,7 @@ const GS_ICON = {
   landfall: '<path d="M12 3v9M8.500 8.500 12 12l3.500-3.500M3 20l5-4.500 4 3 4-3 5 4.500z"/>',
   energy: '<rect x="3" y="7.500" width="15" height="9" rx="2"/><path d="M21 11v2M10.500 9.500l-2 3h3l-2 3"/>',
   poison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5"/>',
+  opppoison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5M12 12.500v5"/>',   // v0.99.113 the opponent's poison
   dungeon: '<path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/><path d="M4 13h3M17 13h3"/>',
   experience: '<path d="M12 3l2.600 5.600 6 .8-4.400 4.200 1.100 6L12 16.700 6.700 19.600l1.100-6L3.400 9.400l6-.8z"/>'
 };
@@ -9294,6 +9301,7 @@ function gameStates() {
   add('landfall', 'Landfall', memThisTurn('entered', x => /\bLand\b/.test(x.type)).length > 0, '', 'A land entered the battlefield under your control this turn.');
   add('energy', 'Energy', (gs.energy || 0) > 0, gs.energy || '', 'Energy counters (rule 107.14): you pay them with {E}. Click to add one, right-click to remove one.', { counter: 'energy' });
   add('poison', 'Poison', (gs.poison || 0) > 0, gs.poison || '', 'Poison counters (rule 704.5c): at ten or more you lose the game. Click to add one, right-click to remove one.', { counter: 'poison' });
+  add('opppoison', 'Opponent poison', (gs.oppPoison || 0) > 0, gs.oppPoison || '', 'Poison counters on your opponent (infect, toxic, proliferate): at ten they lose. Click to add one, right-click to remove one.', { counter: 'oppPoison' });   // v0.99.113
   add('experience', 'Experience', (gs.exp || 0) > 0, gs.exp || '', 'Experience counters: some cards count them. Click to add one, right-click to remove one.', { counter: 'exp' });
   return L;
 }
@@ -10760,30 +10768,30 @@ document.addEventListener('keydown', e => {
 // [CR number, name, 'action' | 'ability', status]. status: tested (a rules test names it), named (the app mentions it; needs a test-backed review), none (the app never mentions it).
 const RULES_TABLE = [
   ['701.2', 'Activate', 'action', 'named'],
-  ['701.3', 'Attach', 'action', 'named'],
-  ['701.4', 'Behold', 'action', 'none'],
+  ['701.3', 'Attach', 'action', 'tested'],
+  ['701.4', 'Behold', 'action', 'named'],
   ['701.5', 'Cast', 'action', 'named'],
-  ['701.6', 'Counter', 'action', 'named'],
-  ['701.7', 'Create', 'action', 'named'],
-  ['701.8', 'Destroy', 'action', 'named'],
+  ['701.6', 'Counter', 'action', 'tested'],
+  ['701.7', 'Create', 'action', 'tested'],
+  ['701.8', 'Destroy', 'action', 'tested'],
   ['701.9', 'Discard', 'action', 'named'],
   ['701.10', 'Double', 'action', 'named'],
   ['701.11', 'Triple', 'action', 'none'],
   ['701.12', 'Exchange', 'action', 'none'],
   ['701.13', 'Exile', 'action', 'named'],
   ['701.14', 'Fight', 'action', 'named'],
-  ['701.15', 'Goad', 'action', 'none'],
-  ['701.16', 'Investigate', 'action', 'named'],
-  ['701.17', 'Mill', 'action', 'named'],
-  ['701.18', 'Play', 'action', 'named'],
-  ['701.19', 'Regenerate', 'action', 'none'],
-  ['701.20', 'Reveal', 'action', 'named'],
-  ['701.21', 'Sacrifice', 'action', 'named'],
-  ['701.22', 'Scry', 'action', 'named'],
-  ['701.23', 'Search', 'action', 'named'],
+  ['701.15', 'Goad', 'action', 'named'],
+  ['701.16', 'Investigate', 'action', 'tested'],
+  ['701.17', 'Mill', 'action', 'tested'],
+  ['701.18', 'Play', 'action', 'tested'],
+  ['701.19', 'Regenerate', 'action', 'named'],
+  ['701.20', 'Reveal', 'action', 'tested'],
+  ['701.21', 'Sacrifice', 'action', 'tested'],
+  ['701.22', 'Scry', 'action', 'tested'],
+  ['701.23', 'Search', 'action', 'tested'],
   ['701.24', 'Shuffle', 'action', 'named'],
   ['701.25', 'Surveil', 'action', 'named'],
-  ['701.26', 'Tap and Untap', 'action', 'none'],
+  ['701.26', 'Tap and Untap', 'action', 'tested'],
   ['701.27', 'Transform', 'action', 'named'],
   ['701.28', 'Convert', 'action', 'named'],
   ['701.29', 'Fateseal', 'action', 'none'],
@@ -10791,7 +10799,7 @@ const RULES_TABLE = [
   ['701.31', 'Planeswalk', 'action', 'named'],
   ['701.32', 'Set in Motion', 'action', 'none'],
   ['701.33', 'Abandon', 'action', 'named'],
-  ['701.34', 'Proliferate', 'action', 'named'],
+  ['701.34', 'Proliferate', 'action', 'tested'],
   ['701.35', 'Detain', 'action', 'none'],
   ['701.36', 'Populate', 'action', 'tested'],
   ['701.37', 'Monstrosity', 'action', 'tested'],
@@ -10804,9 +10812,9 @@ const RULES_TABLE = [
   ['701.44', 'Explore', 'action', 'named'],
   ['701.45', 'Assemble', 'action', 'none'],
   ['701.46', 'Adapt', 'action', 'tested'],
-  ['701.47', 'Amass', 'action', 'named'],
+  ['701.47', 'Amass', 'action', 'tested'],
   ['701.48', 'Learn', 'action', 'named'],
-  ['701.49', 'Venture into the Dungeon', 'action', 'none'],
+  ['701.49', 'Venture into the Dungeon', 'action', 'tested'],
   ['701.50', 'Connive', 'action', 'named'],
   ['701.51', 'Open an Attraction', 'action', 'none'],
   ['701.52', 'Roll to Visit Your Attractions', 'action', 'none'],
@@ -10827,24 +10835,24 @@ const RULES_TABLE = [
   ['701.67', 'Waterbend', 'action', 'none'],
   ['701.68', 'Blight', 'action', 'named'],
   ['701.69', 'Heal', 'action', 'named'],
-  ['701.70', 'Recruit', 'action', 'named'],
+  ['701.70', 'Recruit', 'action', 'none'],
   ['701.71', 'Empower Jace', 'action', 'none'],
   ['701.72', 'Assimilate', 'action', 'tested'],
   ['702.2', 'Deathtouch', 'ability', 'named'],
   ['702.3', 'Defender', 'ability', 'named'],
   ['702.4', 'Double Strike', 'ability', 'named'],
   ['702.5', 'Enchant', 'ability', 'named'],
-  ['702.6', 'Equip', 'ability', 'named'],
+  ['702.6', 'Equip', 'ability', 'tested'],
   ['702.7', 'First Strike', 'ability', 'named'],
-  ['702.8', 'Flash', 'ability', 'named'],
+  ['702.8', 'Flash', 'ability', 'tested'],
   ['702.9', 'Flying', 'ability', 'named'],
   ['702.10', 'Haste', 'ability', 'named'],
   ['702.11', 'Hexproof', 'ability', 'named'],
   ['702.12', 'Indestructible', 'ability', 'named'],
-  ['702.13', 'Intimidate', 'ability', 'none'],
-  ['702.14', 'Landwalk', 'ability', 'none'],
+  ['702.13', 'Intimidate', 'ability', 'named'],
+  ['702.14', 'Landwalk', 'ability', 'named'],
   ['702.15', 'Lifelink', 'ability', 'named'],
-  ['702.16', 'Protection', 'ability', 'named'],
+  ['702.16', 'Protection', 'ability', 'tested'],
   ['702.17', 'Reach', 'ability', 'named'],
   ['702.18', 'Shroud', 'ability', 'named'],
   ['702.19', 'Trample', 'ability', 'named'],
@@ -10859,12 +10867,12 @@ const RULES_TABLE = [
   ['702.28', 'Shadow', 'ability', 'named'],
   ['702.29', 'Cycling', 'ability', 'named'],
   ['702.30', 'Echo', 'ability', 'tested'],
-  ['702.31', 'Horsemanship', 'ability', 'none'],
+  ['702.31', 'Horsemanship', 'ability', 'named'],
   ['702.32', 'Fading', 'ability', 'tested'],
-  ['702.33', 'Kicker', 'ability', 'named'],
+  ['702.33', 'Kicker', 'ability', 'tested'],
   ['702.34', 'Flashback', 'ability', 'named'],
   ['702.35', 'Madness', 'ability', 'named'],
-  ['702.36', 'Fear', 'ability', 'none'],
+  ['702.36', 'Fear', 'ability', 'named'],
   ['702.37', 'Morph', 'ability', 'named'],
   ['702.38', 'Amplify', 'ability', 'none'],
   ['702.39', 'Provoke', 'ability', 'none'],
@@ -10876,12 +10884,12 @@ const RULES_TABLE = [
   ['702.45', 'Bushido', 'ability', 'none'],
   ['702.46', 'Soulshift', 'ability', 'none'],
   ['702.47', 'Splice', 'ability', 'tested'],
-  ['702.48', 'Offering', 'ability', 'none'],
-  ['702.49', 'Ninjutsu', 'ability', 'named'],
+  ['702.48', 'Offering', 'ability', 'named'],
+  ['702.49', 'Ninjutsu', 'ability', 'tested'],
   ['702.50', 'Epic', 'ability', 'none'],
-  ['702.51', 'Convoke', 'ability', 'named'],
-  ['702.52', 'Dredge', 'ability', 'named'],
-  ['702.53', 'Transmute', 'ability', 'none'],
+  ['702.51', 'Convoke', 'ability', 'tested'],
+  ['702.52', 'Dredge', 'ability', 'tested'],
+  ['702.53', 'Transmute', 'ability', 'named'],
   ['702.54', 'Bloodthirst', 'ability', 'tested'],
   ['702.55', 'Haunt', 'ability', 'none'],
   ['702.56', 'Replicate', 'ability', 'tested'],
@@ -10890,7 +10898,7 @@ const RULES_TABLE = [
   ['702.59', 'Recover', 'ability', 'none'],
   ['702.60', 'Ripple', 'ability', 'none'],
   ['702.61', 'Split Second', 'ability', 'tested'],
-  ['702.62', 'Suspend', 'ability', 'named'],
+  ['702.62', 'Suspend', 'ability', 'tested'],
   ['702.63', 'Vanishing', 'ability', 'tested'],
   ['702.64', 'Absorb', 'ability', 'none'],
   ['702.65', 'Aura Swap', 'ability', 'none'],
@@ -10900,15 +10908,15 @@ const RULES_TABLE = [
   ['702.69', 'Gravestorm', 'ability', 'none'],
   ['702.70', 'Poisonous', 'ability', 'none'],
   ['702.71', 'Transfigure', 'ability', 'none'],
-  ['702.72', 'Champion', 'ability', 'none'],
+  ['702.72', 'Champion', 'ability', 'named'],
   ['702.73', 'Changeling', 'ability', 'named'],
   ['702.74', 'Evoke', 'ability', 'named'],
   ['702.75', 'Hideaway', 'ability', 'tested'],
   ['702.76', 'Prowl', 'ability', 'tested'],
-  ['702.77', 'Reinforce', 'ability', 'none'],
+  ['702.77', 'Reinforce', 'ability', 'tested'],
   ['702.78', 'Conspire', 'ability', 'none'],
   ['702.79', 'Persist', 'ability', 'tested'],
-  ['702.80', 'Wither', 'ability', 'none'],
+  ['702.80', 'Wither', 'ability', 'named'],
   ['702.81', 'Retrace', 'ability', 'named'],
   ['702.82', 'Devour', 'ability', 'tested'],
   ['702.83', 'Exalted', 'ability', 'tested'],
@@ -10918,12 +10926,12 @@ const RULES_TABLE = [
   ['702.87', 'Level Up', 'ability', 'named'],
   ['702.88', 'Rebound', 'ability', 'tested'],
   ['702.89', 'Umbra Armor', 'ability', 'none'],
-  ['702.90', 'Infect', 'ability', 'named'],
+  ['702.90', 'Infect', 'ability', 'tested'],
   ['702.91', 'Battle Cry', 'ability', 'tested'],
   ['702.92', 'Living Weapon', 'ability', 'named'],
-  ['702.93', 'Undying', 'ability', 'tested'],
+  ['702.93', 'Undying', 'ability', 'named'],
   ['702.94', 'Miracle', 'ability', 'tested'],
-  ['702.95', 'Soulbond', 'ability', 'none'],
+  ['702.95', 'Soulbond', 'ability', 'tested'],
   ['702.96', 'Overload', 'ability', 'tested'],
   ['702.97', 'Scavenge', 'ability', 'tested'],
   ['702.98', 'Unleash', 'ability', 'tested'],
@@ -10936,7 +10944,7 @@ const RULES_TABLE = [
   ['702.105', 'Dethrone', 'ability', 'named'],
   ['702.106', 'Hidden Agenda', 'ability', 'none'],
   ['702.107', 'Outlast', 'ability', 'tested'],
-  ['702.108', 'Prowess', 'ability', 'named'],
+  ['702.108', 'Prowess', 'ability', 'tested'],
   ['702.109', 'Dash', 'ability', 'tested'],
   ['702.110', 'Exploit', 'ability', 'tested'],
   ['702.111', 'Menace', 'ability', 'named'],
@@ -10950,9 +10958,9 @@ const RULES_TABLE = [
   ['702.119', 'Emerge', 'ability', 'tested'],
   ['702.120', 'Escalate', 'ability', 'tested'],
   ['702.121', 'Melee', 'ability', 'named'],
-  ['702.122', 'Crew', 'ability', 'named'],
+  ['702.122', 'Crew', 'ability', 'tested'],
   ['702.123', 'Fabricate', 'ability', 'tested'],
-  ['702.124', 'Partner', 'ability', 'none'],
+  ['702.124', 'Partner', 'ability', 'named'],
   ['702.125', 'Undaunted', 'ability', 'tested'],
   ['702.126', 'Improvise', 'ability', 'named'],
   ['702.127', 'Aftermath', 'ability', 'named'],
@@ -11002,7 +11010,7 @@ const RULES_TABLE = [
   ['702.171', 'Saddle', 'ability', 'none'],
   ['702.172', 'Spree', 'ability', 'named'],
   ['702.173', 'Freerunning', 'ability', 'none'],
-  ['702.174', 'Gift', 'ability', 'none'],
+  ['702.174', 'Gift', 'ability', 'named'],
   ['702.175', 'Offspring', 'ability', 'tested'],
   ['702.176', 'Impending', 'ability', 'tested'],
   ['702.177', 'Exhaust', 'ability', 'none'],
@@ -11022,7 +11030,7 @@ const RULES_TABLE = [
   ['702.191', 'Increment', 'ability', 'none'],
   ['702.192', 'Paradigm', 'ability', 'none'],
   ['702.193', 'Power-up', 'ability', 'none'],
-  ['702.194', 'Teamwork', 'ability', 'none'],
+  ['702.194', 'Teamwork', 'ability', 'named'],
   ['702.195', 'Storied', 'ability', 'none'],
   ['702.196', 'Beam me up', 'ability', 'none'],
 ];
@@ -14177,7 +14185,9 @@ function archiveLine() {
   return 'The Archive is empty: no card data yet. Open Settings → Card data to fill it.';
 }
 // v0.99.111 the only logo is the application icon (the picture on the home screen / desktop shortcut)
-const APP_ICON = 'icons/icon-192.png';
+// v0.99.113 carried inside app.js as data: the desktop app does not ship the icons folder and its updates replace only four files, so a file path showed a broken picture there
+const APP_ICON = 'data:image/png;base64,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';
+document.querySelectorAll('img.app-icon').forEach(i => { i.src = APP_ICON; });   // the game's top bar (index.html)
 const HALL_LOGO = '<img class="lg app-icon" src="' + APP_ICON + '" alt="" aria-hidden="true" draggable="false">';
 function drawHall() { const el = document.getElementById('hall'); if (el) drawLibraryScreen(el); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && hallOpen() && state && state.deckName && !document.querySelector('#modalRoot .backdrop') && !document.querySelector('#hall .lbx-ov')) { e.preventDefault(); closeHall(true); } });
@@ -15296,7 +15306,7 @@ function practiceResolve(c) {
 function practiceBlock(attackers) {
   if (!practiceOn()) return null; const P = practice(), po = state.pOpp || {}; if (!(po.blocks > 0)) return null;
   const chance = (P.style === 'midrange' ? .6 : .4) + (P.level - 2) * .2; if (pRand() > chance) return null;
-  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !hasKw(c, 'flying') && !hasKw(c, 'menace') && !hasKw(c, "can't be blocked") && !hasKw(c, 'shadow')).sort((a, b) => ptCalc(b).p - ptCalc(a).p);
+  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !hasKw(c, 'flying') && !hasKw(c, 'menace') && !hasKw(c, "can't be blocked") && !hasKw(c, 'shadow') && !hasKw(c, 'horsemanship') && !hasKw(c, 'fear') && !hasKw(c, 'intimidate'))   /* v0.99.113 its 1/1 blocker has no horsemanship and is not an artifact or black (fear, intimidate) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
   if (!cands.length) return null; po.blocks--; state.pOpp = po; return cands[0].id;
 }
 function openPractice() {
