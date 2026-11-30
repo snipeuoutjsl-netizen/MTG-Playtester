@@ -302,7 +302,20 @@ function saveDeckScanReport() {
   const txt = deckScanReportText();
   const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), download: 'mtg-playtester-deck-report.txt' });
   document.body.append(a); a.click(); a.remove();
-  toast('Report saved', `Scanned ${names.length} deck${names.length === 1 ? '' : 's'}. Upload mtg-playtester-deck-report.txt to Claude.`);
+  toast('Report saved', `Scanned ${names.length} deck${names.length === 1 ? '' : 's'}. It is in your Downloads folder as mtg-playtester-deck-report.txt.`);
+}
+// v0.99.111 the report in a window: copy it (paste it straight into a chat) or save it as a file (it goes to your Downloads folder)
+function openDeckScanReport() {
+  const names = Object.keys(loadDecks());
+  if (!names.length) { toast('No decks', 'Import a deck first.'); return; }
+  const txt = deckScanReportText(), lines = txt.split('\n');
+  const m = modal('Deck report', { width: 760 });
+  const head = lines.slice(0, 12).join('\n');
+  m.body.append(h('div', { class: 'psub', text: `Every card in your ${names.length} deck${names.length === 1 ? '' : 's'} was read. The report lists what the app understands, what it only partly handles, cards missing from the card data, and the full deck lists. Copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).` }),
+    h('pre', { class: 'small', style: 'max-height:46vh;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:10px;border-radius:8px', text: head + '\n…' }));
+  m.foot.append(h('button', { text: 'Close', onclick: () => m.close() }),
+    h('button', { text: 'Copy report', onclick: async () => { try { await navigator.clipboard.writeText(txt); toast('Copied', 'The report is on your clipboard. Paste it into a chat.'); } catch (e) { toast('Could not copy', 'Save it as a file instead.'); } } }),
+    h('button', { class: 'primary', text: 'Save as a file', onclick: () => { saveDeckScanReport(); } }));
 }
 async function loadCustomArt() {
   let n = 0;

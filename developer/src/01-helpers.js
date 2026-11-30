@@ -43,7 +43,10 @@ const NORM_CACHE = new Map();   // v0.96.16 pure and called thousands of times p
 const norm = s => { const k = String(s); let v = NORM_CACHE.get(k); if (v === undefined) { v = k.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim(); if (NORM_CACHE.size > 20000) NORM_CACHE.clear(); NORM_CACHE.set(k, v); } return v; };
 
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode etc. */ } };
+const lsSet = (k, v) => { try {
+  // v0.99.111 choosing a different deck puts the sideboarded deck you leave back to its saved list (a sideboarded list lasts only while you keep playing that deck)
+  if (k === 'mtgpt.current' && v) { const old = lsGet('mtgpt.current', null); if (old && old !== v) { const d = lsGet('mtgpt.decks', {}) || {}; let ch = false; for (const n of Object.keys(d)) if (n !== v && d[n] && d[n].sb) { delete d[n].sb; ch = true; } if (ch) localStorage.setItem('mtgpt.decks', JSON.stringify(d)); } }
+  localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode etc. */ } };
 
 // IndexedDB holds the (large) card list
 let idbOk = true;

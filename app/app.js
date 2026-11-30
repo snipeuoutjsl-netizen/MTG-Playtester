@@ -48,7 +48,10 @@ const NORM_CACHE = new Map();   // v0.96.16 pure and called thousands of times p
 const norm = s => { const k = String(s); let v = NORM_CACHE.get(k); if (v === undefined) { v = k.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim(); if (NORM_CACHE.size > 20000) NORM_CACHE.clear(); NORM_CACHE.set(k, v); } return v; };
 
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode etc. */ } };
+const lsSet = (k, v) => { try {
+  // v0.99.111 choosing a different deck puts the sideboarded deck you leave back to its saved list (a sideboarded list lasts only while you keep playing that deck)
+  if (k === 'mtgpt.current' && v) { const old = lsGet('mtgpt.current', null); if (old && old !== v) { const d = lsGet('mtgpt.decks', {}) || {}; let ch = false; for (const n of Object.keys(d)) if (n !== v && d[n] && d[n].sb) { delete d[n].sb; ch = true; } if (ch) localStorage.setItem('mtgpt.decks', JSON.stringify(d)); } }
+  localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode etc. */ } };
 
 // IndexedDB holds the (large) card list
 let idbOk = true;
@@ -636,7 +639,7 @@ function permTypeInfo(c) {   // lowercase type words and subtypes of a permanent
   if (c.token) return { types: new Set(c.tk && c.tk.types ? [...c.tk.types.map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.type ? [...String(c.tk.type).split('\u2014')[0].split(/\s+/).filter(w => w && !/^token$/i.test(w)).map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.pt ? ['creature', 'permanent'] : ['artifact', 'permanent']), subs: new Set([...((c.tk && c.tk.subs) || []), ...(c.addSubs || [])]), legendary: !!(c.tk && c.tk.legendary), basic: false, changeling: false };
   const t = frontType(c), parts = t.split('—');   // (frontType already includes a type-changing 'becomes')
   const types = new Set(); for (const w of (parts[0] || '').split(/\s+/)) if (w) types.add(w.toLowerCase());
-  types.add('permanent');
+  if (!types.has('instant') && !types.has('sorcery')) types.add('permanent');   // v0.99.111 an instant or sorcery card is never a permanent card
   const subs = new Set(); for (const w of (parts[1] || '').split(/\s+/)) if (w) subs.add(w.toLowerCase());
   for (const w of (c.addSubs || [])) subs.add(w);
   if (c.chosen && /\bis the chosen type in addition to its other types\b/i.test(cardText(c) || '')) subs.add(String(c.chosen).toLowerCase());   // Roaming Throne: it IS the type it chose
@@ -1368,8 +1371,22 @@ function filterMatches(filter, card) {
   // v0.99.53 "or" separates alternatives; type words side by side all apply ("an artifact creature" is both, CR 205.2b)
   const partTypes = f.split(/\s+or\s+|,\s*/).map(part => words.filter(([w]) => w !== 'instant or sorcery' && new RegExp('(?<!non-?)\\b' + w + '\\b').test(part)));
   const withTypes = partTypes.filter(m => m.length);
+  if (!subtypeFilterOk(f, card, t)) return false;   // v0.99.111 "another Shrine you control enters" (Crescent Island Temple) is not any permanent
   if (!withTypes.length) return true;
   return withTypes.some(m => m.every(([, re]) => re.test(t)));
+}
+// v0.99.111 subtypes named in a trigger's filter ("a Shrine", "an Elf or Warrior", "another Equipment") must be on the entering object (changelings have every creature type).
+// Before, a filter with no card-type word matched anything, so Crescent Island Temple made a Monk for every Monk it made, forever.
+const OTHER_SUBTYPES = new Set(['shrine', 'equipment', 'aura', 'vehicle', 'food', 'treasure', 'clue', 'blood', 'map', 'powerstone', 'saga', 'class', 'case', 'room', 'curse', 'cartouche', 'rune', 'role', 'background', 'plains', 'island', 'swamp', 'mountain', 'forest', 'gate', 'desert', 'cave', 'sphere', 'town', 'lesson', 'adventure', 'arcane', 'trap']);
+let _ctLower = null;
+function subtypeFilterOk(f, card, t) {
+  const m = f.match(/^(?:when|whenever)\s+(?:another|an?|one or more(?: other)?)\s+(.+?)\s+(?:you control\s+)?(?:enters|enter|dies|die|attacks|attack|leaves|is put)\b/); if (!m) return true;
+  if (!_ctLower) { _ctLower = new Set(); try { for (const w of CREATURE_TYPES) _ctLower.add(w.toLowerCase()); } catch (e) {} }
+  const alts = m[1].split(/\s+or\s+|,\s*(?:or\s+)?/).map(part => part.split(/\s+/).map(w => singularWord(w.replace(/[^a-z'-]/g, ''))).filter(w => w && (_ctLower.has(w) || OTHER_SUBTYPES.has(w))));
+  if (!alts.some(a => a.length)) return true;
+  const subs = new Set(((String(t || '').split(' // ')[0].split('\u2014')[1]) || '').toLowerCase().split(/\s+/).filter(Boolean)); if (card && card.token && card.tk && card.tk.subs) for (const x of card.tk.subs) subs.add(String(x).toLowerCase());
+  const chg = !!(card && /\bChangeling\b/i.test(cardText(card) || ''));
+  return alts.some(a => !a.length || a.every(w => subs.has(w) || (chg && _ctLower.has(w))));
 }
 function fireTrigger(ev, ctx = {}) {
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
@@ -1654,7 +1671,7 @@ function openTriggerBatch(batch) {
   const putWith = (t, text) => {
     const specs = t.special ? [] : parseTargetSpecs(text);
     if (specs.length) {   // a trigger's targets are chosen as it goes on the stack
-      chooseTargets(t.cardName, specs, picked => { if (t._ayRefresh) { t._ayRefresh.targets = picked.map(x => ({ ...x })); t._ayRefresh.sig = legalSig(specs, t.cardId); log(`Always yield: ${t.cardName}'s remembered targets were updated`); } pushWith(t, text, picked); }, { srcId: t.cardId, auto: true, onCancel: () => draw() }); return;
+      chooseTargets(t.cardName, specs, picked => { if (t._ayRefresh) { t._ayRefresh.targets = picked.map(x => ({ ...x })); t._ayRefresh.sig = legalSig(specs, t.cardId); log(`Always yield: ${t.cardName}'s remembered targets were updated`); } pushWith(t, text, picked); }, { onNone: sp => { remaining.splice(remaining.indexOf(t), 1); log(`${t.cardName}: its triggered ability has no legal target (${sp.label}), so it is removed from the stack (CR 603.3d)`); toast('No legal target', `${t.cardName}'s ability needs a ${sp.label}. There is none, so it is removed from the stack.`); if (!remaining.length) finish(); else draw(); }, srcId: t.cardId, auto: true, onCancel: () => draw() }); return;
     }
     pushWith(t, text, null);
   };
@@ -2042,7 +2059,7 @@ function effectOptionsBase(tx, obj) {
     opts.push({ label: lab, fn: () => { const n = fd.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fd.what}". Draw the right number of cards by hand.`); return; } snap(); const d = drawCards(n); log(`${src}: drew ${d} (for each ${fd.what} = ${n})`); render(); } });
   }
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
-  if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, n = per * (eachQty(mm[2], obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${mm[2].trim()})`, fn: () => changeLife(per * (eachQty(mm[2], obj) || 0), true) }); }
+  if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
   else if ((mm = tx.match(/\byou lose (\d+|X) life(?! for each)/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Lose ${v} life`, fn: () => changeLife(-v) }); }
@@ -2531,6 +2548,7 @@ function countForEach(phrase) {
   const typeOf = c => (c.token ? permTypeLine(c) : (() => { const i = cardInfo(c.name); return i && i.t ? i.t.split(' // ')[0] : ''; })());   // v0.95.0 a token counts as what it is (an artifact creature token is an artifact)
   { const mm = t.match(/\b(white|blue|black|red|green|colorless) mana (?:in your (?:mana )?pool|you have)\b/); if (mm) return (state.manaPool || {})[{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]] || 0; if (/\bmana in your (?:mana )?pool\b/.test(t)) return manaTotal(); }   // Omnath, Locus of Mana
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage) this turn$/.test(t.trim())) return state.oppLifeLostTurn === state.turn ? 1 : 0;   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
+  if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;   // v0.99.111 Fumigate
   if (/basic land type/.test(t)) return domainCount();
   if (/instant and sorcery card/.test(t) || /instant or sorcery card/.test(t)) return state.graveyard.filter(c => /\b(Instant|Sorcery)\b/.test(typeOf(c))).length;
   if (/card in your graveyard/.test(t)) return state.graveyard.length;
@@ -3598,6 +3616,7 @@ function chooseTargets(title, specs, done, o) {
   o = o || {};
   const lists = specs.map(sp => legalTargets(sp, o));
   const bad = specs.findIndex((sp, i) => sp.min > 0 && !lists[i].length);
+  if (bad >= 0 && o.onNone) { o.onNone(specs[bad]); return; }   // v0.99.111 a triggered ability with no legal target is removed (CR 603.3d), not asked again
   if (bad >= 0) { toast('No legal target', `${title} needs a ${specs[bad].label}, and there is nothing it can legally target. A spell or ability cannot be put on the stack without a legal target.`); if (o.onCancel) o.onCancel(); return; }
   if (o.auto && specs.every((sp, i) => sp.min === sp.max && lists[i].length === sp.min && lists[i].every(t => t.kind !== 'opp' && t.kind !== 'opp-perm'))) {   // CR 603.3d: with exactly one way to choose, the choice is made for you
     log(`${title}: only one legal target (${lists.flat().map(t => t.name).join(', ')}), chosen automatically`); done(lists.flatMap((l, i) => l.map(t => ({ kind: t.kind, id: t.id, name: t.name, spec: i })))); return;
@@ -3654,7 +3673,7 @@ function destroyPerm(c, src, noRegen) {
   if (!state) return;
   if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible, so it is not destroyed`); toast('Not destroyed', `${c.name} has indestructible.`); return; }
   if (!noRegen && tryRegenerate(c, src)) { render(); return; }
-  snap(); log(`${src}: destroyed ${c.name}`); leaveBattlefield(c, 'graveyard'); render(); flushTriggers();
+  snap(); log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); render(); flushTriggers();
 }
 // The effects of a resolving spell/ability, bound to the targets that were chosen for it.
 function targetedOptions(tx, obj) {
@@ -3764,7 +3783,7 @@ function finishResolving() {   // the spell whose effect was just applied (or sk
 }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.stack.length) return; snap();
+  if(!state||!state.stack.length) return; snap(); state.wayDestroyed = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
   // v0.99.94 no flight off the stack: the card dissolves from the top of the pile (src/91) and simply appears where it goes
   const c=state.stack.pop(); state.priority={active:false,passed:false};
   if(c.opp && practiceResolve(c)) return;   // v0.99.91 the practice opponent's own Counterspell
@@ -6850,18 +6869,25 @@ function openDeckEditor(opts) {
       refreshDeckSelect(); m.close(); render();
     } }) : null,
     h('button', { text: 'Cancel', onclick: () => m.close() }),
-    h('button', { class: 'primary', text: 'Save', onclick: () => {
+    h('button', { class: 'primary', text: 'Save', onclick: async () => {
       const name = nameIn.value.trim();
       if (!name) { appNotice('No name', 'Give the deck a name.'); nameIn.focus(); return; }
       const d = parseDeck(ta.value);
       if (!d.main.length) { appNotice('Empty decklist', 'The decklist is empty.'); return; }
       const all = loadDecks();
-      const keepSb = all[name] && all[name].text === ta.value ? all[name].sb : undefined;   // editing the list itself discards any sideboard changes
-      all[name] = Object.assign({}, all[name] || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
+      // v0.99.111 a new name renames the deck you were editing (it used to save a copy under the new name and leave the old deck as it was)
+      const renaming = !!(curName && all[curName] && name !== curName);
+      if (renaming && all[name] && !(await appAsk('Replace deck', `A deck called "${name}" already exists. Replace it with this one?`, 'Replace', true))) return;
+      const base = renaming ? all[curName] : all[name];
+      const keepSb = base && base.text === ta.value ? base.sb : undefined;   // editing the list itself discards any sideboard changes
+      all[name] = Object.assign({}, base || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
+      if (renaming) { delete all[curName]; try { renameDeckData(curName, name); } catch (e) { console.error(e); } }
       saveDecks(all);
       lsSet('mtgpt.current', name);
       refreshDeckSelect();
       m.close(); render();
+      try { if (typeof libSel !== 'undefined' && curName && (libSel === curName || libSel === name)) libSel = name; if (hallOpen()) drawHall(); } catch (e) { /* the Library is not open */ }   // the deck page shows what was saved
+      if (renaming) toast('Deck renamed', `"${curName}" is now "${name}".`);
       prepareImages();
     } })
   );
@@ -6869,6 +6895,16 @@ function openDeckEditor(opts) {
   nameIn.focus();
 }
 
+// v0.99.111 everything kept under a deck's name follows it to its new name: favorite, recently played, notes and game recaps, chosen printings, custom card art.
+function renameDeckData(from, to) {
+  const swap = arr => (arr || []).map(x => x === from ? to : x).filter((x, i, a) => a.indexOf(x) === i);
+  lsSet('mtgpt.favDecks', swap(lsGet('mtgpt.favDecks', []))); lsSet('mtgpt.recentDecks', swap(lsGet('mtgpt.recentDecks', [])));
+  for (const k of ['mtgpt.deckNotes', 'mtgpt.prints']) { const o = lsGet(k, null); if (o && o[from] !== undefined) { o[to] = o[from]; delete o[from]; lsSet(k, o); } }
+  const ks = [...CUSTOM.keys()].filter(k => k.startsWith(from + '|'));
+  for (const k of ks) { const nk = to + k.slice(from.length); CUSTOM.set(nk, CUSTOM.get(k)); CUSTOM.delete(k);
+    idbGet('cart:' + k).then(v => v ? idbSet('cart:' + nk, v).then(() => idbDelete(['cart:' + k])) : null).catch(() => {}); }
+  if (state && state.deckName === from) state.deckName = to;
+}
 // Zone viewer (library search, graveyard, exile, sideboard)
 function openZone(zone) {
   if (!state) return;
@@ -7173,8 +7209,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.110';
+const APP_VERSION = '0.99.111';
 const CHANGELOG = [
+  { v: '0.99.111', title: 'One logo, deck saving, sideboards, and a sweep of every common card', notes: ['LOGO: the app icon is now the only logo: the Library top bar, the game\'s top bar, the old hall plaque and the pack wrappers all use it.', 'SAVING A DECK: a new name in the deck editor now renames the deck, instead of saving a copy under the new name and leaving the old one unchanged. Its favorite star, recently played place, notes and game recaps, chosen printings and custom card pictures go with it, and the Library page shows the saved deck straight away.', 'SIDEBOARDS: choosing a different deck puts a sideboarded deck back to its saved list. A sideboarded list lasts only while you keep playing that deck.', 'DECK REPORT: Library sidebar → Deck report (also Settings → Card data & updates, and Help). It opens in a window: copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).', 'RULES SWEEP: over 1,400 real cards (the most played cards plus the test cards) were each cast or played, with every window answered and every activated ability used once. Fixed from it: Fumigate crashed when it resolved (and now gains 1 life per creature it destroyed); Crescent Island Temple made a Monk for every Monk it made, forever (abilities that name a subtype, such as "another Shrine", now check it); a triggered ability with no legal target, such as Mithril Coat with no legendary creature, kept asking again instead of being removed (CR 603.3d); an instant or sorcery card no longer counts as a "permanent card".'] },
   { v: '0.99.110', title: 'Cavern of Souls and creature-type choices, Transmute Artifact', notes: ['FIX (Cavern of Souls and every "choose a creature type" card): you can now name any creature type. Before, only the types of the cards loaded right now were accepted, so a type like Human could be refused and the window could not be closed, which froze the game. Your deck\'s most common types are listed first.', 'FIX: Cavern of Souls\' coloured mana now pays only for creature spells of the type you chose (it was offered for any creature spell), and only those become uncounterable. Two Caverns naming different types are kept apart.', 'FIX: Herald\'s Horn and Urza\'s Incubator now make spells of the chosen type cheaper, and Metallic Mimic gives creatures of the chosen type their extra +1/+1 counter.', 'FIX (Transmute Artifact): you now sacrifice an artifact first. A card you find with a higher mana value asks you to pay the difference: pay it and the card enters the battlefield; don\'t and it goes to your graveyard. Before, any artifact entered for free and nothing was sacrificed.'] },
   { v: '0.99.109', title: 'Fits the iPhone screen, and backups', notes: ['UPRIGHT IPHONE: the Library\'s top bar now sits below the notch and status bar instead of under them, and the page fills the whole screen (no more empty strip at the bottom). The deck box and pack screens keep clear of the notch and the home bar too.', 'BACKUP AND RESTORE: Settings → Card data & updates → Backup (or Back up your library in the Library sidebar) saves your decks, settings, puzzles, packs, Archive and custom card art to one file. Restore it on any device to pick up where you left off.', 'FIX: starting a new puzzle right after solving one could show the old puzzle\'s "Solved!" pop-up over the new one.'] },
   { v: '0.99.108', title: 'Your decks on the shelf, and accessibility on the Library', notes: ['THE SHELF: with no deck picked, All decks shows every deck as its floating 3D deck box, the decks you played most recently first. The boxes get smaller the more decks you have, and the page scrolls when they don\'t fit. Pick a box to open that deck\'s page; All decks, or the ← Decks link at the top of the page, brings you back. Favorites shows your favorite decks the same way. The Recently opened list is gone: the shelf does its job.', 'ACCESSIBILITY on the new Library, the Archive, packs, the deck box and the dungeon map: High contrast gives solid dark panels, white text, bright secondary text and gold borders (the mana curve stays readable); Calm motion stops the boxes floating; Larger click targets enlarge the sidebar rows, chips and tabs; Strong keyboard focus outlines every Library button and deck box.', 'Settings: the Library tab is removed. Its room looks belonged to the shelved 3D Library, and "Open the Library when the app starts" is in the Library sidebar.', 'PACKS FIX: puzzles you solved before packs existed (before v0.99.106) never paid their pack, so the Pack screen had nothing to open. Each built-in puzzle you had already solved now pays one pack, once. If a pack can\'t be opened (no internet, Scryfall busy), the pack screen now says why, and the pack is kept.', 'PACKS: a loading bar shows what is happening while a pack opens, with a line on why it takes a moment: the first pack from a set downloads that set\'s card list from Scryfall (a few seconds); it is kept on this device, so later packs from that set open at once.', 'GOD PACKS: about 1 pack in 100 is a God Pack: fifteen foils, in the set\'s full-art, borderless, showcase and extended-art printings where it has them, always with a rare or mythic.'] },
@@ -8741,7 +8778,20 @@ function saveDeckScanReport() {
   const txt = deckScanReportText();
   const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), download: 'mtg-playtester-deck-report.txt' });
   document.body.append(a); a.click(); a.remove();
-  toast('Report saved', `Scanned ${names.length} deck${names.length === 1 ? '' : 's'}. Upload mtg-playtester-deck-report.txt to Claude.`);
+  toast('Report saved', `Scanned ${names.length} deck${names.length === 1 ? '' : 's'}. It is in your Downloads folder as mtg-playtester-deck-report.txt.`);
+}
+// v0.99.111 the report in a window: copy it (paste it straight into a chat) or save it as a file (it goes to your Downloads folder)
+function openDeckScanReport() {
+  const names = Object.keys(loadDecks());
+  if (!names.length) { toast('No decks', 'Import a deck first.'); return; }
+  const txt = deckScanReportText(), lines = txt.split('\n');
+  const m = modal('Deck report', { width: 760 });
+  const head = lines.slice(0, 12).join('\n');
+  m.body.append(h('div', { class: 'psub', text: `Every card in your ${names.length} deck${names.length === 1 ? '' : 's'} was read. The report lists what the app understands, what it only partly handles, cards missing from the card data, and the full deck lists. Copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).` }),
+    h('pre', { class: 'small', style: 'max-height:46vh;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:10px;border-radius:8px', text: head + '\n…' }));
+  m.foot.append(h('button', { text: 'Close', onclick: () => m.close() }),
+    h('button', { text: 'Copy report', onclick: async () => { try { await navigator.clipboard.writeText(txt); toast('Copied', 'The report is on your clipboard. Paste it into a chat.'); } catch (e) { toast('Could not copy', 'Save it as a file instead.'); } } }),
+    h('button', { class: 'primary', text: 'Save as a file', onclick: () => { saveDeckScanReport(); } }));
 }
 async function loadCustomArt() {
   let n = 0;
@@ -10097,7 +10147,7 @@ function openSettings() {
   // v0.99.108 the Library tab is gone: its looks belonged to the shelved 3D room, and "Open the Library when the app starts" is in the Library's own sidebar
   { const go = (t, d, f) => h('div', { class: 'setrow' }, h('label', { text: t }), h('button', { text: 'Open\u2026', onclick: () => { m.close(); f(); } }), h('span', { class: 'muted small', text: d }));
     const upd = (k, t) => { const cb = h('input', { type: 'checkbox' }); cb.checked = settings[k] !== false; cb.addEventListener('change', () => { settings[k] = cb.checked; saveSettings(); }); return h('label', { class: 'teachopt' }, cb, h('span', null, h('b', { text: t }))); };
-    P.data.append(h('div', { class: 'fhead', text: 'Backup' }), go('Backup and restore', 'Save everything that is yours to one file, or restore it on this or another device', openBackupWindow),   // v0.99.109
+    P.data.append(h('div', { class: 'fhead', text: 'Backup' }), go('Backup and restore', 'Save everything that is yours to one file, or restore it on this or another device', openBackupWindow), go('Deck report', 'Read every card in every deck and list what the app does not fully handle (copy it or save it as a file)', openDeckScanReport),   // v0.99.109
       h('div', { class: 'fhead', text: 'Card data' }), go('Card data', `Names, costs and rules text (${cardCount ? cardCount.toLocaleString() + ' cards loaded' : 'not loaded yet'})`, openCardData), go('Card pictures', 'Download pictures, or play with text cards', openImages),
       h('div', { class: 'fhead', text: 'Updates' }), window.desktop ? go('Update app', 'Check GitHub for a new version and install it', () => openUpdate()) : h('div', { class: 'setrow' }, h('span', { class: 'muted small', text: 'The web app updates itself the next time it is opened.' })),
       ...(window.desktop ? [upd('autoUpdateCheck', 'Check for updates when the app starts'), upd('updatePrompt', 'Open the update window when an update is found (otherwise a small notice)')] : [])); }
@@ -13121,7 +13171,7 @@ function massEffectOptions(tx, obj) {
     snap(); const hit = S.none ? [] : state.battlefield.filter(c => massMatch(c, S, srcId)); let n = 0;
     if (S.none) log(`${src}: affects only permanents you do not control; the opponent's board is not tracked here, so apply it at the table`);
     for (const c of hit) {
-      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } log(`${src}: destroyed ${c.name}`); leaveBattlefield(c, 'graveyard'); n++; }
+      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
       else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
       else if (verb === 'tap') { if (!c.tapped) { toggleTap(c.id); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
     }
@@ -14460,7 +14510,9 @@ function buildHallLook() {
   draw(); return box;
 }
 // v0.99.53 the logo: a temple front (the Library) on an open book; the same drawing as the top bar and the app icon
-const HALL_LOGO = '<svg class="lg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lgGoldP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1bd"/><stop offset=".45" stop-color="#e9c26a"/><stop offset="1" stop-color="#a8761f"/></linearGradient></defs><g fill="url(#lgGoldP)"><path d="M7 22.5 32 9l25 13.5z"/><path fill="var(--lg-bg, #1b130d)" d="M15.5 20.6 32 12.2l16.5 8.4z"/><rect x="8.5" y="23.8" width="47" height="3.6" rx=".6"/>\n<rect x="11.2" y="29" width="4" height="16.5" rx=".8"/><rect x="19.1" y="29" width="4" height="16.5" rx=".8"/><rect x="27" y="29" width="4" height="16.5" rx=".8"/><rect x="33" y="29" width="4" height="16.5" rx=".8"/><rect x="40.9" y="29" width="4" height="16.5" rx=".8"/><rect x="48.8" y="29" width="4" height="16.5" rx=".8"/>\n<rect x="9.5" y="27.6" width="45" height="1.6" rx=".5"/>\n<path d="M5 48.2c9.2-2.6 19-2.1 27 2.6v5.4c-8-4.4-17.8-4.9-27-2.4z"/><path d="M59 48.2c-9.2-2.6-19-2.1-27 2.6v5.4c8-4.4 17.8-4.9 27-2.4z"/></g></svg>';
+// v0.99.111 the only logo is the application icon (the picture on the home screen / desktop shortcut)
+const APP_ICON = 'icons/icon-192.png';
+const HALL_LOGO = '<img class="lg app-icon" src="' + APP_ICON + '" alt="" aria-hidden="true" draggable="false">';
 const HALL_W = 1600, HALL_H = 900, HALL_PER_PAGE = 40;
 let hallPage = 0;
 // v0.99.55 a tall window (a phone held upright) gets the room arranged for portrait: a 900 x 1600 stage, three shelves above
@@ -16495,10 +16547,10 @@ function drawLibraryScreen(el) {
   const btn = (text, fn, cls, title) => h('button', { class: 'lib-btn ' + (cls || ''), text, title: title || '', onclick: fn });
   // top bar
   const helpMenu = () => { const m = modal('Help', { width: 380 }); m.el.classList.add('lib-menu');
-    for (const [t, fn] of [['Rules & help', () => openWelcome()], ['How cards are read', () => { try { $('#btnReading').click(); } catch (e) {} }], [`What’s new (v${APP_VERSION})`, () => { try { $('#btnVersion').click(); } catch (e) {} }], ['Accessibility', () => { openSettings(); setTimeout(() => { const b = document.querySelector('.settabbtn[data-k=a11y]'); if (b) b.click(); }, 30); }], ['Scan all decks (report)', () => saveDeckScanReport()]])
+    for (const [t, fn] of [['Rules & help', () => openWelcome()], ['How cards are read', () => { try { $('#btnReading').click(); } catch (e) {} }], [`What’s new (v${APP_VERSION})`, () => { try { $('#btnVersion').click(); } catch (e) {} }], ['Accessibility', () => { openSettings(); setTimeout(() => { const b = document.querySelector('.settabbtn[data-k=a11y]'); if (b) b.click(); }, 30); }], ['Deck report (find errors)', () => openDeckScanReport()]])
       m.body.append(h('button', { class: 'lib-menu-row', text: t, onclick: () => { m.close(); fn(); } })); };
   const top = h('header', { class: 'lib-top' },
-    h('div', { class: 'lib-brand' }, (() => { const x = h('span', { class: 'lib-logo', 'aria-hidden': 'true' }); x.innerHTML = '<svg viewBox="0 0 40 38" width="34" height="32"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M2 13 20 2l18 11M7 14h26M10 16v17m8-17v17m8-17v17m8-17v17M5 35h30"/></g></svg>'; return x; })(),
+    h('div', { class: 'lib-brand' }, (() => { const x = h('span', { class: 'lib-logo', 'aria-hidden': 'true' }); x.innerHTML = HALL_LOGO; return x; })(),
       h('span', { class: 'lib-title', text: 'Library of Alexandria' }), h('span', { class: 'lib-sub', text: 'Goldfishing archive' })),
     h('nav', { class: 'lib-nav', 'aria-label': 'Library tools' },
       (() => { const n = packsToOpen(); const b = btn('Packs', () => openPackScreen(), 'link lib-packs', n ? `You have ${n} pack${n === 1 ? '' : 's'} to open` : 'Open packs you earned by winning games and solving puzzles'); if (n) b.append(h('i', { class: 'lib-badge', text: String(n) })); return b; })(),   // v0.99.106
@@ -16529,7 +16581,7 @@ function drawLibraryScreen(el) {
     h('div', { class: 'lib-cap', text: libFilter === 'fav' ? 'Favorites' : 'Decks' }), search,
     h('div', { class: 'lib-decklist' }, ...(shown.length ? shown.map(deckRow) : [h('div', { class: 'lib-empty-s', text: inMode.length ? (libFilter === 'fav' ? 'No favorites yet: star a deck on its page.' : 'No deck matches.') : 'No decks yet.' })])),
     h('div', { class: 'lib-local' }, h('b', { text: 'Local library' }), h('span', { text: `${Object.keys(decks).length} deck${Object.keys(decks).length === 1 ? '' : 's'} · ${archiveLine().replace(/^The Archive holds /, 'card data: ').replace(/\.$/, '')}` }), startChk,
-      h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: lsGet('mtgpt.lastBackup', 0) ? 'Backup and restore' : 'Back up your library', title: 'Save your decks, Archive, packs and settings to one file, or restore them', onclick: () => openBackupWindow() })));   // v0.99.109
+      h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: lsGet('mtgpt.lastBackup', 0) ? 'Backup and restore' : 'Back up your library', title: 'Save your decks, Archive, packs and settings to one file, or restore them', onclick: () => openBackupWindow() }), h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: 'Deck report (find errors)', title: 'Read every card in every deck and list what the app does not fully handle: copy it into a chat or save it as a file', onclick: () => openDeckScanReport() })));   // v0.99.109
   // main: the selected deck
   const main = h('main', { class: 'lib-main' });
   if (libFilter === 'collection') main.append(...collectionPage(redraw).filter(Boolean));   // v0.99.106

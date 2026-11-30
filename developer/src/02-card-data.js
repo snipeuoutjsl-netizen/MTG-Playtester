@@ -553,7 +553,7 @@ function permTypeInfo(c) {   // lowercase type words and subtypes of a permanent
   if (c.token) return { types: new Set(c.tk && c.tk.types ? [...c.tk.types.map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.type ? [...String(c.tk.type).split('\u2014')[0].split(/\s+/).filter(w => w && !/^token$/i.test(w)).map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.pt ? ['creature', 'permanent'] : ['artifact', 'permanent']), subs: new Set([...((c.tk && c.tk.subs) || []), ...(c.addSubs || [])]), legendary: !!(c.tk && c.tk.legendary), basic: false, changeling: false };
   const t = frontType(c), parts = t.split('—');   // (frontType already includes a type-changing 'becomes')
   const types = new Set(); for (const w of (parts[0] || '').split(/\s+/)) if (w) types.add(w.toLowerCase());
-  types.add('permanent');
+  if (!types.has('instant') && !types.has('sorcery')) types.add('permanent');   // v0.99.111 an instant or sorcery card is never a permanent card
   const subs = new Set(); for (const w of (parts[1] || '').split(/\s+/)) if (w) subs.add(w.toLowerCase());
   for (const w of (c.addSubs || [])) subs.add(w);
   if (c.chosen && /\bis the chosen type in addition to its other types\b/i.test(cardText(c) || '')) subs.add(String(c.chosen).toLowerCase());   // Roaming Throne: it IS the type it chose

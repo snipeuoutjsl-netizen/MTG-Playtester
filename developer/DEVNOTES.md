@@ -1,5 +1,12 @@
 
 
+## v0.99.111
+- HALL_LOGO is now <img src=icons/icon-192.png> (APP_ICON); index.html brand-mark too.
+- Deck editor Save renames (renameDeckData moves favDecks/recentDecks/deckNotes/prints/cart: art); redraws the Library with libSel = new name.
+- lsSet('mtgpt.current', other) clears .sb of every other deck.
+- openDeckScanReport (copy / save) in the Library sidebar, Settings data tab, Help menu.
+- Sweep (/tmp/sweep.js in session notes): Fumigate closure bug (mm reused), wayDestroyed count, subtypeFilterOk for trigger filters, chooseTargets o.onNone for triggers, permTypeInfo no 'permanent' for instants/sorceries.
+
 ## v0.99.110
 - CREATURE_TYPES (30-replacement-effects.js): the full creature-type list joins choicePool, so openChoose never refuses a real type; deck types sorted by count, 40 shown.
 - landManaAbilities cache key includes c.chosen; manaSources filters a restricted land's colours by spendOnlyOk for PAY_CTX.
