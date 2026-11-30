@@ -1,5 +1,13 @@
 
 
+## v0.99.114
+- targetedOptions: only the target's own clause is read (", and you gain …" cut off); a sentence starting with "You …" is skipped; gain/lose branches need the target/controller as subject; sentences split after .".
+- effectOptions strips reminder text first (Food).
+- Resolving spell text drops alternative-cost and "as though it had flash" lines.
+- state.wayDamage / wayLost per resolution; batch2 reads "gain life equal to the damage dealt / life lost this way", "two times X", "X plus N".
+- "deals N damage to each opponent" is read beside targeted parts.
+- /tmp/lifeaudit.js + /tmp/lifecheck.py (session tools): resolves every life-changing instant/sorcery and compares signs with the text.
+
 ## v0.99.113
 - APP_ICON is a 96px PNG data URI in app.js (the Electron build ships no icons/ folder and updates replace four files); index.html's brand img gets its src at load.
 - dealCombatDamage: infect -> state.gs.oppPoison, toxic N adds N; oppPoisoned + lethalFx at 10. 'opppoison' game-state icon.

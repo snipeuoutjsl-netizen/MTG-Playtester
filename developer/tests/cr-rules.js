@@ -2306,6 +2306,19 @@ const { setup } = require('./common.js');
       const g = mk('Grizzly Bears'); let ground = 0; for (let k = 0; k < 40; k++) { s.pOpp = { blocks: 3 }; if (d.practiceBlock([g.id]) === g.id) ground++; }
       localStorage.removeItem('mtgpt.practice'); if (pz0) s.puzzle = pz0; out.evasive = hits; out.ground = ground > 0; s.battlefield = []; s.oppLife = 20; s.gs.oppPoison = 0; delete s.oppPoisoned; return out; });
     return { ok: r.after1.join() === '16,2' && r.killed && r.evasive === 0 && r.ground, why: JSON.stringify(r) }; });
+  await T('119.3 + 608.2c', 'Life goes to the right player, and every part of the text happens: Collective Brutality (opponent loses 2, you gain 2), Soul Spike (4 damage and 4 life; its alternative cost is no question when it resolves), Lightning Helix, Corrupt (damage equal to your Swamps, life equal to the damage dealt), Debt to the Deathless (two times X), Extended Absence (exile, 1 damage to each opponent, 1 life), Deadly Riposte at an opponent\'s creature (you still gain 2), Infuse with Vitality (only you gain), Bake into a Pie (a Food\'s reminder text gives no life)', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
+      if (s.phase === 'pregame') d.finishPregame(); const OPP = { kind: 'player', id: 'opp', name: 'Opponent', spec: 0 };
+      for (const [nm, tgk, modes, x] of [['Collective Brutality', 'opp', [2]], ['Soul Spike', 'opp'], ['Lightning Helix', 'opp'], ['Corrupt', 'opp'], ['Debt to the Deathless', null, null, 2], ['Extended Absence', 'bear'], ['Deadly Riposte', 'oppPerm'], ['Infuse with Vitality', 'bear'], ['Bake into a Pie', 'bear']]) {
+        document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; s.life = 20; s.oppLife = 20; s.fx = []; s.battlefield = ['Swamp', 'Swamp', 'Swamp', 'Grizzly Bears'].map(mk); const bear = s.battlefield[3];
+        const c = mk(nm); c.targets = tgk === 'opp' ? [OPP] : tgk === 'bear' ? [{ kind: 'perm', id: bear.id, name: bear.name, spec: 0 }] : tgk === 'oppPerm' ? [{ kind: 'opp', id: 'opp-perm', name: 'A creature your opponent controls (not tracked here)', spec: 0 }] : [];
+        if (tgk === 'opp') c.target = 'opp'; if (modes) c.modes = modes; if (x != null) c.xValue = x; s.stack.push(c);
+        for (let k = 0; k < 20; k++) { await W(40); const bd = [...document.querySelectorAll('#modalRoot .backdrop')].pop(); if (bd) { out[nm + '-window'] = true; bd.remove(); continue; } if (s.stack.length) { d.resolveTopOfStack(); continue; } break; }
+        out[nm] = (s.life - 20) + '/' + (s.oppLife - 20); }
+      s.battlefield = []; s.life = 20; s.oppLife = 20; return out; });
+    const want = { 'Collective Brutality': '2/-2', 'Soul Spike': '4/-4', 'Lightning Helix': '3/-3', 'Corrupt': '3/-3', 'Debt to the Deathless': '4/-4', 'Extended Absence': '1/-1', 'Deadly Riposte': '2/0', 'Infuse with Vitality': '2/0', 'Bake into a Pie': '0/0' };
+    return { ok: Object.keys(want).every(k => r[k] === want[k]) && !r['Soul Spike-window'], why: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));
