@@ -611,16 +611,21 @@ function openCombatHelper(){
 // Goldfish combat damage: the opponent has no blockers, so every attacker connects.
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
-  let total=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
+  let total=0, poisonAdd=0; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
     if(id===blk){ const tr=hasKw(f.card,'trample'), over=tr?Math.max(0,powerOf(f.card).n-1)*(hasKw(f.card,'double strike')?2:1):0; parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); total+=over; continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
+    // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
+    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult} as poison (infect)`); continue; }
+    { const tx=/\btoxic (\d+)/i.exec(cardText(f.card)||''); if(pw.n>0 && tx) poisonAdd+=(+tx[1])*mult; }
     total+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
   }
   cb.dealt=true;
   const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
+  if(poisonAdd>0){ const gs=state.gs=state.gs||{}; gs.oppPoison=(gs.oppPoison||0)+poisonAdd; log(`Opponent gets ${poisonAdd} poison counter${poisonAdd===1?'':'s'} (${gs.oppPoison} in all)`);
+    if(gs.oppPoison>=10 && !state.oppPoisoned){ state.oppPoisoned=true; log(`Goldfish kill on turn ${state.turn}: the opponent has ten poison counters (CR 704.5c)`); try { lethalFx('opp','Opponent has ten poison counters','In a real game they lose (rule 704.5c).'); } catch(e) {} } }
   { const fog=(state.fx||[]).find(e=>e.kind==='fog'); if(fog && total>0){ log(`Combat damage: ${parts.join(', ')} = ${total}, all prevented (${fog.srcName||'an effect'}: prevent all combat damage this turn)`); toast('Combat damage prevented',`${fog.srcName||'An effect'} prevents all combat damage this turn.`); return; } }   // v0.99.79 Fog (CR 615)
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];

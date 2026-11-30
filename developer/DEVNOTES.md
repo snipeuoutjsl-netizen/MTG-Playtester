@@ -1,5 +1,11 @@
 
 
+## v0.99.113
+- APP_ICON is a 96px PNG data URI in app.js (the Electron build ships no icons/ folder and updates replace four files); index.html's brand img gets its src at load.
+- dealCombatDamage: infect -> state.gs.oppPoison, toxic N adds N; oppPoisoned + lethalFx at 10. 'opppoison' game-state icon.
+- practiceBlock skips horsemanship / fear / intimidate.
+- tests/rules-audit.py --refresh recomputes 40-rules-table.js statuses without the CR file (any T('… 702.x …') counts as tested).
+
 ## v0.99.112
 - Removed the classic 3D Library: 83-library-hall.js keeps notes, open/close, beginWith, archiveLine, APP_ICON/HALL_LOGO, drawHall -> drawLibraryScreen; 93-library-rooms.js deleted; 27-deck-boxes.js keeps colours/art/summary/tiltWith/sideboarding/report/custom art; room ambience (98-polish) and its setting removed; libClassic gone. ~780 CSS rules for the room removed (style.css 879 KB -> 627 KB).
 - openLibMenu rebuilt (sections, per-action N in mtgpt.libN as an object; old number value migrates).

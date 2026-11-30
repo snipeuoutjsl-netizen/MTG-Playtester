@@ -3,6 +3,22 @@
 Usage: pdftotext -layout MagicCompRules.pdf cr.txt && python3 tests/rules-audit.py cr.txt > RULES-COVERAGE.md
 A keyword that app.js never names is certainly not handled; one it does name may still be only partly handled."""
 import re,sys,os
+if len(sys.argv)>1 and sys.argv[1]=='--refresh':
+    # v0.99.113 re-check the statuses of the table that is already there, without the Comprehensive Rules file:
+    # the rule numbers and names are kept, only tested / named / none are worked out again from the current source and tests.
+    import re as _re
+    base=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(base,'..','src')
+    app=''.join(open(os.path.join(src,f)).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-'))).lower()
+    tests=open(os.path.join(base,'cr-rules.js')).read(); tested=set(_re.findall(r"T\('[^']*?(70[12]\.\d+)",tests))
+    p40=os.path.join(src,'40-rules-table.js'); t=open(p40).read()
+    def st(m):
+        num,name,kind=m.group(1),m.group(2),m.group(3); nm=name.replace("\\'","'").lower().split(' (')[0]
+        s='tested' if num in tested else ('named' if nm in app else 'none')
+        return "['%s', '%s', '%s', '%s']"%(num,name,kind,s)
+    t2=_re.sub(r"\['([\d.]+)', '((?:[^'\\]|\\.)*)', '(\w+)', '\w+'\]",st,t)
+    open(p40,'w').write(t2)
+    import collections; print(collections.Counter(_re.findall(r"', '(tested|named|none)'\]",t2)))
+    sys.exit(0)
 t=open(sys.argv[1]).read().split('\n'); SRC=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')
 app=''.join(open(os.path.join(SRC,f)).read() for f in sorted(os.listdir(SRC)) if f.endswith('.js') and not f.startswith('40-')).lower()   # the generated table itself must not count as a mention
 if len(sys.argv)<3:

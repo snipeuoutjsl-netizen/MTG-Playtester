@@ -2244,7 +2244,7 @@ const { setup } = require('./common.js');
       for (const [name, ch, who] of [['Herald\'s Horn', 'Wurm', 'Wurmcoil Engine'], ['Herald\'s Horn', 'Goblin', 'Wurmcoil Engine'], ['Urza\'s Incubator', 'Wurm', 'Wurmcoil Engine'], ['Metallic Mimic', 'Goblin', 'Goblin Guide'], ['Metallic Mimic', 'Goblin', 'Wurmcoil Engine']]) {
         s.battlefield = []; s.hand = []; const x = mk(name); x.chosen = ch; s.battlefield.push(x); const w = mk(who); s.hand.push(w); const ec = d.effectiveCost(w); s.hand = []; d.enterBattlefield(w); await W(50); res.push(ec.cost + '/' + w.counters.plus); }
       out.res = res.join(' '); clr(); s.battlefield = []; return out; });
-    return { ok: /choose a creature type/.test(r.head) && r.deckBtn && r.chosen === 'Human' && r.open === 0 && r.ggHuman === 'C' && r.bone === 'C' && /BCGRUW/.test(r.ggGoblin) && r.res === '{5}/0 {6}/0 {4}/0 {R}/1 {6}/0', got: JSON.stringify(r) }; });
+    return { ok: /choose a creature type/.test(r.head) && r.deckBtn && r.chosen === 'Human' && r.open === 0 && r.ggHuman === 'C' && r.bone === 'C' && /BCGRUW/.test(r.ggGoblin) && r.res === '{5}/0 {6}/0 {4}/0 {R}/1 {6}/0', why: JSON.stringify(r) }; });
   await T('701.21 + 118', 'Transmute Artifact: you sacrifice the artifact you choose, search for an artifact card; one with a mana value no higher enters free, a costlier one asks you to pay the difference (paid: it enters; not paid: your graveyard), then the library is shuffled', async () => {
     const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = [];
       const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
@@ -2257,7 +2257,7 @@ const { setup } = require('./common.js');
         if (pay === true) { click(/^Pay \{5\}$/); await W(150); click(/pay the difference/); await W(150); } else if (pay === false) { click(/Don't pay/); await W(100); }
         out.push([s.battlefield.map(c => c.name).filter(n => n !== 'Island').join('+') || '-', s.graveyard.map(c => c.name).join('+'), s.battlefield.filter(c => c.tapped).length, document.querySelectorAll('#modalRoot .backdrop').length].join('|')); }
       s.battlefield = []; return out; });
-    return { ok: r[0] === 'Wurmcoil Engine|Sol Ring|5|0' && r[1] === '-|Sol Ring+Wurmcoil Engine|0|0' && r[2] === 'Bonesplitter|Sol Ring|0|0', got: JSON.stringify(r) }; });
+    return { ok: r[0] === 'Wurmcoil Engine|Sol Ring|5|0' && r[1] === '-|Sol Ring+Wurmcoil Engine|0|0' && r[2] === 'Bonesplitter|Sol Ring|0|0', why: JSON.stringify(r) }; });
   await T('UI deck save', 'Saving the deck editor keeps every change: a new name renames the deck (no leftover copy under the old name) and carries its favorite, recent-play place and notes; the list change is saved; the Library page shows the renamed deck. Choosing a different deck puts a sideboarded deck back to its saved list', async () => {
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.RenA = { text: '4 Lightning Bolt\n20 Mountain' }; dk.SbB = { text: '4 Grizzly Bears\n20 Forest\n\nSideboard\n2 Naturalize' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));
@@ -2269,7 +2269,7 @@ const { setup } = require('./common.js');
       const a2 = JSON.parse(localStorage.getItem('mtgpt.decks')); a2.SbB.sb = { main: [{ n: 2, name: 'Naturalize' }], side: [] }; localStorage.setItem('mtgpt.decks', JSON.stringify(a2)); d.lsSet('mtgpt.current', 'SbB'); out.sbKeptOnSame = !!JSON.parse(localStorage.getItem('mtgpt.decks')).SbB.sb;
       d.lsSet('mtgpt.current', 'RenA renamed'); out.sbAfter = !!JSON.parse(localStorage.getItem('mtgpt.decks')).SbB.sb;
       const a3 = JSON.parse(localStorage.getItem('mtgpt.decks')); delete a3['RenA renamed']; delete a3.SbB; localStorage.setItem('mtgpt.decks', JSON.stringify(a3)); localStorage.removeItem('mtgpt.favDecks'); localStorage.removeItem('mtgpt.deckNotes'); document.getElementById('modalRoot').innerHTML = ''; return out; });
-    return { ok: r.names.join() === 'false,true' && /Goblin Guide/.test(r.text) && r.fav.join() === 'RenA renamed' && r.notes.join() === 'RenA renamed' && r.cur === 'RenA renamed' && r.sbKeptOnSame && !r.sbAfter, got: JSON.stringify(r) }; });
+    return { ok: r.names.join() === 'false,true' && /Goblin Guide/.test(r.text) && r.fav.join() === 'RenA renamed' && r.notes.join() === 'RenA renamed' && r.cur === 'RenA renamed' && r.sbKeptOnSame && !r.sbAfter, why: JSON.stringify(r) }; });
   await T('603.3d + 110 sweep', 'Found by the all-cards sweep: Fumigate gains 1 life per creature it destroyed (it crashed); Crescent Island Temple makes one Monk per Shrine, not a Monk for every Monk (an endless loop); a triggered ability with no legal target (Mithril Coat with no legendary creature) is removed instead of asking again; "Sacrifice a permanent" (Claws of Gix) can use any permanent, and an instant card is never a permanent card', async () => {
     const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; return c; };
@@ -2285,7 +2285,7 @@ const { setup } = require('./common.js');
       out.coat = [(d.findCard(mc.id) || {}).zone, s.stack.length, document.querySelectorAll('#modalRoot .backdrop').length];
       s.battlefield = ['Island', 'Grizzly Bears', 'Sol Ring', 'Claws of Gix'].map(mk); const f = d.parseCostFilter('permanent'); out.perm = s.battlefield.filter(c => d.cardMatchesFilter(c, f, 0)).length; out.bolt = d.cardMatchesFilter(mk('Lightning Bolt'), f, 0);
       reset(); s.battlefield = []; return out; });
-    return { ok: r.fumigate[0] === 'Island' && r.fumigate[1] === 23 && r.monks === 1 && r.coat.join() === 'battlefield,0,0' && r.perm === 4 && r.bolt === false, got: JSON.stringify(r) }; });
+    return { ok: r.fumigate[0] === 'Island' && r.fumigate[1] === 23 && r.monks === 1 && r.coat.join() === 'battlefield,0,0' && r.perm === 4 && r.bolt === false, why: JSON.stringify(r) }; });
   await T('UI library menu', 'Clicking the library opens one panel: the title with the card count and a close button, then Draw (Draw cards N), Top of library (Look at top N, Scry N, Surveil N, Mill N, each with its own number) and Library (Search, Shuffle); Draw cards draws that many; the classic 3D room is gone', async () => {
     const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; if (s.phase === 'pregame') d.finishPregame(); document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; d.render();
       document.getElementById('libstack').click(); await W(100); const m = document.getElementById('libMenu');
@@ -2293,7 +2293,19 @@ const { setup } = require('./common.js');
       const h0 = s.hand.length, l0 = s.library.length; const i = m.querySelector('.lm-row input'); i.value = '2'; i.dispatchEvent(new Event('input')); m.querySelector('.lm-row .lm-go').click(); await W(100); out.drew = s.hand.length - h0; out.gone = !document.getElementById('libMenu'); out.title0 = /Library · \d+ cards/.test(out.title) && l0 > 0;
       document.getElementById('libstack').click(); await W(80); document.querySelector('#libMenu .lm-x').click(); await W(50); out.closed = !document.getElementById('libMenu');
       out.noClassic = typeof d.setHallRoom === 'undefined' && typeof d.openDeckPicker === 'undefined' && !document.querySelector('#hall .hall-world'); return out; });
-    return { ok: r.heads === 'Draw|Top of library|Library' && r.rows === 'Draw cards:Draw|Look at top N:View|Scry N:Scry|Surveil N:Do|Mill N:Mill' && r.links === 'Search library…|Shuffle library' && r.title0 && r.drew === 2 && r.gone && r.closed && r.noClassic, got: JSON.stringify(r) }; });
+    return { ok: r.heads === 'Draw|Top of library|Library' && r.rows === 'Draw cards:Draw|Look at top N:View|Scry N:Scry|Surveil N:Do|Mill N:Mill' && r.links === 'Search library…|Shuffle library' && r.title0 && r.drew === 2 && r.gone && r.closed && r.noClassic, why: JSON.stringify(r) }; });
+  await T('702.90b + 702.164c', 'Infect and toxic (Glistener Elf, Bloated Contaminator): an infect creature hitting the opponent gives poison counters instead of life loss; toxic 1 adds a poison counter on top of the damage; ten poison counters is a goldfish kill; the opponent poison icon shows the count. The practice blocker never blocks horsemanship, fear or intimidate (Shu Cavalry, Severed Legion, Boggart Brute has menace)', async () => {
+    const r = await ev(async () => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)), out = {}; window.__noGameEnd = true;
+      const mk = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; s.battlefield.push(c); return c; };
+      s.battlefield = []; s.oppLife = 20; s.gs = s.gs || {}; s.gs.oppPoison = 0; delete s.oppPoisoned; const ge = mk('Glistener Elf'), bc = mk('Bloated Contaminator');
+      s.combat = { attackers: [ge.id, bc.id], blockers: {}, declared: true, dealt: false }; d.dealCombatDamage(); out.after1 = [s.oppLife, s.gs.oppPoison];
+      s.gs.oppPoison = 9; s.combat = { attackers: [ge.id], blockers: {}, declared: true, dealt: false }; d.dealCombatDamage(); out.killed = !!s.oppPoisoned; document.querySelectorAll('.lethal,.confetti').forEach(x => x.remove());
+      d.render(); out.icon = !!document.querySelector('#gstates .sti[data-k=opppoison], #gstates [class*=opppoison]') || /Opponent poison/.test(document.getElementById('gstates') ? document.getElementById('gstates').innerHTML : '');
+      const pz0 = s.puzzle; delete s.puzzle; localStorage.setItem('mtgpt.practice', JSON.stringify({ style: 'aggro', level: 3 })); const ev2 = ['Shu Cavalry', 'Severed Legion', 'Boggart Brute'].map(mk); let hits = 0;
+      for (let k = 0; k < 40; k++) { s.pOpp = { blocks: 3 }; if (d.practiceBlock(ev2.map(c => c.id))) hits++; }
+      const g = mk('Grizzly Bears'); let ground = 0; for (let k = 0; k < 40; k++) { s.pOpp = { blocks: 3 }; if (d.practiceBlock([g.id]) === g.id) ground++; }
+      localStorage.removeItem('mtgpt.practice'); if (pz0) s.puzzle = pz0; out.evasive = hits; out.ground = ground > 0; s.battlefield = []; s.oppLife = 20; s.gs.oppPoison = 0; delete s.oppPoisoned; return out; });
+    return { ok: r.after1.join() === '16,2' && r.killed && r.evasive === 0 && r.ground, why: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));
