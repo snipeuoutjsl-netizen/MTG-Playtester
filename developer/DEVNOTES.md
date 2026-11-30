@@ -1,5 +1,11 @@
 
 
+## v0.99.112
+- Removed the classic 3D Library: 83-library-hall.js keeps notes, open/close, beginWith, archiveLine, APP_ICON/HALL_LOGO, drawHall -> drawLibraryScreen; 93-library-rooms.js deleted; 27-deck-boxes.js keeps colours/art/summary/tiltWith/sideboarding/report/custom art; room ambience (98-polish) and its setting removed; libClassic gone. ~780 CSS rules for the room removed (style.css 879 KB -> 627 KB).
+- openLibMenu rebuilt (sections, per-action N in mtgpt.libN as an object; old number value migrates).
+- libUpdateBtn checks via desktop.ghCheck on click; #btnUpdate and the Settings Update app row removed.
+- Tests: classic tests (UI rooms, UI decks bookcase, UI library desk/swap) removed; UI polish, UI decks + stack, 903 + UI moved to the Library screen; new UI library menu.
+
 ## v0.99.111
 - HALL_LOGO is now <img src=icons/icon-192.png> (APP_ICON); index.html brand-mark too.
 - Deck editor Save renames (renameDeckData moves favDecks/recentDecks/deckNotes/prints/cart: art); redraws the Library with libSel = new name.

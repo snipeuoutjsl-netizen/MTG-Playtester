@@ -34,8 +34,15 @@ function libUpdateBtn() {
   const d = window.desktop, upd = d ? window.__updAvail && window.__updAvail.latest : window.__webUpd;
   if (upd) return h('button', { class: 'lib-btn gold small lib-upd', text: `Update to v${upd}`, title: 'Read what changed and install it', onclick: () => d ? openUpdate(window.__updAvail) : webUpdReload() });
   return h('button', { class: 'lib-btn ghost small lib-ver', text: `v${APP_VERSION}`, title: 'Check for updates', 'aria-label': `Version ${APP_VERSION}. Check for updates`, onclick: e => {
-    if (d) { openUpdate(); return; }
     const b = e.currentTarget; b.textContent = 'Checking…'; b.disabled = true;
+    // v0.99.112 the desktop app checks right here too (the Update app item in the gear menu is gone): a newer version opens its update window
+    if (d) { const back = () => { b.disabled = false; b.textContent = `v${APP_VERSION}`; };
+      if (!d.ghCheck) { back(); openUpdate(); return; }
+      Promise.resolve(d.ghCheck()).then(r => { back();
+        if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e2) {} openUpdate(r); return; }
+        if (!r || !r.ok) { toast('Could not check for updates', 'GitHub could not be reached. Check your connection and try again.'); return; }
+        toast("You're up to date", `Version ${APP_VERSION} is the newest version.`); }).catch(() => { back(); toast('Could not check for updates', 'GitHub could not be reached. Check your connection and try again.'); });
+      return; }
     webUpdFetch().then(v => { b.disabled = false; b.textContent = `v${APP_VERSION}`;
       if (v && verNewer(v, APP_VERSION)) { webUpdFound(v); return; }
       if (!v) { toast('Could not check for updates', 'The version list could not be reached. Check your connection and try again; the app also checks by itself every 20 minutes.'); return; }

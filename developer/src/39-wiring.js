@@ -7,15 +7,14 @@ function init() {
   if (!settings.kitchenSeen) { settings.kitchenSeen = true; if (!settings.matPreset) settings.matPreset = 'kitchen'; if (!settings.sleevePreset) settings.sleevePreset = 'worn'; saveSettings(); try { applySettings(); applySleeve(); } catch (e) { /* ignore */ } }   // v0.69.3: the new table and card back become the look once; change them in Settings > Graphics
   $('#deckSelect').addEventListener('change', e => { lsSet('mtgpt.current', e.target.value); prepareImages(); });
   $('#btnDecks').addEventListener('click', openHall);   // v0.99.48 the deck button takes you back to the Library
-  { const cm = $('#cmdWrap'); if (cm) cm.addEventListener('click', openDeckPicker); }
+  { const cm = $('#cmdWrap'); if (cm) cm.addEventListener('click', openHall); }
   $('#btnTools').addEventListener('click', e => { e.stopPropagation(); toggleUtilityMenu(); });
   $('#utilityMenu').addEventListener('click', e => e.stopPropagation());
   $('#btnGameTools').addEventListener('click', e => { e.stopPropagation(); toggleGameMenu(); });
   $('#gameMenu').addEventListener('click', e => e.stopPropagation());
   $('#btnDeckEdit').addEventListener('click', () => { toggleUtilityMenu(false); openDeckEditor(); });
   setupVersionBadge();
-  if (window.desktop && window.desktop.ghCheck && settings.autoUpdateCheck !== false) setTimeout(async () => { try { const r = await window.desktop.ghCheck(); if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e) {} const b = $('#btnUpdate'); if (b) b.textContent = b.textContent.replace(/ \u25CF$/, '') + ' \u25CF'; if (settings.updatePrompt !== false) { if (settings.skipUpdate !== r.latest) openUpdatePrompt(r); } else toast('Update available', `Version ${r.latest} is on GitHub. Open the menu \u2192 Update app to read what changed and install it.`); } } catch (e) { /* offline: stay quiet */ } }, 3500);
-  if (window.desktop) { $('#btnUpdate').hidden = false; $('#btnUpdate').addEventListener('click', () => { toggleUtilityMenu(false); openUpdate(); }); }
+  if (window.desktop && window.desktop.ghCheck && settings.autoUpdateCheck !== false) setTimeout(async () => { try { const r = await window.desktop.ghCheck(); if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e) {} if (settings.updatePrompt !== false) { if (settings.skipUpdate !== r.latest) openUpdatePrompt(r); } else toast('Update available', `Version ${r.latest} is on GitHub. Click Update in the Library (top right) to read what changed and install it.`); } } catch (e) { /* offline: stay quiet */ } }, 3500);
   if ($('#btnFx')) $('#btnFx').addEventListener('click', openEffects);
   if ($('#btnFxMenu')) $('#btnFxMenu').addEventListener('click', () => { toggleUtilityMenu(false); openEffects(); });
   if ($('#btnCostFx')) $('#btnCostFx').addEventListener('click', () => { toggleUtilityMenu(false); openCostFx(); });

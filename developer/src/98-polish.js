@@ -40,22 +40,4 @@ function winConfetti() {
   for (let k = 0; k < 90; k++) box.append(h('i', { style: `left:${Math.random() * 100}%;--dx:${(Math.random() - .5) * 220}px;--r:${(Math.random() - .5) * 900}deg;--d:${(1.6 + Math.random() * 1.6).toFixed(2)}s;--w:${(Math.random() * .5).toFixed(2)}s;background:${cols[k % cols.length]};width:${5 + Math.random() * 6}px;height:${8 + Math.random() * 8}px` }));
   document.body.append(box); setTimeout(() => box.remove(), 3800);
 }
-// ---- the sound of each Library room (only while the Library is open, only with sound on)
-let ambTimer = null, ambNodes = [];
-function ambStop() { clearInterval(ambTimer); ambTimer = null; for (const n of ambNodes) { try { n.stop ? n.stop() : n.disconnect(); } catch (e) {} } ambNodes = []; }
-function ambStart() {
-  ambStop(); const so = settings.sound; if (!so || !so.on || so.ambience === false || !libClassic()) return;   // v0.99.99 room sounds belong to the 3D room
-  const ac = audio(); if (!ac) return; if (ac.state === 'suspended') document.addEventListener('pointerdown', () => { try { ac.resume(); } catch (e) {} }, { once: true });
-  const room = typeof hallRoom === 'function' ? hallRoom() : 'library', vol = Math.max(0, Math.min(1, so.vol === undefined ? .5 : so.vol)) * .22;
-  const out = ac.createGain(); out.gain.value = vol; out.connect(ac.destination); ambNodes.push(out);
-  const noiseBuf = (() => { const len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return b; })();
-  const bed = (f, q, g) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; s.connect(bp); bp.connect(gg); gg.connect(out); s.start(); ambNodes.push(s); return gg; };
-  const blip = (f1, f2, dur, g, type) => { const t = ac.currentTime, o = ac.createOscillator(), gg = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); gg.gain.setValueAtTime(.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + .02); gg.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + .05); };
-  const crack = g => { const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800; const gg = ac.createGain(); gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.0001, t + .05 + Math.random() * .06); s.connect(hp); hp.connect(gg); gg.connect(out); s.start(t, Math.random()); s.stop(t + .15); };
-  if (room === 'dungeon') { bed(220, .7, .5); ambTimer = setInterval(() => { if (Math.random() < .7) crack(.5 + Math.random() * .5); if (Math.random() < .04) blip(70, 55, 2.2, .25, 'sine'); }, 160); }
-  else if (room === 'grove') { bed(1200, .4, .18); ambTimer = setInterval(() => { if (Math.random() < .12) { const f = 2400 + Math.random() * 1600; blip(f, f * 1.25, .09, .35); setTimeout(() => blip(f * 1.1, f * .9, .11, .3), 120); } }, 400); }
-  else if (room === 'castle') { const w = bed(400, .5, .35); ambTimer = setInterval(() => { try { w.gain.setTargetAtTime(.15 + Math.random() * .45, ac.currentTime, .8); } catch (e) {} }, 1200); }
-  else if (room === 'tower') { bed(3000, 2, .05); ambTimer = setInterval(() => { if (Math.random() < .25) { const base = [523, 659, 784, 988, 1175][Math.floor(Math.random() * 5)]; blip(base, base, 1.8, .12, 'triangle'); } }, 700); }
-  else { bed(600, .6, .12); ambTimer = setInterval(() => { if (Math.random() < .3) crack(.18); }, 500); }   // the Library: a quiet room and a fire somewhere
-}
 function ambPlaying() { return ambNodes.length > 0 && !!ambTimer; }

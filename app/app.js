@@ -4637,35 +4637,54 @@ function moveCardQuiet(id, to) { const before = undoStack.length; moveCard(id, t
 
 function closeLibMenu() { const m = $('#libMenu'); if (m) m.remove(); document.removeEventListener('keydown', libMenuKey, true); }
 function libMenuKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeLibMenu(); } }
+// v0.99.112 the library menu, laid out like the rest of the app: a title with the card count and a close button, then three sections
+// (Draw, Top of library, Library). Every "N" action has its own number box, remembered between games.
+function drawN(k) {
+  if (!state || state.phase !== 'play') return;
+  if (stackLocked()) { stackToast(); return; }
+  snap(); const n = drawCards(k); log(n ? (k === 1 ? 'Draw' : `Drew ${n} card${n === 1 ? '' : 's'}`) : 'Library is empty!'); render();
+}
+function libNums() { const v = lsGet('mtgpt.libN', null); const d = { draw: 1, look: 3, scry: 1, surveil: 1, mill: 1 }; if (typeof v === 'number') { d.look = d.scry = d.surveil = d.mill = Math.max(1, v); return d; } return Object.assign(d, v && typeof v === 'object' ? v : {}); }
 function openLibMenu(ev) {
   if (!state) return;
   closeLibMenu();
-  const play = state.phase === 'play';
-  const nIn = h('input', { type: 'number', value: String(lsGet('mtgpt.libN', 1)), min: '1', max: '99', title: 'How many cards' });
-  nIn.addEventListener('input', () => lsSet('mtgpt.libN', Math.max(1, parseInt(nIn.value, 10) || 1)));
-  const n = () => Math.max(1, parseInt(nIn.value, 10) || 1);
-  const item = (label, hint, fn, dis) => { const b = h('button', { class: 'lm-item', role: 'menuitem' }, h('span', { text: label }), h('small', { text: hint })); b.disabled = !!dis; b.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); fn(); }); return b; };
-  const m = h('div', { id: 'libMenu', role: 'menu' },
-    h('div', { class: 'lm-title', text: `Library · ${state.library.length} cards` }),
-    item('Draw a card', 'Takes the top card into your hand', drawOne, !play),
-    h('div', { class: 'lm-n' }, h('span', { text: 'Number of cards (type any number)' }), nIn),
-    ...(topLandSource() ? [item('Play the top land', 'Your top card, if it is a land (' + topLandSource().g.name + ')', playTopLand, !topLandPlayable())] : []),
-    item('Look at top N', 'Look at, reorder or move the top cards', () => openLibraryManipulation(n())),
-    item('Scry N', 'Look, then keep on top or bottom', () => openScry(n(), false)),
-    item('Surveil N', 'Look, then keep on top or put in graveyard', () => openScry(n(), true)),
-    item('Mill N', 'Put the top cards into the graveyard', () => millCards(n())),
-    h('hr'),
-    item('Search library', 'Find a card (shuffle afterwards)', () => openZone('library')),
-    item('Shuffle', 'Randomise the library', shuffleLibrary));
+  const play = state.phase === 'play', nums = libNums();
+  const sec = (title, ...rows) => h('div', { class: 'lm-sec' }, h('div', { class: 'lm-head', text: title }), ...rows);
+  const numRow = (key, label, btnText, fn, dis, hint) => {
+    const inp = h('input', { type: 'number', value: String(nums[key]), min: '1', max: '99', 'aria-label': `${label}: how many cards` });
+    const get = () => Math.max(1, Math.min(99, parseInt(inp.value, 10) || 1));
+    inp.addEventListener('input', () => { const v = libNums(); v[key] = get(); lsSet('mtgpt.libN', v); });
+    inp.addEventListener('click', e => e.stopPropagation());
+    const go = h('button', { class: 'lm-go', text: btnText, title: hint || '' }); go.disabled = !!dis;
+    go.addEventListener('click', e => { e.stopPropagation(); const k = get(); closeLibMenu(); fn(k); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); go.click(); } });
+    return h('div', { class: 'lm-row', title: hint || '' }, h('span', { class: 'lm-lab', text: label }), inp, go);
+  };
+  const linkRow = (label, fn, dis, hint) => { const b = h('button', { class: 'lm-link', role: 'menuitem', text: label, title: hint || '' }); b.disabled = !!dis; b.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); fn(); }); return b; };
+  const close = h('button', { class: 'lm-x', text: '×', 'aria-label': 'Close' }); close.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); });
+  const top = topLandSource();
+  const m = h('div', { id: 'libMenu', role: 'menu', 'aria-label': 'Library' },
+    h('div', { class: 'lm-title' }, h('span', { text: `Library · ${state.library.length} card${state.library.length === 1 ? '' : 's'}` }), close),
+    sec('Draw', numRow('draw', 'Draw cards', 'Draw', drawN, !play, play ? 'Take the top cards into your hand' : 'Cards are drawn during the game'),
+      ...(top ? [linkRow('Play the top land', playTopLand, !topLandPlayable(), 'Your top card, if it is a land (' + top.g.name + ')')] : [])),
+    sec('Top of library',
+      numRow('look', 'Look at top N', 'View', k => openLibraryManipulation(k), false, 'Look at, reorder or move the top cards'),
+      numRow('scry', 'Scry N', 'Scry', k => openScry(k, false), false, 'Look, then keep on top or put on the bottom'),
+      numRow('surveil', 'Surveil N', 'Do', k => openScry(k, true), false, 'Look, then keep on top or put in your graveyard'),
+      numRow('mill', 'Mill N', 'Mill', k => millCards(k), false, 'Put the top cards into your graveyard')),
+    sec('Library',
+      linkRow('Search library…', () => openZone('library'), false, 'Find a card (shuffle afterwards)'),
+      linkRow('Shuffle library', shuffleLibrary, false, 'Randomise the library')));
   document.body.append(m);
   const r = $('#libstack').getBoundingClientRect();
   const w = m.offsetWidth, hh = m.offsetHeight;
   let x = ev && ev.clientX ? ev.clientX : r.right + 6, y = ev && ev.clientY ? ev.clientY : r.top;
   if (x + w > innerWidth - 6) x = Math.max(6, r.left - w - 6);
+  if (x + w > innerWidth - 6) x = Math.max(6, innerWidth - w - 6);
   if (y + hh > innerHeight - 6) y = Math.max(6, innerHeight - hh - 6);
   m.style.left = x + 'px'; m.style.top = y + 'px';
   document.addEventListener('keydown', libMenuKey, true);
-  m.querySelector('.lm-item:not([disabled])')?.focus();
+  m.querySelector('.lm-go:not([disabled]), .lm-link:not([disabled])')?.focus();
 }
 function setupLibraryMenu() {
   const ls = $('#libstack');
@@ -7155,8 +7174,7 @@ function openWelcome(onDone) {
       P('This tour covers getting set up, the Library, how a turn works, playing on a phone, and making the table your own. Skip it now and reopen it any time from ', B('⚙ → Welcome tour'), '.')]],
     ['1. Card data', [P('The app reads each card’s name, cost, types and rules text to know what it does. The first time, it offers to download this once (about 150 MB) from Scryfall, with every official token and emblem; if Scryfall cannot be reached it uses MTGJSON instead. Without the full file it still learns the cards in your decks as their pictures download.'),
       P('Open it later from ', B('⚙ → Card data'), '. Pictures are separate: ', B('⚙ → Images'), ' downloads them, or turn pictures off to play with plain text cards.')]],
-    ['2. The Library', [P('Every session opens in the Library. Your decks are books on the shelves; the open book on the desk is the menu. Its left page is a chapter for the game mode (pick the ', B('Standard'), ' or ', B('Commander'), ' ribbon to turn to the other), with your deck, who goes first and ', B('Begin a new game'), '. The right page is the contents: Import a deck, Scan all decks, Settings, Accessibility, Library look, Rules & help, How cards are read, What’s new and Check for updates.'),
-      P('Click a book to take it down. The desk then lays out the whole deck by card type and mana value, like Deck stats; rest the pointer (or your finger) on a card and the book turns to that card’s page. The book also offers ', B('Begin a game with this deck'), ', Edit list, Sideboard, Box art, Card art & printings, Buy this deck, Put it back and Delete deck. Click another book to swap.'),
+    ['2. The Library', [P('Every session opens in the Library. The sidebar has your collection (', B('Add a deck'), ', All decks, Favorites, the Archive), the formats (Decks, Commander) and every deck. With no deck picked you see all your deck boxes, the most recently played first; pick one to open its page: its profile, mana curve, key cards, the librarian\'s notes, sideboarding, art and ', B('Begin goldfish'), '. Packs, Puzzles, Hand Lab, Wishlist, Help and Settings are along the top.'),
       P(B('Return to the Library'), ' at the top left of the table brings you back here and keeps your game; Esc goes back to the table.')]],
     ['3. Add a deck', [P('Choose ', B('Import a deck'), ' in the book (or ', B('⚙ → Import / edit deck'), ') and paste a decklist, one card per line like ', B('4 Lightning Bolt'), '. A blank line or a line that says Sideboard starts the sideboard; a Commander section makes it a Commander deck, found under the Commander chapter. You can also drop a .txt decklist file onto the window.')]],
     ['4. A turn', [P('Set ', B('On the play'), ' if you go first (no draw on turn 1), then start the game. You see your opening hand and can mulligan. Cards that act from the opening hand (a Leyline, a card you reveal for its first-upkeep effect) are offered before turn 1.'),
@@ -7166,7 +7184,7 @@ function openWelcome(onDone) {
       P('Triggered abilities go on the stack when they trigger; if several trigger together you choose the order. The first time one triggers you can choose ', B('Always yield'), ' so it handles itself for the rest of the game (review under ', B('☰ → Always yield'), '). Made a mistake? ', B('Ctrl+Z'), ' undoes it. Keys: ', B('D'), ' draw, ', B('U'), ' untap all, ', B('S'), ' shuffle, ', B('T'), ' tap the selected card.')]],
     ['6. On a phone or tablet', [P('Open the web version and add it to your home screen (Safari → Share → Add to Home Screen; Chrome → Install app). Held upright, the table is one column: your piles, creatures, the turn bar, other permanents and lands, with your hand fanned at the bottom; turned sideways it shows the full table.'),
       P('Double-tap a card to play or cast it, press and hold for its menu, drag to move it, and swipe the table left to go to the next step. ', B('Stack & log'), ' opens the stack, the card preview and the game log. Upright, ', B('▾ Hand'), ' tucks your hand down to a strip to see the whole table, and ', B('⋯'), ' beside the game-state icons shows the ones that are not active (to add energy or poison).')]],
-    ['7. Settings and tools', [P('The ', B('⚙ gear'), ' holds settings and updates (Settings, Update app, Import / edit deck, Card data, Images, help). The ', B('☰ Game tools'), ' button holds the in-game tools: lasting effects, cost effects, deck stats, Always yield, the token glossary, dice & coin', FEATURES.multiplayer ? ' and multiplayer' : '', '.'),
+    ['7. Settings and tools', [P('The ', B('⚙ gear'), ' holds settings and updates (Settings, Import / edit deck, Card data, Images, help). The ', B('☰ Game tools'), ' button holds the in-game tools: lasting effects, cost effects, deck stats, Always yield, the token glossary, dice & coin', FEATURES.multiplayer ? ' and multiplayer' : '', '.'),
       h('ul', null, h('li', null, B('Look & feel'), ': interface theme, one-click sets, card sizes, foil, sleeves, cursor.'), h('li', null, B('Accessibility'), ': interface size, high contrast, calm motion, larger targets, keyboard focus, screen-reader announcements.'), h('li', null, B('Board layout'), ': lanes, the zone rail, piles.'), h('li', null, B('Playmat & frame'), ': built-in playmats or your own picture.'), h('li', null, B('Animations'), ' and ', B('Sound'), ': what moves and what you hear.'), h('li', null, B('Tutor mode'), ': hints and pop-ups you can switch off one by one (the Pay window, phase pauses, the trigger-ordering window and more). Turning a hint off never turns off a rule: triggers still trigger and costs are still paid.'))]],
     ['8. What the colours and icons mean', [P('Cards in your hand glow: ', B('green'), ' you can play it now, ', B('red'), ' the timing is fine but you cannot pay, ', B('gold'), ' wrong timing; a lightning badge means instant speed. ', B('Card outline key'), ' in the ☰ menu explains them.'),
       P('The small icons above the life totals are game states (storm count, monarch, city’s blessing, delirium, energy, poison…); they light up when active and you can click them. Tapped cards are turned sideways, summoning-sick creatures are dimmed, a badge like ', B('×4'), ' is a pile (click to spread it), and round icons on a creature are the keywords it has right now.')]],
@@ -7174,7 +7192,7 @@ function openWelcome(onDone) {
       P(B('⚙ → How the app reads cards'), ' (or How cards are read in the book) shows, card by card, which lines it handles: ', B('understood'), ' means it carries out every part of the line; ', B('partly'), ' means some of it is left to you, and it says which. When in doubt, the official rules text is what counts.')]],
     ['10. The end of a game', [P('When a player reaches 0 life (or ten poison, or draws from an empty library) the game ends with a ', B('Victory'), ' or ', B('Defeat'), ' screen: play the next round with the same deck, sideboard first, or choose another deck. Your session record is kept, and the Library notes which turn each deck won on.'),
       P('Coin flips and die rolls (', B('☰ → Dice & coin'), ') use a real random result, and cards that say "flip a coin" or "roll a d20" use them too. Tokens get generated art; add your own picture to any token in ', B('☰ → Token glossary & art'), '.'), ...(FEATURES.multiplayer ? [P('To play a friend on the same network open ', B('☰ → Multiplayer (LAN)'), ': one player makes an invite code, the other answers it, and you see each other’s battlefield, graveyard, exile, life and chat live.')] : [])]],
-    ['11. Updates', [P('Click the version number at the top to see what changed. ', B('Check for updates'), ' in the book (or ', B('⚙ → Update app'), ') finds a new version, shows what is new and installs it; restart when asked. On a phone the web app updates itself the next time you open it.'),
+    ['11. Updates', [P('Click the version number at the top of the Library to check for a new version. When there is one it shows what is new and installs it (restart when asked); the button turns gold (', B('Update to v…'), ') whenever a newer version is waiting. On a phone the web app updates itself the next time you open it.'),
       P('On Windows a few releases change the app’s own window code; when one does, the update says so and you run the new Setup file from the releases page once. Your decks, settings, playmats and sleeves stay on your device through every update.')]]
   ];
   let i = 0;
@@ -7209,8 +7227,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.111';
+const APP_VERSION = '0.99.112';
 const CHANGELOG = [
+  { v: '0.99.112', title: 'The classic 3D Library is gone, a cleaner library menu, update from the version number', notes: ['REMOVED: the classic 3D Library (the room with bookcases, the desk, the room looks and their sounds) and the old deck bookcase window. The Library screen is the only one now; the Commander deck button on the table opens it too. The app is about a quarter smaller to load.', 'LIBRARY MENU: clicking your library opens a tidier panel: the card count and a close button at the top, then Draw (Draw cards, with how many), Top of library (Look at top N, Scry N, Surveil N, Mill N, each with its own number, remembered between games) and Library (Search library, Shuffle library).', 'UPDATES: click the version number at the top of the Library to check for a new version, in the desktop app too (a newer one opens its update window). The Update app item in the gear menu and in Settings is gone.'] },
   { v: '0.99.111', title: 'One logo, deck saving, sideboards, and a sweep of every common card', notes: ['LOGO: the app icon is now the only logo: the Library top bar, the game\'s top bar, the old hall plaque and the pack wrappers all use it.', 'SAVING A DECK: a new name in the deck editor now renames the deck, instead of saving a copy under the new name and leaving the old one unchanged. Its favorite star, recently played place, notes and game recaps, chosen printings and custom card pictures go with it, and the Library page shows the saved deck straight away.', 'SIDEBOARDS: choosing a different deck puts a sideboarded deck back to its saved list. A sideboarded list lasts only while you keep playing that deck.', 'DECK REPORT: Library sidebar → Deck report (also Settings → Card data & updates, and Help). It opens in a window: copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).', 'RULES SWEEP: over 1,400 real cards (the most played cards plus the test cards) were each cast or played, with every window answered and every activated ability used once. Fixed from it: Fumigate crashed when it resolved (and now gains 1 life per creature it destroyed); Crescent Island Temple made a Monk for every Monk it made, forever (abilities that name a subtype, such as "another Shrine", now check it); a triggered ability with no legal target, such as Mithril Coat with no legendary creature, kept asking again instead of being removed (CR 603.3d); an instant or sorcery card no longer counts as a "permanent card".'] },
   { v: '0.99.110', title: 'Cavern of Souls and creature-type choices, Transmute Artifact', notes: ['FIX (Cavern of Souls and every "choose a creature type" card): you can now name any creature type. Before, only the types of the cards loaded right now were accepted, so a type like Human could be refused and the window could not be closed, which froze the game. Your deck\'s most common types are listed first.', 'FIX: Cavern of Souls\' coloured mana now pays only for creature spells of the type you chose (it was offered for any creature spell), and only those become uncounterable. Two Caverns naming different types are kept apart.', 'FIX: Herald\'s Horn and Urza\'s Incubator now make spells of the chosen type cheaper, and Metallic Mimic gives creatures of the chosen type their extra +1/+1 counter.', 'FIX (Transmute Artifact): you now sacrifice an artifact first. A card you find with a higher mana value asks you to pay the difference: pay it and the card enters the battlefield; don\'t and it goes to your graveyard. Before, any artifact entered for free and nothing was sacrificed.'] },
   { v: '0.99.109', title: 'Fits the iPhone screen, and backups', notes: ['UPRIGHT IPHONE: the Library\'s top bar now sits below the notch and status bar instead of under them, and the page fills the whole screen (no more empty strip at the bottom). The deck box and pack screens keep clear of the notch and the home bar too.', 'BACKUP AND RESTORE: Settings → Card data & updates → Backup (or Back up your library in the Library sidebar) saves your decks, settings, puzzles, packs, Archive and custom card art to one file. Restore it on any device to pick up where you left off.', 'FIX: starting a new puzzle right after solving one could show the old puzzle\'s "Solved!" pop-up over the new one.'] },
@@ -8475,7 +8494,7 @@ function artUrl(kind, id) {
   return (artCache[k] = svgUrl(`<svg ${SVGNS} viewBox="${vb}" preserveAspectRatio="xMidYMid slice">${src()}</svg>`));
 }
 // ---------------------------------------------------------------- deck boxes (v0.57)
-// The deck button opens a shelf of 3D deck boxes. Each box shows art cropped from one card of that deck.
+// v0.99.112 the classic 3D deck screen and bookcase are gone: what is left here is shared by the Library (colours, art, summary), sideboarding, the report and custom art.
 const DECKBOX_COL = { W: ['#4b4733', '#d8d1a2'], U: ['#0e2a52', '#3f7fcc'], B: ['#1a1224', '#735a8a'], R: ['#45100a', '#d04a2e'], G: ['#0d2b16', '#43a05b'], '': ['#1d1f23', '#6f747c'] };
 function deckColorsOf(deck) {
   const cnt = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -8483,31 +8502,11 @@ function deckColorsOf(deck) {
   if (!Object.values(cnt).some(Boolean)) for (const { qty, name } of deck.main) { const t = ((cardInfo(name) || {}).t || '') + ' ' + name; for (const [k, w] of [['W', 'Plains'], ['U', 'Island'], ['B', 'Swamp'], ['R', 'Mountain'], ['G', 'Forest']]) if (new RegExp('\\b' + w + '\\b').test(t)) cnt[k] += qty; }   // no coloured spells: go by the basic land types
   return Object.entries(cnt).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).map(e => e[0]);
 }
+function artStyle(im) { return im && im.front ? `background-image:url("${im.front}")` : ''; }
 function deckArtName(deckName, deck) {
   const d = loadDecks()[deckName]; if (d && d.art) return d.art;
   for (const { name } of deck.main) if (!isLandName(name)) { const r = resolve(name); return r ? r.name : name; }
   return deck.main[0] ? deck.main[0].name : '';
-}
-function artStyle(im) { return im && im.front ? `background-image:url("${im.front}")` : ''; }
-// v0.99.42 The deck screen is a bookcase of books, ten to a shelf. Each deck is a book standing spine out (its name on the spine); hovering
-// pulls it part-way off the shelf and turns it so the front cover (art from the deck) shows. Clicking takes it right off the shelf into the
-// middle of the window, where it can be turned with the mouse and played, edited or sideboarded. Double-click (or Enter twice) uses it at once.
-const BOOKS_PER_SHELF = 10;
-const BOOK_COL = { W: ['#8f8566', '#eee6c4'], U: ['#0d2a57', '#3d82d6'], B: ['#0b090e', '#3c3446'], R: ['#4a0f08', '#d4442a'], G: ['#0b2d16', '#3f9f58'], '': ['#2a2d33', '#8b9099'] };
-const strHash = t => { let x = 7; for (const ch of String(t)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
-let BOOK_SCALE = 1;   // v0.99.50 the Library draws its shelf books smaller (set while bookcaseEl builds a case)
-function bookModel(deckName, deck, cols, im, big) {
-  const a = BOOK_COL[cols[0] || ''], b = BOOK_COL[cols[1] || cols[0] || ''], hs = strHash(deckName);   // the book is the deck's main colour (the colour with the most mana symbols)
-  const q = big ? 1 : BOOK_SCALE, T = Math.round(q * (big ? 70 : 44 + hs % 11)), H = Math.round(q * (big ? 330 : 198 + (hs >> 4) % 26)), D = Math.round(q * (big ? 236 : 146));
-  const pips = cols.map(c => h('i', { class: 'dbx-pip', style: `background:${WUBRG_COL['WUBRG'.indexOf(c)]}` }));
-  return h('div', { class: 'bk' + (big ? ' big' : ''), 'data-col': cols[0] || 'C', style: `--ca:${a[1]};--cad:${a[0]};--cb:${b[1]};--cbd:${b[0]};--T:${T}px;--H:${H}px;--D:${D}px` },
-    h('div', { class: 'bk-face spine' }, h('i', { class: 'bk-band' }), h('span', { class: 'bk-title' + (!big && deckName.length > 24 ? ' xlong' : !big && deckName.length > 10 ? ' long' : ''), text: deckName }), h('span', { class: 'bk-pips' }, ...pips.map(x => x.cloneNode())), h('i', { class: 'bk-band low' })),
-    h('div', { class: 'bk-face cover' },
-      h('div', { class: 'dbx-art' + (im ? '' : ' none'), style: artStyle(im) }, im ? null : h('span', { text: (deckName.trim()[0] || '?').toUpperCase() })),
-      h('div', { class: 'dbx-gloss' }),
-      h('div', { class: 'dbx-label' }, h('b', { text: deckName }), h('span', {}, `${sum(deck.main)} cards`, ' ', ...pips))),
-    h('div', { class: 'bk-face back' }),
-    h('div', { class: 'bk-face top' }), h('div', { class: 'bk-face bottom' }), h('div', { class: 'bk-face fore' }));   // v0.99.51 a closed book: page block on top, bottom and fore-edge
 }
 const tiltWith = (zone, box) => {
   zone.addEventListener('mousemove', e => { const r = zone.getBoundingClientRect(); box.style.setProperty('--rx', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(2)); box.style.setProperty('--ry', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(2)); });
@@ -8519,157 +8518,6 @@ function deckSummary(deck) {
   for (const { qty, name } of deck.main) { const i = cardInfo(name); const t = (i && i.t) || ''; const k = Object.keys(types).find(x => new RegExp('\\b' + x + '\\b').test(t)); if (k) types[k] += qty; if (i && !/\bLand\b/.test(t)) curve[Math.min(6, Math.round(mvOf(i)) || 0)] += qty; }
   const top = deck.main.filter(x => !isLandName(x.name)).slice().sort((x, y) => y.qty - x.qty).slice(0, 6);
   return { types, curve, top };
-}
-// v0.99.44 one deck that cannot be drawn (unusual list, missing card data, ...) must never stop the whole deck screen from opening:
-// it gets a plain book that still opens, edits and plays the deck, and the reason goes to the log.
-function deckBoxEl(deckName, isCur, onPick, onArt, onEdit, onCustom, onSide, onPull) {
-  try { return deckBoxEl0(deckName, isCur, onPick, onArt, onEdit, onCustom, onSide, onPull); }
-  catch (e) { console.error('deck book', deckName, e); try { log(`Deck screen: could not draw "${deckName}" (${e.message}); shown as a plain book`); } catch (e2) {}
-    const plain = h('div', { class: 'bk', 'data-col': 'C', style: '--ca:#8b9099;--cad:#2a2d33;--cb:#8b9099;--cbd:#2a2d33;--T:48px;--H:210px;--D:146px' }, h('div', { class: 'bk-face spine' }, h('i', { class: 'bk-band' }), h('span', { class: 'bk-title', text: deckName }), h('i', { class: 'bk-band low' })));
-    const st = h('div', { class: 'dbx-stage bk-stage', role: 'button', tabindex: 0, title: `${deckName} — click to use it, or edit it`, onclick: () => onPick() }, plain);
-    return h('div', { class: 'dbx-tile bk-tile' + (isCur ? ' on' : ''), style: 'width:48px' }, st, h('button', { class: 'bk-fixbtn', text: 'Edit', title: 'Edit this deck list', onclick: e => { e.stopPropagation(); onEdit(); } }));
-  }
-}
-function deckBoxEl0(deckName, isCur, onPick, onArt, onEdit, onCustom, onSide, onPull) {
-  const dk = loadDecks()[deckName], deck = parseDeck(dk.text), cols = deckColorsOf(deck), art = deckArtName(deckName, deck), im = imgFor(art, deckName);
-  const bk = bookModel(deckName, deck, cols, im, false);
-  const stage = h('div', { class: 'dbx-stage bk-stage', role: 'button', tabindex: 0, 'aria-label': `${deckName}, ${sum(deck.main)} cards${isCur ? ', in use' : ''}. Press Enter to take it off the shelf.`, title: `${deckName}${isCur ? ' (in use)' : ''} — click to take it off the shelf` }, bk);
-  let clickT = 0;
-  // v0.99.45 a click takes the book off the shelf at once (no waiting to see whether it becomes a double-click); "Use this deck" is in the view it opens
-  stage.addEventListener('click', () => onPull ? onPull(tile, { deckName, deck, cols, im, dk, isCur, onPick, onArt, onEdit, onCustom, onSide }) : onPick());
-  stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stage.click(); } });
-  // v0.99.44 no tilt on the shelf: hovering only lifts the book
-  const tile = h('div', { class: 'dbx-tile bk-tile' + (isCur ? ' on' : ''), 'data-deck': deckName, style: `width:${bk.style.getPropertyValue('--T')}` }, stage, isCur ? h('div', { class: 'bk-ribbon', title: 'In use' }) : null);
-  return tile;
-}
-// Take a book off the shelf: it flies from its place to the middle of the window (FLIP animation), with its details beside it.
-// v0.99.71 the deck taken off the shelf stays on the desk while you edit its list, art or sideboard: only "Put it back", another deck, or using it puts it away.
-let DESK_DECK = null, DESK_QUIET = false;
-function restoreDeskDeck(root) {
-  if (!DESK_DECK || !root) return; if (!loadDecks()[DESK_DECK]) { DESK_DECK = null; return; }
-  const live = [...root.querySelectorAll('.dbx-pull')].find(x => x._deck === DESK_DECK && x._tile && x._tile.isConnected); if (live) return;
-  root.querySelectorAll('.dbx-pull').forEach(x => x.remove());
-  const tile = [...root.querySelectorAll('.bk-tile')].find(t => t.dataset.deck === DESK_DECK); const st = tile && tile.querySelector('.bk-stage'); if (!st) return;
-  DESK_QUIET = true; try { st.click(); } finally { DESK_QUIET = false; }
-}
-// v0.99.71 the deck written into the open book: a ledger of what is in it (types with leaders, colours by name, curve drawn in ink, average mana value,
-// land share), and on the facing page the key cards, the librarian's notes and the actions as rubricated lines.
-function tomeDeckPages(d, sm, acts) {
-  const main = d.deck.main, total = sum(main), side = sum(d.deck.side || []);
-  let mvSum = 0, mvN = 0; for (const { qty, name } of main) { const i = cardInfo(name); if (i && !/\bLand\b/.test(i.t || '')) { mvSum += (i.cmc || 0) * qty; mvN += qty; } }
-  const lands = sm.types.Land || 0, maxC = Math.max(1, ...sm.curve), CN = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
-  const PL = { Creature: 'Creatures', Instant: 'Instants', Sorcery: 'Sorceries', Artifact: 'Artifacts', Enchantment: 'Enchantments', Planeswalker: 'Planeswalkers', Land: 'Lands' };
-  const left = h('div', { class: 'ti-page tome-ink left' },
-    h('h3', { text: d.deckName }),
-    h('div', { class: 'ti-sub', text: `${total} cards${side ? ` · sideboard ${side}` : ''}${d.dk.sb ? ' · sideboarded' : ''}${d.isCur ? ' · in use' : ''}` }),
-    h('div', { class: 'ti-cols' }, d.cols.length ? d.cols.map(c => h('span', { class: 'ti-col' }, h('i', { class: 'dbx-pip', style: `background:${WUBRG_COL['WUBRG'.indexOf(c)]}` }), CN[c] || c)) : h('span', { text: 'Colourless' })),
-    h('div', { class: 'ti-ledger' }, Object.entries(sm.types).filter(e => e[1]).map(([k, n]) => h('div', { class: 'ti-row' }, h('span', { text: PL[k] || k }), h('i'), h('b', { text: String(n) })))),
-    h('div', { class: 'fhead', text: 'Mana curve' }),
-    h('div', { class: 'dbx-curve ti-curve', 'aria-label': 'Mana curve: ' + sm.curve.map((n, i) => `${n} at ${i}${i === 6 ? '+' : ''}`).join(', ') }, sm.curve.map((n, i) => h('div', { class: 'dbx-cbar' }, h('b', { text: n ? String(n) : '' }), h('i', { style: `height:${n ? Math.max(6, Math.round(100 * n / maxC)) : 0}%` }), h('span', { text: i === 6 ? '6+' : String(i) })))),
-    h('div', { class: 'ti-foot', text: `${mvN ? `Average mana value ${(mvSum / mvN).toFixed(2)}` : 'No spells'} · ${lands} land${lands === 1 ? '' : 's'} (${total ? Math.round(100 * lands / total) : 0}%)` }));
-  const right = h('div', { class: 'ti-page tome-ink right' },
-    sm.top.length ? h('div', { class: 'ti-key' }, h('div', { class: 'fhead', text: 'Key cards' }), sm.top.map(x => h('div', { class: 'ti-row' }, h('b', { text: x.qty + ' ×' }), h('span', { text: x.name })))) : null,
-    typeof libraryNotesEl === 'function' ? libraryNotesEl(d.deckName) : null, acts);
-  return [left, right];
-}
-function pullDeckBox(m, tile, d) {
-  if (tile.classList.contains('out')) return;
-  // v0.99.49 clicking another book swaps them: the one on the desk floats back to its slot while the new one comes down.
-  if (m.el._dbxPut) m.el._dbxPut();
-  const src = tile.querySelector('.bk-stage'), sr = src.getBoundingClientRect();
-  const big = bookModel(d.deckName, d.deck, d.cols, d.im, true);
-  const shadow = h('i', { class: 'dbx-shadow', 'aria-hidden': 'true' });
-  const turn = h('div', { class: 'dbx-turn', title: 'Move the mouse over the box to turn it' }, big, shadow); tiltWith(turn, big);
-  const sm = deckSummary(d.deck), maxC = Math.max(1, ...sm.curve);
-  const btn = (text, fn, cls, title) => h('button', { class: cls || '', text, title: title || '', onclick: () => { putBack(true); fn(); } });
-  const keep = (text, fn, cls, title) => h('button', { class: cls || '', text, title: title || '', onclick: () => fn() });   // the book stays on the desk
-  const info = h('div', { class: 'dbx-info' },
-    h('h3', { text: d.deckName }), h('div', { class: 'muted small', text: `${sum(d.deck.main)} cards${d.deck.side.length ? ` · sideboard ${sum(d.deck.side)}` : ''}${d.dk.sb ? ' · sideboarded list in use' : ''}${d.isCur ? ' · the deck in use' : ''}` }),
-    h('div', { class: 'dbx-pips' }, d.cols.length ? d.cols.map(c => h('i', { class: 'dbx-pip', style: `background:${WUBRG_COL['WUBRG'.indexOf(c)]}`, title: c })) : h('span', { class: 'muted small', text: 'Colourless' })),
-    h('div', { class: 'dbx-types' }, Object.entries(sm.types).filter(e => e[1]).map(([k, n]) => h('span', { text: `${n} ${n === 1 ? k : k === 'Sorcery' ? 'Sorceries' : k + 's'}` }))),
-    h('div', { class: 'dbx-curve', 'aria-label': 'Mana curve: ' + sm.curve.map((n, i) => `${n} at ${i}${i === 6 ? '+' : ''}`).join(', ') }, sm.curve.map((n, i) => h('div', { class: 'dbx-cbar' }, h('i', { style: `height:${Math.round(100 * n / maxC)}%` }), h('b', { text: n || '' }), h('span', { text: i === 6 ? '6+' : String(i) })))),
-    libraryNotesEl(d.deckName),
-    sm.top.length ? h('div', { class: 'dbx-top' }, h('div', { class: 'fhead', text: 'Key cards' }), sm.top.map(x => h('div', { text: `${x.qty} × ${x.name}` }))) : null,
-    h('div', { class: 'dbx-acts' },
-      btn(d.beginLabel || (d.isCur ? 'Keep using this deck' : 'Use this deck'), d.onPick, 'primary'),
-      keep('Edit list', d.onEdit), d.onSide ? keep('Sideboard' + (d.deck.side.length ? ` (${sum(d.deck.side)})` : ''), d.onSide, d.dk.sb ? 'sbon' : '', 'Swap cards between your main deck and sideboard. The original list can always be restored.') : null,
-      keep('Box art', d.onArt, '', 'Choose which card’s art is on this box'), keep('Card art & printings', d.onCustom, '', 'Pick printings or use your own pictures for the cards in this deck'),
-      btn('Buy this deck', () => openBuyDeck(Object.assign({}, d.deck, { name: d.deckName })), '', 'Open TCGplayer with this list (and your chosen printings) ready to add to the cart'),
-      h('button', { text: 'Put it back', onclick: () => putBack() }),
-      h('button', { class: 'danger', text: 'Delete deck', title: 'Remove this deck from your library', onclick: () => confirmDeleteDeck(d.deckName, () => { putBack(true); if (d.redraw) d.redraw(); }) })));
-  const sc3 = d.scene || null;   // v0.99.50 the Library: one 3D room; the book stands on the desk and its details fill the pages of the open book
-  const ov = h('div', { class: 'dbx-pull', role: 'dialog', 'aria-label': `${d.deckName}, taken off the shelf` }, h('div', { class: 'dbx-pull-in' }, turn, sc3 ? null : info));
-  ov.addEventListener('mousedown', e => { if (e.target === ov) putBack(); });
-  m.el.append(ov); tile.classList.add('out');
-  let inked = null;
-  if (sc3) {   // v0.99.71 two pages written straight onto the book's own pages (they bend into the spine with them): the deck on the left, key cards, notes and what to do on the right
-    const pl = sc3.tome.querySelector('.hall-page.left'), pr = sc3.tome.querySelector('.hall-page.right'), acts = info.querySelector('.dbx-acts');
-    if (pl && pr && acts) { inked = tomeDeckPages(d, sm, acts); pl.append(inked[0]); pr.append(inked[1]); info.replaceChildren(); if (typeof fitBookPages === 'function') { requestAnimationFrame(() => fitBookPages(sc3.tome.parentNode || document)); setTimeout(() => fitBookPages(sc3.tome.parentNode || document), 1200); } }
-    else { const R = [...info.children].filter(x => x.classList.contains('dbx-top') || x.classList.contains('dbx-acts')), Lp = [...info.children].filter(x => !R.includes(x));
-      info.replaceChildren(h('div', { class: 'ti-page' }, ...Lp), h('div', { class: 'ti-page' }, ...R)); }
-    info.classList.add('tome-info'); sc3.tome.append(info); sc3.tome.classList.add('deck-open'); }
-  const spread = sc3 && sc3.spread && sc3.layer ? sc3.spread(d.deck, d.deckName) : null; if (spread) sc3.layer.append(spread);
-  ov._deck = d.deckName; ov._tile = tile; DESK_DECK = d.deckName;
-  const motion = !DESK_QUIET && animOn('ui') !== false && !document.body.classList.contains('a11y-calm') && !reducedMotion();
-  // v0.99.49 one continuous float: the book slides forward out of its slot, then travels along a gentle arc to the desk,
-  // turning to show its cover on the way, and settles onto its shadow. Putting it back plays the same path in reverse.
-  const posIn = (el, root) => { let x = 0, y = 0; for (let e = el; e && e !== root; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
-  // In the 3D room the flight is worked out in room coordinates, so the camera keeps it in perspective the whole way:
-  // out of its slot towards you, up and over in an arc, and down onto the desk, scaled from shelf size to desk size.
-  const fly3 = (rev) => {
-    const [sx, sy] = posIn(src, m.el), [bx, by] = posIn(big, m.el), [tx, ty] = posIn(turn, m.el);
-    const bw = big.offsetWidth, bh = big.offsetHeight, bcx = bx + bw / 2, bcy = by + bh / 2;
-    turn.style.transformOrigin = `${bcx - tx}px ${bcy - ty}px`;
-    const SZ = sc3.shelfZ, TZ = sc3.deskZ, k = Math.max(0.2, src.offsetHeight / (bh || 1));
-    const dx = sx + src.offsetWidth / 2 - bcx, dy = sy + src.offsetHeight / 2 - bcy, out = 0.22, N = 16;
-    const p0 = [dx, dy - 6, SZ + 80], p2 = [0, 0, TZ], p1 = [dx * 0.45, Math.min(dy, 0) - 110, (SZ + TZ) / 2 + 160];
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const T3 = (x, y, z, q) => `translate3d(${x}px, ${y}px, ${z}px) scale3d(${q}, ${q}, ${q})`;
-    const moveK = [{ offset: 0, transform: T3(dx, dy, SZ, k) }, { offset: out, transform: T3(p0[0], p0[1], p0[2], k) }];
-    for (let i = 1; i <= N; i++) { const u = ease(i / N), b = j => (1 - u) * (1 - u) * p0[j] + 2 * (1 - u) * u * p1[j] + u * u * p2[j];
-      moveK.push({ offset: out + (1 - out) * i / N, transform: T3(b(0), b(1), b(2), k + (1 - k) * u) }); }
-    const endT = getComputedStyle(big).transform, endR = endT === 'none' ? 'rotateY(62deg)' : endT;
-    const turnK = [{ offset: 0, transform: 'rotateY(0deg)' }, { offset: 0.35, transform: 'rotateY(0deg)', easing: 'cubic-bezier(.45,0,.25,1)' }, { offset: 0.92, transform: endR }, { offset: 1, transform: endR }];
-    const shK = [{ offset: 0, opacity: 0 }, { offset: 0.7, opacity: 0 }, { offset: 1, opacity: 1 }];
-    const flip = fr => fr.slice().reverse().map(f => ({ ...f, offset: 1 - f.offset }));
-    const o = { duration: rev ? 700 : 1000, fill: 'both' };
-    fwd.forEach(x => { try { x.cancel(); } catch (e) {} }); fwd = [];
-    const set = [wa(big, rev ? flip(turnK) : turnK, o), wa(shadow, rev ? flip(shK) : shK, o)], a = wa(turn, rev ? flip(moveK) : moveK, o); set.push(a);
-    if (!rev) { fwd = set; a.onfinish = () => { set.forEach(x => { try { x.cancel(); } catch (e) {} }); fwd = []; }; }
-    return a; };
-  const fly = (rev) => {
-    if (sc3) return fly3(rev);
-    const tr = turn.getBoundingClientRect();
-    const dx = sr.left + sr.width / 2 - (tr.left + tr.width / 2), dy = sr.top + sr.height / 2 - (tr.top + tr.height / 2), k = Math.max(0.2, sr.height / (big.offsetHeight || 330));
-    const lift = Math.min(40, sr.height * 0.2), out = 0.2, N = 14;
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const p0 = [dx, dy - lift], p2 = [0, 0], p1 = [dx * 0.35, Math.min(p0[1], 0) - 90];
-    const moveK = [{ offset: 0, transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { offset: out, transform: `translate(${p0[0]}px, ${p0[1]}px) scale(${k * 1.1})` }];
-    for (let i = 1; i <= N; i++) { const u = ease(i / N), x = (1 - u) * (1 - u) * p0[0] + 2 * (1 - u) * u * p1[0] + u * u * p2[0], y = (1 - u) * (1 - u) * p0[1] + 2 * (1 - u) * u * p1[1] + u * u * p2[1], sc = k * 1.1 + (1 - k * 1.1) * u;
-      moveK.push({ offset: out + (1 - out) * i / N, transform: i === N ? 'none' : `translate(${x}px, ${y}px) scale(${sc})` }); }
-    const endT = getComputedStyle(big).transform, turnK = [{ offset: 0, transform: 'rotateY(0deg)' }, { offset: 0.3, transform: 'rotateY(0deg)', easing: 'cubic-bezier(.45,0,.25,1)' }, { offset: 0.9, transform: endT === 'none' ? 'rotateY(62deg)' : endT }, { offset: 1, transform: endT === 'none' ? 'rotateY(62deg)' : endT }];
-    const shK = [{ offset: 0, opacity: 0, transform: 'scale(.5)' }, { offset: 0.6, opacity: 0, transform: 'scale(.5)' }, { offset: 1, opacity: 1, transform: 'none' }];
-    const flip = fr => fr.slice().reverse().map(f => ({ ...f, offset: 1 - f.offset }));
-    const o = { duration: rev ? 640 : 900, fill: 'both' };
-    fwd.forEach(x => { try { x.cancel(); } catch (e) {} }); fwd = [];   // a put-back starting mid-flight takes over from the take-off
-    const set = [wa(big, rev ? flip(turnK) : turnK, o), wa(shadow, rev ? flip(shK) : shK, o)], a = wa(turn, rev ? flip(moveK) : moveK, o); set.push(a);
-    if (!rev) { fwd = set; a.onfinish = () => { set.forEach(x => { try { x.cancel(); } catch (e) {} }); fwd = []; }; }   // hand the book back to the mouse-turn styles
-    return a; };
-  let fwd = [];
-  if (motion) { fly(false); wa(info, [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }); wa(ov, [{ backgroundColor: 'rgba(0,0,0,0)' }, { backgroundColor: getComputedStyle(ov).backgroundColor }], { duration: 300 }); }
-  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); putBack(); } };
-  document.addEventListener('keydown', esc, true);
-  setTimeout(() => { const f = (inked && inked[1].querySelector('button.primary')) || info.querySelector('button.primary'); if (f) f.focus(); }, 30);
-  let gone = false;
-  m.el._dbxPut = () => putBack(); m.el._dbxPutOv = ov;
-  function putBack(now) {
-    if (gone) return; gone = true; document.removeEventListener('keydown', esc, true); if (DESK_DECK === d.deckName) DESK_DECK = null;
-    ov.style.pointerEvents = 'none'; ov.classList.add('leaving'); if (m.el._dbxPut && m.el._dbxPutOv === ov) { m.el._dbxPut = null; m.el._dbxPutOv = null; }
-    if (sc3) { info.remove(); if (inked) inked.forEach(x => x.remove()); if (spread) spread.remove(); sc3.tome.querySelectorAll('.tome-card, .tome-leaf').forEach(x => x.remove()); sc3.tome.classList.remove('card-open'); sc3.tome._card = null; if (!sc3.tome.querySelector('.tome-info')) sc3.tome.classList.remove('deck-open'); }
-    const done = () => { ov.remove(); tile.classList.remove('out'); const st = tile.querySelector('.dbx-stage'); if (st && !now) st.focus(); };
-    if (now || !motion || !tile.isConnected) { done(); return; }
-    info.style.transition = 'opacity .15s'; info.style.opacity = '0'; const a = fly(true); a.onfinish = done; wa(ov, [{}, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: 520, fill: 'forwards' });
-  }
 }
 // v0.90.2 Sideboarding lives on the deck screen. The saved decklist is never changed: swaps are stored as a separate "sideboarded" list that the
 // game uses, and "Restore original" simply deletes it.
@@ -8704,41 +8552,6 @@ function openSideboarding(deckName, after) {
     saveDecks(a2); lsSet('mtgpt.current', deckName); refreshDeckSelect(); prepareImages(); m.close(); toast(changed() ? 'Sideboarded' : 'Original list', changed() ? 'New games use this list. Open Sideboard again and choose Restore original to undo.' : 'New games use the original list.'); render();
   } }));
   draw();
-}
-function openDeckPicker() {   // v0.99.44 if the bookcase itself fails, a plain list still lets you pick, edit and import decks
-  try { return openDeckPicker0(); } catch (e) {
-    console.error('deck screen', e); try { log(`Deck screen error: ${e.message}`); } catch (e2) {}
-    document.querySelectorAll('.dbx-modal').forEach(x => { const b = x.closest('.backdrop'); if (b) b.remove(); });
-    const m = modal('Your decks', { width: 520 }); const names = Object.keys(loadDecks()).sort((a, b) => a.localeCompare(b));
-    m.body.append(h('div', { class: 'muted small', text: `The deck shelf could not be drawn (${e.message}). Your decks are safe; here they are as a list.` }),
-      ...names.map(n => h('div', { class: 'setrow' }, h('label', { text: n }), h('button', { class: 'primary', text: 'Use', onclick: () => { lsSet('mtgpt.current', n); refreshDeckSelect(); prepareImages(); m.close(); render(); } }), h('button', { text: 'Edit', onclick: () => { lsSet('mtgpt.current', n); refreshDeckSelect(); m.close(); openDeckEditor(); } }))));
-    m.foot.append(h('button', { text: 'Import / new deck…', onclick: () => { m.close(); openDeckEditor(); } }), h('button', { text: 'Close', onclick: () => m.close() }));
-  }
-}
-// v0.99.48 the shelves are shared by the deck window and the Library hall: cb.pick(name), cb.edit(name), cb.redraw(), cb.host ({ el }: where a pulled book lands), cb.beginLabel
-function bookcaseEl(names, cur, mode, cb) {
-  if (!names.length) return h('div', { class: 'muted bk-empty', text: mode === 'commander' ? 'No Commander decks yet. Use “Import / new deck” and put your commander under a “Commander” heading.' : 'No decks yet. Use “Import / new deck” to paste a decklist.' });
-  BOOK_SCALE = cb.scale || 1;
-  const per = cb.perShelf || BOOKS_PER_SHELF;   // v0.99.97 the Library sets its own shelf size
-  try { return h('div', { class: 'bk-case' }, Array.from({ length: Math.max(cb.minShelves || 0, Math.ceil(names.length / per)) }, (_, r) => h('div', { class: 'bk-shelf', style: `--sk:${r}` }, h('div', { class: 'bk-row' }, names.slice(r * per, (r + 1) * per).map(n => deckBoxEl(n, n === cur,
-    () => cb.pick(n), () => openDeckArtPicker(n, cb.redraw), () => cb.edit(n), () => openCustomArt(n, cb.redraw), () => openSideboarding(n, cb.redraw),
-    (tile, d) => pullDeckBox(cb.host, tile, Object.assign(d, { redraw: cb.redraw, beginLabel: cb.beginLabel, scene: cb.scene }))))), h('div', { class: 'bk-plank' })))); } finally { BOOK_SCALE = 1; }
-}
-function openDeckPicker0() {
-  const m = modal('Your decks', { width: 940 }); m.el.classList.add('dbx-modal');
-  const draw = () => {
-    const decks = loadDecks(), mode = gameMode(), names = decksInMode(decks, mode).sort((x, y) => x.localeCompare(y)), cur = currentDeckName();
-    const pick = md => { if (md === gameMode()) return; setGameMode(md); const first = decksInMode(loadDecks(), md).sort((x, y) => x.localeCompare(y))[0]; lsSet('mtgpt.current', first || ''); refreshDeckSelect(); prepareImages(); render(); draw(); };
-    const seg = FEATURES.commander ? h('div', { class: 'modeseg', role: 'tablist', 'aria-label': 'Game mode' },
-      ...[['standard', 'Decks', 'Normal goldfish games'], ['commander', 'Commander', 'Commander decks and Commander rules (40 life, command zone, commander tax)']].map(([k, lab, tip]) => h('button', { class: 'modetab' + (mode === k ? ' on' : ''), role: 'tab', 'aria-selected': String(mode === k), title: tip, text: lab, onclick: () => pick(k) }))) : null;
-    m.body.replaceChildren(seg, bookcaseEl(names, cur, mode, {
-      pick: n => { lsSet('mtgpt.current', n); refreshDeckSelect(); prepareImages(); m.close(); render(); },
-      edit: n => { lsSet('mtgpt.current', n); refreshDeckSelect(); m.close(); openDeckEditor(); },
-      redraw: draw, host: m }));
-  };
-  draw();
-  m.foot.append(h('button', { text: 'Import / new deck…', onclick: () => { m.close(); openDeckEditor(gameMode() === 'commander' ? { blank: true, text: 'Commander\n1 \n\nDeck\n' } : { blank: true }); } }), h('button', { text: 'Scan decks & save report', title: 'Reads every card in every saved deck and saves a text file you can send for review', onclick: saveDeckScanReport }), h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));
-  const decks = loadDecks(); loadCachedImages(Object.keys(decks).map(n => deckArtName(n, parseDeck(decks[n].text)))).then(n => { if (n) draw(); });
 }
 // ---- Deck scan report (v0.63): reads every card of every saved deck and writes one text file to send for review.
 function deckScanReportText() {
@@ -10109,9 +9922,8 @@ function openSettings() {
   }; drawCursor();
   const soundBox=h('div');
   const drawSound=()=>{ soundBox.replaceChildren(
-    (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=!!settings.sound.on; cb.addEventListener('change',()=>{settings.sound.on=cb.checked;saveSettings();musicSettingsChanged();try{if(!cb.checked)ambStop();else if(hallOpen())ambStart();}catch(e){}if(cb.checked)sfx('cast');}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:'Sound effects'}),h('span',{class:'muted small',text:'Master switch for all game sounds (made on the fly, no files, works offline)'}))); })(),
+    (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=!!settings.sound.on; cb.addEventListener('change',()=>{settings.sound.on=cb.checked;saveSettings();musicSettingsChanged();if(cb.checked)sfx('cast');}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:'Sound effects'}),h('span',{class:'muted small',text:'Master switch for all game sounds (made on the fly, no files, works offline)'}))); })(),
     (()=>{ const r=h('input',{type:'range',min:0,max:1,step:0.05}); r.value=settings.sound.vol; r.addEventListener('input',()=>{settings.sound.vol=+r.value;saveSettings();}); r.addEventListener('change',()=>sfx('draw')); return h('div',{class:'setrow'},h('label',{text:'Volume'}),r); })(),
-    (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound.ambience!==false; cb.addEventListener('change',()=>{settings.sound.ambience=cb.checked;saveSettings();try{if(hallOpen())ambStart();}catch(e){}}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:'Library room sounds'}),h('span',{class:'muted small',text:'A quiet sound for each Library room while it is open: torches in the dungeon, birds in the grove, wind in the castle.'}))); })(),
     (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound.music!==false; cb.addEventListener('change',()=>{settings.sound.music=cb.checked;saveSettings();musicSettingsChanged();}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:'Background music'}),h('span',{class:'muted small',text:'A calm, never-ending ambient loop generated in the app. It starts after your first click.'}))); })(),
     (()=>{ const sel=h('select',null,h('option',{value:'ambient',text:'Calm ambient (pads and bells)'}),...Object.entries(LOFI_SONGS).map(([k,v])=>h('option',{value:k,text:v.label}))); sel.value=musicStyleId(); sel.addEventListener('change',()=>{settings.sound.musicStyle=sel.value;saveSettings();musicSettingsChanged();const d=document.querySelector('.modal .drums-opt');if(d)d.hidden=!LOFI_SONGS[sel.value];}); return h('div',{class:'setrow'},h('label',{text:'Music style'}),sel); })(),
     (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound.musicBeat!==false; cb.addEventListener('change',()=>{settings.sound.musicBeat=cb.checked;saveSettings();}); return h('label',{class:'teachopt drums-opt',hidden:!LOFI_SONGS[settings.sound.musicStyle]},cb,h('span',null,h('b',{text:'Low-fi drums'}),h('span',{class:'muted small',text:'Kick, snare and hats in the low-fi and hip-hop songs. Turn off for just keys, bass and crackle.'}))); })(),
@@ -10149,7 +9961,7 @@ function openSettings() {
     const upd = (k, t) => { const cb = h('input', { type: 'checkbox' }); cb.checked = settings[k] !== false; cb.addEventListener('change', () => { settings[k] = cb.checked; saveSettings(); }); return h('label', { class: 'teachopt' }, cb, h('span', null, h('b', { text: t }))); };
     P.data.append(h('div', { class: 'fhead', text: 'Backup' }), go('Backup and restore', 'Save everything that is yours to one file, or restore it on this or another device', openBackupWindow), go('Deck report', 'Read every card in every deck and list what the app does not fully handle (copy it or save it as a file)', openDeckScanReport),   // v0.99.109
       h('div', { class: 'fhead', text: 'Card data' }), go('Card data', `Names, costs and rules text (${cardCount ? cardCount.toLocaleString() + ' cards loaded' : 'not loaded yet'})`, openCardData), go('Card pictures', 'Download pictures, or play with text cards', openImages),
-      h('div', { class: 'fhead', text: 'Updates' }), window.desktop ? go('Update app', 'Check GitHub for a new version and install it', () => openUpdate()) : h('div', { class: 'setrow' }, h('span', { class: 'muted small', text: 'The web app updates itself the next time it is opened.' })),
+      h('div', { class: 'fhead', text: 'Updates' }), h('div', { class: 'setrow' }, h('span', { class: 'muted small', text: window.desktop ? 'To check for a new version, click the version number at the top of the Library.' : 'Click the version number at the top of the Library to check for a new version. The web app also updates itself the next time it is opened.' })),   // v0.99.112 the check lives on the version number
       ...(window.desktop ? [upd('autoUpdateCheck', 'Check for updates when the app starts'), upd('updatePrompt', 'Open the update window when an update is found (otherwise a small notice)')] : [])); }
   // v0.89: sidebar of tabs, a title for each tab, and a search box that filters every tab at once.
   const tabbar = h('div', { class: 'setnav' }), stage = h('div', { class: 'setmain' });
@@ -10859,15 +10671,14 @@ function init() {
   if (!settings.kitchenSeen) { settings.kitchenSeen = true; if (!settings.matPreset) settings.matPreset = 'kitchen'; if (!settings.sleevePreset) settings.sleevePreset = 'worn'; saveSettings(); try { applySettings(); applySleeve(); } catch (e) { /* ignore */ } }   // v0.69.3: the new table and card back become the look once; change them in Settings > Graphics
   $('#deckSelect').addEventListener('change', e => { lsSet('mtgpt.current', e.target.value); prepareImages(); });
   $('#btnDecks').addEventListener('click', openHall);   // v0.99.48 the deck button takes you back to the Library
-  { const cm = $('#cmdWrap'); if (cm) cm.addEventListener('click', openDeckPicker); }
+  { const cm = $('#cmdWrap'); if (cm) cm.addEventListener('click', openHall); }
   $('#btnTools').addEventListener('click', e => { e.stopPropagation(); toggleUtilityMenu(); });
   $('#utilityMenu').addEventListener('click', e => e.stopPropagation());
   $('#btnGameTools').addEventListener('click', e => { e.stopPropagation(); toggleGameMenu(); });
   $('#gameMenu').addEventListener('click', e => e.stopPropagation());
   $('#btnDeckEdit').addEventListener('click', () => { toggleUtilityMenu(false); openDeckEditor(); });
   setupVersionBadge();
-  if (window.desktop && window.desktop.ghCheck && settings.autoUpdateCheck !== false) setTimeout(async () => { try { const r = await window.desktop.ghCheck(); if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e) {} const b = $('#btnUpdate'); if (b) b.textContent = b.textContent.replace(/ \u25CF$/, '') + ' \u25CF'; if (settings.updatePrompt !== false) { if (settings.skipUpdate !== r.latest) openUpdatePrompt(r); } else toast('Update available', `Version ${r.latest} is on GitHub. Open the menu \u2192 Update app to read what changed and install it.`); } } catch (e) { /* offline: stay quiet */ } }, 3500);
-  if (window.desktop) { $('#btnUpdate').hidden = false; $('#btnUpdate').addEventListener('click', () => { toggleUtilityMenu(false); openUpdate(); }); }
+  if (window.desktop && window.desktop.ghCheck && settings.autoUpdateCheck !== false) setTimeout(async () => { try { const r = await window.desktop.ghCheck(); if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e) {} if (settings.updatePrompt !== false) { if (settings.skipUpdate !== r.latest) openUpdatePrompt(r); } else toast('Update available', `Version ${r.latest} is on GitHub. Click Update in the Library (top right) to read what changed and install it.`); } } catch (e) { /* offline: stay quiet */ } }, 3500);
   if ($('#btnFx')) $('#btnFx').addEventListener('click', openEffects);
   if ($('#btnFxMenu')) $('#btnFxMenu').addEventListener('click', () => { toggleUtilityMenu(false); openEffects(); });
   if ($('#btnCostFx')) $('#btnCostFx').addEventListener('click', () => { toggleUtilityMenu(false); openCostFx(); });
@@ -14312,11 +14123,8 @@ function preparedOptions(tx, obj) {
   }
   return null;
 }
-// ---- v0.99.48 The Library hall: the start screen. Shown at every launch unless switched off.
-// v0.99.50 drawn as one room seen through one camera (CSS 3D, a fixed 1600 x 900 stage scaled to the window): you sit at a desk facing a wall;
-// four floating shelves (ten books each) hang on the wall, the two upper ones above your eye line (you see their undersides), the lower ones
-// near it; the open menu book leans on a stand in the middle of the desk. Pulling a book brings it down onto the desk and its details
-// fill the pages of the open book.
+// ---- v0.99.48 The Library: the start screen. Shown at every launch unless switched off.
+// v0.99.112 the classic 3D room (bookcases, desk, rooms and their sounds) is removed: the Library screen (src/99-library-screen.js) is the only one.
 const HALL_KEY = 'mtgpt.hallStart', NOTES_KEY = 'mtgpt.deckNotes';
 // Librarian's notes: real numbers from games played in the app (never invented).
 function deckNotes(name) { const a = lsGet(NOTES_KEY, {}) || {}; return a[name] || null; }
@@ -14338,32 +14146,18 @@ function libraryNotesEl(name) {
     recapListEl(name));   // v0.99.89
 }
 // ---- the hall itself
-let hallHost = null;
-const TM_WARP_SVG = '<svg class="tm-warp" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs><filter id="pgWarpL" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feImage href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22100%22%20height%3D%22100%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22rgb%28128%2C128%2C0%29%22/%3E%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22rgb%28128%2C128%2C0%29%22/%3E%3Cstop%20offset%3D%220.6%22%20stop-color%3D%22rgb%28128%2C124%2C0%29%22/%3E%3Cstop%20offset%3D%220.7%22%20stop-color%3D%22rgb%28128%2C113%2C0%29%22/%3E%3Cstop%20offset%3D%220.8%22%20stop-color%3D%22rgb%28128%2C95%2C0%29%22/%3E%3Cstop%20offset%3D%220.9%22%20stop-color%3D%22rgb%28128%2C70%2C0%29%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22rgb%28128%2C38%2C0%29%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="0.075" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="pgWarpR" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feImage href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22100%22%20height%3D%22100%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22rgb%28128%2C38%2C0%29%22/%3E%3Cstop%20offset%3D%220.1%22%20stop-color%3D%22rgb%28128%2C70%2C0%29%22/%3E%3Cstop%20offset%3D%220.2%22%20stop-color%3D%22rgb%28128%2C95%2C0%29%22/%3E%3Cstop%20offset%3D%220.3%22%20stop-color%3D%22rgb%28128%2C113%2C0%29%22/%3E%3Cstop%20offset%3D%220.4%22%20stop-color%3D%22rgb%28128%2C124%2C0%29%22/%3E%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22rgb%28128%2C128%2C0%29%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22rgb%28128%2C128%2C0%29%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="0.075" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>';   // v0.99.73 the writing bends with the page: a displacement filter lowers it towards the spine, the way lines sag into the gutter of a real book
-// v0.99.73 the writing always fits its page: if the lowest line would fall past the page's bottom edge (larger system text, a long deck name,
-// a small window), that page's writing is scaled down a little at a time until it fits
-function fitBookPages(root) {
-  if (!root) return;
-  for (const pg of root.querySelectorAll('.hall-tome .hall-page')) {
-    const box = pg.querySelector(':scope > .ti-page') || pg; const kids = box === pg ? [...pg.children].filter(x => getComputedStyle(x).visibility !== 'hidden' && !x.classList.contains('tm-folio')) : [box];
-    for (const k of kids) k.style.zoom = '';
-    const limit = () => { const r = pg.getBoundingClientRect(); return r.bottom - r.height * 0.075; };
-    const low = () => { let m = -1e9; for (const x of (box === pg ? kids : [box]).flatMap(k => [k, ...k.querySelectorAll('*')])) { if (x.children.length || !x.textContent.trim()) continue; const b = x.getBoundingClientRect().bottom; if (b > m) m = b; } return m; };
-    let z = 1; for (let i = 0; i < 10 && low() > limit(); i++) { z -= 0.03; for (const k of (box === pg ? kids : [box.firstElementChild ? box : box])) k.style.zoom = z.toFixed(2); }
-  }
-}
-const TM_BLOCK_SVG = '<svg class="tm-block" viewBox="0 0 100 109" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tmShadeL" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#2a1606" stop-opacity=".55"/></linearGradient><linearGradient id="tmShadeR" x1="1" x2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#2a1606" stop-opacity=".55"/></linearGradient></defs><path d="M45.5,105.69 Q50,100.6 54.5,105.69 L54.5,108.5 Q50,107.5 45.5,108.5 Z" fill="#160a03"/><path d="M0,95.8 L1,95.8 L2,95.8 L3,95.8 L4,95.8 L5,95.8 L6,95.8 L7,95.8 L8,95.8 L9,95.8 L10,95.8 L11,95.8 L12,95.8 L13,95.8 L14,95.8 L15,95.8 L16,95.8 L17,95.8 L18,95.8 L19,95.8 L20,95.8 L21,95.8 L22,95.8 L23,95.8 L24,95.81 L25,95.83 L26,95.86 L27,95.89 L28,95.94 L29,95.99 L30,96.05 L31,96.12 L32,96.21 L33,96.3 L34,96.39 L35,96.5 L36,96.62 L37,96.75 L38,96.88 L39,97.02 L40,97.18 L41,97.34 L42,97.51 L43,97.69 L44,97.88 L45,98.08 L46,98.28 L47,98.5 L48,98.72 L49,98.96 L50,99.2 L50,107.6 L49,107.15 L48,106.72 L47,106.3 L46,105.89 L45,105.5 L44,105.12 L43,104.76 L42,104.41 L41,104.07 L40,103.75 L39,103.44 L38,103.14 L37,102.86 L36,102.6 L35,102.35 L34,102.11 L33,101.88 L32,101.67 L31,101.48 L30,101.29 L29,101.13 L28,100.97 L27,100.83 L26,100.71 L25,100.59 L24,100.5 L23,100.41 L22,100.34 L21,100.29 L20,100.24 L19,100.22 L18,100.2 L17,100.2 L16,100.2 L15,100.2 L14,100.2 L13,100.2 L12,100.2 L11,100.2 L10,100.2 L9,100.2 L8,100.2 L7,100.2 L6,100.2 L5,100.2 L4,100.2 L3,100.2 L2,100.2 L1,100.2 L0,100.2 Z" fill="#e3cf9f"/><path d="M0,96.93 L1,96.93 L2,96.93 L3,96.93 L4,96.93 L5,96.93 L6,96.93 L7,96.93 L8,96.93 L9,96.93 L10,96.93 L11,96.93 L12,96.93 L13,96.93 L14,96.93 L15,96.93 L16,96.93 L17,96.93 L18,96.93 L19,96.93 L20,96.93 L21,96.94 L22,96.94 L23,96.95 L24,96.96 L25,96.99 L26,97.02 L27,97.07 L28,97.12 L29,97.18 L30,97.26 L31,97.34 L32,97.43 L33,97.53 L34,97.64 L35,97.76 L36,97.89 L37,98.03 L38,98.18 L39,98.33 L40,98.5 L41,98.68 L42,98.86 L43,99.06 L44,99.26 L45,99.48 L46,99.7 L47,99.93 L48,100.18 L49,100.43 L50,100.69" fill="none" stroke="#cdb27e" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,97.25 L1,97.25 L2,97.25 L3,97.25 L4,97.25 L5,97.25 L6,97.25 L7,97.25 L8,97.25 L9,97.25 L10,97.25 L11,97.25 L12,97.25 L13,97.25 L14,97.25 L15,97.25 L16,97.25 L17,97.25 L18,97.25 L19,97.26 L20,97.26 L21,97.27 L22,97.28 L23,97.29 L24,97.32 L25,97.35 L26,97.39 L27,97.44 L28,97.51 L29,97.58 L30,97.66 L31,97.75 L32,97.85 L33,97.97 L34,98.09 L35,98.22 L36,98.36 L37,98.51 L38,98.67 L39,98.84 L40,99.03 L41,99.22 L42,99.42 L43,99.63 L44,99.85 L45,100.08 L46,100.32 L47,100.57 L48,100.83 L49,101.1 L50,101.38" fill="none" stroke="#ecdcb0" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,97.58 L1,97.58 L2,97.58 L3,97.58 L4,97.58 L5,97.58 L6,97.58 L7,97.58 L8,97.58 L9,97.58 L10,97.58 L11,97.58 L12,97.58 L13,97.58 L14,97.58 L15,97.58 L16,97.58 L17,97.58 L18,97.58 L19,97.59 L20,97.59 L21,97.61 L22,97.62 L23,97.64 L24,97.67 L25,97.71 L26,97.76 L27,97.82 L28,97.89 L29,97.97 L30,98.06 L31,98.17 L32,98.28 L33,98.4 L34,98.53 L35,98.68 L36,98.83 L37,99 L38,99.17 L39,99.36 L40,99.55 L41,99.76 L42,99.97 L43,100.2 L44,100.44 L45,100.68 L46,100.94 L47,101.21 L48,101.49 L49,101.77 L50,102.07" fill="none" stroke="#b8995f" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,97.91 L1,97.91 L2,97.91 L3,97.91 L4,97.91 L5,97.91 L6,97.91 L7,97.91 L8,97.91 L9,97.91 L10,97.91 L11,97.91 L12,97.91 L13,97.91 L14,97.91 L15,97.91 L16,97.91 L17,97.91 L18,97.91 L19,97.91 L20,97.93 L21,97.94 L22,97.96 L23,97.99 L24,98.02 L25,98.07 L26,98.13 L27,98.2 L28,98.28 L29,98.37 L30,98.47 L31,98.58 L32,98.7 L33,98.84 L34,98.98 L35,99.14 L36,99.3 L37,99.48 L38,99.67 L39,99.87 L40,100.07 L41,100.3 L42,100.53 L43,100.77 L44,101.02 L45,101.28 L46,101.56 L47,101.84 L48,102.14 L49,102.45 L50,102.76" fill="none" stroke="#e2cd9b" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,98.24 L1,98.24 L2,98.24 L3,98.24 L4,98.24 L5,98.24 L6,98.24 L7,98.24 L8,98.24 L9,98.24 L10,98.24 L11,98.24 L12,98.24 L13,98.24 L14,98.24 L15,98.24 L16,98.24 L17,98.24 L18,98.24 L19,98.24 L20,98.26 L21,98.28 L22,98.3 L23,98.33 L24,98.38 L25,98.43 L26,98.5 L27,98.57 L28,98.66 L29,98.76 L30,98.87 L31,98.99 L32,99.13 L33,99.27 L34,99.43 L35,99.59 L36,99.77 L37,99.96 L38,100.16 L39,100.38 L40,100.6 L41,100.83 L42,101.08 L43,101.34 L44,101.61 L45,101.89 L46,102.18 L47,102.48 L48,102.79 L49,103.12 L50,103.45" fill="none" stroke="#c6a970" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,98.56 L1,98.56 L2,98.56 L3,98.56 L4,98.56 L5,98.56 L6,98.56 L7,98.56 L8,98.56 L9,98.56 L10,98.56 L11,98.56 L12,98.56 L13,98.56 L14,98.56 L15,98.56 L16,98.56 L17,98.56 L18,98.56 L19,98.57 L20,98.59 L21,98.61 L22,98.64 L23,98.68 L24,98.73 L25,98.79 L26,98.86 L27,98.95 L28,99.05 L29,99.16 L30,99.28 L31,99.41 L32,99.55 L33,99.71 L34,99.87 L35,100.05 L36,100.24 L37,100.45 L38,100.66 L39,100.89 L40,101.12 L41,101.37 L42,101.63 L43,101.91 L44,102.19 L45,102.49 L46,102.8 L47,103.12 L48,103.45 L49,103.79 L50,104.15" fill="none" stroke="#ead9ae" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,98.89 L1,98.89 L2,98.89 L3,98.89 L4,98.89 L5,98.89 L6,98.89 L7,98.89 L8,98.89 L9,98.89 L10,98.89 L11,98.89 L12,98.89 L13,98.89 L14,98.89 L15,98.89 L16,98.89 L17,98.89 L18,98.89 L19,98.9 L20,98.92 L21,98.95 L22,98.98 L23,99.03 L24,99.08 L25,99.15 L26,99.23 L27,99.33 L28,99.43 L29,99.55 L30,99.68 L31,99.82 L32,99.98 L33,100.14 L34,100.32 L35,100.51 L36,100.71 L37,100.93 L38,101.16 L39,101.4 L40,101.65 L41,101.91 L42,102.19 L43,102.48 L44,102.78 L45,103.09 L46,103.42 L47,103.75 L48,104.1 L49,104.46 L50,104.84" fill="none" stroke="#a8884f" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,99.22 L1,99.22 L2,99.22 L3,99.22 L4,99.22 L5,99.22 L6,99.22 L7,99.22 L8,99.22 L9,99.22 L10,99.22 L11,99.22 L12,99.22 L13,99.22 L14,99.22 L15,99.22 L16,99.22 L17,99.22 L18,99.22 L19,99.23 L20,99.25 L21,99.28 L22,99.32 L23,99.37 L24,99.44 L25,99.51 L26,99.6 L27,99.7 L28,99.82 L29,99.94 L30,100.08 L31,100.24 L32,100.4 L33,100.58 L34,100.77 L35,100.97 L36,101.19 L37,101.41 L38,101.65 L39,101.91 L40,102.17 L41,102.45 L42,102.74 L43,103.05 L44,103.36 L45,103.69 L46,104.03 L47,104.39 L48,104.76 L49,105.13 L50,105.53" fill="none" stroke="#dcc590" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,99.55 L1,99.55 L2,99.55 L3,99.55 L4,99.55 L5,99.55 L6,99.55 L7,99.55 L8,99.55 L9,99.55 L10,99.55 L11,99.55 L12,99.55 L13,99.55 L14,99.55 L15,99.55 L16,99.55 L17,99.55 L18,99.55 L19,99.56 L20,99.58 L21,99.62 L22,99.66 L23,99.72 L24,99.79 L25,99.87 L26,99.97 L27,100.08 L28,100.2 L29,100.34 L30,100.49 L31,100.65 L32,100.82 L33,101.01 L34,101.21 L35,101.43 L36,101.66 L37,101.9 L38,102.15 L39,102.42 L40,102.7 L41,102.99 L42,103.3 L43,103.62 L44,103.95 L45,104.29 L46,104.65 L47,105.02 L48,105.41 L49,105.81 L50,106.22" fill="none" stroke="#bfa067" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,99.87 L1,99.87 L2,99.87 L3,99.87 L4,99.87 L5,99.87 L6,99.87 L7,99.87 L8,99.87 L9,99.87 L10,99.87 L11,99.87 L12,99.87 L13,99.87 L14,99.87 L15,99.87 L16,99.87 L17,99.87 L18,99.87 L19,99.89 L20,99.91 L21,99.95 L22,100 L23,100.07 L24,100.14 L25,100.23 L26,100.34 L27,100.46 L28,100.59 L29,100.73 L30,100.89 L31,101.06 L32,101.25 L33,101.45 L34,101.66 L35,101.89 L36,102.13 L37,102.38 L38,102.65 L39,102.93 L40,103.22 L41,103.53 L42,103.85 L43,104.19 L44,104.53 L45,104.9 L46,105.27 L47,105.66 L48,106.06 L49,106.48 L50,106.91" fill="none" stroke="#e6d3a4" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,100.2 L1,100.2 L2,100.2 L3,100.2 L4,100.2 L5,100.2 L6,100.2 L7,100.2 L8,100.2 L9,100.2 L10,100.2 L11,100.2 L12,100.2 L13,100.2 L14,100.2 L15,100.2 L16,100.2 L17,100.2 L18,100.2 L19,100.22 L20,100.24 L21,100.29 L22,100.34 L23,100.41 L24,100.5 L25,100.59 L26,100.71 L27,100.83 L28,100.97 L29,101.13 L30,101.29 L31,101.48 L32,101.67 L33,101.88 L34,102.11 L35,102.35 L36,102.6 L37,102.86 L38,103.14 L39,103.44 L40,103.75 L41,104.07 L42,104.41 L43,104.76 L44,105.12 L45,105.5 L46,105.89 L47,106.3 L48,106.72 L49,107.15 L50,107.6" fill="none" stroke="#9c7c45" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M0,95.8 L1,95.8 L2,95.8 L3,95.8 L4,95.8 L5,95.8 L6,95.8 L7,95.8 L8,95.8 L9,95.8 L10,95.8 L11,95.8 L12,95.8 L13,95.8 L14,95.8 L15,95.8 L16,95.8 L17,95.8 L18,95.8 L19,95.8 L20,95.8 L21,95.8 L22,95.8 L23,95.8 L24,95.81 L25,95.83 L26,95.86 L27,95.89 L28,95.94 L29,95.99 L30,96.05 L31,96.12 L32,96.21 L33,96.3 L34,96.39 L35,96.5 L36,96.62 L37,96.75 L38,96.88 L39,97.02 L40,97.18 L41,97.34 L42,97.51 L43,97.69 L44,97.88 L45,98.08 L46,98.28 L47,98.5 L48,98.72 L49,98.96 L50,99.2 L50,107.6 L49,107.15 L48,106.72 L47,106.3 L46,105.89 L45,105.5 L44,105.12 L43,104.76 L42,104.41 L41,104.07 L40,103.75 L39,103.44 L38,103.14 L37,102.86 L36,102.6 L35,102.35 L34,102.11 L33,101.88 L32,101.67 L31,101.48 L30,101.29 L29,101.13 L28,100.97 L27,100.83 L26,100.71 L25,100.59 L24,100.5 L23,100.41 L22,100.34 L21,100.29 L20,100.24 L19,100.22 L18,100.2 L17,100.2 L16,100.2 L15,100.2 L14,100.2 L13,100.2 L12,100.2 L11,100.2 L10,100.2 L9,100.2 L8,100.2 L7,100.2 L6,100.2 L5,100.2 L4,100.2 L3,100.2 L2,100.2 L1,100.2 L0,100.2 Z" fill="url(#tmShadeL)"/><path d="M100,95.8 L99,95.8 L98,95.8 L97,95.8 L96,95.8 L95,95.8 L94,95.8 L93,95.8 L92,95.8 L91,95.8 L90,95.8 L89,95.8 L88,95.8 L87,95.8 L86,95.8 L85,95.8 L84,95.8 L83,95.8 L82,95.8 L81,95.8 L80,95.8 L79,95.8 L78,95.8 L77,95.8 L76,95.81 L75,95.83 L74,95.86 L73,95.89 L72,95.94 L71,95.99 L70,96.05 L69,96.12 L68,96.21 L67,96.3 L66,96.39 L65,96.5 L64,96.62 L63,96.75 L62,96.88 L61,97.02 L60,97.18 L59,97.34 L58,97.51 L57,97.69 L56,97.88 L55,98.08 L54,98.28 L53,98.5 L52,98.72 L51,98.96 L50,99.2 L50,107.6 L51,107.15 L52,106.72 L53,106.3 L54,105.89 L55,105.5 L56,105.12 L57,104.76 L58,104.41 L59,104.07 L60,103.75 L61,103.44 L62,103.14 L63,102.86 L64,102.6 L65,102.35 L66,102.11 L67,101.88 L68,101.67 L69,101.48 L70,101.29 L71,101.13 L72,100.97 L73,100.83 L74,100.71 L75,100.59 L76,100.5 L77,100.41 L78,100.34 L79,100.29 L80,100.24 L81,100.22 L82,100.2 L83,100.2 L84,100.2 L85,100.2 L86,100.2 L87,100.2 L88,100.2 L89,100.2 L90,100.2 L91,100.2 L92,100.2 L93,100.2 L94,100.2 L95,100.2 L96,100.2 L97,100.2 L98,100.2 L99,100.2 L100,100.2 Z" fill="#e3cf9f"/><path d="M100,96.93 L99,96.93 L98,96.93 L97,96.93 L96,96.93 L95,96.93 L94,96.93 L93,96.93 L92,96.93 L91,96.93 L90,96.93 L89,96.93 L88,96.93 L87,96.93 L86,96.93 L85,96.93 L84,96.93 L83,96.93 L82,96.93 L81,96.93 L80,96.93 L79,96.94 L78,96.94 L77,96.95 L76,96.96 L75,96.99 L74,97.02 L73,97.07 L72,97.12 L71,97.18 L70,97.26 L69,97.34 L68,97.43 L67,97.53 L66,97.64 L65,97.76 L64,97.89 L63,98.03 L62,98.18 L61,98.33 L60,98.5 L59,98.68 L58,98.86 L57,99.06 L56,99.26 L55,99.48 L54,99.7 L53,99.93 L52,100.18 L51,100.43 L50,100.69" fill="none" stroke="#cdb27e" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,97.25 L99,97.25 L98,97.25 L97,97.25 L96,97.25 L95,97.25 L94,97.25 L93,97.25 L92,97.25 L91,97.25 L90,97.25 L89,97.25 L88,97.25 L87,97.25 L86,97.25 L85,97.25 L84,97.25 L83,97.25 L82,97.25 L81,97.26 L80,97.26 L79,97.27 L78,97.28 L77,97.29 L76,97.32 L75,97.35 L74,97.39 L73,97.44 L72,97.51 L71,97.58 L70,97.66 L69,97.75 L68,97.85 L67,97.97 L66,98.09 L65,98.22 L64,98.36 L63,98.51 L62,98.67 L61,98.84 L60,99.03 L59,99.22 L58,99.42 L57,99.63 L56,99.85 L55,100.08 L54,100.32 L53,100.57 L52,100.83 L51,101.1 L50,101.38" fill="none" stroke="#ecdcb0" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,97.58 L99,97.58 L98,97.58 L97,97.58 L96,97.58 L95,97.58 L94,97.58 L93,97.58 L92,97.58 L91,97.58 L90,97.58 L89,97.58 L88,97.58 L87,97.58 L86,97.58 L85,97.58 L84,97.58 L83,97.58 L82,97.58 L81,97.59 L80,97.59 L79,97.61 L78,97.62 L77,97.64 L76,97.67 L75,97.71 L74,97.76 L73,97.82 L72,97.89 L71,97.97 L70,98.06 L69,98.17 L68,98.28 L67,98.4 L66,98.53 L65,98.68 L64,98.83 L63,99 L62,99.17 L61,99.36 L60,99.55 L59,99.76 L58,99.97 L57,100.2 L56,100.44 L55,100.68 L54,100.94 L53,101.21 L52,101.49 L51,101.77 L50,102.07" fill="none" stroke="#b8995f" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,97.91 L99,97.91 L98,97.91 L97,97.91 L96,97.91 L95,97.91 L94,97.91 L93,97.91 L92,97.91 L91,97.91 L90,97.91 L89,97.91 L88,97.91 L87,97.91 L86,97.91 L85,97.91 L84,97.91 L83,97.91 L82,97.91 L81,97.91 L80,97.93 L79,97.94 L78,97.96 L77,97.99 L76,98.02 L75,98.07 L74,98.13 L73,98.2 L72,98.28 L71,98.37 L70,98.47 L69,98.58 L68,98.7 L67,98.84 L66,98.98 L65,99.14 L64,99.3 L63,99.48 L62,99.67 L61,99.87 L60,100.07 L59,100.3 L58,100.53 L57,100.77 L56,101.02 L55,101.28 L54,101.56 L53,101.84 L52,102.14 L51,102.45 L50,102.76" fill="none" stroke="#e2cd9b" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,98.24 L99,98.24 L98,98.24 L97,98.24 L96,98.24 L95,98.24 L94,98.24 L93,98.24 L92,98.24 L91,98.24 L90,98.24 L89,98.24 L88,98.24 L87,98.24 L86,98.24 L85,98.24 L84,98.24 L83,98.24 L82,98.24 L81,98.24 L80,98.26 L79,98.28 L78,98.3 L77,98.33 L76,98.38 L75,98.43 L74,98.5 L73,98.57 L72,98.66 L71,98.76 L70,98.87 L69,98.99 L68,99.13 L67,99.27 L66,99.43 L65,99.59 L64,99.77 L63,99.96 L62,100.16 L61,100.38 L60,100.6 L59,100.83 L58,101.08 L57,101.34 L56,101.61 L55,101.89 L54,102.18 L53,102.48 L52,102.79 L51,103.12 L50,103.45" fill="none" stroke="#c6a970" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,98.56 L99,98.56 L98,98.56 L97,98.56 L96,98.56 L95,98.56 L94,98.56 L93,98.56 L92,98.56 L91,98.56 L90,98.56 L89,98.56 L88,98.56 L87,98.56 L86,98.56 L85,98.56 L84,98.56 L83,98.56 L82,98.56 L81,98.57 L80,98.59 L79,98.61 L78,98.64 L77,98.68 L76,98.73 L75,98.79 L74,98.86 L73,98.95 L72,99.05 L71,99.16 L70,99.28 L69,99.41 L68,99.55 L67,99.71 L66,99.87 L65,100.05 L64,100.24 L63,100.45 L62,100.66 L61,100.89 L60,101.12 L59,101.37 L58,101.63 L57,101.91 L56,102.19 L55,102.49 L54,102.8 L53,103.12 L52,103.45 L51,103.79 L50,104.15" fill="none" stroke="#ead9ae" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,98.89 L99,98.89 L98,98.89 L97,98.89 L96,98.89 L95,98.89 L94,98.89 L93,98.89 L92,98.89 L91,98.89 L90,98.89 L89,98.89 L88,98.89 L87,98.89 L86,98.89 L85,98.89 L84,98.89 L83,98.89 L82,98.89 L81,98.9 L80,98.92 L79,98.95 L78,98.98 L77,99.03 L76,99.08 L75,99.15 L74,99.23 L73,99.33 L72,99.43 L71,99.55 L70,99.68 L69,99.82 L68,99.98 L67,100.14 L66,100.32 L65,100.51 L64,100.71 L63,100.93 L62,101.16 L61,101.4 L60,101.65 L59,101.91 L58,102.19 L57,102.48 L56,102.78 L55,103.09 L54,103.42 L53,103.75 L52,104.1 L51,104.46 L50,104.84" fill="none" stroke="#a8884f" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,99.22 L99,99.22 L98,99.22 L97,99.22 L96,99.22 L95,99.22 L94,99.22 L93,99.22 L92,99.22 L91,99.22 L90,99.22 L89,99.22 L88,99.22 L87,99.22 L86,99.22 L85,99.22 L84,99.22 L83,99.22 L82,99.22 L81,99.23 L80,99.25 L79,99.28 L78,99.32 L77,99.37 L76,99.44 L75,99.51 L74,99.6 L73,99.7 L72,99.82 L71,99.94 L70,100.08 L69,100.24 L68,100.4 L67,100.58 L66,100.77 L65,100.97 L64,101.19 L63,101.41 L62,101.65 L61,101.91 L60,102.17 L59,102.45 L58,102.74 L57,103.05 L56,103.36 L55,103.69 L54,104.03 L53,104.39 L52,104.76 L51,105.13 L50,105.53" fill="none" stroke="#dcc590" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,99.55 L99,99.55 L98,99.55 L97,99.55 L96,99.55 L95,99.55 L94,99.55 L93,99.55 L92,99.55 L91,99.55 L90,99.55 L89,99.55 L88,99.55 L87,99.55 L86,99.55 L85,99.55 L84,99.55 L83,99.55 L82,99.55 L81,99.56 L80,99.58 L79,99.62 L78,99.66 L77,99.72 L76,99.79 L75,99.87 L74,99.97 L73,100.08 L72,100.2 L71,100.34 L70,100.49 L69,100.65 L68,100.82 L67,101.01 L66,101.21 L65,101.43 L64,101.66 L63,101.9 L62,102.15 L61,102.42 L60,102.7 L59,102.99 L58,103.3 L57,103.62 L56,103.95 L55,104.29 L54,104.65 L53,105.02 L52,105.41 L51,105.81 L50,106.22" fill="none" stroke="#bfa067" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,99.87 L99,99.87 L98,99.87 L97,99.87 L96,99.87 L95,99.87 L94,99.87 L93,99.87 L92,99.87 L91,99.87 L90,99.87 L89,99.87 L88,99.87 L87,99.87 L86,99.87 L85,99.87 L84,99.87 L83,99.87 L82,99.87 L81,99.89 L80,99.91 L79,99.95 L78,100 L77,100.07 L76,100.14 L75,100.23 L74,100.34 L73,100.46 L72,100.59 L71,100.73 L70,100.89 L69,101.06 L68,101.25 L67,101.45 L66,101.66 L65,101.89 L64,102.13 L63,102.38 L62,102.65 L61,102.93 L60,103.22 L59,103.53 L58,103.85 L57,104.19 L56,104.53 L55,104.9 L54,105.27 L53,105.66 L52,106.06 L51,106.48 L50,106.91" fill="none" stroke="#e6d3a4" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,100.2 L99,100.2 L98,100.2 L97,100.2 L96,100.2 L95,100.2 L94,100.2 L93,100.2 L92,100.2 L91,100.2 L90,100.2 L89,100.2 L88,100.2 L87,100.2 L86,100.2 L85,100.2 L84,100.2 L83,100.2 L82,100.2 L81,100.22 L80,100.24 L79,100.29 L78,100.34 L77,100.41 L76,100.5 L75,100.59 L74,100.71 L73,100.83 L72,100.97 L71,101.13 L70,101.29 L69,101.48 L68,101.67 L67,101.88 L66,102.11 L65,102.35 L64,102.6 L63,102.86 L62,103.14 L61,103.44 L60,103.75 L59,104.07 L58,104.41 L57,104.76 L56,105.12 L55,105.5 L54,105.89 L53,106.3 L52,106.72 L51,107.15 L50,107.6" fill="none" stroke="#9c7c45" stroke-width="1.2" vector-effect="non-scaling-stroke"/><path d="M100,95.8 L99,95.8 L98,95.8 L97,95.8 L96,95.8 L95,95.8 L94,95.8 L93,95.8 L92,95.8 L91,95.8 L90,95.8 L89,95.8 L88,95.8 L87,95.8 L86,95.8 L85,95.8 L84,95.8 L83,95.8 L82,95.8 L81,95.8 L80,95.8 L79,95.8 L78,95.8 L77,95.8 L76,95.81 L75,95.83 L74,95.86 L73,95.89 L72,95.94 L71,95.99 L70,96.05 L69,96.12 L68,96.21 L67,96.3 L66,96.39 L65,96.5 L64,96.62 L63,96.75 L62,96.88 L61,97.02 L60,97.18 L59,97.34 L58,97.51 L57,97.69 L56,97.88 L55,98.08 L54,98.28 L53,98.5 L52,98.72 L51,98.96 L50,99.2 L50,107.6 L51,107.15 L52,106.72 L53,106.3 L54,105.89 L55,105.5 L56,105.12 L57,104.76 L58,104.41 L59,104.07 L60,103.75 L61,103.44 L62,103.14 L63,102.86 L64,102.6 L65,102.35 L66,102.11 L67,101.88 L68,101.67 L69,101.48 L70,101.29 L71,101.13 L72,100.97 L73,100.83 L74,100.71 L75,100.59 L76,100.5 L77,100.41 L78,100.34 L79,100.29 L80,100.24 L81,100.22 L82,100.2 L83,100.2 L84,100.2 L85,100.2 L86,100.2 L87,100.2 L88,100.2 L89,100.2 L90,100.2 L91,100.2 L92,100.2 L93,100.2 L94,100.2 L95,100.2 L96,100.2 L97,100.2 L98,100.2 L99,100.2 L100,100.2 Z" fill="url(#tmShadeR)"/></svg>';   // v0.99.72 the page block bending into the spine (generated: curved page-edge lines, spine hollow)
+// ---- opening and closing the Library
 function hallOpen() { return document.body.classList.contains('hall-on'); }
 function openHall() {
   let el = document.getElementById('hall'); if (!el) { el = h('section', { id: 'hall', 'aria-label': 'The Library' }); document.body.insertBefore(el, document.getElementById('modalRoot') || null); }
   try { el.getAnimations().forEach(x => x.cancel()); } catch (e) {}   // v0.99.52 a finished fade-out (fill: forwards) kept the reopened Library invisible
-  document.body.classList.add('hall-on'); el.hidden = false; drawHall(); try { ambStart(); } catch (e) {}
+  document.body.classList.add('hall-on'); el.hidden = false; drawHall();
   const decks = loadDecks(); try { loadCachedImages(Object.keys(decks).map(n => deckArtName(n, parseDeck(decks[n].text)))).then(k => { if (k && hallOpen()) drawHall(); }); } catch (e) {}
-  setTimeout(() => { const f = el.querySelector('.bk-stage, .hall-page button'); if (f) f.focus(); }, 60);
+  setTimeout(() => { const f = el.querySelector('.lib-app button'); if (f) f.focus(); }, 60);
 }
 function closeHall(anim) {
   const el = document.getElementById('hall'); if (!el || !hallOpen()) return;
-  try { ambStop(); } catch (e) {} const done = () => { document.body.classList.remove('hall-on'); el.hidden = true; el.replaceChildren(); try { el.getAnimations().forEach(x => x.cancel()); } catch (e) {} render(); };
+  const done = () => { document.body.classList.remove('hall-on'); el.hidden = true; el.replaceChildren(); try { el.getAnimations().forEach(x => x.cancel()); } catch (e) {} render(); };
   if (anim && animOn('ui') !== false && !reducedMotion() && !document.body.classList.contains('a11y-calm')) { const a = wa(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }); a.onfinish = () => { done(); const t = document.getElementById('table'); if (t) wa(t, [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); }; }
   else done();
 }
@@ -14375,8 +14169,6 @@ function beginWith(name) {
   setTimeout(() => { try { const mr = document.getElementById('modalRoot'); if (mr) [...mr.children].forEach(x => { if (!x.classList.contains('keep')) x.remove(); }); try { hideMenu(); } catch (e) {} startGame(); }
     catch (err) { console.error(err); toast('Could not start the game', String(err && err.message || err)); try { render(); } catch (e) {} } }, reducedMotion() ? 0 : 200);
 }
-// v0.99.51 the deck taken down is laid out on the desk: one column per mana value (lands last), each card once with its count,
-// fanned so every name shows; hovering a card lifts it to full size.
 // v0.99.63 what the Archive (card data) holds: the full Oracle file, or the cards looked up for your decks (the app's usual source when no full file was loaded)
 function archiveLine() {
   const full = (typeof cardCount === 'number' && cardCount) || 0, looked = typeof deckMetaCount === 'function' ? deckMetaCount() : 0;
@@ -14384,252 +14176,11 @@ function archiveLine() {
   if (looked) return `The Archive holds the ${looked.toLocaleString()} cards in your decks. Load the full card data (Settings → Card data) to cover every card.`;
   return 'The Archive is empty: no card data yet. Open Settings → Card data to fill it.';
 }
-function deckSpreadEl(deck, deckName, onCard) {
-  // v0.99.63 the desk shows the deck the way the Deck stats window does: grouped by card type, mana-value order, one stack per card
-  // (its copies stacked straight down). Stacks never overlap one another and nothing on the desk moves, grows or glows on hover:
-  // resting the pointer on a stack only turns the book to that card. (Overlapping, turned cards made the browser flip between two
-  // cards under the pointer, which was the flicker.) Card size is chosen so the whole deck fits the desk.
-  const el = h('div', { class: 'hall-spread dk', 'aria-label': 'Main deck by card type and mana value' });
-  let hoverName = null;
-  const want = c => { if (!onCard) return; const nm = c ? c.name : null; if (nm === hoverName) return; hoverName = nm; clearTimeout(el._t); el._t = setTimeout(() => onCard(c), c ? 160 : 600); };
-  const build = () => {
-    const tot = new Map();
-    for (const x of deck.main) { const rec = resolve(x.name), nm = rec ? rec.name : x.name, o = tot.get(nm) || { name: nm, rec, qty: 0 }; o.qty += (x.qty || x.n || 1); tot.set(nm, o); }
-    const typeOf = c => { const rec = c.rec; if (rec ? rec.land : BASIC_LANDS.has(norm(c.name))) return 'Land'; if (!rec) return 'Unknown'; const front = String(rec.t || '').split(' // ')[0]; return ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'].find(x => front.includes(x)) || 'Other'; };
-    const all = [...tot.values()].map(c => Object.assign(c, { type: typeOf(c), mv: (c.rec && +c.rec.cmc) || 0 }));
-    const groups = [['Creatures', ['Creature']], ['Planeswalkers & Battles', ['Planeswalker', 'Battle']], ['Instants & Sorceries', ['Instant', 'Sorcery']], ['Artifacts', ['Artifact']], ['Enchantments', ['Enchantment']], ['Other', ['Other', 'Unknown']], ['Lands', ['Land']]];
-    const stackEl = c => {
-      const show = Math.min(c.qty, 4), im = imgFor(c.name, deckName);
-      const st = h('div', { class: 'dk-stack', style: `--n:${show}`, title: `${c.qty} × ${c.name}`, tabindex: 0 });
-      for (let i = 0; i < show; i++) {
-        const f = h('div', { class: 'dk-card' + (im ? ' img' : ''), style: `--i:${i}` });
-        if (im) { const img = h('img', { src: im.front, alt: i === show - 1 ? c.name : '', draggable: 'false' }); img.addEventListener('error', () => { img.remove(); f.classList.remove('img'); f.append(h('b', { text: c.name })); }); f.append(img); }
-        else f.append(h('b', { text: c.name }), h('span', { text: (c.rec && c.rec.mc) || '' }), h('i', { text: (c.rec && c.rec.t) || '' }));
-        st.append(f);
-      }
-      st.append(h('em', { class: 'dk-qty', text: '×' + c.qty }));
-      st.addEventListener('pointerenter', () => want(c)); st.addEventListener('focus', () => want(c));
-      return st;
-    };
-    const wrap = h('div', { class: 'dk-wrap' });
-    for (const [title, types] of groups) {
-      const list = all.filter(c => types.includes(c.type)).sort((a, b) => a.mv - b.mv || a.name.localeCompare(b.name)); if (!list.length) continue;
-      wrap.append(h('div', { class: 'dk-group' }, h('div', { class: 'dk-gh', text: `${title} · ${list.reduce((n, c) => n + c.qty, 0)}` }), h('div', { class: 'dk-stacks' }, ...list.map(stackEl))));
-    }
-    el.replaceChildren(wrap);
-    // the biggest card size at which every group fits the desk AND is fully inside the window. The desk is nearer the camera than the
-    // wall, so perspective draws it larger than its stage size: the fit is checked against what is really on screen.
-    el._fit = () => {
-      if (!el.isConnected) return;
-      const W = Math.max(300, el.clientWidth || (hallPortrait() ? 860 : 1520)), H = 2000,   /* v0.99.97 the desk between the two bookcases is narrower */ vp = el.closest('.hall-view') || document.documentElement, v = vp.getBoundingClientRect();
-      wrap.style.width = W + 'px'; wrap.style.transform = '';
-      const inView = () => { const r = wrap.getBoundingClientRect(); return r.left >= v.left + 6 && r.right <= v.right - 6 && r.bottom <= v.bottom - 6; };
-      let cw = 150; for (; cw > 30; cw -= 3) { el.style.setProperty('--cw', cw + 'px'); if (wrap.scrollHeight <= H && wrap.scrollWidth <= W && inView()) break; }
-      // still too big at the smallest size (a 100-card singleton list, a tiny window): shrink the whole layout
-      let k = 1; wrap.style.transformOrigin = '50% 0'; wrap.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : '';
-      for (let i = 0; i < 12 && !inView(); i++) { k *= 0.92; wrap.style.transform = `scale(${k.toFixed(3)})`; }
-    };
-    requestAnimationFrame(() => { el._fit(); setTimeout(() => el._fit(), 700); });   // again once the desk has finished coming down
-  };
-  if (onCard) { el.addEventListener('pointerleave', () => want(null)); el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) want(null); }); }
-  build();
-  try { loadCachedImages(deck.main.map(x => x.name)).then(n => { if (n && el.isConnected) build(); }); } catch (e) {}
-  return el;
-}
-// v0.99.52 hovering a card on the desk turns the open book to a page about that card (picture on the left, its text on the right);
-// leaving the cards turns back to the deck's pages.
-function tomeCard(tome, c, deckName) {
-  if (!tome || !tome.isConnected || !tome.classList.contains('deck-open')) return;
-  if (tome._busy) { tome._pending = [c, deckName]; return; }   // v0.99.60 one page turn at a time; the latest request waits for it
-  const cur = tome._card || null; if ((c && c.name) === (cur && cur.name) || (!c && !cur)) return;
-  tome._card = c;
-  const calm = reducedMotion() || document.body.classList.contains('a11y-calm') || animOn('ui') === false;
-  // a leaf turns over the spine: forwards (right to left) to a card, backwards (left to right) back to the deck's pages;
-  // the new page is swapped in under the leaf, half way through the turn
-  // v0.99.65 the leaf is printed on both sides like a real page: turning to a card, its back carries the card's picture, so the left page is never
-  // blank while it lands; turning back, its front carries the picture that is lifting away
-  const picFace = () => { const src = tome.querySelector('.tome-card .tc-pic img'); return src ? src.cloneNode(true) : null; };
-  const turn = (swap, back, faces) => {
-    if (calm) { swap(); return; }
-    tome.querySelectorAll('.tome-leaf').forEach(x => x.remove());
-    const f = faces || {};
-    const leaf = h('div', { class: 'tome-leaf ' + (back ? 'from-left' : 'from-right') }, h('div', { class: 'tl-face tl-front' }, f.front || null), h('div', { class: 'tl-face tl-back' }, f.back || null)); tome.append(leaf); tome._busy = true;
-    const a = wa(leaf, back ? [{ transform: 'perspective(1400px) rotateY(0deg)' }, { transform: 'perspective(1400px) rotateY(180deg)' }] : [{ transform: 'perspective(1400px) rotateY(0deg)' }, { transform: 'perspective(1400px) rotateY(-180deg)' }], { duration: 420, easing: 'cubic-bezier(.45,.05,.35,1)' });
-    setTimeout(swap, 210 / aspd());
-    a.onfinish = () => { leaf.remove(); tome._busy = false; const p = tome._pending; tome._pending = null; if (p) setTimeout(() => tomeCard(tome, p[0], p[1]), 120); };
-  };
-  if (!c) { turn(() => { if (tome._card) return; const pg = tome.querySelector('.tome-card'); if (pg) pg.remove(); tome.classList.remove('card-open'); }, true, { front: picFace() }); return; }
-  const rec = c.rec || resolve(c.name) || {}, im = imgFor(c.name, deckName);
-  const sym = mc => { try { return mc ? symbols(mc) : ''; } catch (e) { return mc || ''; } };
-  const faceEl = f => h('div', { class: 'tc-face' },
-    h('div', { class: 'tc-title' }, h('b', { text: f.name || c.name }), h('span', { class: 'tc-mc' }, sym(f.mc))),
-    h('div', { class: 'tc-type', text: f.t || '' }),
-    ...String(f.tx || '').split('\n').filter(Boolean).map(line => h('p', { text: line })),
-    f.pt ? h('div', { class: 'tc-pt', text: f.pt }) : null);
-  const put = pic => { if (tome._card !== c || !tome.isConnected) return;
-    let pg = tome.querySelector('.tome-card'); if (!pg) { pg = h('div', { class: 'tome-card' }); tome.append(pg); }
-    pg.replaceChildren(
-      h('div', { class: 'tc-page tc-pic' }, pic || h('div', { class: 'tc-noimg', text: c.name })),
-      h('div', { class: 'tc-page tc-txt' }, faceEl(rec), h('div', { class: 'tc-foot', text: `${c.qty} in this deck · mana value ${(+rec.cmc || 0)}` })));
-    tome.classList.add('card-open'); };
-  // the picture is decoded first, so the page never shows an empty frame
-  if (!im) { turn(() => put(null), false, { back: h('div', { class: 'tc-noimg', text: c.name }) }); return; }
-  const pre = new Image(); pre.alt = c.name; pre.draggable = false; pre.src = im.front;
-  const ready = pre.complete && pre.naturalWidth ? Promise.resolve() : (pre.decode ? pre.decode() : new Promise(r => { pre.onload = r; pre.onerror = r; }));
-  ready.catch(() => {}).then(() => { if (tome._card === c) turn(() => put(pre.naturalWidth ? pre : null), false, { back: pre.naturalWidth ? pre.cloneNode(true) : h('div', { class: 'tc-noimg', text: c.name }) }); });
-}
-// v0.99.53 Library look: the wall and the desk top, kept in 'mtgpt.hallLook'
-const HALL_WALLS = [['plaster', 'Warm plaster', ''], ['sage', 'Sage plaster', 'hue-rotate(58deg) saturate(.75) brightness(.95)'], ['midnight', 'Midnight', 'hue-rotate(190deg) saturate(.85) brightness(.78)'], ['oxblood', 'Oxblood', 'hue-rotate(-22deg) saturate(1.7) brightness(.8)'], ['ash', 'Ash grey', 'saturate(.15) brightness(1.05)'], ['boards', 'Wood boards', ''], ['castle', 'Castle stone', ''], ['dungeon', 'Dungeon stone', ''], ['night', 'Night sky', ''], ['moss', 'Mossy stone', '']];
-const HALL_DESKS = [['walnut', 'Walnut', ''], ['oak', 'Oak', 'brightness(1.28) saturate(.85) sepia(.12)'], ['mahogany', 'Mahogany', 'hue-rotate(-14deg) saturate(1.45) brightness(.8)'], ['ebony', 'Ebony', 'brightness(.42) saturate(.7)'], ['birch', 'Birch', 'brightness(1.5) saturate(.45) sepia(.08)'], ['baize', 'Green baize', '']];
-function hallLook() { const v = lsGet('mtgpt.hallLook', null) || {}; return { wall: HALL_WALLS.some(w => w[0] === v.wall) ? v.wall : 'plaster', desk: HALL_DESKS.some(w => w[0] === v.desk) ? v.desk : 'walnut' }; }
-function applyHallLook() { const el = document.getElementById('hall'); if (!el) return; const L = hallLook();
-  [...el.classList].filter(c => /^(wall|desk|room)-/.test(c)).forEach(c => el.classList.remove(c)); el.classList.add('wall-' + L.wall, 'desk-' + L.desk, 'room-' + hallRoom()); }
-function openHallLook() {
-  const m = modal('Library look', { width: 560 });
-  const sw = (kind, [k, label, f]) => { const L = hallLook(), on = L[kind] === k;
-    const prev = kind === 'wall' ? (k === 'boards' ? 'repeating-linear-gradient(90deg, rgba(0,0,0,.5) 0 2px, transparent 2px 40px), var(--wood-panel) 0 0 / 200px 200px' : 'var(--wall-plaster) 0 0 / 128px 128px')
-      : (k === 'baize' ? '#1f5a3a' : 'var(--wood-desk) 0 0 / 260px 130px');
-    return h('button', { class: 'look-sw' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { const v = hallLook(); v[kind] = k; lsSet('mtgpt.hallLook', v); applyHallLook(); draw(); } },
-      h('i', { style: `background:${prev};filter:${f || 'none'}` }), h('span', { text: label })); };
-  const draw = () => m.body.replaceChildren(buildHallLook());
-  draw();
-}
-// v0.99.70 the Library look choices, also shown in Settings → Library
-function buildHallLook() {
-  const box = h('div', { class: 'hall-look' });
-  const sw = (kind, [k, label, f]) => { const L = hallLook(), on = L[kind] === k;
-    const prev = kind === 'wall' ? (k === 'boards' ? 'repeating-linear-gradient(90deg, rgba(0,0,0,.5) 0 2px, transparent 2px 40px), var(--wood-panel) 0 0 / 200px 200px' : ['castle', 'dungeon', 'night', 'moss'].includes(k) ? `var(--wall-${k}) 0 0 / 128px 128px` : 'var(--wall-plaster) 0 0 / 128px 128px')
-      : (k === 'baize' ? '#1f5a3a' : 'var(--wood-desk) 0 0 / 260px 130px');
-    return h('button', { class: 'look-sw' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => { const v = hallLook(); v[kind] = k; lsSet('mtgpt.hallLook', v); applyHallLook(); draw(); } },
-      h('i', { style: `background:${prev};filter:${f || 'none'}` }), h('span', { text: label })); };
-  const room = ([k, label, , ti]) => h('button', { class: 'look-sw look-room room-' + k + (hallRoom() === k ? ' on' : ''), 'aria-pressed': String(hallRoom() === k), title: ti, onclick: () => { setHallRoom(k); draw(); } }, h('i', { class: 'rm-prev' }), h('span', { text: label }));   // v0.99.87
-  const draw = () => box.replaceChildren(
-    h('div', { class: 'fhead', text: 'Room' }), h('div', { class: 'look-grid rooms' }, HALL_ROOMS.map(room)),
-    h('div', { class: 'fhead', text: 'Wall' }), h('div', { class: 'look-grid' }, HALL_WALLS.map(w => sw('wall', w))),
-    h('div', { class: 'fhead', text: 'Desk' }), h('div', { class: 'look-grid' }, HALL_DESKS.map(w => sw('desk', w))));
-  draw(); return box;
-}
-// v0.99.53 the logo: a temple front (the Library) on an open book; the same drawing as the top bar and the app icon
 // v0.99.111 the only logo is the application icon (the picture on the home screen / desktop shortcut)
 const APP_ICON = 'icons/icon-192.png';
 const HALL_LOGO = '<img class="lg app-icon" src="' + APP_ICON + '" alt="" aria-hidden="true" draggable="false">';
-const HALL_W = 1600, HALL_H = 900, HALL_PER_PAGE = 40;
-let hallPage = 0;
-// v0.99.55 a tall window (a phone held upright) gets the room arranged for portrait: a 900 x 1600 stage, three shelves above
-// the open book, which is drawn large across the desk, and the deck's piles below it
-function hallPortrait() { const el = document.getElementById('hall'); return !!(el && el.classList.contains('portrait')); }
-function hallWantsPortrait() { const el = document.getElementById('hall'); return !!el && el.clientHeight > el.clientWidth * 1.1; }
-function hallFit() {   // scale the fixed stage to fit the window (letterboxed on the plastered wall)
-  const vp = document.querySelector('#hall .hall-view'), st = vp && vp.querySelector('.hall-stage'); if (!st) return;
-  const W = hallPortrait() ? 900 : HALL_W, H = hallPortrait() ? 1600 : HALL_H;
-  // v0.99.82 upright phones: the sign is centred at the top and the corner buttons sit over it, so the room starts below the buttons
-  // v0.99.96 the buttons are a bar at the bottom on an upright phone (in reach of the thumb) and sit above the room otherwise: the room is fitted into the space that is left
-  const cor = document.querySelector('#hall .hall-corner'), vr = vp.getBoundingClientRect(), cr = cor ? cor.getBoundingClientRect() : null, bottomBar = !!(cr && hallPortrait());
-  const R = cr && !bottomBar ? Math.max(0, cr.bottom - vr.top + 6) : 0, B = cr && bottomBar ? Math.max(0, vr.bottom - cr.top + 6) : 0;
-  const k = Math.max(0.2, Math.min(1.6, Math.min(vp.clientWidth / W, (vp.clientHeight - R - B) / H) || 1)); st.style.setProperty('--hs', String(k));
-  const top0 = (vp.clientHeight - H * k) / 2; st.style.top = R && top0 < R ? `calc(50% + ${Math.round(R - top0)}px)` : B && top0 < B ? `calc(50% - ${Math.round(B - top0)}px)` : '';
-  const sp = vp.querySelector('.hall-spread.dk'); if (sp && sp._fit) requestAnimationFrame(() => sp._fit());   // v0.99.63 refit the desk cards to the new window
-}
-window.addEventListener('resize', () => { if (!hallOpen()) return; if (hallWantsPortrait() !== hallPortrait()) drawHall(); else hallFit(); });
-// v0.99.61 turning to the other chapter: the leaf goes up on the old book, the room is redrawn for the new game mode while the leaf
-// stands on its edge, and the turn finishes on the new book
-function hallTurnTo(k) {
-  if (gameMode() === k) return;
-  const apply = () => { setGameMode(k); hallPage = 0; const first = decksInMode(loadDecks(), k).sort((x, y) => x.localeCompare(y))[0]; lsSet('mtgpt.current', first || ''); refreshDeckSelect(); drawHall(); };
-  const calm = reducedMotion() || document.body.classList.contains('a11y-calm') || animOn('ui') === false;
-  const tome = document.querySelector('#hall .hall-tome');
-  if (calm || !tome || tome.classList.contains('deck-open')) { apply(); return; }
-  const back = k === 'standard', cls = 'tome-leaf ' + (back ? 'from-left' : 'from-right'), D = 230;
-  const leaf = h('div', { class: cls }); tome.append(leaf);
-  const a = wa(leaf, [{ transform: 'perspective(1400px) rotateY(0deg)' }, { transform: `perspective(1400px) rotateY(${back ? 90 : -90}deg)` }], { duration: D, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
-  a.onfinish = () => {
-    apply();
-    const t2 = document.querySelector('#hall .hall-tome'); if (!t2) return;
-    const l2 = h('div', { class: cls }); t2.append(l2);
-    wa(l2, [{ transform: `perspective(1400px) rotateY(${back ? 90 : -90}deg)` }, { transform: `perspective(1400px) rotateY(${back ? 180 : -180}deg)` }], { duration: D, easing: 'cubic-bezier(.1,.4,.5,1)' }).onfinish = () => l2.remove();
-  };
-}
-function drawHall() {
-  const el = document.getElementById('hall'); if (!el) return;
-  if (!libClassic()) { drawLibraryScreen(el); return; }   // v0.99.99 the clean Library screen (src/99-library-screen.js); the 3D room below is kept, switched off
-  el.classList.remove('lib2');
-  const decks = loadDecks(), mode = gameMode(), all = decksInMode(decks, mode).sort((x, y) => x.localeCompare(y)), cur = currentDeckName();
-  const portrait = hallWantsPortrait(); el.classList.toggle('portrait', portrait); el.classList.add('v2', 'v3');
-  // v0.99.97 a bookcase on each side of the room (landscape: 2 x 4 shelves of 10) or one tall case (upright phone: 4 shelves of 16)
-  const PER_SHELF = portrait ? 16 : 10, SHELVES = portrait ? 4 : 8, PER = PER_SHELF * SHELVES;
-  const pages = Math.max(1, Math.ceil(all.length / PER)); hallPage = Math.min(hallPage, pages - 1);
-  const names = all.slice(hallPage * PER, (hallPage + 1) * PER);
-  const world = h('div', { class: 'hall-world' }); hallHost = { el: world };
-  const btn = (text, fn, cls, title) => h('button', { class: 'hall-btn ' + (cls || ''), text, title: title || '', onclick: fn });
-  const inGame = !!(state && state.deckName);
-  const playChk = document.getElementById('chkPlay'); const onPlay = playChk ? playChk.checked : true;
-  // v0.99.61 the menu book as a book: the left page opens a chapter (Standard or Commander: two chapters you turn between with the
-  // ribbons on top), the right page is its table of contents. Everything is set as print and ink, not as buttons.
-  const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-  const ink = (text, fn, cls, title) => h('button', { class: 'hall-btn hall-ink ' + (cls || ''), text, title: title || '', onclick: fn });
-  const cmd = mode === 'commander';
-  const chk = (label, checked, onchange, cls) => h('label', { class: 'hall-chk ink-chk ' + (cls || '') }, h('input', { type: 'checkbox', checked, onchange }), h('i', { class: 'ink-box', 'aria-hidden': 'true' }), h('span', { text: label }));
-  const left = h('div', { class: 'hall-page left' },
-    h('div', { class: 'tm-chap', text: cmd ? 'Chapter II' : 'Chapter I' }),
-    h('div', { class: 'tm-title', text: cmd ? 'Commander Deck Selection' : 'Deck Selection' }),   // v0.99.85 not "The Standard Game": Standard is also an MTG format
-    h('div', { class: 'tm-orn', 'aria-hidden': 'true', text: '\u2767' }),
-    inGame ? h('div', { class: 'tm-para tm-cont' }, ink(`Continue: ${state.deckName}`, () => closeHall(true), 'primary', 'Back to the game in progress (Esc)'), h('span', { class: 'tm-aside', text: ` — turn ${state.turn || 1}, the game waits for you.` })) : null,
-    h('div', { class: 'tm-para' }, h('span', { class: 'bk-lead', text: 'The deck in hand is ' }), h('b', { class: 'tm-deck', text: cur || 'none yet' }), h('span', { class: 'bk-lead', text: '.' })),
-    h('div', { class: 'tm-aside', text: all.length ? 'Take another book from the shelves to choose a different deck.' : (cmd ? 'Import a Commander deck to fill these shelves.' : 'Import a deck to fill the shelves.') }),
-    chk('I go first (on the play)', onPlay, e => { if (playChk) { playChk.checked = e.target.checked; playChk.dispatchEvent(new Event('change')); } }),
-    h('div', { class: 'tm-begin' }, ink(inGame ? 'Begin a new game' : `Begin with ${cur || 'a deck'}`, () => { if (cur) beginWith(cur); else toast('Choose a deck', 'Take a book from the shelves first.'); }, 'tm-go' + (inGame ? '' : ' primary'), 'Shuffle up and deal with the deck in hand')));
-  const entries = [
-    ['Import a deck', () => openDeckEditor(cmd ? { blank: true, text: 'Commander\n1 \n\nDeck\n' } : { blank: true }), 'Paste a list or load a file'],
-    ['Puzzles', () => openPuzzles(), 'Win-this-turn puzzles, and moments saved from your own games'],   // v0.99.90
-    ['Opening-hand lab', () => openHandLab(cur), 'Draw thousands of opening hands: lands, mulligans, when a card can be cast'],   // v0.99.88
-    ['Card wishlist', () => openWishlist(), 'Cards you want, with the art you want, to buy in one go'],   // v0.99.85
-    ['Scan all decks', () => saveDeckScanReport(), 'Reads every card in every deck and saves a report'],
-    ['Settings', () => openSettings()],
-    ['Accessibility', () => { openSettings(); setTimeout(() => { const b = document.querySelector('.settabbtn[data-k=a11y]'); if (b) b.click(); }, 30); }],
-    ['Library look', () => openHallLook(), 'Choose the wall and the desk'],
-    ['Rules & help', () => openWelcome()],
-    ['How cards are read', () => { try { $('#btnReading').click(); } catch (e) {} }],
-    [`What’s new (v${APP_VERSION})`, () => { try { $('#btnVersion').click(); } catch (e) {} }],
-    window.desktop ? [window.__updAvail ? `Update to v${window.__updAvail.latest} ●` : 'Check for updates', () => openUpdate(window.__updAvail || undefined), 'Download and install the newest version from GitHub'] : null].filter(Boolean);
-  const right = h('div', { class: 'hall-page right' },
-    h('div', { class: 'tm-chap', text: 'Contents' }),
-    h('div', { class: 'tm-toc' }, entries.map(([t, fn, ti], i) => h('div', { class: 'tm-toc-row' }, h('button', { class: 'hall-btn hall-link', text: t, title: ti || '', onclick: fn }), h('i', { class: 'tm-dots', 'aria-hidden': 'true' }), h('span', { class: 'tm-num', text: ROMAN[i + 2] || '' })))),
-    h('div', { class: 'tm-foot' },
-      h('div', { class: 'tm-aside hall-archive', text: archiveLine() }),
-      chk('Open the Library when the app starts', lsGet(HALL_KEY, true) !== false, e => lsSet(HALL_KEY, e.target.checked), 'small')));
-  // silk ribbons on the top edge: one per chapter; the other chapter's ribbon turns the page to it
-  const ribbons = FEATURES.commander ? h('div', { class: 'tm-ribbons', role: 'tablist', 'aria-label': 'Game mode' }, [['standard', 'Standard'], ['commander', 'Commander']].map(([k, lab]) =>
-    h('button', { class: 'tm-ribbon ' + k + (mode === k ? ' on' : ''), role: 'tab', 'aria-selected': String(mode === k), title: mode === k ? `You are in the ${lab} chapter` : `Turn to the ${lab} chapter`, onclick: () => hallTurnTo(k) }, h('span', { text: lab })))) : null;
-  const tome = h('div', { class: 'hall-tome' + (mode === 'commander' ? ' ch-cmd' : '') }, left, h('div', { class: 'hall-spine' }), right, ribbons, h('i', { class: 'tm-edges', 'aria-hidden': 'true' }), (() => { const w = h('div'); w.innerHTML = TM_BLOCK_SVG; return w.firstChild; })(), (() => { const w = h('div'); w.innerHTML = TM_WARP_SVG; return w.firstChild; })());
-  const hallScene = { tome, shelfZ: 62, deskZ: 200, spread: (deck, name) => deckSpreadEl(deck, name, c => tomeCard(tome, c, name)), layer: null };
-  const shelf = bookcaseEl(names, cur, mode, { pick: n => beginWith(n), edit: n => { lsSet('mtgpt.current', n); refreshDeckSelect(); openDeckEditor(); }, redraw: drawHall, host: hallHost, beginLabel: 'Begin a game with this deck', minShelves: SHELVES, perShelf: PER_SHELF, scale: portrait ? 0.66 : 0.7, scene: hallScene });
-  // v0.99.96 bookends at both ends of a shelf that is not full; the first empty shelf holds a short stack of lying books
-  try { for (const row of shelf.querySelectorAll('.bk-row')) { const n = row.querySelectorAll('.bk-tile').length; if (n > 0 && n < PER_SHELF) { row.prepend(h('i', { class: 'bk-end', 'aria-hidden': 'true' })); row.append(h('i', { class: 'bk-end r', 'aria-hidden': 'true' })); } } } catch (e) { /* decoration only */ }
-  const pager = pages > 1 ? h('div', { class: 'hall-pager' },
-    h('button', { text: '‹', title: 'Previous shelves', disabled: hallPage === 0, onclick: () => { hallPage--; drawHall(); } }),
-    h('span', { text: `Shelves ${hallPage + 1} of ${pages}` }),
-    h('button', { text: '›', title: 'More shelves', disabled: hallPage >= pages - 1, onclick: () => { hallPage++; drawHall(); } })) : null;
-  world.append(
-    roomDecorEl(hallRoom()),   // v0.99.87
-    h('div', { class: 'hall-light', 'aria-hidden': 'true' }),   // v0.99.96 the lamp light over the room
-    ...(portrait ? ['one'] : ['l', 'r']).map(side => h('div', { class: 'hall-case case-' + side, 'aria-hidden': 'true' }, h('i', { class: 'hc-crown' }), h('i', { class: 'hc-side l' }), h('i', { class: 'hc-side r' }), h('i', { class: 'hc-mid' }), h('i', { class: 'hc-base' }))),   // v0.99.95 the bookcase itself; v0.99.97 one on each side banners, torches, candles or vines on the wall (src/93)
-    h('div', { class: 'hall-plaque' }, h('div', { class: 'hall-plaque-row' }, (() => { const x = h('span', { class: 'hall-logo' }); x.innerHTML = HALL_LOGO; return x; })(), h('div', { class: 'hall-plaque-t' }, h('b', { text: 'Library' }), h('span', { text: 'of Alexandria' }))), pager),
-    shelf,
-    h('div', { class: 'hall-desktop', 'aria-hidden': 'true' }), h('div', { class: 'hall-deskfront', 'aria-hidden': 'true' }),
-    h('div', { class: 'hall-stand', 'aria-hidden': 'true' }), h('div', { class: 'hall-tome-shadow', 'aria-hidden': 'true' }),
-    tome);
-  const stage = h('div', { class: 'hall-stage' }, world, h('div', { class: 'hall-hint', text: all.length ? ((window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 'Tap a book to take it down to the desk.' : 'Click a book to take it down to the desk.') : '' }));
-  hallScene.layer = stage;
-  el.replaceChildren(h('div', { class: 'hall-view' }, stage),
-    h('div', { class: 'hall-corner' },
-      window.desktop && window.__updAvail ? h('button', { class: 'hall-upd primary', text: `Update available: v${window.__updAvail.latest}`, title: 'Read what changed and install it', onclick: () => openUpdate(window.__updAvail) }) : null,
-      inGame ? h('button', { class: 'hall-close', text: 'Back to the table', title: 'Return to the game in progress (Esc)', onclick: () => closeHall(true) }) : null,
-      h('button', { class: 'hall-gear iconbtn', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(), html: null }, (() => { const x = h('span'); x.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'; return x; })())));
-  applyHallLook(); hallFit(); requestAnimationFrame(hallFit);
-  requestAnimationFrame(() => fitBookPages(world)); setTimeout(() => fitBookPages(world), 400);
-  restoreDeskDeck(world);   // v0.99.71 a deck you were editing stays on the desk after the redraw
-}
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && hallOpen() && state && state.deckName && !document.querySelector('#modalRoot .backdrop') && !document.querySelector('#hall .dbx-pull') && !document.querySelector('#hall .lbx-ov')) { e.preventDefault(); closeHall(true); } });
+function drawHall() { const el = document.getElementById('hall'); if (el) drawLibraryScreen(el); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && hallOpen() && state && state.deckName && !document.querySelector('#modalRoot .backdrop') && !document.querySelector('#hall .lbx-ov')) { e.preventDefault(); closeHall(true); } });
 // ---------------------------------------------------------------- v0.99.54 phones and tablets (the web app)
 // The desktop layout is kept and fitted to the screen: on a screen smaller than the design size the viewport is widened (see the
 // script in index.html), phones are asked to turn sideways, and touch gets what a mouse has:
@@ -15410,53 +14961,6 @@ function openWishlist() {
   m.foot.append(clr, cp, buy, h('button', { text: 'Close', onclick: () => m.close() }));
   draw(); setTimeout(() => inp.focus(), 30);
 }
-// ---- v0.99.87 Library rooms: the whole room changes, not only the wall and the desk
-// A room is a preset of wall, desk and shelves, its own light, and a few things on the wall drawn in SVG (banners, torches,
-// floating candles, vines and fireflies). Picking a room sets its wall and desk; both can still be changed one by one after.
-// Kept in 'mtgpt.hallLook'.room. The walls are tiles from developer/room-gen.py.
-const HALL_ROOMS = [
-  ['library', 'The Library', { wall: 'plaster', desk: 'walnut' }, 'Warm plaster, walnut and lamplight'],
-  ['castle', 'Castle hall', { wall: 'castle', desk: 'oak' }, 'Cut stone, oak and hanging banners'],
-  ['dungeon', 'Dungeon', { wall: 'dungeon', desk: 'ebony' }, 'Rough stone, black wood and torchlight'],
-  ['tower', 'Wizard’s tower', { wall: 'night', desk: 'ebony' }, 'A night sky painted on the walls and floating candles'],
-  ['grove', 'Elven grove', { wall: 'moss', desk: 'birch' }, 'Mossy stone, pale birch, vines and fireflies']];
-function hallRoom() { const v = lsGet('mtgpt.hallLook', null) || {}; return HALL_ROOMS.some(r => r[0] === v.room) ? v.room : 'library'; }
-function setHallRoom(k) {
-  const r = HALL_ROOMS.find(x => x[0] === k); if (!r) return;
-  const v = lsGet('mtgpt.hallLook', null) || {}; v.room = k; v.wall = r[2].wall; v.desk = r[2].desk; lsSet('mtgpt.hallLook', v);
-  applyHallLook(); const w = document.querySelector('#hall .hall-world'); if (w) { const old = w.querySelector(':scope > .hall-decor'); const d = roomDecorEl(k); if (old) old.replaceWith(d); else w.prepend(d); } try { if (hallOpen()) ambStart(); } catch (e) {}
-}
-const DC_BANNER = '<svg viewBox="0 0 64 360" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dcBn" x1="0" x2="1"><stop offset="0" stop-color="#4a0d0d"/><stop offset=".18" stop-color="#8f1d1a"/><stop offset=".5" stop-color="#b22a22"/><stop offset=".82" stop-color="#8a1b18"/><stop offset="1" stop-color="#3f0b0b"/></linearGradient><linearGradient id="dcRod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset="1" stop-color="#8f6420"/></linearGradient></defs>'
-  + '<path d="M8 14 H56 V318 L32 290 L8 318 Z" fill="url(#dcBn)" stroke="#d9b45a" stroke-width="2.5"/>'
-  + '<path d="M14 20 H50 V306 L32 285 L14 306 Z" fill="none" stroke="#e9c873" stroke-width="1" opacity=".7"/>'
-  + '<g fill="#e9c873" opacity=".95"><path d="M22 120 h20 v-26 h-4 v6 h-4 v-6 h-4 v6 h-4 v-6 h-4 z"/><rect x="28" y="106" width="8" height="14" fill="#5a1210"/><path d="M32 70 l4 9 h-8z"/></g>'
-  + '<rect x="2" y="8" width="60" height="7" rx="3.5" fill="url(#dcRod)"/><circle cx="3" cy="11.5" r="5" fill="#c99a3c"/><circle cx="61" cy="11.5" r="5" fill="#c99a3c"/>'
-  + '<path d="M32 8 L20 0 M32 8 L44 0" stroke="#c99a3c" stroke-width="1.5"/></svg>';
-const DC_TORCH = '<svg viewBox="0 0 44 120" aria-hidden="true"><defs><linearGradient id="dcIr" x1="0" x2="1"><stop offset="0" stop-color="#1b1b1e"/><stop offset=".5" stop-color="#55555c"/><stop offset="1" stop-color="#1b1b1e"/></linearGradient><linearGradient id="dcWd" x1="0" x2="1"><stop offset="0" stop-color="#3b2412"/><stop offset=".5" stop-color="#7a4d26"/><stop offset="1" stop-color="#3b2412"/></linearGradient></defs>'
-  + '<rect x="14" y="62" width="16" height="44" rx="3" fill="url(#dcIr)"/><circle cx="22" cy="70" r="2" fill="#888"/><circle cx="22" cy="98" r="2" fill="#888"/>'
-  + '<path d="M22 84 L22 74 L30 66" stroke="url(#dcIr)" stroke-width="5" fill="none"/>'
-  + '<path d="M17 30 L27 30 L25 78 L19 78 Z" fill="url(#dcWd)" transform="rotate(8 22 54)"/>'
-  + '<path d="M12 24 Q22 40 32 24 L30 34 Q22 42 14 34 Z" fill="url(#dcIr)" transform="rotate(8 22 54)"/></svg>';
-const DC_CANDLE = '<svg viewBox="0 0 24 70" aria-hidden="true"><defs><linearGradient id="dcWx" x1="0" x2="1"><stop offset="0" stop-color="#d9cfb4"/><stop offset=".45" stop-color="#fbf4df"/><stop offset="1" stop-color="#c9bc9a"/></linearGradient></defs>'
-  + '<path d="M5 14 Q12 10 19 14 V66 Q12 70 5 66 Z" fill="url(#dcWx)"/><path d="M6 15 q2 10 1 16 q-1 3 1 4 q2-6 1-20" fill="#fffaf0" opacity=".8"/><path d="M15 14 q1 7 0 11 q2 1 2-2 v-9z" fill="#fffaf0" opacity=".7"/>'
-  + '<line x1="12" y1="13" x2="12" y2="7" stroke="#2b2117" stroke-width="1.2"/></svg>';
-function dcVines() {   // a garland of leaves along the top of the wall
-  let leaves = '', d = 'M0 18'; const W = 1600;
-  for (let x = 0; x <= W; x += 40) { const y = 18 + Math.sin(x / 90) * 9; d += ` L${x} ${y.toFixed(1)}`; }
-  for (let x = 12, i = 0; x < W; x += 23, i++) { const y = 18 + Math.sin(x / 90) * 9, up = i % 2 ? -1 : 1, ang = (up > 0 ? 35 : -35) + Math.sin(i) * 20, s = 0.8 + ((i * 37) % 10) / 20;
-    leaves += `<ellipse cx="${x}" cy="${(y + up * 7).toFixed(1)}" rx="${(8 * s).toFixed(1)}" ry="${(3.6 * s).toFixed(1)}" transform="rotate(${ang.toFixed(0)} ${x} ${(y + up * 7).toFixed(1)})" fill="${i % 3 ? '#4f7f2f' : '#6a9a3c'}"/>`;
-    if (i % 9 === 4) { let dd = `M${x} ${y.toFixed(1)}`, yy = y; for (let k = 0; k < 6; k++) { yy += 14; dd += ` Q${x + (k % 2 ? 7 : -7)} ${yy - 7} ${x} ${yy}`; leaves += `<ellipse cx="${x + (k % 2 ? 5 : -5)}" cy="${yy - 3}" rx="6" ry="2.8" transform="rotate(${k % 2 ? 30 : -30} ${x} ${yy})" fill="#4f7f2f"/>`; } leaves = `<path d="${dd}" stroke="#3d5f22" stroke-width="2" fill="none"/>` + leaves; } }
-  return `<svg viewBox="0 0 ${W} 120" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" stroke="#3d5f22" stroke-width="3" fill="none"/>${leaves}</svg>`;
-}
-function roomDecorEl(k) {
-  const box = h('div', { class: 'hall-decor room-' + k, 'aria-hidden': 'true' });
-  const svg = (cls, s) => { const e = h('div', { class: cls }); e.innerHTML = s; return e; };
-  if (k === 'castle') box.append(svg('dc-banner l', DC_BANNER), svg('dc-banner r', DC_BANNER));
-  else if (k === 'dungeon') for (const side of ['l', 'r']) { const t = svg('dc-torch ' + side, DC_TORCH); t.append(h('i', { class: 'dc-flame' }), h('i', { class: 'dc-glow' })); box.append(t); }
-  else if (k === 'tower') ['a', 'b', 'c'].forEach(p => { const c = svg('dc-candle ' + p, DC_CANDLE); c.append(h('i', { class: 'dc-flame' }), h('i', { class: 'dc-glow' })); box.append(c); });
-  else if (k === 'grove') { box.append(svg('dc-vines', dcVines())); for (let i = 0; i < 12; i++) box.append(h('i', { class: 'dc-fly', style: `--x:${(i * 137) % 100}%;--y:${18 + (i * 53) % 60}%;--d:${(i * 0.7) % 5}s;--t:${6 + (i % 5)}s` })); }
-  return box;
-}
 // ---- v0.99.88 Opening-hand lab: thousands of opening hands drawn from a deck, so a land count or a curve can be judged in seconds.
 // Pure simulation (no game state): London mulligan (CR 103.5) with a simple keep rule you set, then the draws of each turn.
 // A card counts as castable on a turn when it is in hand and the lands played so far (one a turn) can pay its mana cost,
@@ -15848,24 +15352,6 @@ function winConfetti() {
   for (let k = 0; k < 90; k++) box.append(h('i', { style: `left:${Math.random() * 100}%;--dx:${(Math.random() - .5) * 220}px;--r:${(Math.random() - .5) * 900}deg;--d:${(1.6 + Math.random() * 1.6).toFixed(2)}s;--w:${(Math.random() * .5).toFixed(2)}s;background:${cols[k % cols.length]};width:${5 + Math.random() * 6}px;height:${8 + Math.random() * 8}px` }));
   document.body.append(box); setTimeout(() => box.remove(), 3800);
 }
-// ---- the sound of each Library room (only while the Library is open, only with sound on)
-let ambTimer = null, ambNodes = [];
-function ambStop() { clearInterval(ambTimer); ambTimer = null; for (const n of ambNodes) { try { n.stop ? n.stop() : n.disconnect(); } catch (e) {} } ambNodes = []; }
-function ambStart() {
-  ambStop(); const so = settings.sound; if (!so || !so.on || so.ambience === false || !libClassic()) return;   // v0.99.99 room sounds belong to the 3D room
-  const ac = audio(); if (!ac) return; if (ac.state === 'suspended') document.addEventListener('pointerdown', () => { try { ac.resume(); } catch (e) {} }, { once: true });
-  const room = typeof hallRoom === 'function' ? hallRoom() : 'library', vol = Math.max(0, Math.min(1, so.vol === undefined ? .5 : so.vol)) * .22;
-  const out = ac.createGain(); out.gain.value = vol; out.connect(ac.destination); ambNodes.push(out);
-  const noiseBuf = (() => { const len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return b; })();
-  const bed = (f, q, g) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; s.connect(bp); bp.connect(gg); gg.connect(out); s.start(); ambNodes.push(s); return gg; };
-  const blip = (f1, f2, dur, g, type) => { const t = ac.currentTime, o = ac.createOscillator(), gg = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); gg.gain.setValueAtTime(.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + .02); gg.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + .05); };
-  const crack = g => { const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800; const gg = ac.createGain(); gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.0001, t + .05 + Math.random() * .06); s.connect(hp); hp.connect(gg); gg.connect(out); s.start(t, Math.random()); s.stop(t + .15); };
-  if (room === 'dungeon') { bed(220, .7, .5); ambTimer = setInterval(() => { if (Math.random() < .7) crack(.5 + Math.random() * .5); if (Math.random() < .04) blip(70, 55, 2.2, .25, 'sine'); }, 160); }
-  else if (room === 'grove') { bed(1200, .4, .18); ambTimer = setInterval(() => { if (Math.random() < .12) { const f = 2400 + Math.random() * 1600; blip(f, f * 1.25, .09, .35); setTimeout(() => blip(f * 1.1, f * .9, .11, .3), 120); } }, 400); }
-  else if (room === 'castle') { const w = bed(400, .5, .35); ambTimer = setInterval(() => { try { w.gain.setTargetAtTime(.15 + Math.random() * .45, ac.currentTime, .8); } catch (e) {} }, 1200); }
-  else if (room === 'tower') { bed(3000, 2, .05); ambTimer = setInterval(() => { if (Math.random() < .25) { const base = [523, 659, 784, 988, 1175][Math.floor(Math.random() * 5)]; blip(base, base, 1.8, .12, 'triangle'); } }, 700); }
-  else { bed(600, .6, .12); ambTimer = setInterval(() => { if (Math.random() < .3) crack(.18); }, 500); }   // the Library: a quiet room and a fire somewhere
-}
 function ambPlaying() { return ambNodes.length > 0 && !!ambTimer; }
 // ---- v0.99.94 Rules batch 5, from the 1.0 meta deck sample (tests/meta/sample-2026-11.txt, read by tests/meta-audit.js).
 // Each piece is read from the card's words, so every card worded the same way works, not only the card that showed the gap.
@@ -16028,8 +15514,15 @@ function libUpdateBtn() {
   const d = window.desktop, upd = d ? window.__updAvail && window.__updAvail.latest : window.__webUpd;
   if (upd) return h('button', { class: 'lib-btn gold small lib-upd', text: `Update to v${upd}`, title: 'Read what changed and install it', onclick: () => d ? openUpdate(window.__updAvail) : webUpdReload() });
   return h('button', { class: 'lib-btn ghost small lib-ver', text: `v${APP_VERSION}`, title: 'Check for updates', 'aria-label': `Version ${APP_VERSION}. Check for updates`, onclick: e => {
-    if (d) { openUpdate(); return; }
     const b = e.currentTarget; b.textContent = 'Checking…'; b.disabled = true;
+    // v0.99.112 the desktop app checks right here too (the Update app item in the gear menu is gone): a newer version opens its update window
+    if (d) { const back = () => { b.disabled = false; b.textContent = `v${APP_VERSION}`; };
+      if (!d.ghCheck) { back(); openUpdate(); return; }
+      Promise.resolve(d.ghCheck()).then(r => { back();
+        if (r && r.ok && r.newer) { window.__updAvail = r; try { if (hallOpen()) drawHall(); } catch (e2) {} openUpdate(r); return; }
+        if (!r || !r.ok) { toast('Could not check for updates', 'GitHub could not be reached. Check your connection and try again.'); return; }
+        toast("You're up to date", `Version ${APP_VERSION} is the newest version.`); }).catch(() => { back(); toast('Could not check for updates', 'GitHub could not be reached. Check your connection and try again.'); });
+      return; }
     webUpdFetch().then(v => { b.disabled = false; b.textContent = `v${APP_VERSION}`;
       if (v && verNewer(v, APP_VERSION)) { webUpdFound(v); return; }
       if (!v) { toast('Could not check for updates', 'The version list could not be reached. Check your connection and try again; the app also checks by itself every 20 minutes.'); return; }
@@ -16520,11 +16013,9 @@ function libOpenBox(zone, deckName, deck) {
 // ---- v0.99.99 The Library, redesigned: a clean screen instead of the 3D room.
 // A top bar (title, tools, settings), a sidebar with your collection (add a deck, all decks / favourites, Standard / Commander,
 // recently opened, every deck with its colours) and the selected deck's page: its profile, mana curve, featured cards, the
-// librarian's notes and everything you can do with it. The 3D room is kept in the code (drawHall) but switched off; set
-// localStorage 'mtgpt.libClassic' to true to see it again.
+// librarian's notes and everything you can do with it. (v0.99.112 the old 3D room has been removed.)
 const LIB_FAV_KEY = 'mtgpt.favDecks', LIB_RECENT_KEY = 'mtgpt.recentDecks';
 let libSel = null, libFilter = 'all', libQuery = '';
-function libClassic() { return lsGet('mtgpt.libClassic', false) === true; }
 function libFavs() { return lsGet(LIB_FAV_KEY, []) || []; }
 function libToggleFav(n) { const f = libFavs(), i = f.indexOf(n); if (i >= 0) f.splice(i, 1); else f.push(n); lsSet(LIB_FAV_KEY, f); }
 function libRecent() { return (lsGet(LIB_RECENT_KEY, []) || []).filter(n => loadDecks()[n]); }
