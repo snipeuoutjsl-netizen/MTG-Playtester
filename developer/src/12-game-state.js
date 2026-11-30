@@ -467,35 +467,54 @@ function moveCardQuiet(id, to) { const before = undoStack.length; moveCard(id, t
 
 function closeLibMenu() { const m = $('#libMenu'); if (m) m.remove(); document.removeEventListener('keydown', libMenuKey, true); }
 function libMenuKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeLibMenu(); } }
+// v0.99.112 the library menu, laid out like the rest of the app: a title with the card count and a close button, then three sections
+// (Draw, Top of library, Library). Every "N" action has its own number box, remembered between games.
+function drawN(k) {
+  if (!state || state.phase !== 'play') return;
+  if (stackLocked()) { stackToast(); return; }
+  snap(); const n = drawCards(k); log(n ? (k === 1 ? 'Draw' : `Drew ${n} card${n === 1 ? '' : 's'}`) : 'Library is empty!'); render();
+}
+function libNums() { const v = lsGet('mtgpt.libN', null); const d = { draw: 1, look: 3, scry: 1, surveil: 1, mill: 1 }; if (typeof v === 'number') { d.look = d.scry = d.surveil = d.mill = Math.max(1, v); return d; } return Object.assign(d, v && typeof v === 'object' ? v : {}); }
 function openLibMenu(ev) {
   if (!state) return;
   closeLibMenu();
-  const play = state.phase === 'play';
-  const nIn = h('input', { type: 'number', value: String(lsGet('mtgpt.libN', 1)), min: '1', max: '99', title: 'How many cards' });
-  nIn.addEventListener('input', () => lsSet('mtgpt.libN', Math.max(1, parseInt(nIn.value, 10) || 1)));
-  const n = () => Math.max(1, parseInt(nIn.value, 10) || 1);
-  const item = (label, hint, fn, dis) => { const b = h('button', { class: 'lm-item', role: 'menuitem' }, h('span', { text: label }), h('small', { text: hint })); b.disabled = !!dis; b.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); fn(); }); return b; };
-  const m = h('div', { id: 'libMenu', role: 'menu' },
-    h('div', { class: 'lm-title', text: `Library · ${state.library.length} cards` }),
-    item('Draw a card', 'Takes the top card into your hand', drawOne, !play),
-    h('div', { class: 'lm-n' }, h('span', { text: 'Number of cards (type any number)' }), nIn),
-    ...(topLandSource() ? [item('Play the top land', 'Your top card, if it is a land (' + topLandSource().g.name + ')', playTopLand, !topLandPlayable())] : []),
-    item('Look at top N', 'Look at, reorder or move the top cards', () => openLibraryManipulation(n())),
-    item('Scry N', 'Look, then keep on top or bottom', () => openScry(n(), false)),
-    item('Surveil N', 'Look, then keep on top or put in graveyard', () => openScry(n(), true)),
-    item('Mill N', 'Put the top cards into the graveyard', () => millCards(n())),
-    h('hr'),
-    item('Search library', 'Find a card (shuffle afterwards)', () => openZone('library')),
-    item('Shuffle', 'Randomise the library', shuffleLibrary));
+  const play = state.phase === 'play', nums = libNums();
+  const sec = (title, ...rows) => h('div', { class: 'lm-sec' }, h('div', { class: 'lm-head', text: title }), ...rows);
+  const numRow = (key, label, btnText, fn, dis, hint) => {
+    const inp = h('input', { type: 'number', value: String(nums[key]), min: '1', max: '99', 'aria-label': `${label}: how many cards` });
+    const get = () => Math.max(1, Math.min(99, parseInt(inp.value, 10) || 1));
+    inp.addEventListener('input', () => { const v = libNums(); v[key] = get(); lsSet('mtgpt.libN', v); });
+    inp.addEventListener('click', e => e.stopPropagation());
+    const go = h('button', { class: 'lm-go', text: btnText, title: hint || '' }); go.disabled = !!dis;
+    go.addEventListener('click', e => { e.stopPropagation(); const k = get(); closeLibMenu(); fn(k); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); go.click(); } });
+    return h('div', { class: 'lm-row', title: hint || '' }, h('span', { class: 'lm-lab', text: label }), inp, go);
+  };
+  const linkRow = (label, fn, dis, hint) => { const b = h('button', { class: 'lm-link', role: 'menuitem', text: label, title: hint || '' }); b.disabled = !!dis; b.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); fn(); }); return b; };
+  const close = h('button', { class: 'lm-x', text: '×', 'aria-label': 'Close' }); close.addEventListener('click', e => { e.stopPropagation(); closeLibMenu(); });
+  const top = topLandSource();
+  const m = h('div', { id: 'libMenu', role: 'menu', 'aria-label': 'Library' },
+    h('div', { class: 'lm-title' }, h('span', { text: `Library · ${state.library.length} card${state.library.length === 1 ? '' : 's'}` }), close),
+    sec('Draw', numRow('draw', 'Draw cards', 'Draw', drawN, !play, play ? 'Take the top cards into your hand' : 'Cards are drawn during the game'),
+      ...(top ? [linkRow('Play the top land', playTopLand, !topLandPlayable(), 'Your top card, if it is a land (' + top.g.name + ')')] : [])),
+    sec('Top of library',
+      numRow('look', 'Look at top N', 'View', k => openLibraryManipulation(k), false, 'Look at, reorder or move the top cards'),
+      numRow('scry', 'Scry N', 'Scry', k => openScry(k, false), false, 'Look, then keep on top or put on the bottom'),
+      numRow('surveil', 'Surveil N', 'Do', k => openScry(k, true), false, 'Look, then keep on top or put in your graveyard'),
+      numRow('mill', 'Mill N', 'Mill', k => millCards(k), false, 'Put the top cards into your graveyard')),
+    sec('Library',
+      linkRow('Search library…', () => openZone('library'), false, 'Find a card (shuffle afterwards)'),
+      linkRow('Shuffle library', shuffleLibrary, false, 'Randomise the library')));
   document.body.append(m);
   const r = $('#libstack').getBoundingClientRect();
   const w = m.offsetWidth, hh = m.offsetHeight;
   let x = ev && ev.clientX ? ev.clientX : r.right + 6, y = ev && ev.clientY ? ev.clientY : r.top;
   if (x + w > innerWidth - 6) x = Math.max(6, r.left - w - 6);
+  if (x + w > innerWidth - 6) x = Math.max(6, innerWidth - w - 6);
   if (y + hh > innerHeight - 6) y = Math.max(6, innerHeight - hh - 6);
   m.style.left = x + 'px'; m.style.top = y + 'px';
   document.addEventListener('keydown', libMenuKey, true);
-  m.querySelector('.lm-item:not([disabled])')?.focus();
+  m.querySelector('.lm-go:not([disabled]), .lm-link:not([disabled])')?.focus();
 }
 function setupLibraryMenu() {
   const ls = $('#libstack');

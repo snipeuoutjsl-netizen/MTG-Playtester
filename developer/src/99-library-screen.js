@@ -1,11 +1,9 @@
 // ---- v0.99.99 The Library, redesigned: a clean screen instead of the 3D room.
 // A top bar (title, tools, settings), a sidebar with your collection (add a deck, all decks / favourites, Standard / Commander,
 // recently opened, every deck with its colours) and the selected deck's page: its profile, mana curve, featured cards, the
-// librarian's notes and everything you can do with it. The 3D room is kept in the code (drawHall) but switched off; set
-// localStorage 'mtgpt.libClassic' to true to see it again.
+// librarian's notes and everything you can do with it. (v0.99.112 the old 3D room has been removed.)
 const LIB_FAV_KEY = 'mtgpt.favDecks', LIB_RECENT_KEY = 'mtgpt.recentDecks';
 let libSel = null, libFilter = 'all', libQuery = '';
-function libClassic() { return lsGet('mtgpt.libClassic', false) === true; }
 function libFavs() { return lsGet(LIB_FAV_KEY, []) || []; }
 function libToggleFav(n) { const f = libFavs(), i = f.indexOf(n); if (i >= 0) f.splice(i, 1); else f.push(n); lsSet(LIB_FAV_KEY, f); }
 function libRecent() { return (lsGet(LIB_RECENT_KEY, []) || []).filter(n => loadDecks()[n]); }
