@@ -59,7 +59,9 @@ function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
   if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
   if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 719.3b)
-  const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
+  const inf = cardInfo(c.name), mc0 = String((inf && inf.mc) || '').split(' // ')[0];
+  if (!mc0 && inf && Array.isArray(inf.col) && inf.col.length) return new Set(inf.col.filter(x => 'WUBRG'.includes(x)));   // v0.99.120 CR 204: no mana cost, so its colour indicator sets its colours (a transformed back face, Ancestral Vision, Living End)
+  return new Set(((mc0.match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }
 const CARD_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function colorWordOk(word, colors) {   // "colorless", "one or more colors", "multicolored", or one color word

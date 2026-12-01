@@ -30,6 +30,7 @@ function sagaCheck() {
 }
 function sagaSacrifice(id) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield') return;
+  if (!isSaga(f.card) || !sagaChapters(f.card).length) return;   // v0.99.120 CR 715.4: only a Saga permanent with chapter abilities (a Saga that became a creature by transforming is no Saga)
   const last = Math.max(...sagaChapters(f.card).flatMap(x => x.nums));
   if ((f.card.counters.lore || 0) < last) return;
   log(`${f.card.name}: final chapter resolved, sacrificed (rule 715.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);

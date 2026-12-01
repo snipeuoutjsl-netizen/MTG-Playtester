@@ -323,6 +323,7 @@ function uncoveredClauses(effectText) {
   sents.forEach((x, i) => {
     if (covered.has(nz(x))) return;
     if (/^(?:Flashback|Kicker|Multikicker|Buyback|Cycling|Escape|Jump-start|Retrace|Entwine|Storm|Foretell|Suspend)\b/i.test(x)) return;
+    if (x.replace(/\.$/, '').split(/,\s*/).every(k => { const r = typeof crKeyword === 'function' ? crKeyword(k.trim().replace(/\s+(?:\d+|X)$/i, '')) : null; return !!r && r[2] === 'ability'; })) return;   // v0.99.120 a line of keyword abilities ("Rebound") is no effect left to do by hand: its rules are applied where they apply (CR 702)
     if (/^(?:Activate|Cast this spell|This ability|You can't|Spend only|Play this|Cast only|Cast it|This spell can't be countered)\b/i.test(x)) return;
     if (i > 0 && DEP_HANDLED.some(r => r.test(x))) return;
     if (i > 0 && DEP_SENT.test(x)) { if (!DEP_HANDLED.some(r => r.test(x))) missed.push(x); return; }

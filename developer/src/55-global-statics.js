@@ -45,6 +45,7 @@ const globalStaticLine = line => GLOBAL_STATIC_RES.some(re => re.test(String(lin
 // CR 202.3: a spell's mana value, with X taken from the value chosen for it on the stack (CR 202.3e). "Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell."
 function spellMV(sp) {
   const info = sp && !sp.token ? cardInfo(sp.name) : null; if (!info) return 0; const mc = String(info.mc || '').split(' // ')[0], nx = (mc.match(/\{X\}/g) || []).length;
+  if (!mc) return info.cmc || 0;   // v0.99.120 CR 202.3b: a transformed back face has no mana cost of its own and takes its front face's mana value (the card's cmc); a card with no mana cost at all has 0
   return symCmc(mc.replace(/\{X\}/g, '')) + nx * (sp.xValue || 0);
 }
 function castAnyOk(ca, sp, src) {

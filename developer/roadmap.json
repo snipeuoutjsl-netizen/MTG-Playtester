@@ -1,0 +1,28 @@
+{
+  "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
+  "updated": "2026-12-01",
+  "phases": [
+    {
+      "id": "fixes",
+      "name": "Reported engine fixes",
+      "now": true,
+      "started": true,
+      "gate": "Done when every rules-table keyword has a real-card test",
+      "measure": "keywords",
+      "reported": [
+        { "name": "Transform on both faces (Okiba Reckoner Raid // Nezumi Road Captain)", "done": true },
+        { "name": "Ephemerate with an evoked Solitude, and evoke in the hand menu", "done": true },
+        { "name": "Typecycling (Islandcycling, Mountaincycling and the rest)", "done": false },
+        { "name": "Meld, the pair shown together on the table", "done": false }
+      ]
+    },
+    { "id": "reader", "name": "Read card wording by the rules", "started": false, "gate": "Done when every real card's text is read or reported", "reported": [] },
+    { "id": "timing", "name": "Timing audit", "started": false, "gate": "Done when the timing matrix passes", "reported": [] },
+    { "id": "pvp", "name": "Opponent and PvP", "started": false, "gate": "Done when a full 1v1 game plays out", "reported": [] },
+    { "id": "commander", "name": "Commander for up to 4 players", "started": false, "gate": "Done when a 4-player game plays out", "reported": [] }
+  ],
+  "alongside": {
+    "name": "Try before you buy, alongside every phase",
+    "items": ["Goldfish a deck", "Buy the deck", "Your collection (the Archive)", "Open packs", "Make the app your own"]
+  }
+}

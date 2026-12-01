@@ -118,7 +118,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
     if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); leaveBattlefield(c,'graveyard'); }
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
-    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets};
+    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
     // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
     if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
@@ -149,6 +149,15 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   { const specs=parseTargetSpecs(kwActionExpand(ab.effect,true));   // v0.99.118 "{4}{G}{W}: Support 2." chooses up to two other target creatures (701.41a)
     if(specs.length) chooseTargets(f.card.name,specs,picked=>payThen(picked),{srcId:f.card.id}); else payThen(null); }
 }
+// v0.99.120 Every way to cast a card from your hand, read from its rules text: the same routes the payment window offers (evoke, dash, blitz, cleave,
+// overload, prototype, warp, offering, emerge, "without paying its mana cost" ...), each its own entry, with why it can't be used right now.
+function castWayItems(c) {
+  let routes = []; try { routes = castRoutes(c); } catch (e) { routes = []; }
+  const SKIP = ['miracle', 'foretell', 'plotfree', 'madness', 'flashback'];   // these are offered where they apply (a draw, exile, a discard, the graveyard)
+  return routes.filter(r => r.alt && r.alt.kind && !SKIP.includes(r.alt.kind)).map(r => ({
+    label: `Cast with ${r.label}${r.mana && !String(r.label).includes(r.mana) ? ' ' + r.mana : ''}${r.ok ? '' : ` — can't now: ${r.detail}`}`,
+    fn: () => { if (PRE_ALT.includes(r.alt.kind)) c.preAlt = r.alt.kind; else c.wantAlt = r.alt.kind; castSpell(c.id); } }));
+}
 function showCardMenu(c, zone, x, y) {
   if (!state) return;
   const items = [];
@@ -176,7 +185,7 @@ function showCardMenu(c, zone, x, y) {
     if (mdfcHasLandFace(c)) { const p = mdfcParent(c); p.fc.forEach((r, i) => items.push(r.land ? { label: `Play ${r.name} (land)`, fn: () => playLand(c.id, i || undefined) } : { label: `Cast ${r.name} — put on stack`, fn: () => { state.halfChosen = c.id; if (i) castAsHalf(c, i); castSpell(c.id); } })); }
     else if (isLandName(c.name)) items.push({ label: 'Play land', fn: () => playLand(c.id) });
     else if (mdfcLandFace(c)) { items.push({ label: `Play ${mdfcLandFace(c).name} (land)`, fn: () => playLand(c.id, 1) }); items.push({ label: `Cast ${c.name.split(' // ')[0]} — put on stack`, fn: () => castSpell(c.id) }); }
-    else if (isSpellCard(c) || isInstantSpeed(c)) items.push({ label: 'Cast — put on stack', fn: () => castSpell(c.id) });
+    else if (isSpellCard(c) || isInstantSpeed(c)) { items.push({ label: 'Cast — put on stack', fn: () => castSpell(c.id) }); items.push(...castWayItems(c)); }   // v0.99.120 and each other way to cast it
     else items.push({ label: 'Play to battlefield', fn: () => {
       if (!canPlaySorcerySpeedNow()) { toast('Wrong phase', 'This card can only be played during your main phase.'); return; }
       moveCard(c.id, 'battlefield');
