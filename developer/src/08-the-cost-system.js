@@ -195,6 +195,11 @@ function altCostsFor(c) {
     const line = raw.trim();
     { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
     if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
+    if ((m = line.match(/^Cleave\s+((?:\{[^}]+\})+)\s*$/i))) { out.push({ kind: 'cleave', cr: '702.148', label: 'Cleave', mana: m[1], comps: [] }); continue; }   // v0.99.119 CR 702.148a
+    if ((m = line.match(/^([A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?) offering\s*$/))) {   // v0.99.119 CR 702.48a: sacrifice a [quality] permanent; the cost is reduced by its mana cost, and it may be cast as an instant
+      const q = m[1], cands = offeringCands(c);
+      out.push({ kind: 'offering', cr: '702.48', label: `${q} offering — sacrifice a ${q}`, mana: String((cardInfo(c.name) || {}).mc || '').split(' // ')[0], comps: parseCostComps(`Sacrifice a ${q}`, c.name).map(x => Object.assign(x, { offering: true })), offering: q, test: () => (cands.length ? '' : `you control no ${q}`), cond: '', note: `The cost is reduced by the sacrificed ${q}'s mana cost.` });
+      continue; }
     if ((m = line.match(/^Evoke\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'evoke', label: 'Evoke', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'warp', label: 'Warp', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'warp', label: 'Warp \u2014 ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana') }); }
@@ -241,7 +246,7 @@ function castRoutes(c, extra) {
     const altWhy = alt && alt.test ? alt.test(c) : '';
     if (altWhy) { r.ok = false; r.why = 'condition'; r.detail = altWhy; }
     else if (cw) { r.ok = false; r.why = 'additional'; r.detail = cw; }
-    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : r.mana)) {
+    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : r.mana)) {
       const total = manaTotal() + withCtx(c, manaSources).length; r.ok = false;
       r.why = total < symCmc(r.mana) ? 'amount' : 'color'; r.detail = r.why === 'amount' ? 'not enough mana' : 'not the right colours of mana';
     }
@@ -422,9 +427,11 @@ function applyCostInfo(c, ci) {
     if (ci.alt === 'impending') c.impended = true;
     if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
+    if (ci.alt === 'cleave') c.cleaved = true;   // v0.99.119 CR 702.148a: the words in square brackets are removed as it resolves
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
     if (ci.evoked) { c.evoked = true; log(`${c.name}: cast for its evoke cost`); }
+    else if (ci.alt === 'offering') log(`${c.name}: its offering was paid (an additional cost, CR 702.48a)`);   // v0.99.119
     else if (ci.alt) log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.kicked && ci.kicked.some(l => /^(?:Kicker|Multikicker)/i.test(l))) { c.kicked = true; log(`${c.name}: kicked`); }
   } finally { snapMuted = false; costHold = false; }
@@ -449,7 +456,7 @@ function startCast(c, reopen, modes, md) {
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; delete c.giftChoice; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -483,10 +490,12 @@ function runCast(c, reopen, modes, route, kicks) {
   for (const k of kicks) { if (k.mana) mana = mergeGeneric(mana + k.mana); comps.push(...k.comps); kicked.push(k.label); }
   const why = compsFeasible(comps.filter(k => k.k !== 'other'), id);
   if (why) { toast('Cannot pay the cost', why); return; }
-  if (!manaFeasible(c, mana)) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }
+  if (!manaFeasible(c, route.alt && route.alt.offering ? offeringBestMana(c, mana) : route.alt && route.alt.reduceBySac ? reduceGenericBy(mana, bestSacMV()) : mana)) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }   // v0.99.119 the sacrifice reduces the cost (offering 702.48c, emerge 702.119a), so check the reduced cost
   const manual = comps.filter(k => k.k === 'other').map(k => k.text);
   gatherCosts(c, comps, picks => {
-    let manaE = mana; if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
+    let manaE = mana;
+    if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
+    if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     runReducers(c, manaE, reducerKinds(c), (mana2, rpicks) => {
       const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, undefined, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
@@ -546,7 +555,7 @@ function suspendCastFree(id, done, label) {
   const c = f.card, md = spellModal(c);
   const fail = why => { log(`${c.name}: could not be cast (${why}); it stays in exile`); toast('Not cast', `${c.name} could not be cast (${why}), so it stays in exile with no time counters (rule 702.62).`); if (done) done(); };
   const go = modes => {
-    const ft = frontType(c), castText = kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
+    const ft = frontType(c), castText = giftText(cleaveText(kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false), false), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a); v0.99.119 cast without its cleave cost or a gift
     const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(castText) : [];
     const put = picked => {
       const g = findCard(id); if (!g || g.zone !== 'exile') { if (done) done(); return; }
@@ -771,7 +780,9 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
+  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
+  if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }
@@ -892,10 +903,12 @@ function castSpell0(id,reopen=true,modes) {
     return;
   }
   { const pa=preAltKinds(f.card); if(pa.length && f.card.preAlt===undefined){ openPreAlt(f.card,pa,()=>castSpell(id,reopen,modes)); return; } }
+  { const gi=giftInfo(f.card); if(gi && f.card.giftChoice===undefined){ openGiftChoice(f.card,gi,()=>castSpell(id,reopen,modes)); return; } }   // v0.99.119 CR 702.174a: promised (or not) as it is cast, before targets (702.174m)
   const md=spellModal(f.card);
   if(md && modes===undefined){ openModeChoice(f.card.name, md, idxs=>castSpell(id,reopen,idxs), effectiveCost(f.card).cost); return; }
   { const ft=frontType(f.card), castText=kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
-    const castText2=f.card.preAlt==='overload'?overloadText(castText):castText;
+    const castText1=giftText(cleaveText(castText,f.card.preAlt==='cleave'),!!f.card.giftChoice);   // v0.99.119 targets of the text it will have: cleaved (702.148a), gift promised or not (702.174m)
+    const castText2=f.card.preAlt==='overload'?overloadText(castText1):castText1;
     const specs=f.card.preAlt==='bestow'?parseTargetSpecs('Bestow: attach to target creature.'):f.card.preAlt==='mutate'?parseTargetSpecs('Mutate: merge with target nonhuman creature you control.'):(!ft||/\b(?:Instant|Sorcery)\b/.test(ft))?parseTargetSpecs(castText2):[];
     if(specs.length){
       if(targetChosenFor!==id){

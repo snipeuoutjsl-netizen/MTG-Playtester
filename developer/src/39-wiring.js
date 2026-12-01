@@ -84,6 +84,7 @@ document.addEventListener('keydown', e => {
   loadSleeve();
   render();
   if (lsGet(HALL_KEY, true) !== false) openHall();   // v0.99.48 every session starts in the Library
+  document.documentElement.classList.remove('boot-hall');   // v0.99.119 the page hid the table until now (index.html), so it no longer flashes before the Library
   updateDbStatus();
   idbGet('tokens').then(t => { if (Array.isArray(t)) { installTokens(t); updateDbStatus(); } }).catch(() => {}).then(() => setTimeout(() => syncTokens(false), 2500));
   idbGet('cards').then(list => {

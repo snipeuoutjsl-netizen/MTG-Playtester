@@ -623,8 +623,8 @@ function canCastNow(c) {
   if (c.miracleNow) return true;   // v0.96.3 a miracle is cast as its trigger resolves, whatever the step
   // No player receives priority during untap or the normal cleanup step.
   if (state.step === 0 || state.step === CLEANUP) return false;
-  if (state.stack.length) return isInstantSpeed(c);
-  return isInstantSpeed(c) || canPlaySorcerySpeedNow();
+  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c);   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
+  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c);
 }
 // ---- keywords that change what you may do (v0.27)
 // A keyword counts when it sits in a keyword list line ("Flying, haste") or is granted by a permanent you control
@@ -1965,7 +1965,8 @@ function effectOptions(tx, obj) {
   }
   // The same draw must not be offered twice ("Draw 1 card" from the plain reader and "You draw 1 card" from the targeted reader): applying both would draw twice.
   const drawN = res.filter(o => o && /^(?:Draw|You draw|.+ draws?) (\d+|a|an) cards?$/i.test(o.label || '') && typeof o.fn === 'function' && !o.hidden);
-  const dup = new Set(); if (drawN.length > 1) { const keep = drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
+  const chainOpt = res.find(o => o && o.chain && o.covers);   // v0.99.119 a draw that is a step of an ordered chain ("scries 5, then draws a card") is the one kept, so the draw happens once and after the scry
+  const dup = new Set(); if (drawN.length > 1) { const keep = (chainOpt && drawN.find(o => chainOpt.covers.has(o.label))) || drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
   const outList = res.filter(o => { if (dup.has(o)) return false; const k = o && o.label && typeof o.fn === 'function' ? o.label : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
   // CR 608.2c: effects happen in the order the text gives them, so list the suggestions in that order too.
   try {
@@ -2188,6 +2189,14 @@ function effectOptionsBase(tx, obj) {
 }
 let resolvingObj = null;   // v0.90.5 the stack object whose effect is being applied, so a hand pick can show it in the centre
 function openAbilityEffect(obj, done) {
+  if (obj && Array.isArray(obj.modeSteps) && obj.modeSteps.length > 1) {   // v0.99.119 the chosen modes, one after another in the order printed (CR 608.2c); each keeps the targets chosen for it
+    const steps = obj.modeSteps, all = obj.targets || []; let k = 0, off = 0;
+    const next = () => { if (k >= steps.length) { if (done) done(); return; }
+      const t = steps[k++], n = parseTargetSpecs(t).length, tg = all.filter(x => x.spec === undefined ? false : x.spec >= off && x.spec < off + n).map(x => Object.assign({}, x, { spec: x.spec - off })); off += n;
+      const pl = tg.find(x => x.kind === 'player'), base = document.querySelectorAll('.modal').length;
+      openAbilityEffect(Object.assign({}, obj, { text: t, modeSteps: null, targets: tg, target: pl ? pl.id : undefined }), () => { render(); let w = 0; const go = () => { if (chainBusy(base) && ++w < 400) { setTimeout(go, 150); return; } next(); }; go(); }); };   // a mode that opens a window (a search) is finished before the next one starts
+    next(); return;
+  }
   const tx = obj.text || ''; if (obj && obj.sourceName) resolvingObj = obj;
   if (obj.special === 'suspendTick') {
     const f = findCard(obj.sourceId);
@@ -2627,7 +2636,9 @@ function countForEach(phrase) {
   if (/card in your graveyard/.test(t)) return state.graveyard.length;
   // v0.96.10 CR 613.1d/205.1: count permanents by their CURRENT card types (type-changing effects and token types included), not by the printed type line
   const isType = (c, ty) => { try { return permTypeInfo(c).types.has(ty); } catch (e) { return new RegExp('\\b' + ty + '\\b', 'i').test(typeOf(c)); } };
-  if (/creature (card )?you control|creature on the battlefield/.test(t)) return bf.filter(c => isType(c, 'creature')).length;
+  { const wk = t.match(/^(?:each |an? )?(creature|artifact|enchantment|permanent|land)s? you control with ([a-z ]+?)\.?$/);   // v0.99.119 "for each creature you control with flying" (Winged Portent): only those with the keyword
+    if (wk) { const kw = wk[2].trim(); if (!GRANTABLE.includes(kw) && !/^(?:flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|defender|indestructible|hexproof|first strike|double strike)$/.test(kw)) return null; return bf.filter(c => (wk[1] === 'permanent' || isType(c, wk[1])) && hasKw(c, kw)).length; } }
+  if (/creature (card )?you control(?! with)|creature on the battlefield(?! with)/.test(t)) return bf.filter(c => isType(c, 'creature')).length;   // v0.99.119 a "with ..." it can't read is not counted as every creature
   if (/artifact you control/.test(t)) return bf.filter(c => isType(c, 'artifact')).length;
   if (/enchantment you control/.test(t)) return bf.filter(c => isType(c, 'enchantment')).length;
   if (/land you control/.test(t)) return bf.filter(c => isLandName(c.name)).length;
@@ -2837,6 +2848,11 @@ function altCostsFor(c) {
     const line = raw.trim();
     { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
     if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
+    if ((m = line.match(/^Cleave\s+((?:\{[^}]+\})+)\s*$/i))) { out.push({ kind: 'cleave', cr: '702.148', label: 'Cleave', mana: m[1], comps: [] }); continue; }   // v0.99.119 CR 702.148a
+    if ((m = line.match(/^([A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?) offering\s*$/))) {   // v0.99.119 CR 702.48a: sacrifice a [quality] permanent; the cost is reduced by its mana cost, and it may be cast as an instant
+      const q = m[1], cands = offeringCands(c);
+      out.push({ kind: 'offering', cr: '702.48', label: `${q} offering — sacrifice a ${q}`, mana: String((cardInfo(c.name) || {}).mc || '').split(' // ')[0], comps: parseCostComps(`Sacrifice a ${q}`, c.name).map(x => Object.assign(x, { offering: true })), offering: q, test: () => (cands.length ? '' : `you control no ${q}`), cond: '', note: `The cost is reduced by the sacrificed ${q}'s mana cost.` });
+      continue; }
     if ((m = line.match(/^Evoke\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'evoke', label: 'Evoke', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s+((?:\{[^}]+\})+)\s*$/i))) out.push({ kind: 'warp', label: 'Warp', mana: m[1], comps: [] });
     else if ((m = line.match(/^Warp\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); out.push({ kind: 'warp', label: 'Warp \u2014 ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana') }); }
@@ -2883,7 +2899,7 @@ function castRoutes(c, extra) {
     const altWhy = alt && alt.test ? alt.test(c) : '';
     if (altWhy) { r.ok = false; r.why = 'condition'; r.detail = altWhy; }
     else if (cw) { r.ok = false; r.why = 'additional'; r.detail = cw; }
-    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : r.mana)) {
+    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : r.mana)) {
       const total = manaTotal() + withCtx(c, manaSources).length; r.ok = false;
       r.why = total < symCmc(r.mana) ? 'amount' : 'color'; r.detail = r.why === 'amount' ? 'not enough mana' : 'not the right colours of mana';
     }
@@ -3064,9 +3080,11 @@ function applyCostInfo(c, ci) {
     if (ci.alt === 'impending') c.impended = true;
     if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
+    if (ci.alt === 'cleave') c.cleaved = true;   // v0.99.119 CR 702.148a: the words in square brackets are removed as it resolves
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
     if (ci.evoked) { c.evoked = true; log(`${c.name}: cast for its evoke cost`); }
+    else if (ci.alt === 'offering') log(`${c.name}: its offering was paid (an additional cost, CR 702.48a)`);   // v0.99.119
     else if (ci.alt) log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.kicked && ci.kicked.some(l => /^(?:Kicker|Multikicker)/i.test(l))) { c.kicked = true; log(`${c.name}: kicked`); }
   } finally { snapMuted = false; costHold = false; }
@@ -3091,7 +3109,7 @@ function startCast(c, reopen, modes, md) {
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; delete c.giftChoice; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -3125,10 +3143,12 @@ function runCast(c, reopen, modes, route, kicks) {
   for (const k of kicks) { if (k.mana) mana = mergeGeneric(mana + k.mana); comps.push(...k.comps); kicked.push(k.label); }
   const why = compsFeasible(comps.filter(k => k.k !== 'other'), id);
   if (why) { toast('Cannot pay the cost', why); return; }
-  if (!manaFeasible(c, mana)) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }
+  if (!manaFeasible(c, route.alt && route.alt.offering ? offeringBestMana(c, mana) : route.alt && route.alt.reduceBySac ? reduceGenericBy(mana, bestSacMV()) : mana)) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }   // v0.99.119 the sacrifice reduces the cost (offering 702.48c, emerge 702.119a), so check the reduced cost
   const manual = comps.filter(k => k.k === 'other').map(k => k.text);
   gatherCosts(c, comps, picks => {
-    let manaE = mana; if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
+    let manaE = mana;
+    if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
+    if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     runReducers(c, manaE, reducerKinds(c), (mana2, rpicks) => {
       const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice) };
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, undefined, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
@@ -3188,7 +3208,7 @@ function suspendCastFree(id, done, label) {
   const c = f.card, md = spellModal(c);
   const fail = why => { log(`${c.name}: could not be cast (${why}); it stays in exile`); toast('Not cast', `${c.name} could not be cast (${why}), so it stays in exile with no time counters (rule 702.62).`); if (done) done(); };
   const go = modes => {
-    const ft = frontType(c), castText = kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
+    const ft = frontType(c), castText = giftText(cleaveText(kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false), false), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a); v0.99.119 cast without its cleave cost or a gift
     const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(castText) : [];
     const put = picked => {
       const g = findCard(id); if (!g || g.zone !== 'exile') { if (done) done(); return; }
@@ -3413,7 +3433,9 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
+  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
+  if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }
@@ -3534,10 +3556,12 @@ function castSpell0(id,reopen=true,modes) {
     return;
   }
   { const pa=preAltKinds(f.card); if(pa.length && f.card.preAlt===undefined){ openPreAlt(f.card,pa,()=>castSpell(id,reopen,modes)); return; } }
+  { const gi=giftInfo(f.card); if(gi && f.card.giftChoice===undefined){ openGiftChoice(f.card,gi,()=>castSpell(id,reopen,modes)); return; } }   // v0.99.119 CR 702.174a: promised (or not) as it is cast, before targets (702.174m)
   const md=spellModal(f.card);
   if(md && modes===undefined){ openModeChoice(f.card.name, md, idxs=>castSpell(id,reopen,idxs), effectiveCost(f.card).cost); return; }
   { const ft=frontType(f.card), castText=kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
-    const castText2=f.card.preAlt==='overload'?overloadText(castText):castText;
+    const castText1=giftText(cleaveText(castText,f.card.preAlt==='cleave'),!!f.card.giftChoice);   // v0.99.119 targets of the text it will have: cleaved (702.148a), gift promised or not (702.174m)
+    const castText2=f.card.preAlt==='overload'?overloadText(castText1):castText1;
     const specs=f.card.preAlt==='bestow'?parseTargetSpecs('Bestow: attach to target creature.'):f.card.preAlt==='mutate'?parseTargetSpecs('Mutate: merge with target nonhuman creature you control.'):(!ft||/\b(?:Instant|Sorcery)\b/.test(ft))?parseTargetSpecs(castText2):[];
     if(specs.length){
       if(targetChosenFor!==id){
@@ -3896,19 +3920,26 @@ function resolveTopOfStack() {
     if(c.bestowed) bestowResolved(c);
     if(c.impended) impendingEnter(c);
     if(c.blitzed||c.dashed) altKwResolved(c);
+    if(c.giftPromised) giftEnters(c);   // v0.99.119 CR 702.174b
     if(c.evoked){ delete c.evoked; queueTrigger({kind:'ability',cardId:c.id,cardName:c.name,text:'Evoke: when this enters, sacrifice it.',effect:'Sacrifice ~.',special:'sacSelf',optional:false,why:'You cast it for its evoke cost, so it is sacrificed when it enters. Its other enters-the-battlefield abilities still trigger; you choose the order they go on the stack.'}); }
     // v0.99.32 "enters with X counters" is applied once, by etbCounters (with replacement effects such as Hardened Scales). This block added them a second time: Walking Ballista cast for X = 3 got 6 counters.
     }});
   } else {
     const nm0=c.name, adv0=c.half && (halfParent(c)||{}).kind==='adventure', cf0=c.castFrom, op0=!!c.kicked;
     // v0.90.11 rule 608.2n: an instant or sorcery stays on the stack until its effect is done, then goes to the graveyard. The effect window opens first.
-    { const md0=c.modes?spellModal(c):null; let baseTx=md0?modalText(md0,c.modes):cardText(c); if(c.overloaded){ baseTx=overloadText(baseTx); delete c.overloaded; log(`${c.name}: overloaded, so every "target" is "each"`); } delete c.modes; delete c.modeTexts; delete c.splicedTx;
+    { const md0=c.modes?spellModal(c):null; let baseTx=md0?modalText(md0,c.modes):cardText(c);
+      const modeList=md0&&Array.isArray(c.modes)&&c.modes.length>1&&!c.overloaded?c.modes.map(i=>md0.modes[i]&&md0.modes[i].text).filter(Boolean):null;   // v0.99.119 several chosen modes resolve one after another, in the order printed (CR 608.2c)
+      if(c.overloaded){ baseTx=overloadText(baseTx); delete c.overloaded; log(`${c.name}: overloaded, so every "target" is "each"`); } delete c.modes; delete c.modeTexts; delete c.splicedTx;
       baseTx=String(baseTx||'').split('\n').filter(l=>!/^(?:As an additional cost to cast this spell\b|This spell costs\b[^.]*\b(?:less|more) to cast\b)/i.test(l.trim()) && !/\brather than pay (?:this spell's|its) mana cost\b/i.test(l.replace(/\u2019/g,"'")) && !/^You may cast (?:this spell|~|it) as though it had flash\b/i.test(l.trim())).join('\n');   /* v0.99.113 an alternative cost (Soul Spike: "you may exile two black cards ... rather than pay") was chosen as it was cast: it is no question when it resolves */   // v0.99.75 CR 601.2f/601.2b: costs were paid as it was cast; they are not effects of the resolving spell (Lightning Axe asked about "discard a card or pay {5}")
       baseTx=kwActionExpand(baseTx,false);   // v0.99.118 "support N" on an instant or sorcery (701.41a)
+      baseTx=cleaveText(baseTx,!!c.cleaved); if(c.cleaved) log(`${nm0}: its cleave cost was paid, so the words in square brackets are removed (CR 702.148a)`); delete c.cleaved;   // v0.99.119
+      { const gi=giftInfo(c); if(gi){ if(c.giftPromised) giftGive(c,gi); baseTx=giftText(baseTx,!!c.giftPromised); delete c.giftPromised; } }   // v0.99.119 CR 702.174j: the gift happens before the spell's other effects
       if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(baseTx,op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
-      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0}; delete c.targets; }
+      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
+      if(eff&&modeList&&modeList.length>1) eff.modeSteps=modeList.map(t=>kwActionExpand(applyKickedInstead(t,op0),false).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X'));
+      delete c.targets; }
     if(eff && !adv0 && layoutOn('resolveFirst')){ state.resolving=c; log(`${nm0} is resolving`); }
     else if(c.copy){ log(`Resolved a copy of ${nm0}; the copy ceases to exist`); }
     else { const where=adv0?exileOnAdventure(c):(buybackOnResolve(c)||reboundOnResolve(c)||shuffleSelfOnResolve(c)||gyPush(c,'stack')); log(`Resolved ${nm0} → ${where}${adv0?' (on an adventure)':''}`); }
@@ -4354,7 +4385,7 @@ function moveCard(id, to, pos) {
   } else {
     [c] = state[f.zone].splice(f.idx, 1);
     if (c.token) { log(`Token ${c.name} removed`); render(); return; }
-    delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
+    delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; delete c.escaped; delete c.giftPromised; delete c.giftChoice; delete c.cleaved; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
     delete c.exiledWith;
     c.tapped = false; delete c.mt; c.counters = to === 'battlefield' ? (c.counters || { plus: 0, minus: 0 }) : { plus: 0, minus: 0 };
     if (to === 'battlefield') enterBattlefield(c, { from: f.zone });
@@ -5703,7 +5734,7 @@ function etbCounters(c) {
   try { etbExtraCounters(c); } catch (e) { console.error(e); }
   if (!c || c.token) return;
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let tx = cardText(c).replace(selfNameRe(selfNm(c)), '~');
+  let tx = escapeCountersText(c, cardText(c).replace(selfNameRe(selfNm(c)), '~'));   // v0.99.119 "escapes with ... counters" when it escaped (CR 702.138c)
   { const its = kwItems(tx); const mi = its.map(x => x.match(/^modular (\d+)$/i)).find(Boolean); if (mi) tx += `\n~ enters with ${mi[1]} +1/+1 counters on it.`;
     const vn = its.map(x => x.match(/^vanishing (\d+)$/i)).find(Boolean); if (vn) tx += `\n~ enters with ${vn[1]} time counters on it.`;   // CR 702.63a
     const fd = its.map(x => x.match(/^fading (\d+)$/i)).find(Boolean); if (fd) tx += `\n~ enters with ${fd[1]} fade counters on it.`; }   // CR 702.32a   // v0.96.1 modular (CR 702.43a)
@@ -7365,8 +7396,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.118';
+const APP_VERSION = '0.99.119';
 const CHANGELOG = [
+  { v: '0.99.119', title: 'Casting keywords: cleave, gift, offering, escape, spree, and no table flash at start', notes: ['NEW: Cleave (Dig Up, Winged Portent). When you cast it you choose the normal cost or the cleave cost. With the cleave cost the words in square brackets are removed, so Dig Up finds any card and Winged Portent counts every creature you control. Cast normally, the bracketed words count.', 'NEW: Gift (Crumb and Get It, Scrapshooter). You choose whether to promise the gift as you cast it. If you do, your opponent gets it at the real table: first for an instant or sorcery, as it enters for a permanent. Everything the card says "if the gift was promised" then happens.', 'NEW: Offering (Patron of the Kitsune). You may sacrifice a permanent of the named type as you cast it. The cost is reduced by that permanent\'s mana cost, coloured mana first, and you may cast it any time you could cast an instant.', 'FIX: Escape. A card cast from your graveyard with escape has escaped. "Escapes with a +1/+1 counter" (Ox of Agonas) is applied, and "sacrifice it unless it escaped" (Uro, Kroxa) no longer sacrifices a card that escaped. "Discard your hand, then draw three cards" is read in that order; before, it drew without discarding.', 'FIX: Spree and other spells with several chosen modes resolve one mode at a time, in the order printed. Insatiable Avarice finishes its search before you draw three, and its draw is no longer lost. A mode that says "scries, then draws" draws once, after the scry; Kozilek\'s Command drew twice.', 'FIX: "For each creature you control with flying" counts only creatures with flying (it counted every creature).', 'FIX: when the app starts in the Library, the battlefield no longer flashes on screen before the deck screen.', 'TESTS: 344 rules checks. Delve, improvise, evoke, escape, cascade, cleave, spree, gift and offering are now tested with real cards.'] },
   { v: '0.99.118', title: 'Keyword actions: explore, connive, support, fight, surveil, learn and ascend', notes: ['NEW: Explore (Merfolk Branchwalker, Jadelight Ranger). You reveal the top card of your library: a land goes into your hand; anything else gives the exploring creature a +1/+1 counter, and you choose whether the card goes to your graveyard or stays on top. "Whenever a creature you control explores" triggers too (Wildgrowth Walker).', 'FIX: Connive works. "It connives" (Raffine\'s Informant) was never read before. Connive N and "target creature you control connives" are read too, and discarding a land gives no counter. Ledger Shredder connives when you cast your second spell in a turn.', 'NEW: Support N (Expedition Raptor, Lead by Example). Up to N other target creatures each get a +1/+1 counter; on an instant or sorcery they don\'t have to be "other". A target that says "up to two other target creatures" is now up to two, not exactly two.', 'NEW: Fight (Golden Guardian, Wolverine). Each creature deals damage equal to its power to the other at the same time. Deathtouch destroys, lifelink gains you life, and wither and infect give -1/-1 counters instead of damage. A creature dies only after the whole ability has resolved (rule 704.3), so Golden Guardian\'s "When this creature dies this turn, return it to the battlefield transformed" brings it back as Gold-Forge Garrison.', 'NEW: Learn (Pop Quiz, Eyetwitch). You choose: discard a card and draw a card, put a Lesson card from your sideboard into your hand, or do nothing.', 'FIX: Surveil. "Whenever you surveil" triggers once the surveil is done (Dimir Spybug), and surveil 0 no longer shows you a card.', 'FIX: Ascend. The city\'s blessing needs a permanent with ascend, or an ascend spell as it resolves. Before, any ten permanents gave it, and only while the game-state icons were showing. "If you have the city\'s blessing" is read (Secrets of the Golden City, Arch of Orazca), and Wayward Swordtooth can\'t attack or block without it.', 'FIX: Transform is rule 701.27; the app called it 701.28, which is Convert.', 'TESTS: 341 rules checks; three new ones use 26 real cards.'] },
   { v: '0.99.117', title: 'The rules of 6 November 2026: rule numbers, mana abilities that draw or mill, creature types and ability words', notes: ['RULES: the app now follows the Comprehensive Rules effective 6 November 2026. Every rule number it shows (in the rules table, in messages and in card notes) is checked against that edition. Rules from 713 on moved up by one when Meld Cards got its own rule, so sagas, classes, prepared cards, the initiative, the monarch, day and night and the rest now point to the right rule.', 'RULES: an ability that moves a card to or from a library is no longer a mana ability (rule 605.1a). Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") now go on the stack and add their mana when they resolve, so they can\'t pay for a spell on their own. Barbed Sextant is still a mana ability, because its draw happens at the next upkeep.', 'NEW: costs that say "Mill a card" (or more) are paid by the app. You can\'t pay one with fewer cards in your library than it asks for (rule 701.17b), so Millikin can\'t be activated with an empty library.', 'RULES: "Choose a creature type" offers exactly the creature types of rule 205.3m, Time Lord included. Every ability word of rule 207.2c (Repartee, Opus, Flurry, Imprint and the rest) is read as a label with no rules meaning, so the ability after it is read as usual.', 'FIX: reminder text is never read as a rule. Skycloud Egg\'s "(Activate only as an instant.)" no longer stops the ability with a warning, and "Activate only as an instant" printed as real rules text is understood: you can activate it any time you have priority (rule 602.5e).', 'FIX: Chrome Mox, Ugin\'s Labyrinth and other imprint cards link the card they exile to their other ability by what that ability says ("the exiled card", "exiled with this land"; rule 607.2a), not by the word Imprint.', 'TESTS: 338 rules checks, all against the 6 November 2026 rules.'] },
   { v: '0.99.116', title: 'Keyword checks: afterlife, backup, level up, reconfigure and craft, and Lightning Bolt is Lightning Bolt again', notes: ['FIX: with a full card download, Lightning Bolt, Ancestral Recall and Seething Song were read as the prepare spell of a preparation card with the same name (Emeritus of Conflict, Emeritus of Ideation, Blazing Firesinger), so Lightning Bolt had mana value 2. A card\'s own name now always comes first (rule 723.4), and a prepare spell\'s copy has its own mana value (723.3c).', 'NEW: Afterlife (Ministrant of Obligation leaves two 1/1 white and black flying Spirits), Backup (Saiba Cryptomancer puts a +1/+1 counter on its target and gives it hexproof until end of turn), Level up (Student of Warfare is a 3/3 first striker at level 2 and a 4/4 double striker at level 7) and Reconfigure (Leech Gauntlet attaches to another creature you control, stops being a creature, and can come off again).', 'NEW: Craft (Oteclan Landmark exiles itself and an artifact, then returns as Oteclan Levitator). Every Craft wording printed on a real card is read, from craft with artifact to craft with two that share a card type and craft with a Dinosaur, a Merfolk, a Pirate, and a Vampire.', 'FIX: Riot is a choice made as the creature enters, not a trigger: a +1/+1 counter or haste, never both. Living weapon now uses the stack like other triggered abilities. Extort pays {W/B} through the payment window and gives you the life your opponent actually lost.', 'FIX: when a keyword trigger offers alternatives (pay or don\'t, exert or don\'t, which creature to sacrifice), you now choose one; before, the Resolve button could apply all of them. A keyword printed more than once (Conclave Sledge-Captain\'s three backups) triggers once for each.', 'FIX: tokens have their colours again (a white and black Spirit is white and black); an ability that says another target creature never offers its own source; for each Swamp you control is 0 with no Swamps, so a Lashwrithe Germ with no Swamps dies; an impending permanent with a time counter is no longer a creature on the table; reminder text never becomes an activated ability.', 'TESTS: 127 keywords and actions are tested. The rules tests run offline on any computer, and their card list can be rebuilt from a Scryfall file on Windows too.'] },
@@ -10432,7 +10464,7 @@ function compileCardOne(c) {
     return { note: bad.length ? ` Restriction "${bad.map(b => b.raw).join('; ')}" is not understood and is only a reminder.` : ` Restriction understood: ${parts.map(p => p.rec.label).join(' and ')} (checked as a soft warning).`, ok: !bad.length };
   };
   const faceTypes = String(info.t || '').split(' // '); let faceIx = 0;
-  for (const raw of String(info.tx || '').replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {
+  for (const raw of readerText(String(info.tx || '')).replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {   // v0.99.119 cleave and gift cards are read as they can resolve
     const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 722.2a: it has it once N charge counters are on it)
     if (text === '//') { faceIx++; isSpell = /\b(Instant|Sorcery)\b/.test(faceTypes[faceIx] || ''); continue; }
     const stripped = stripAW(text.replace(/\([^)]*\)/g, '').trim());   // CR 207.2c: the label is not read
@@ -10458,6 +10490,12 @@ function compileCardOne(c) {
       continue;
     }
     if (/^Suspend \d+\s*[\u2014\u2013-]\s*(?:\{[^}]+\})+/i.test(stripped)) { push(text, 'keyword', 'ok', 'Suspend (702.62): right-click the card in your hand and choose Suspend; it is exiled with time counters, one comes off each upkeep, and the last one casts it for free.'); continue; }
+    // v0.99.119 casting keywords carried out by the app
+    if (/^Cleave\s+(?:\{[^}]+\})+\s*$/i.test(stripped)) { push(text, 'keyword', 'ok', 'Cleave (702.148a): when you cast it you choose the normal cost or the cleave cost; with the cleave cost the words in square brackets are removed.'); continue; }
+    if (/^Gift (?:an? [^.]+?)\s*$/i.test(stripped)) { const gi = giftInfo({ name: info.name }); push(text, 'keyword', gi && gi.eff ? 'ok' : 'part', `Gift (702.174): when you cast it you choose whether to promise the gift. ${gi && gi.eff ? `If you do, ${gi.eff.toLowerCase()} (at the real table)` : 'This gift is not one rule 702.174 defines; give it by hand'}, and its "if the gift was promised" parts apply.`); continue; }
+    if (/^Escape\s*[—-]/i.test(stripped)) { push(text, 'keyword', 'ok', 'Escape (702.138a): the app offers it from your graveyard for its escape cost, with the other cards to exile. A permanent cast this way escaped (702.138b).'); continue; }
+    if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
+    if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
     // cost lines (v0.46)
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
       const w = m[1].toLowerCase();
@@ -10904,6 +10942,7 @@ document.addEventListener('keydown', e => {
   loadSleeve();
   render();
   if (lsGet(HALL_KEY, true) !== false) openHall();   // v0.99.48 every session starts in the Library
+  document.documentElement.classList.remove('boot-hall');   // v0.99.119 the page hid the table until now (index.html), so it no longer flashes before the Library
   updateDbStatus();
   idbGet('tokens').then(t => { if (Array.isArray(t)) { installTokens(t); updateDbStatus(); } }).catch(() => {}).then(() => setTimeout(() => syncTokens(false), 2500));
   idbGet('cards').then(list => {
@@ -11032,7 +11071,7 @@ const RULES_TABLE = [
   ['702.45', 'Bushido', 'ability', 'none'],
   ['702.46', 'Soulshift', 'ability', 'none'],
   ['702.47', 'Splice', 'ability', 'tested'],
-  ['702.48', 'Offering', 'ability', 'named'],
+  ['702.48', 'Offering', 'ability', 'tested'],
   ['702.49', 'Ninjutsu', 'ability', 'tested'],
   ['702.50', 'Epic', 'ability', 'none'],
   ['702.51', 'Convoke', 'ability', 'tested'],
@@ -11050,7 +11089,7 @@ const RULES_TABLE = [
   ['702.63', 'Vanishing', 'ability', 'tested'],
   ['702.64', 'Absorb', 'ability', 'none'],
   ['702.65', 'Aura Swap', 'ability', 'named'],
-  ['702.66', 'Delve', 'ability', 'named'],
+  ['702.66', 'Delve', 'ability', 'tested'],
   ['702.67', 'Fortify', 'ability', 'named'],
   ['702.68', 'Frenzy', 'ability', 'tested'],
   ['702.69', 'Gravestorm', 'ability', 'none'],
@@ -11058,7 +11097,7 @@ const RULES_TABLE = [
   ['702.71', 'Transfigure', 'ability', 'named'],
   ['702.72', 'Champion', 'ability', 'none'],
   ['702.73', 'Changeling', 'ability', 'tested'],
-  ['702.74', 'Evoke', 'ability', 'named'],
+  ['702.74', 'Evoke', 'ability', 'tested'],
   ['702.75', 'Hideaway', 'ability', 'tested'],
   ['702.76', 'Prowl', 'ability', 'tested'],
   ['702.77', 'Reinforce', 'ability', 'tested'],
@@ -11069,7 +11108,7 @@ const RULES_TABLE = [
   ['702.82', 'Devour', 'ability', 'tested'],
   ['702.83', 'Exalted', 'ability', 'tested'],
   ['702.84', 'Unearth', 'ability', 'tested'],
-  ['702.85', 'Cascade', 'ability', 'named'],
+  ['702.85', 'Cascade', 'ability', 'tested'],
   ['702.86', 'Annihilator', 'ability', 'tested'],
   ['702.87', 'Level Up', 'ability', 'tested'],
   ['702.88', 'Rebound', 'ability', 'tested'],
@@ -11110,7 +11149,7 @@ const RULES_TABLE = [
   ['702.123', 'Fabricate', 'ability', 'tested'],
   ['702.124', 'Partner', 'ability', 'named'],
   ['702.125', 'Undaunted', 'ability', 'tested'],
-  ['702.126', 'Improvise', 'ability', 'named'],
+  ['702.126', 'Improvise', 'ability', 'tested'],
   ['702.127', 'Aftermath', 'ability', 'named'],
   ['702.128', 'Embalm', 'ability', 'tested'],
   ['702.129', 'Eternalize', 'ability', 'tested'],
@@ -11122,7 +11161,7 @@ const RULES_TABLE = [
   ['702.135', 'Afterlife', 'ability', 'tested'],
   ['702.136', 'Riot', 'ability', 'tested'],
   ['702.137', 'Spectacle', 'ability', 'tested'],
-  ['702.138', 'Escape', 'ability', 'named'],
+  ['702.138', 'Escape', 'ability', 'tested'],
   ['702.139', 'Companion', 'ability', 'named'],
   ['702.140', 'Mutate', 'ability', 'tested'],
   ['702.141', 'Encore', 'ability', 'tested'],
@@ -11132,7 +11171,7 @@ const RULES_TABLE = [
   ['702.145', 'Daybound and Nightbound', 'ability', 'none'],
   ['702.146', 'Disturb', 'ability', 'tested'],
   ['702.147', 'Decayed', 'ability', 'tested'],
-  ['702.148', 'Cleave', 'ability', 'named'],
+  ['702.148', 'Cleave', 'ability', 'tested'],
   ['702.149', 'Training', 'ability', 'tested'],
   ['702.150', 'Compleated', 'ability', 'none'],
   ['702.151', 'Reconfigure', 'ability', 'tested'],
@@ -11156,9 +11195,9 @@ const RULES_TABLE = [
   ['702.169', 'Solved', 'ability', 'named'],
   ['702.170', 'Plot', 'ability', 'tested'],
   ['702.171', 'Saddle', 'ability', 'named'],
-  ['702.172', 'Spree', 'ability', 'named'],
+  ['702.172', 'Spree', 'ability', 'tested'],
   ['702.173', 'Freerunning', 'ability', 'none'],
-  ['702.174', 'Gift', 'ability', 'named'],
+  ['702.174', 'Gift', 'ability', 'tested'],
   ['702.175', 'Offspring', 'ability', 'tested'],
   ['702.176', 'Impending', 'ability', 'tested'],
   ['702.177', 'Exhaust', 'ability', 'none'],
@@ -11330,16 +11369,16 @@ function altKwResolved(c) {
 // ---------------------------------------------------------------- casting keywords that change how or when a spell is cast (v0.96.3)
 // Overload, Bestow (chosen BEFORE targets: CR 601.2b), Escalate (cost per extra mode), Replicate (copies per payment), Emerge (sacrifice reduces the cost),
 // Prowl, Miracle, Plot and Foretell (cast later from exile). Lines are read by altKwLine (42) and the helpers here.
-const PRE_ALT = ['overload', 'bestow', 'mutate'];
+const PRE_ALT = ['overload', 'bestow', 'mutate', 'cleave'];   // v0.99.119 cleave changes the spell's text, so it is chosen before targets too (CR 601.2b, 702.148a)
 function preAltKinds(c) { return altCostsFor(c).filter(a => PRE_ALT.includes(a.kind)); }
 // Overload: every "target" in the spell's text becomes "each" (CR 702.96a).
 function overloadText(tx) { return String(tx || '').replace(/^Overload\b.*$/gim, '').replace(/\btarget\b/gi, 'each'); }
 function openPreAlt(c, alts, cb) {
   const m = modal(`Cast ${c.name}: how?`, { width: 560, sticky: true, onCancel: () => { delete c.preAlt; } });
   const pick = k => { c.preAlt = k; m.close(); cb(); };
-  m.body.append(h('div', { class: 'psub', text: 'Overload, bestow and mutate are alternative costs, so you choose them before you choose targets (CR 601.2b).' }),
+  m.body.append(h('div', { class: 'psub', text: 'Overload, bestow, mutate and cleave are alternative costs that change the spell, so you choose them before you choose targets (CR 601.2b).' }),
     h('div', { class: 'row' }, h('span', { class: 'nm', text: 'Cast it normally' }), h('button', { class: 'primary', text: 'Normal', onclick: () => pick('') })),
-    ...alts.map(a => h('div', { class: 'row' }, h('span', { class: 'nm' }, a.label + ' ', a.mana ? symbols(a.mana) : ''), h('span', { class: 'muted small', text: a.kind === 'overload' ? 'Each instead of target' : a.kind === 'mutate' ? 'Merge with a non-Human creature you own' : 'Cast as an Aura with enchant creature' }), h('button', { class: 'primary', text: a.label, onclick: () => pick(a.kind) }))));
+    ...alts.map(a => h('div', { class: 'row' }, h('span', { class: 'nm' }, a.label + ' ', a.mana ? symbols(a.mana) : ''), h('span', { class: 'muted small', text: a.kind === 'overload' ? 'Each instead of target' : a.kind === 'mutate' ? 'Merge with a non-Human creature you own' : a.kind === 'cleave' ? 'The words in square brackets are removed' : 'Cast as an Aura with enchant creature' }), h('button', { class: 'primary', text: a.label, onclick: () => pick(a.kind) }))));
   m.foot.append(h('button', { text: 'Cancel', onclick: () => { delete c.preAlt; m.close(); } }));
 }
 // Bestow (CR 702.103): the permanent resolves attached to its target; if the target is gone it enters as a creature. If the host leaves, it stays as a creature.
@@ -11399,6 +11438,7 @@ function altKwExtra(c) {
   return out;
 }
 function routeLimits(c, routes) {
+  if (offeringInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'offering');   // v0.99.119 CR 702.48a: at instant speed only by paying the offering
   if (c.preAlt) return routes.filter(r => r.alt && r.alt.kind === c.preAlt);
   if (c.preAlt === '') return routes.filter(r => !(r.alt && PRE_ALT.includes(r.alt.kind)));
   if (c.miracleNow) return routes.filter(r => r.alt && r.alt.kind === 'miracle');
@@ -12790,6 +12830,9 @@ function evalCond(text, g) {
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
+  if (/^(?:it|~|this \w+) escaped$/.test(t)) return g && g.id >= 0 ? !!g.escaped : null;   // v0.99.119 CR 702.138b (Uro: "sacrifice it unless it escaped")
+  if (/^the gift was promised$|^its gift cost was paid$/.test(t)) return g && g.id >= 0 ? !!g.giftPromised : null;   // v0.99.119 CR 702.174
+  if (/^the gift wasn't promised$/.test(t)) return g && g.id >= 0 ? !g.giftPromised : null;
   if (/^you have the city's blessing$/.test(t)) return ascendCheck();   // v0.99.118 CR 702.131 (the static ability is checked first, as it applies at all times)
   if (/^you don't have the city's blessing$/.test(t)) return !ascendCheck();
   { const ik = IND_COND_KEY(t); if (ik) { const g = gameStates().find(x => x.key === ik); return g ? !!g.on : null; } }   // the top-bar game-state checks are the one source of truth (Metalcraft, Threshold, Delirium, Revolt, Morbid ...)
@@ -13150,6 +13193,10 @@ function handRefillOptions(tx, obj) {
     return [{ full: sents.length === 1, label: greatest ? 'You discard your hand, then draw cards equal to the greatest number discarded' : `You discard your hand, then draw ${k}`, fn: () => { snap(); const hand = state.hand.slice(), mine = hand.length; discardFromHand(hand, src);
       if (!greatest) { log(`${src}: your opponent also discards and draws (their hand is not tracked)`); draw(k); return; }
       askNumber(`${src}: opponent's discard`, `Your opponent's hand is not tracked. How many cards did your opponent discard? (You discarded ${mine}; you draw the greater number.)`, 0, o => { draw(Math.max(mine, o), ` (you discarded ${mine}, your opponent ${o})`); }); } }, ...massRest(sents, 1, obj)];
+  }
+  if ((m = /^discard your hand, then draw (a|one|two|three|four|five|six|seven|\d+) cards?$/i.exec(s0))) {   // v0.99.119 Ox of Agonas: "discard your hand, then draw three cards" (in that order, CR 608.2c)
+    const k = /^an?$/i.test(m[1]) ? 1 : MASS_NUM(m[1]);
+    return [{ full: sents.length === 1, label: `Discard your hand, then draw ${k}`, fn: () => { snap(); discardFromHand(state.hand.slice(), src); draw(k); } }, ...massRest(sents, 1, obj)];
   }
   if ((m = /^each player shuffles (?:their|his or her) hand and graveyard into (?:their|his or her) library, then draws (seven|six|five|four|three|\d+) cards?$/i.exec(s0))) {
     const k = MASS_NUM(m[1]);
@@ -14363,6 +14410,112 @@ function kwActionOptions3(tx, obj, opts) {
       continue;
     }
   }
+}
+// ---- v0.99.119 Keyword batch 3 (part 2, casting keywords), as the Comprehensive Rules (effective 6 November 2026) define them:
+//  Cleave [cost] (702.148a): "You may cast this spell by paying [cost] rather than paying its mana cost" and "If this spell's cleave cost was paid,
+//    change its text by removing all text found within square brackets in the spell's rules text." Chosen before targets (601.2b), like overload.
+//    When the cleave cost isn't paid, the words in brackets are read as printed (the brackets are only marks).
+//  Gift a [something] (702.174): "As an additional cost to cast this spell, you may choose an opponent" (the gift is promised). On an instant or
+//    sorcery the gift happens before the spell's other effects (702.174j); on a permanent it is "When this permanent enters, if its gift cost was
+//    paid, [effect]" (702.174b). The effects are defined in 702.174d-i. Text that applies only if the gift was promised, and its targets, are used
+//    only then (702.174m). The opponent's cards and tokens are not tracked here, so the gift itself is done at the real table.
+//  [Quality] offering (702.48a): "As an additional cost to cast this spell, you may sacrifice a [quality] permanent. If you chose to pay the
+//    additional cost, this spell's total cost is reduced by the sacrificed permanent's mana cost, and you may cast this spell any time you could cast
+//    an instant." The reduction follows 702.48c and 118.7.
+//  Escape (702.138): a spell or permanent "escaped" if it was cast from a graveyard with escape (702.138b). "[This permanent] escapes with [counters]"
+//    means "If this permanent escaped, it enters with [those counters]" (702.138c).
+
+// ---- Cleave
+const hasCleave = tx => /^Cleave\b/im.test(String(tx || ''));
+function cleaveText(tx, cleaved) {
+  const t = String(tx == null ? '' : tx); if (!hasCleave(t)) return t;
+  const body = t.split('\n').filter(l => !/^Cleave\b/i.test(l.trim())).join('\n');
+  return cleaved ? body.replace(/\s*\[[^\]]*\]/g, '').replace(/ +([.,;:])/g, '$1').replace(/\n{2,}/g, '\n').trim() : body.replace(/[[\]]/g, '');
+}
+
+// ---- Gift
+const GIFT_EFFECTS = {   // 702.174d-i
+  'a food': 'Your opponent creates a Food token', 'a card': 'Your opponent draws a card', 'a tapped fish': 'Your opponent creates a tapped 1/1 blue Fish creature token',
+  'an extra turn': 'Your opponent takes an extra turn after this one', 'a treasure': 'Your opponent creates a Treasure token', 'an octopus': 'Your opponent creates an 8/8 blue Octopus creature token'
+};
+function giftInfo(c) {
+  const tx = String((c && cardText(c)) || '').replace(/\([^)]*\)/g, ''); const m = /^Gift (an? [^\n.]+?)\s*$/im.exec(tx); if (!m) return null;
+  const what = m[1].trim(), eff = GIFT_EFFECTS[what.toLowerCase()] || null;
+  return { what, eff, label: `Gift ${what}` };
+}
+function giftLine(line, promised) {   // one line of rules text as it reads with the gift promised or not
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1), out = [];
+  for (const s0 of String(line).split(/(?<=\.)\s+/)) { const s = s0.trim(); let m;
+    if ((m = /^If the gift was promised, instead (.+)$/i.exec(s)) || (m = /^If the gift was promised, (.+?) instead\.?$/i.exec(s))) { if (promised) { out.pop(); out.push(cap(m[1].replace(/\.?$/, '.'))); } continue; }
+    if ((m = /^If the gift was promised, (.+)$/i.exec(s))) { if (promised) out.push(cap(m[1])); continue; }
+    if ((m = /^If the gift wasn't promised, (.+)$/i.exec(s))) { if (!promised) out.push(cap(m[1])); continue; }
+    out.push(s0);
+  }
+  return out.join(' ');
+}
+function giftText(tx, promised) {
+  const t = String(tx == null ? '' : tx); if (!/^Gift\b/im.test(t)) return t;
+  return t.split('\n').filter(l => !/^Gift\b/i.test(l.trim())).map(l => giftLine(l, promised)).filter(l => l.trim()).join('\n');
+}
+// The text the card reader checks: a Cleave card read normally (the brackets are only marks), a Gift card with the gift promised (every effect
+// it can have). The keyword lines themselves stay.
+function readerText(tx) {
+  let t = String(tx == null ? '' : tx);
+  if (hasCleave(t)) t = t.split('\n').map(l => (/^Cleave\b/i.test(l.trim()) ? l : l.replace(/[[\]]/g, ''))).join('\n');
+  if (/^Gift\b/im.test(t)) t = t.split('\n').map(l => (/^Gift\b/i.test(l.trim()) ? l : giftLine(l, true))).join('\n');
+  return t;
+}
+// The gift is promised (or not) as the spell is cast, before its targets (601.2b, 702.174m).
+function openGiftChoice(c, gi, cb) {
+  const m = modal(`Cast ${c.name}: promise a gift?`, { width: 520, sticky: true, onCancel: () => { delete c.giftChoice; } });
+  const pick = v => { c.giftChoice = v; m.close(); cb(); };
+  m.body.append(h('div', { class: 'psub', text: `${gi.label} (rule 702.174): as an additional cost you may choose an opponent. If you do, the gift is promised: ${gi.eff ? gi.eff.replace(/^Your opponent/, 'your opponent').toLowerCase() : 'they get the gift the card names'}${/^(?:Instant|Sorcery)/.test(frontType(c)) ? ' before the spell\'s other effects' : ' when it enters'}, and everything the card says "if the gift was promised" happens.` }));
+  m.foot.append(h('button', { text: 'Cancel', onclick: () => { delete c.giftChoice; m.close(); } }), h('button', { text: "Don't promise", onclick: () => pick(false) }), h('button', { class: 'primary', text: 'Promise the gift', onclick: () => pick(true) }));
+}
+function giftGive(c, gi) {   // the opponent's side is not tracked: say what they get
+  const eff = (gi && gi.eff) || `Your opponent gets the gift (${gi ? gi.what : 'see the card'})`;
+  log(`${c.name}: gift — ${eff.charAt(0).toLowerCase() + eff.slice(1)} (rule 702.174; your opponent's cards are not tracked here, so do it at the real table)`); toast(`${c.name}: gift`, `${eff}. Do it at the real table.`);
+}
+KW_EFFECTS['gift'] = obj => [{ full: true, label: `Gift: ${(obj.giftEff || 'your opponent gets the gift').replace(/^Your/, 'your')}`, fn: () => { const f = findCard(obj.sourceId); giftGive(f ? f.card : { name: obj.sourceName }, giftInfo(f ? f.card : null)); } }];
+function giftEnters(c) {   // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]"
+  const gi = giftInfo(c); if (!gi || !c.giftPromised) return;
+  queueTrigger({ kind: 'ability', cardId: c.id, cardName: c.name, special: 'kw', kw: 'gift', giftEff: gi.eff, n: 0, optional: false, text: `${gi.label} (keyword, CR 702.174b): when this permanent enters, if its gift cost was paid, ${gi.eff ? gi.eff.toLowerCase().replace(/^your opponent/, 'the chosen player') : 'the chosen player gets the gift'}.`, effect: gi.eff ? gi.eff + '.' : 'The chosen player gets the gift.', why: `You promised the gift as you cast ${c.name}.` });
+}
+
+// ---- Offering
+function offeringInfo(c) { const tx = String((c && cardText(c)) || '').replace(/\([^)]*\)/g, ''); const m = /^([A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?) offering\s*$/m.exec(tx); return m ? { quality: m[1], q: m[1].toLowerCase() } : null; }
+function offeringCands(c) {
+  const oi = offeringInfo(c); if (!oi || !state) return [];
+  return state.battlefield.filter(x => { if (x.id === c.id || x.opp) return false; const ti = permTypeInfo(x); return ti.subs.has(oi.q) || ti.subs.has(oi.q.replace(/s$/, '')) || (ti.changeling && CREATURE_TYPES.some(t => t.toLowerCase() === oi.q)); });
+}
+// A cost reduced by a permanent's mana cost (702.48c + 118.7): generic reduces generic; a colored or colorless symbol reduces that type, and any
+// excess reduces generic (118.7b-d); a hybrid symbol reduces the half the payer picks, here the half that reduces more (118.7e); Phyrexian reduces
+// its color (118.7f); snow reduces generic (118.7g).
+function reduceByManaCost(mana, by) {
+  const p = manaCostParts(mana), q = manaCostParts(by), cols = p.colors.slice(); let g = p.generic, excess = q.generic;
+  const take = sym => { const i = cols.indexOf(sym); if (i >= 0) { cols.splice(i, 1); return true; } return false; };
+  for (const sym of q.colors) if (!take(sym)) excess++;
+  for (const hb of q.hyb) {
+    if (hb.sym === 'S') { excess++; continue; }
+    if (hb.phy) { if (!take(hb.opts[0])) excess++; continue; }
+    const hit = hb.opts.find(o => cols.includes(o)); if (hit) { take(hit); continue; }
+    excess += hb.two ? 2 : 1;
+  }
+  g = Math.max(0, g - excess);
+  return (g ? `{${g}}` : '') + cols.map(x => `{${x}}`).join('') + p.flexible.map(x => `{${x}}`).join('') || '{0}';
+}
+const permManaCost = x => (x && !x.token ? String((cardInfo(x.faceOf || x.name) || {}).mc || '').split(' // ')[0] : '');
+function offeringOk(c) { return !!offeringInfo(c) && offeringCands(c).length > 0; }
+function offeringBestMana(c, mana) { const cs = offeringCands(c); if (!cs.length) return mana; let best = mana; for (const x of cs) { const r = reduceByManaCost(mana, permManaCost(x)); if (symCmc(r) < symCmc(best)) best = r; } return best; }
+
+// ---- Escape: "escapes with" counters become "enters with" when it escaped (702.138c)
+function escapeCountersText(c, tx) {
+  if (!c || !c.escaped) return tx;
+  const m = /(?:^|\n|\.\s+)(?:~|it|this creature) escapes with ((?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it)( instead)?\./i.exec(tx); if (!m) return tx;
+  const t2 = m[2] ? tx.replace(/\benters(?: the battlefield)? with [^.]*?counters? on it\.?/i, '') : tx;
+  const W = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const what = m[1].replace(/^(\w+)/, w => (/^\d+$/.test(w) ? w : String(W[w.toLowerCase()] || w)));
+  return `~ enters with ${what}.\n` + t2;
 }
 // ---------------------------------------------------------------- v0.99.37 printings (alternate art) and "Buy this deck"
 // Every printing of a card is listed by Scryfall (one search, unique=prints). Choosing one saves its picture as this deck's art for the card (the same per-deck

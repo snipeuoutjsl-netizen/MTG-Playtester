@@ -127,7 +127,7 @@ function etbCounters(c) {
   try { etbExtraCounters(c); } catch (e) { console.error(e); }
   if (!c || c.token) return;
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let tx = cardText(c).replace(selfNameRe(selfNm(c)), '~');
+  let tx = escapeCountersText(c, cardText(c).replace(selfNameRe(selfNm(c)), '~'));   // v0.99.119 "escapes with ... counters" when it escaped (CR 702.138c)
   { const its = kwItems(tx); const mi = its.map(x => x.match(/^modular (\d+)$/i)).find(Boolean); if (mi) tx += `\n~ enters with ${mi[1]} +1/+1 counters on it.`;
     const vn = its.map(x => x.match(/^vanishing (\d+)$/i)).find(Boolean); if (vn) tx += `\n~ enters with ${vn[1]} time counters on it.`;   // CR 702.63a
     const fd = its.map(x => x.match(/^fading (\d+)$/i)).find(Boolean); if (fd) tx += `\n~ enters with ${fd[1]} fade counters on it.`; }   // CR 702.32a   // v0.96.1 modular (CR 702.43a)

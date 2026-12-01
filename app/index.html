@@ -30,6 +30,15 @@
   fit(); window.addEventListener('orientationchange', function () { setTimeout(fit, 150); }); window.addEventListener('resize', fit);
 })();
 </script>
+<script>
+/* v0.99.119 when the app starts in the Library, the table is not shown while app.js loads (it flashed for a moment before the deck screen).
+   app.js removes the class as soon as the Library is open; the timeout is only a safety net. */
+(function () {
+  var de = document.documentElement;
+  try { if (localStorage.getItem('mtgpt.hallStart') !== 'false') de.classList.add('boot-hall'); } catch (e) {}
+  setTimeout(function () { de.classList.remove('boot-hall'); }, 6000);
+})();
+</script>
 <title>Library of Alexandria</title>
 <meta name="theme-color" content="#1b130d">
 <meta name="apple-mobile-web-app-capable" content="yes">
