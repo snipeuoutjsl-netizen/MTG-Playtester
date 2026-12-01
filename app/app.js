@@ -169,7 +169,7 @@ function faceFix(c) {
   if (!c.kind && c.fc.every(f => /\bRoom\b/.test(f.t || ''))) { c.kind = 'room'; c.mdfc = false; for (const r of c.fc) { r.kind = 'room'; r.half = true; r.land = false; } }   // v0.99.103 Room cards saved by an older version (read then as a two-faced card)
   for (const r of c.fc) {
     const pr = faceProd(r.tx, c.prod); if (pr) r.prod = pr; else delete r.prod;
-    if (c.mdfc && r.fi >= 1 && typeof symCmc === 'function') { try { r.cmc = symCmc(r.mc || '') || 0; } catch (e) { /* keep */ } }
+    if ((c.mdfc || c.kind === 'prepare') && r.fi >= 1 && typeof symCmc === 'function') { try { r.cmc = symCmc(r.mc || '') || 0; } catch (e) { /* keep */ } }   // v0.99.116 a prepare spell's copy has only the prepare spell's characteristics (CR 723.3c): its own mana value
     if (c.kind && c.kind !== 'prepare' && r.mc) r.col = faceCostCols(r.mc);
     if (c.lo === 'flip') r.col = (c.col || []).slice();
   }
@@ -296,11 +296,11 @@ try { const m = JSON.parse(localStorage.getItem('mtgpt.meta') || '{}'); for (con
 function saveMeta() { try { localStorage.setItem('mtgpt.meta', JSON.stringify(Object.fromEntries(META))); } catch (e) { /* ignore */ } }
 function setMeta(card, asked) {
   const c = normFaces(compact(card));
-  for (const k of [norm(card.name), asked && norm(asked), ...(c.faces || []).map(norm)]) if (k) META.set(k, c);
+  for (const k of [norm(card.name), asked && norm(asked), ...(c.faces || []).map(norm)]) if (k && (k === norm(card.name) || !META.has(k) || norm(META.get(k).name) !== k)) META.set(k, c);   // v0.99.116 a face's name never replaces the card that has that name
   if (!cardCount) updateDbStatus();
 }
 function deckMetaCount() { return new Set([...META.values()].map(c => c.name)).size; }
-function cardInfo(name) { const k = norm(name); return FACES.get(k) || CARDS.get(k) || META.get(k) || null; }
+function cardInfo(name) { const k = norm(name), F = FACES.get(k); if (F) { const full = [CARDS.get(k), META.get(k)].find(x => x && norm(x.name) === k); if (full) return full; } return F || CARDS.get(k) || META.get(k) || null; }   // v0.99.116 a card whose own name it is wins over another card's face of that name (Lightning Bolt, not Emeritus of Conflict's prepared Lightning Bolt)
 
 function resolve(name) {
   let k = norm(name);
@@ -318,9 +318,10 @@ const AW_CACHE = new WeakMap();
 function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.lastIndex = 0; return base; } AW_RE.lastIndex = 0; let r = AW_CACHE.get(base); if (!r || r.__src !== base.tx) { r = Object.assign({}, base, { tx: stripAW(base.tx), __src: base.tx }); AW_CACHE.set(base, r); } return r; }
 // v0.99.40 the rules a permanent has now: a Class (CR 716.2b) or Spacecraft (CR 721.2) only has the level/station sections it has reached,
 // so its triggers and statics are read from that text (marked ovr so the trigger cache keys on the text).
-function rulesInfo(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = classText(c, stationText(c, roomText(c, r.tx))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
+function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
+function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = levelerText(c, classText(c, stationText(c, roomText(c, r.tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
 function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return awInfo(base); }
-function cardText(c) { return classText(c, stationText(c, roomText(c, stripAW(cardTextRaw(c))))); }
+function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(cardTextRaw(c)))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
 function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return ov.grant.concat(c.gained || []).join('\n'); } if (c && c.token) return (c.tk && c.tk.tx) || ''; const i = c && cardInfo(c.name); let b = i && i.tx ? i.tx : ''; if (c && c.mutParts) { const mx = mutExtraText(c); if (mx) b += '\n' + mx; } if (c && c.splicedTx) b += '\n' + c.splicedTx; return c && c.gained && c.gained.length ? b + '\n' + c.gained.join('\n') : b; }
 // ---- v0.73 faces of a card in play
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
@@ -956,6 +957,7 @@ function ptCalc(c) {
   if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
   { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
+  { const lp = levelerPT(c); if (lp) { pt = lp; setBy = ''; } }   // v0.99.116 CR 711.2b a leveler with enough level counters has the P/T printed in that LEVEL section
   const parts = String(pt || '').split('/');
   const out = { p: 0, t: 0, unknown: false, dynamic: false, modified: false, why: [] };
   const sides = [parts[0], parts[1]];
@@ -1021,6 +1023,7 @@ function fxLabel(e) {
   switch (e.kind) {
     case 'pt': return `${fxTargetName(e)} gets ${sgnN(e.p)}/${sgnN(e.t)}`;
     case 'kw': return `${fxTargetName(e)} has ${e.kw}`;
+    case 'text': return `${fxTargetName(e)} has "${e.text}"`;   // v0.99.116 rules text granted until end of turn (backup)
     case 'delayed': return `${e.when === 'end' ? 'At the next end step' : 'At the next upkeep'}: ${e.text}`;
     case 'exileUntil': return `${e.cardName} stays exiled`;
     default: return e.text || 'Effect';
@@ -1040,7 +1043,7 @@ function endFx(pred, why) {
 // A permanent left the battlefield: its own effects end, and effects that last "while the source stays" end too.
 function fxOnLeave(c) {
   if (!state || !state.fx || !state.fx.length) return;
-  endFx(e => e.targetId === c.id && ['pt', 'kw', 'note'].includes(e.kind), 'it left the battlefield');
+  endFx(e => e.targetId === c.id && ['pt', 'kw', 'note', 'text'].includes(e.kind), 'it left the battlefield');
   state.fx = state.fx.filter(e => !(e.kind === 'delayed' && e.targetId === c.id && (e.action === 'exile' || e.action === 'sacrifice' || e.action === 'returnHand')));
   const rel = state.fx.filter(e => e.srcId === c.id && (e.until === 'srcLeaves' || e.kind === 'exileUntil'));
   if (!rel.length) return;
@@ -1360,7 +1363,8 @@ function frontType(c) {
   }
   if (c && t && (c.ovr || (state && state.battlefield.length))) t = ovrTypeLine(c, t);
   if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 721.2 it is an artifact creature while it has the counters
-  if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176b not a creature while it has a time counter
+  if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176a not a creature while its impending cost was paid and it has a time counter
+  if (c && c.att && t && /\bCreature\b/.test(t) && /^Reconfigure\b/im.test((i && i.tx) || '')) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // v0.99.116 CR 702.151b not a creature while it is attached (reconfigure)
   return t;
 }
 // "Whenever a permanent you control enters tapped" (Amulet of Vigor) / "enters untapped": the permanent's state as it entered decides (CR 603.6a + 614.1c).
@@ -1944,7 +1948,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -2253,7 +2257,7 @@ function resolveNoPanel(obj, tx, done) {
       if (typeof o.then === 'function') { await new Promise(r => { try { o.then(() => { render(); r(); }); } catch (e) { r(); } }); continue; }
       try { o.fn(); } catch (e) { console.error(e); } render(); } };
   const plain = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/\btarget [^.,;]*/gi, 'target');
-  const choice = opts.length > 1 && (/\bchoose (?:one|two|up to)\b/i.test(plain) || opts.some(o => o.final) || opts.some(o => /^Decline\b/i.test(o.label || '')));   // v0.99.94 a plain "or" ("mana value 2 or less") is no choice
+  const choice = opts.length > 1 && (!!obj.kw || /\bchoose (?:one|two|up to)\b/i.test(plain) || opts.some(o => o.final) || opts.some(o => /^Decline\b/i.test(o.label || '')));   // v0.99.94 a plain "or" ("mana value 2 or less") is no choice. v0.99.116 a keyword trigger's options are always alternatives (pay or don't, exert or don't, one target among several): you choose one
   (async () => {
     if (!opts.length) { finish(); return; }
     if (choice) { const i = await appChoose(who, tx, opts.map(o => o.label)); if (i !== null && opts[i] && !/^Decline\b/i.test(opts[i].label || '')) { log(`${who}: ${opts[i].label}`); await run([opts[i]]); } else log(`${who}: declined`); finish(); return; }
@@ -2361,7 +2365,7 @@ function enterBattlefield(c, o = {}) {
   applyEtbTapped(c, et);
   etbCounters(c);
   if (isSaga(c)) { try { sagaAdvance(c, true); } catch (e) { console.error(e); } }
-  if (!c.token && /\bliving weapon\b/i.test(cardText(c))) { try { livingWeapon(c); } catch (e) { console.error(e); } }
+  { const nr = riotCount(c); for (let k = 0; k < nr; k++) queueTrigger({ kind: 'riot', cardId: c.id }); }   // v0.99.116 CR 702.136a-b riot: a choice made as it enters for each instance, not a trigger (living weapon is a trigger now: src/79)
   if (isAuraCard(c) && !c.att && o.from !== 'effect') queueTrigger({ kind: 'attach', cardId: c.id });
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
     if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
@@ -2530,6 +2534,7 @@ function resolvePendingTrigger(){
   else if(t.kind==='attach') openAttachChoice(t.cardId);
   else if(t.kind==='discardInstead') openDiscardInstead(t.cardId,t.what);
   else if(t.kind==='choose') openChoose(t.cardId,t.what);
+  else if(t.kind==='riot') openRiotChoice(t.cardId);   // v0.99.116 CR 702.136a
   else if(t.kind==='sagaSac') { state.sagaWait = (state.sagaWait || []).concat([t.cardId]); sagaCheck(); }
 }
 // v0.94.5 How much life the "you may pay N life; if you don't, it enters tapped" question costs (shocklands pay 2; the modal double-faced lands such as Soporific Springs pay 3). 0 = no such question.
@@ -2596,7 +2601,7 @@ function countForEach(phrase) {
   if (/enchantment you control/.test(t)) return bf.filter(c => isType(c, 'enchantment')).length;
   if (/land you control/.test(t)) return bf.filter(c => isLandName(c.name)).length;
   if (/card in your hand/.test(t)) return state.hand.length;
-  { const m = t.match(/^(?:each |an? )?([a-z][a-z'-]*)(?: you control| on the battlefield)?\.?$/); if (m && m[1] !== 'card' && m[1] !== 'permanent') { const n = countPermsOf(m[1]); if (n || /locus|goblin|elf|zombie|spirit|treasure|clue|food|army|orc/.test(m[1])) return n; } }
+  { const m = t.match(/^(?:each |an? )?([a-z][a-z'-]*)(?: you control| on the battlefield)?\.?$/); if (m && m[1] !== 'card' && m[1] !== 'permanent') { const n = countPermsOf(m[1]); if (n || /locus|goblin|elf|zombie|spirit|treasure|clue|food|army|orc/.test(m[1]) || isKnownSubtype(m[1])) return n; } }   // v0.99.116 none of a real subtype is a real 0 (Lashwrithe with no Swamps)
   return null;   // unsupported wording
 }
 function symCmc(mc) {
@@ -3559,6 +3564,7 @@ function parseTargetSpecs(text) {
       if (pl && !ty.length) { sp.kind = 'player'; sp.player = true; sp.pctrl = /\bopponent\b/.test(p) ? 'opp' : 'any'; }
       else { sp.kind = 'perm'; sp.types = ty; sp.player = pl; }
       sp.mods = (p.match(/\b(?:non)?legendary|nonland|noncreature|nonartifact|nonbasic|basic|nontoken|token|tapped|untapped|attacking|blocking|other\b/g) || []);
+      if (/\b(?:an)?other\s*$/i.test(before) && !sp.mods.includes('other')) sp.mods.push('other');   // v0.99.116 "another target creature" / "one other target creature": never the source itself (Reconfigure, Backup's wording on other cards)
       if (/\byou control\b/.test(p)) sp.ctrl = 'you'; else if (/\b(?:an opponent controls|you don't control|your opponents? controls?|opponents? control)\b/.test(p)) sp.ctrl = 'opp';
       sp.label = 'target ' + p;
     }
@@ -3572,7 +3578,7 @@ function permTypeLine(c) { return c.token ? (c.tk && c.tk.type ? c.tk.type : c.t
 // CR 105.2: an object's colors come from its mana cost (colorless when it has none); tokens use their listed colors.
 function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
-  if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split(''));
+  if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
   if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 718.3b)
   const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }
@@ -6134,6 +6140,7 @@ function permZone(c) {
   if ((c.becomes && c.becomes.types.includes('creature')) || selfBecomes(c)) return 'creatures';
   if (c.token) return c.tk && c.tk.pt ? 'creatures' : 'noncreature';
   if (state && state.battlefield.includes(c) && stationPT(c)) return 'creatures';   // v0.99.75 CR 721.2: a Spacecraft at its station P/T threshold is an artifact creature (laid out, attacks and blocks as one)
+  if (state && (c.att || c.impended) && state.battlefield.includes(c) && !/\bCreature\b/.test(frontType(c))) return 'noncreature';   // v0.99.116 an attached reconfigure Equipment (CR 702.151b) and an impending permanent with a time counter (702.176a) are not creatures
   const info = cardInfo(c.name);
   if (isLandName(c.name)) return 'lands';
   if (!info) return 'creatures';
@@ -6717,7 +6724,7 @@ function activatedAbilitiesFor(c){
     if(/^Boast\s*[\u2014-]\s*/i.test(line)){ line=line.replace(/^Boast\s*[\u2014-]\s*/i,''); boast=true; }   // CR 702.142a: "Boast \u2014 [Cost]: [Effect]" means "[Cost]: [Effect]. Activate only if this creature attacked this turn and only once each turn."
     if(!line || /^(When|Whenever|At)\b/i.test(line) || /^[+−–-]?\d+:/.test(line) || SAGA_CH_RE.test(line)) continue;
     { const ci=line.indexOf(':'); if(ci>=0 && (line.slice(0,ci).split('"').length-1)%2===1) continue; }   // v0.99.44 the colon is inside a quoted ability a token or permanent gets (Malevolent Rumble's Spawn), not this card's own ability
-    { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+)$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control
+    { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+?)\s*(?:\([^)]*\))?$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control (v0.99.116 its reminder text is not part of the cost)
       if(eq){ const cs=eq[2].replace(/^\u2014\s*/,'').replace(/\.$/,''), pc=parseAbilityCost(cs,short);
         res.push({cost:'Equip '+eq[2].replace(/^\u2014\s*/,'\u2014 '),effect:`Attach ~ to target ${eq[1]?eq[1].toLowerCase():'creature'} you control. Activate only as a sorcery.`,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length,equip:true}); continue; } }
     { const lv=line.match(CLASS_LEVEL_RE);   // CR 716.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
@@ -6728,6 +6735,17 @@ function activatedAbilitiesFor(c){
     { const ol=line.match(/^Outlast\s+((?:\{[^}]+\})+)\s*(?:\(.*\))?$/i);   // Outlast (CR 702.107a): "[Cost], {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery."
       if(ol){ const pc=parseAbilityCost(ol[1]+', {T}',short);
         res.push({cost:'Outlast '+ol[1],effect:'Put a +1/+1 counter on ~. Activate only as a sorcery.',tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length}); continue; } }
+    // v0.99.116 keyword abilities that are activated abilities, read from the keyword and its cost (never from the reminder text):
+    { const lu=line.match(/^Level up\s+((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.87a "[Cost]: Put a level counter on this permanent. Activate only as a sorcery."
+      if(lu){ const pc=parseAbilityCost(lu[1],short); res.push({cost:'Level up '+lu[1],effect:'Put a level counter on ~. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,levelUp:true}); continue; } }
+    { const rc=line.match(/^Reconfigure\s+((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.151a: attach to another creature you control, or (while attached) unattach; sorcery speed
+      if(rc){ const pc=parseAbilityCost(rc[1],short);
+        res.push({cost:'Reconfigure '+rc[1],effect:'Attach ~ to another target creature you control. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,reconfigure:'attach'});
+        if(c.att) res.push({cost:'Reconfigure '+rc[1]+' (unattach)',effect:'Unattach ~. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,reconfigure:'unattach'});
+        continue; } }
+    { const cf=line.match(/^Craft with (.+?) ((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.167a: [cost], exile this and the materials: return it transformed; sorcery speed
+      if(cf){ const pc=parseAbilityCost(cf[2],short); res.push({cost:'Craft with '+cf[1]+' '+cf[2],effect:"Return ~ to the battlefield transformed under its owner's control. Activate only as a sorcery.",mana:pc.mana,comps:[],ix:res.length,craft:cf[1]}); continue; } }
+    if(!line.replace(/\([^)]*\)/g,'').includes(':')) continue;   // v0.99.116 a colon only inside reminder text is not an ability (Cycling, Ninjutsu ... on the battlefield)
     const i=line.indexOf(':'); if(i<1) continue;
     const cost=line.slice(0,i).trim(), effect=line.slice(i+1).trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');
     if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost)) continue;
@@ -6791,6 +6809,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
     render(); openStack();
   };
+  if(ab.craft){ craftActivate(f.card, ab); return; }   // v0.99.116 craft: choose the materials, pay, exile them and this, then the ability goes on the stack
   if(ab.crew){ crewPick(f.card, ab.crew, ()=>go(null,null,[])); return; }
   if(ab.station){ stationPick(f.card, n=>{ ab.effect=`Put ${n} charge counter${n===1?'':'s'} on ~. Activate only as a sorcery.`; go(null,null,[]); }); return; }
   const payThen=target=>{
@@ -7289,8 +7308,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.115';
+const APP_VERSION = '0.99.116';
 const CHANGELOG = [
+  { v: '0.99.116', title: 'Keyword checks: afterlife, backup, level up, reconfigure and craft, and Lightning Bolt is Lightning Bolt again', notes: ['FIX: with a full card download, Lightning Bolt, Ancestral Recall and Seething Song were read as the prepare spell of a preparation card with the same name (Emeritus of Conflict, Emeritus of Ideation, Blazing Firesinger), so Lightning Bolt had mana value 2. A card\'s own name now always comes first (rule 723.4), and a prepare spell\'s copy has its own mana value (723.3c).', 'NEW: Afterlife (Ministrant of Obligation leaves two 1/1 white and black flying Spirits), Backup (Saiba Cryptomancer puts a +1/+1 counter on its target and gives it hexproof until end of turn), Level up (Student of Warfare is a 3/3 first striker at level 2 and a 4/4 double striker at level 7) and Reconfigure (Leech Gauntlet attaches to another creature you control, stops being a creature, and can come off again).', 'NEW: Craft (Oteclan Landmark exiles itself and an artifact, then returns as Oteclan Levitator). Every Craft wording printed on a real card is read, from craft with artifact to craft with two that share a card type and craft with a Dinosaur, a Merfolk, a Pirate, and a Vampire.', 'FIX: Riot is a choice made as the creature enters, not a trigger: a +1/+1 counter or haste, never both. Living weapon now uses the stack like other triggered abilities. Extort pays {W/B} through the payment window and gives you the life your opponent actually lost.', 'FIX: when a keyword trigger offers alternatives (pay or don\'t, exert or don\'t, which creature to sacrifice), you now choose one; before, the Resolve button could apply all of them. A keyword printed more than once (Conclave Sledge-Captain\'s three backups) triggers once for each.', 'FIX: tokens have their colours again (a white and black Spirit is white and black); an ability that says another target creature never offers its own source; for each Swamp you control is 0 with no Swamps, so a Lashwrithe Germ with no Swamps dies; an impending permanent with a time counter is no longer a creature on the table; reminder text never becomes an activated ability.', 'TESTS: 127 keywords and actions are tested. The rules tests run offline on any computer, and their card list can be rebuilt from a Scryfall file on Windows too.'] },
   { v: '0.99.115', title: 'Keyword checks: combat and casting', notes: ['NEW: Buyback (Whispers of the Muse returns to your hand when you pay it), Prototype (Phyrexian Fleshgorger as a black 3/3 for {1}{B}{B}), Madness (a discarded madness card is exiled and you may cast it for its madness cost), Entwine (choose all modes for the extra cost), Fuse (cast both halves of a split card from your hand), Retrace and Jump-start (cast from your graveyard by discarding a card).', 'FIX: a trampler with double strike blocked by the practice opponent now tramples over the full amount; lifelink gains life for damage dealt to a blocker too.', 'TESTS: rules tests now cover haste, vigilance, lifelink, double strike, defender, trample, flying, menace, indestructible, hexproof, shroud, ward and changeling with real cards. 119 keywords and actions are tested.'] },
   { v: '0.99.114', title: 'Life goes to the right player', notes: ['FIX: "Target opponent loses 2 life and you gain 2 life" (Collective Brutality, and every card worded like it) gave the opponent the life. The engine now reads who each part of a sentence is about: the target, its controller, or you.', 'FIX: Soul Spike asked a question when it resolved and could stop there: its alternative cost (exile two black cards) belongs to casting it, not to its effect. It now deals 4 damage and you gain 4 life.', 'FIX: spells that make a Food (Bake into a Pie, Tainted Treats, Savor and others) gave you 3 life at once: reminder text in parentheses is never an effect now.', 'FIX: Extended Absence now also deals 1 damage to each opponent; Deadly Riposte at an opponent\'s creature still gives you 2 life; Infuse with Vitality no longer gives the opponent life.', 'NEW: "you gain life equal to the damage dealt / life lost this way" (Corrupt, Drain Life), "loses two times X life" (Debt to the Deathless), and "You gain X plus N life" now work.', 'CHECKED: about 800 instants and sorceries that gain, lose or deal damage were each resolved and their life changes compared with what the card says.'] },
   { v: '0.99.113', title: 'Logo fix, infect and toxic', notes: ['FIX: the logo showed as a broken picture in the desktop app. It is now built into the app itself, so it shows everywhere, after every update.', 'INFECT AND TOXIC: an infect creature hitting your opponent now gives them poison counters instead of costing them life, and toxic adds poison counters on top of its damage. A new "Opponent poison" icon shows the count; at ten it is a goldfish kill.', 'PRACTICE OPPONENT: its blocker no longer blocks creatures with horsemanship, fear or intimidate.', 'The in-app rules table was refreshed: 93 keywords and actions now have rules tests.'] },
@@ -10952,7 +10972,7 @@ const RULES_TABLE = [
   ['702.54', 'Bloodthirst', 'ability', 'tested'],
   ['702.55', 'Haunt', 'ability', 'none'],
   ['702.56', 'Replicate', 'ability', 'tested'],
-  ['702.57', 'Forecast', 'ability', 'none'],
+  ['702.57', 'Forecast', 'ability', 'named'],
   ['702.58', 'Graft', 'ability', 'none'],
   ['702.59', 'Recover', 'ability', 'none'],
   ['702.60', 'Ripple', 'ability', 'none'],
@@ -10960,13 +10980,13 @@ const RULES_TABLE = [
   ['702.62', 'Suspend', 'ability', 'tested'],
   ['702.63', 'Vanishing', 'ability', 'tested'],
   ['702.64', 'Absorb', 'ability', 'none'],
-  ['702.65', 'Aura Swap', 'ability', 'none'],
+  ['702.65', 'Aura Swap', 'ability', 'named'],
   ['702.66', 'Delve', 'ability', 'named'],
-  ['702.67', 'Fortify', 'ability', 'none'],
+  ['702.67', 'Fortify', 'ability', 'named'],
   ['702.68', 'Frenzy', 'ability', 'tested'],
   ['702.69', 'Gravestorm', 'ability', 'none'],
   ['702.70', 'Poisonous', 'ability', 'none'],
-  ['702.71', 'Transfigure', 'ability', 'none'],
+  ['702.71', 'Transfigure', 'ability', 'named'],
   ['702.72', 'Champion', 'ability', 'named'],
   ['702.73', 'Changeling', 'ability', 'tested'],
   ['702.74', 'Evoke', 'ability', 'named'],
@@ -10982,12 +11002,12 @@ const RULES_TABLE = [
   ['702.84', 'Unearth', 'ability', 'tested'],
   ['702.85', 'Cascade', 'ability', 'named'],
   ['702.86', 'Annihilator', 'ability', 'tested'],
-  ['702.87', 'Level Up', 'ability', 'named'],
+  ['702.87', 'Level Up', 'ability', 'tested'],
   ['702.88', 'Rebound', 'ability', 'tested'],
   ['702.89', 'Umbra Armor', 'ability', 'none'],
   ['702.90', 'Infect', 'ability', 'tested'],
   ['702.91', 'Battle Cry', 'ability', 'tested'],
-  ['702.92', 'Living Weapon', 'ability', 'named'],
+  ['702.92', 'Living Weapon', 'ability', 'tested'],
   ['702.93', 'Undying', 'ability', 'tested'],
   ['702.94', 'Miracle', 'ability', 'tested'],
   ['702.95', 'Soulbond', 'ability', 'tested'],
@@ -10996,7 +11016,7 @@ const RULES_TABLE = [
   ['702.98', 'Unleash', 'ability', 'tested'],
   ['702.99', 'Cipher', 'ability', 'none'],
   ['702.100', 'Evolve', 'ability', 'tested'],
-  ['702.101', 'Extort', 'ability', 'named'],
+  ['702.101', 'Extort', 'ability', 'tested'],
   ['702.102', 'Fuse', 'ability', 'tested'],
   ['702.103', 'Bestow', 'ability', 'tested'],
   ['702.104', 'Tribute', 'ability', 'named'],
@@ -11030,8 +11050,8 @@ const RULES_TABLE = [
   ['702.132', 'Assist', 'ability', 'none'],
   ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
-  ['702.135', 'Afterlife', 'ability', 'named'],
-  ['702.136', 'Riot', 'ability', 'named'],
+  ['702.135', 'Afterlife', 'ability', 'tested'],
+  ['702.136', 'Riot', 'ability', 'tested'],
   ['702.137', 'Spectacle', 'ability', 'tested'],
   ['702.138', 'Escape', 'ability', 'named'],
   ['702.139', 'Companion', 'ability', 'named'],
@@ -11046,7 +11066,7 @@ const RULES_TABLE = [
   ['702.148', 'Cleave', 'ability', 'named'],
   ['702.149', 'Training', 'ability', 'tested'],
   ['702.150', 'Compleated', 'ability', 'none'],
-  ['702.151', 'Reconfigure', 'ability', 'none'],
+  ['702.151', 'Reconfigure', 'ability', 'tested'],
   ['702.152', 'Blitz', 'ability', 'tested'],
   ['702.153', 'Casualty', 'ability', 'tested'],
   ['702.154', 'Enlist', 'ability', 'tested'],
@@ -11060,13 +11080,13 @@ const RULES_TABLE = [
   ['702.162', 'More Than Meets the Eye', 'ability', 'none'],
   ['702.163', 'For Mirrodin!', 'ability', 'none'],
   ['702.164', 'Toxic', 'ability', 'tested'],
-  ['702.165', 'Backup', 'ability', 'named'],
+  ['702.165', 'Backup', 'ability', 'tested'],
   ['702.166', 'Bargain', 'ability', 'none'],
-  ['702.167', 'Craft', 'ability', 'named'],
+  ['702.167', 'Craft', 'ability', 'tested'],
   ['702.168', 'Disguise', 'ability', 'none'],
   ['702.169', 'Solved', 'ability', 'named'],
   ['702.170', 'Plot', 'ability', 'tested'],
-  ['702.171', 'Saddle', 'ability', 'none'],
+  ['702.171', 'Saddle', 'ability', 'named'],
   ['702.172', 'Spree', 'ability', 'named'],
   ['702.173', 'Freerunning', 'ability', 'none'],
   ['702.174', 'Gift', 'ability', 'named'],
@@ -11117,9 +11137,8 @@ const KW_TRIGGERS = [
   { cr: '702.123', kw: 'fabricate', ev: 'etb-self', cond: 'Fabricate: when this permanent enters', text: 'When this permanent enters, you may put N +1/+1 counters on it. If you don\'t, create N 1/1 colorless Servo artifact creature tokens.' },
   { cr: '702.43', kw: 'modular', ev: 'dies-self', cond: 'Modular: when this creature dies', text: 'When this creature dies, you may put its +1/+1 counters on target artifact creature.' },
   { cr: '702.54', kw: 'bloodthirst', ev: 'etb-self', cond: 'Bloodthirst: as this creature enters', text: 'If an opponent was dealt damage this turn, this creature enters with N +1/+1 counters on it.' },
-  { cr: '702.101', kw: 'extort', ev: 'cast', filter: '', cond: 'Extort: whenever you cast a spell', text: 'Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.' },
-  { cr: '702.136', kw: 'riot', ev: 'etb-self', cond: 'Riot: as this creature enters', text: 'This creature enters with your choice of a +1/+1 counter or haste.' }
-];
+  { cr: '702.101', kw: 'extort', ev: 'cast', filter: '', cond: 'Extort: whenever you cast a spell', text: 'Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain life equal to the total life lost this way.' }   // v0.99.116 CR 702.101a wording
+];   // v0.99.116 riot is not a trigger (CR 702.136a: a static ability, the choice is made as it enters, nothing uses the stack): src/79-batch3-keywords.js
 // The triggers a card's keyword line gives it (appended to parseTriggers' result).
 function kwTriggersFor(info) {
   const out = []; if (!info || !info.tx) return out;
@@ -11128,8 +11147,7 @@ function kwTriggersFor(info) {
     const m = it.match(new RegExp('^' + k.kw + '(?:(?:\\s+|\\s*[\\u2014-]\\s*)(.+))?$', 'i')); if (!m) continue;   // v0.96.7 the argument can be a number, a mana cost or a whole cost ("Cumulative upkeep\u2014Pay 1 life")
     const n = m[1] && /^\d+$/.test(m[1]) ? +m[1] : (k.kw === 'modular' || k.kw === 'mobilize' || k.kw === 'frenzy' || k.kw === 'devour' || k.kw === 'fabricate' || k.kw === 'renown' || k.kw === 'bloodthirst' || k.kw === 'annihilator' ? 1 : 0);
     const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.kw, n, arg, test: k.test || null });
-    break;
-  }
+  }   // v0.99.116 every instance triggers separately ("Backup 1, backup 1, backup 1" is three abilities, CR 113.2c)
   for (const raw of String(info.tx).replace(/\([^)]*\)/g, ' ').split('\n')) {   // CR 701.43d "You may exert ~ as it attacks. When you do, ..."
     const em = raw.trim().match(/^You may exert (?:~|this \w+|[^.]*?) as it attacks\.(?:\s*When you do,\s*(.*))?$/i); if (!em && !/^You may exert .* as it attacks/i.test(raw.trim())) continue;
     const rest = em && em[1] ? em[1] : '';
@@ -11154,8 +11172,8 @@ const KW_EFFECTS = {
   'bloodthirst': obj => [{ full: true, label: `An opponent was dealt damage this turn: put ${obj.n || 1} +1/+1 counter${(obj.n || 1) === 1 ? '' : 's'} on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, obj.n || 1, 'plus') }],
   'miracle': obj => { const f = findCard(obj.sourceId); return f && f.zone === 'hand' ? [{ full: true, label: `Reveal ${f.card.name} and cast it for its miracle cost`, fn: () => { f.card.miracleNow = true; castSpell(f.card.id); } }] : []; },
   'madness': obj => { const c = state.exile.find(x => x.id === obj.sourceId && x.madness); return c ? [{ full: true, label: `Choose: cast ${c.name} for ${c.madness}, or put it into your graveyard`, fn: () => madnessOffer(c.id) }] : []; },   // v0.99.115
-  'extort': obj => [{ full: true, label: 'I paid {W/B} (tap the mana first): each opponent loses 1 life and you gain 1', fn: () => { changeOppLife(-1); changeLife(1, true); } }],
-  'riot': obj => [{ full: true, label: `Put a +1/+1 counter on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, 1, 'plus') }, { full: true, label: `${obj.sourceName} gains haste`, fn: () => addKwFx(obj.sourceId, 'haste', { until: 'permanent' }) }]
+  'extort': obj => { const f = findCard(obj.sourceId), drain = () => { const before = state.oppLife; changeOppLife(-1); const lost = Math.max(0, before - state.oppLife); if (lost) changeLife(lost, true); log(`${obj.sourceName}: extort paid, each opponent loses 1 life and you gain ${lost} (the total life lost this way)`); };   // v0.99.116 the {W/B} is paid through the payment window; the gain is the life actually lost (CR 702.101a)
+    return [{ full: true, label: 'Pay {W/B}: each opponent loses 1 life and you gain life equal to the total life lost this way', fn: () => { payManaThen(f ? f.card : null, '{W/B}', `${obj.sourceName}: extort`, drain); } }, { full: true, label: "Don't pay", fn: () => log(`${obj.sourceName}: extort not paid`) }]; }
 };
 // Keyword actions inside effect text (CR 701): bolster, adapt, connive, discover.
 function kwActionOptions(tx, obj, opts) {
@@ -13888,6 +13906,217 @@ function assimilateOptions(tx, obj) {
   }
   if (!out.length) out.push({ full: true, label: 'Nothing to assimilate and no creature to exile', fn: () => log(`${src}: nothing happened`) });
   return out;
+}
+// ---- v0.99.116 Keyword batch 3 (part 1). Each keyword is read from the keyword itself (never from its reminder text) and does what the
+// Comprehensive Rules (effective November 6, 2026) say it means:
+//  Living weapon (702.92a, a triggered ability): "When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this
+//    Equipment to it."
+//  Afterlife N (702.135a, a triggered ability): "When this permanent is put into a graveyard from the battlefield, create N 1/1 white and black Spirit
+//    creature tokens with flying." Each instance triggers separately (702.135b).
+//  Riot (702.136a, a static ability): "You may have this permanent enter with an additional +1/+1 counter on it. If you don't, it gains haste."
+//    The choice is made as it enters; nothing uses the stack. Each instance works separately (702.136b).
+//  Backup N (702.165a, a triggered ability): "When this creature enters, put N +1/+1 counters on target creature. If that's another creature, it also
+//    gains the non-backup abilities of this creature printed below this one until end of turn." Only printed abilities are granted (702.165c); a copy
+//    keeps the printed order (702.165b).
+//  Level up [cost] (702.87a, an activated ability): "[Cost]: Put a level counter on this permanent. Activate only as a sorcery." A leveler (711.2a-b)
+//    has the base power and toughness and the abilities of the LEVEL striation its level counters reach; abilities before the first level symbol
+//    always apply (711.4); with fewer level counters than the first N1, and in every other zone, it has its uppermost power/toughness (711.5-711.6).
+//  Reconfigure [cost] (702.151a, two activated abilities): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
+//    sorcery" and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery." Attached to
+//    another creature, the Equipment stops being a creature until it becomes unattached (702.151b).
+//  Craft with [materials] [cost] (702.167a, an activated ability): "[Cost], Exile this permanent, Exile [materials] from among permanents you control
+//    and/or cards in your graveyard: Return this card to the battlefield transformed under its owner's control. Activate only as a sorcery." The
+//    permanent itself is exiled by "Exile this permanent", so it is never one of its own materials. Materials named by a type or subtype without the
+//    word "card" are permanents or graveyard cards of it (702.167b); "cards" are cards in your graveyard (109.2).
+KW_TRIGGERS.push(
+  { cr: '702.92', kw: 'living weapon', ev: 'etb-self', cond: 'Living weapon: when this Equipment enters', text: 'When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it.' },
+  { cr: '702.135', kw: 'afterlife', ev: 'dies-self', cond: 'Afterlife: when this permanent is put into a graveyard from the battlefield', text: 'When this permanent is put into a graveyard from the battlefield, create N 1/1 white and black Spirit creature tokens with flying.' },
+  { cr: '702.165', kw: 'backup', ev: 'etb-self', cond: 'Backup: when this creature enters', text: 'When this creature enters, put N +1/+1 counters on target creature. If that\'s another creature, it also gains the non-backup abilities of this creature printed below this one until end of turn.' }
+);
+// Living weapon: the Germ is created even if the Equipment has left the battlefield; it is attached only if the Equipment is still there.
+KW_EFFECTS['living weapon'] = obj => [{ full: true, label: 'Create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it', fn: () => {
+  const f = findCard(obj.sourceId), eq = f && f.zone === 'battlefield' ? f.card : null;
+  if (eq) { livingWeapon(eq); return; }
+  const g = newCard('Phyrexian Germ', { token: true, tk: { pt: '0/0', subs: ['phyrexian', 'germ'], col: ['B'], tx: '', types: ['Creature'], type: 'Token Creature — Phyrexian Germ', legendary: false } });
+  g.id = state.nextId++; enterBattlefield(g, { from: 'effect', logMsg: `${obj.sourceName}: living weapon created a 0/0 black Phyrexian Germ token; ${obj.sourceName} is no longer on the battlefield, so nothing is attached` }); render(); } }];
+const SPIRIT_AFTERLIFE = { name: 'Spirit', pt: '1/1', col: ['W', 'B'], types: ['Creature'], subs: ['spirit'], tx: 'Flying', type: 'Token Creature — Spirit' };
+KW_EFFECTS['afterlife'] = obj => { const n = obj.n || 1; return [{ full: true, label: `Create ${n === 1 ? 'a' : n} 1/1 white and black Spirit creature token${n === 1 ? '' : 's'} with flying`, fn: () => makeTokensFromDef(SPIRIT_AFTERLIFE, n, `${obj.sourceName} (afterlife ${n})`) }]; };
+
+// ---- Riot (a static ability: the choice is part of entering, like a shock land's life payment). Each instance works separately (702.136b):
+// printed ones, one given by another permanent ("Other Spiders you control have riot"), and one an effect gave it.
+function riotCount(c) {
+  if (!c) return 0; let n = kwItems(cardText(c)).filter(it => /^riot$/i.test(it.trim())).length;
+  if (kwGrant(c, 'riot')) n++; if (state && state.fx) n += state.fx.filter(e => e.kind === 'kw' && e.targetId === c.id && e.kw === 'riot').length;
+  return n;
+}
+function openRiotChoice(id) {
+  const f = findCard(id); if (!f || f.zone !== 'battlefield') { if (state.pendingTriggers.length) resolvePendingTrigger(); return; }
+  const c = f.card, m = modal(`${c.name}: riot`, { width: 480, sticky: true, noClose: true });
+  m.body.append(h('div', { class: 'psub', text: `Riot (rule 702.136a): you may have ${c.name} enter with an additional +1/+1 counter on it. If you don't, it gains haste. This is part of it entering, so it does not use the stack.` }));
+  const done = () => { m.close(); render(); if (state.pendingTriggers.length) resolvePendingTrigger(); };
+  m.foot.append(
+    h('button', { text: 'Enter with a +1/+1 counter', onclick: () => { addCounter(c.id, 1, 'plus'); log(`${c.name}: riot, entered with a +1/+1 counter`); done(); } }),
+    h('button', { class: 'primary', text: 'It gains haste', onclick: () => { addKwFx(c.id, 'haste', { until: 'manual', srcName: `${c.name} (riot)` }); log(`${c.name}: riot, it gains haste`); done(); } }));
+}
+
+// ---- Backup
+// The non-backup abilities printed below the backup ability (702.165a): the printed text only, never abilities it gained (702.165c); a token
+// copy has the same printed text in the same order (702.165b).
+function backupLines(c) {
+  const tx = !c ? '' : c.token ? (c.tk && c.tk.tx) || '' : ((cardInfo(c.faceOf || c.name) || {}).tx || ''); if (!tx) return [];
+  const lines = String(tx).split('\n').map(l => l.replace(/\s*\([^)]*\)/g, '').trim()), at = lines.findIndex(l => /^backup \d+\b/i.test(l));
+  return at < 0 ? [] : lines.slice(at + 1).filter(l => l && !/^backup \d+\b/i.test(l));
+}
+// A line that is only keywords ("Flying, first strike, lifelink") gives each keyword; any other line is granted as rules text until end of turn.
+const kwOnlyLine = l => !/[.:"]/.test(l) && l.split(/,\s*/).every(k => GRANTABLE.includes(k.trim().toLowerCase()));
+function grantUntilEot(id, lines, src) {
+  for (const l of lines) {
+    if (kwOnlyLine(l)) { for (const k of l.split(/,\s*/)) addKwFx(id, k.trim().toLowerCase(), { until: 'eot', srcName: src }); continue; }
+    const f = findCard(id); if (!f || f.zone !== 'battlefield') return;
+    snap(); addFx({ kind: 'text', targetId: id, text: l, srcName: src, until: 'eot' }); log(`${f.card.name} gains "${l}" until end of turn (${src})`);
+  }
+  render();
+}
+KW_EFFECTS['backup'] = obj => {
+  const n = obj.n || 1, src = obj.sourceName, f = findCard(obj.sourceId), lines = backupLines(f ? f.card : null);
+  const what = lines.join('; '), cn = `${n === 1 ? 'a' : n} +1/+1 counter${n === 1 ? '' : 's'}`;
+  const tg = (obj.targets || [])[0];   // the target was chosen as the ability was put on the stack
+  if (!tg) return [{ full: true, label: 'Backup has no target: nothing happens', fn: () => log(`${src}: backup had no target`) }];
+  if (tg.kind !== 'perm') return [{ full: true, label: `${tg.name}: at the real table it gets ${cn}${what ? ` and gains ${what} until end of turn` : ''}`, fn: () => log(`${src}: backup ${n} on a creature your opponent controls (done at the real table)`) }];
+  return [{ full: true, label: `Put ${cn} on ${tg.name}${tg.id !== obj.sourceId && what ? `; it gains ${what} until end of turn` : ''}`, fn: () => {
+    const t = findCard(tg.id); if (!t || t.zone !== 'battlefield') { log(`${src}: the target is gone, backup does nothing`); return; }
+    addCounter(t.card.id, n, 'plus'); log(`${src}: backup ${n} on ${t.card.name}`);
+    if (t.card.id !== obj.sourceId && lines.length) grantUntilEot(t.card.id, lines, `${src} (backup)`);
+  } }];
+};
+// Rules text granted until end of turn (backup): read as part of the permanent's text while the effect lasts.
+function fxTextGrants(c) {
+  if (!state || !state.fx || !state.fx.length || !c) return '';
+  const g = state.fx.filter(e => e.kind === 'text' && e.targetId === c.id).map(e => e.text); return g.length ? g.join('\n') : '';
+}
+
+// ---- Level up / levelers (CR 711)
+const LEVEL_LINE_RE = /^LEVEL (\d+)(?:-(\d+)|\+)$/;
+function levelerSections(c) {
+  const i = c && !c.token ? cardInfo(c.name) : null, tx = i && i.tx; if (!tx || !/^LEVEL \d+(?:-\d+|\+)$/m.test(tx)) return null;
+  const secs = []; let cur = null;
+  for (const raw of String(tx).split('\n')) { const line = raw.trim(), m = LEVEL_LINE_RE.exec(line);
+    if (m) { cur = { lo: +m[1], hi: m[2] ? +m[2] : Infinity, pt: '', lines: [] }; secs.push(cur); continue; }
+    if (cur && !cur.pt && !cur.lines.length && /^[\d*+-]+\/[\d*+-]+$/.test(line)) { cur.pt = line; continue; }
+    if (cur) cur.lines.push(raw); }
+  return secs.length ? { secs, printed: String(tx).split('\n').length } : null;
+}
+const levelOf = c => counterCount(c, 'level');
+const levelerSection = c => { const st = levelerSections(c); if (!st) return null; const lv = levelOf(c); return { st, sec: st.secs.find(s => lv >= s.lo && lv <= s.hi) || null }; };
+function levelerText(c, txt) {   // the printed lines above the first LEVEL line always count; a section's lines only while its level is reached
+  if (!txt || !c || c.token || !/^LEVEL \d/m.test(txt)) return txt; const ls = levelerSection(c); if (!ls) return txt;
+  const out = []; let cur = null, n = 0;
+  for (const raw of String(txt).split('\n')) {
+    n++; if (n > ls.st.printed) { out.push(raw); continue; }   // text it gained after the printed lines
+    const m = LEVEL_LINE_RE.exec(raw.trim()); if (m) { cur = ls.st.secs.find(s => s.lo === +m[1]) || null; continue; }
+    if (!cur) { out.push(raw); continue; }
+    if (cur === ls.sec && raw.trim() !== cur.pt) out.push(raw);
+  }
+  return out.join('\n');
+}
+function levelerPT(c) { if (!c || c.token || !state) return ''; const ls = levelerSection(c); return ls && ls.sec ? ls.sec.pt : ''; }
+
+// ---- Craft: every materials wording printed on a real Craft card is read as the rules say
+const CRAFT_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const CRAFT_CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const craftSing = w => w.replace(/ies$/, 'y').replace(/(?<!s)s$/, '');
+const isCreatureTypeWord = w => CREATURE_TYPES.some(x => x.toLowerCase() === w);
+function craftIs(x, w) {   // a card type or a subtype; a changeling has every creature type (CR 702.73a)
+  const ti = permTypeInfo(x); if (ti.types.has(w) || ti.subs.has(w)) return true;
+  return isCreatureTypeWord(w) && (ti.changeling || /\bchangeling\b/i.test(String(cardText(x) || '').replace(/\([^)]*\)/g, '')));
+}
+// "nonlands with activated abilities": an activated ability is written "[Cost]: [Effect]" (CR 602.1), mana abilities included. The keyword abilities
+// rule 702 defines as activated abilities count too, also where no colon is printed: equip (702.6a), cycling and typecycling (702.29a), ninjutsu
+// (702.49a), transmute (702.53a), forecast (702.57a), aura swap (702.65a), fortify (702.67a), transfigure (702.71a), reinforce (702.77a), unearth
+// (702.84a), level up (702.87a), scavenge (702.97a), outlast (702.107a), crew (702.122a), embalm (702.128a), eternalize (702.129a), encore (702.141a),
+// reconfigure (702.151a), craft (702.167a), saddle (702.171a), station (702.184a); the keywords of 702.142, 702.177 and 702.193 mark a "[Cost]: [Effect]"
+// line, which the colon test already finds.
+const KW_ACTIVATED = /^(?:equip|fortify|reconfigure|level up|crew|saddle|outlast|(?:commander )?ninjutsu|transmute|forecast|aura swap|scavenge|unearth|embalm|eternalize|encore|reinforce|transfigure|craft with|station|(?:\w+ )?\w*cycling)\b/i;
+function hasActivatedAbility(x) {
+  for (const raw of String(cardText(x) || '').split('\n')) { const l = raw.replace(/"[^"]*"/g, '').replace(/\([^)]*\)/g, '').trim(); if (!l) continue;
+    if (KW_ACTIVATED.test(l) || /^(?:boast\s*—\s*)?[^:]+:/.test(l) && !/^(?:When|Whenever|At)\b/i.test(l) && !/^LEVEL\b/.test(l)) return true; }
+  return false;
+}
+function craftAssign(words, cards) {   // each card counts as one of the named types, each type is used once
+  if (!words.length) return !cards.length; const [w, ...rest] = words;
+  return cards.some((c, i) => craftIs(c, w) && craftAssign(rest, cards.filter((_, j) => j !== i)));
+}
+function craftSpec(mat) {
+  const m0 = String(mat || '').trim(), low = m0.toLowerCase(), num = w => CRAFT_NUM[w] || parseInt(w, 10) || 1; let m;
+  const typed = (n, exact, w) => ({ min: n, max: exact ? n : 99, test: x => craftIs(x, w), ok: p => (exact ? p.length === n : p.length >= n) && p.every(x => craftIs(x, w)), need: m0 });
+  if (low === 'one or more') return { min: 1, max: 99, test: () => true, ok: p => p.length >= 1, need: 'one or more' };
+  if ((m = /^(one|two|three|four|five|six|\d+) that share a card type$/.exec(low))) { const n = num(m[1]); return { min: n, max: n, test: () => true, need: m0,
+    ok: p => p.length === n && CRAFT_CARD_TYPES.some(t => p.every(x => permTypeInfo(x).types.has(t))) }; }
+  if (/^(?:an? [a-z]+, )+(?:and )?an? [a-z]+$/.test(low)) { const ws = [...low.matchAll(/\ban? ([a-z]+)/g)].map(x => craftSing(x[1]));
+    return { min: ws.length, max: ws.length, test: x => ws.some(w => craftIs(x, w)), ok: p => p.length === ws.length && craftAssign(ws, p), need: m0 }; }
+  if ((m = /^(one|two|three|four|five|six|\d+) or more nonlands with activated abilities$/.exec(low))) { const n = num(m[1]), t = x => !permTypeInfo(x).types.has('land') && hasActivatedAbility(x);
+    return { min: n, max: 99, test: t, ok: p => p.length >= n && p.every(t), need: m0 }; }
+  if ((m = /^(one|two|three|four|five|six|\d+) or more (white|blue|black|red|green) instant and\/or sorcery cards$/.exec(low))) {
+    const n = num(m[1]), col = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]];
+    const t = x => { const ti = permTypeInfo(x); return (ti.types.has('instant') || ti.types.has('sorcery')) && cardColorSet(x).has(col); };
+    return { min: n, max: 99, test: t, ok: p => p.length >= n && p.every(t), need: m0, gyOnly: true }; }
+  if ((m = /^(one|two|three|four|five|six|\d+) or more ([a-z]+)$/.exec(low))) return typed(num(m[1]), false, craftSing(m[2]));
+  if ((m = /^(a|an|one|two|three|four|five|six|\d+) ([a-z]+)$/.exec(low))) return typed(num(m[1]), true, craftSing(m[2]));
+  if ((m = /^([a-z]+)$/.exec(low))) return Object.assign(typed(1, true, craftSing(m[1])), { need: `${/^[aeiou]/.test(m[1]) ? 'an' : 'a'} ${m0}` });
+  return null;   // a materials wording the engine does not read: craft is not offered (nothing is guessed)
+}
+function craftActivate(c, ab) {
+  const spec = craftSpec(ab.craft), src = c.name.split(' // ')[0];
+  if (!spec) { toast('Craft not supported', `${src}: the engine does not read "craft with ${ab.craft}" yet.`); log(`${src}: craft with ${ab.craft} is not read by the engine`); return; }
+  const cands = (spec.gyOnly ? [] : state.battlefield.filter(x => x.id !== c.id && spec.test(x))).concat(state.graveyard.filter(x => spec.test(x)));
+  if (cands.length < spec.min) { toast('Cannot craft', `${src} needs ${spec.need} from among permanents you control (other than ${src} itself) and/or cards in your graveyard.`); return; }
+  if (ab.mana && !manaPaymentAllocation(manaCostParts(ab.mana), state.manaPool || {}, manaSources().filter(x => x.card.id !== c.id), null).ok) { toast('Cannot pay the cost', 'Not enough mana.'); return; }
+  openPickCards({ title: `${src}: craft with ${ab.craft}`, cards: cands, min: 0, max: spec.max, nothing: 'Cancel',
+    note: `Craft (rule 702.167a): exile ${src}, and exile ${spec.need} from among permanents you control and/or cards in your graveyard${ab.mana ? `, and pay ${ab.mana}` : ''}. ${src} then returns to the battlefield transformed.`,
+    done: picked => {
+      if (!picked.length) return;
+      if (!spec.ok(picked)) { toast('Not the right materials', `Craft needs ${spec.need}.`); return; }
+      const pay = () => {
+        const g = findCard(c.id); if (!g || g.zone !== 'battlefield') return;
+        const names = picked.map(x => x.name); markAbilityUsed(g.card);
+        moveCard(c.id, 'exile'); for (const x of picked) moveCard(x.id, 'exile');
+        const obj = { ability: true, id: state.nextId++, name: `${src} — ability`, sourceId: c.id, sourceName: src, cost: ab.cost, text: ab.effect, craft: true, craftedWith: names };
+        state.stack.push(obj); state.priority = { active: true, passed: false };
+        log(`Activated ${src}: ${ab.cost} — exiled ${src} and ${names.join(', ')} (craft); the ability is on the stack`); render(); openStack();
+      };
+      if (ab.mana) payManaThen(c, ab.mana, `Craft ${ab.mana}`, pay); else { snap(); pay(); }
+    } });
+}
+
+// ---- Subtypes the card data knows (every word after the dash on a loaded card's type line, and every creature type): "for each Swamp you
+// control" with no Swamps is 0, while a word that is no subtype stays unknown (nothing is guessed).
+let _subtypeSet = null, _subtypeAt = -1;
+function isKnownSubtype(w) {
+  w = String(w || '').toLowerCase(); if (!w) return false;
+  if (!_subtypeSet || _subtypeAt !== cardCount) { const st = new Set(CREATURE_TYPES.map(x => x.toLowerCase()));
+    for (const v of CARDS.values()) for (const face of String((v && v.t) || '').split(' // ')) for (const x of (face.split('—')[1] || '').trim().split(/\s+/)) if (x) st.add(x.toLowerCase());
+    _subtypeSet = st; _subtypeAt = cardCount; }
+  return _subtypeSet.has(w) || _subtypeSet.has(w.replace(/s$/, ''));
+}
+
+// ---- The resolving abilities: level up, reconfigure's unattach, craft's return
+function kwAbilityOptions(tx, obj) {
+  if (!state || !obj || obj.sourceId == null) return null;
+  const t = String(tx || '').trim(), src = obj.sourceName || 'It', self = selfNameRe(src).source, only = '(?:\\s*Activate only [^.]+\\.)?$';
+  if (new RegExp('^put a level counter on (?:~|' + self + ')\\.' + only, 'i').test(t)) return [{ full: true, label: `Put a level counter on ${src}`, fn: () => {
+    const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') { log(`${src}: no longer on the battlefield, so no level counter`); return; }
+    addCounter(f.card.id, 1, 'level'); const ls = levelerSection(f.card); log(`${src} is now level ${levelOf(f.card)}${ls && ls.sec && ls.sec.pt ? ` (${ls.sec.pt})` : ''} (level up, CR 702.87a)`); render(); } }];
+  if (new RegExp('^unattach (?:~|' + self + ')\\.' + only, 'i').test(t)) return [{ full: true, label: `Unattach ${src}: it is a creature again`, fn: () => {
+    const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield' || !f.card.att) { log(`${src}: not attached, nothing happens`); return; }
+    unattach(f.card.id); log(`${src} is unattached and is a creature again (reconfigure, CR 702.151b)`); render(); } }];
+  if (obj.craft && /^return (?:~|this card|.+?) to the battlefield transformed under its owner's control\./i.test(t)) {
+    if (!state.exile.some(x => x.id === obj.sourceId)) return [{ full: true, label: `${src} is no longer in exile: nothing returns`, fn: () => log(`${src}: craft does nothing, the card left exile`) }];
+    return [{ full: true, label: `Return ${src} to the battlefield transformed`, fn: () => {
+      const k = state.exile.findIndex(x => x.id === obj.sourceId); if (k < 0) return; snap();
+      const [card] = state.exile.splice(k, 1); setFace(card, 1); card.craftedWith = obj.craftedWith || [];
+      enterBattlefield(card, { from: 'exile', logMsg: `${src}: returned to the battlefield transformed into ${card.name} (craft, CR 702.167a)` }); render(); flushTriggers(); } }];
+  }
+  return null;
 }
 // ---------------------------------------------------------------- v0.99.37 printings (alternate art) and "Buy this deck"
 // Every printing of a card is listed by Scryfall (one search, unique=prints). Choosing one saves its picture as this deck's art for the card (the same per-deck

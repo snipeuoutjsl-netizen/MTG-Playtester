@@ -25,6 +25,7 @@ function fxLabel(e) {
   switch (e.kind) {
     case 'pt': return `${fxTargetName(e)} gets ${sgnN(e.p)}/${sgnN(e.t)}`;
     case 'kw': return `${fxTargetName(e)} has ${e.kw}`;
+    case 'text': return `${fxTargetName(e)} has "${e.text}"`;   // v0.99.116 rules text granted until end of turn (backup)
     case 'delayed': return `${e.when === 'end' ? 'At the next end step' : 'At the next upkeep'}: ${e.text}`;
     case 'exileUntil': return `${e.cardName} stays exiled`;
     default: return e.text || 'Effect';
@@ -44,7 +45,7 @@ function endFx(pred, why) {
 // A permanent left the battlefield: its own effects end, and effects that last "while the source stays" end too.
 function fxOnLeave(c) {
   if (!state || !state.fx || !state.fx.length) return;
-  endFx(e => e.targetId === c.id && ['pt', 'kw', 'note'].includes(e.kind), 'it left the battlefield');
+  endFx(e => e.targetId === c.id && ['pt', 'kw', 'note', 'text'].includes(e.kind), 'it left the battlefield');
   state.fx = state.fx.filter(e => !(e.kind === 'delayed' && e.targetId === c.id && (e.action === 'exile' || e.action === 'sacrifice' || e.action === 'returnHand')));
   const rel = state.fx.filter(e => e.srcId === c.id && (e.until === 'srcLeaves' || e.kind === 'exileUntil'));
   if (!rel.length) return;

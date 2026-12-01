@@ -1,5 +1,12 @@
 
 
+## v0.99.116
+- src/79-batch3-keywords.js: KW_TRIGGERS living weapon (was done at once in enterBattlefield), afterlife, backup (uses obj.targets; backupLines = printed non-backup lines below the backup line, 702.165a-c; granted rules text is fx kind 'text' until eot, read by fxTextGrants in cardText and rulesInfo). Riot = pendingTriggers kind 'riot' -> openRiotChoice, one per instance (riotCount). Levelers: levelerText / levelerPT (CR 711) in cardText, rulesInfo and ptCalc. activatedAbilitiesFor reads Level up, Reconfigure (attach; unattach only while c.att) and Craft (craftActivate; craftSpec reads every printed materials wording, an unknown one is not offered). kwAbilityOptions first in effectOptionsInner.
+- cardInfo: a CARDS/META record whose own name is the key wins over a FACES record (prepare spells named like real cards, CR 723.4); faceFix gives prepare faces their own cmc (723.3c).
+- Resolve window: a keyword trigger (obj.kw) with several options is a choice. kwTriggersFor: no break, every instance triggers (113.2c). parseTargetSpecs: "another"/"other" before "target" adds mod 'other'. cardColorSet reads tk.col. countForEach: 0 is a real count for a known subtype (isKnownSubtype from CARDS + CREATURE_TYPES). permZone defers to frontType for an attached reconfigure Equipment and an impending permanent. activatedAbilitiesFor: a colon only inside reminder text is no ability; Equip tolerates reminder text. Extort gains the life actually lost (702.101a).
+- Tests: common.js blocks http(s) (the suite is offline everywhere); build-corpus.py also scans mobile.js, puzzle-solutions.js and the puzzle sources, matches any face name, takes the lowest collector number for same-name cards, skips tokens and emblems; inject.py, rules-audit.py and bump.py read/write UTF-8 keeping line endings; bump.py finds the repo from its own path.
+- Rule texts checked against the Comprehensive Rules effective 2026-11-06: 701/702 numbers are unchanged; 7xx citations from section 716 on still use the June 2026 numbers (to remap).
+
 ## v0.99.115
 - Buyback (additionalCosts optional + buybackOnResolve), Prototype (altCostsFor kind 'prototype' -> c.prototyped pt/colours), Madness (gyPush from hand -> exile + KW 'madness' trigger -> madnessOffer; castRoutes route; canCastNow bypass), Entwine (parseModal wrapper, modalCost), Fuse (fusedRecord in FACES, halfOptions 'fuse'), Retrace / Jump-start (gyCastOptions; retrace not exiled).
 - dealCombatDamage: trample+double strike over a chump = (p-1)+p; lifelink counts damage to the blocker.

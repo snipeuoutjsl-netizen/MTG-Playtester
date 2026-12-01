@@ -30,7 +30,7 @@ function enterBattlefield(c, o = {}) {
   applyEtbTapped(c, et);
   etbCounters(c);
   if (isSaga(c)) { try { sagaAdvance(c, true); } catch (e) { console.error(e); } }
-  if (!c.token && /\bliving weapon\b/i.test(cardText(c))) { try { livingWeapon(c); } catch (e) { console.error(e); } }
+  { const nr = riotCount(c); for (let k = 0; k < nr; k++) queueTrigger({ kind: 'riot', cardId: c.id }); }   // v0.99.116 CR 702.136a-b riot: a choice made as it enters for each instance, not a trigger (living weapon is a trigger now: src/79)
   if (isAuraCard(c) && !c.att && o.from !== 'effect') queueTrigger({ kind: 'attach', cardId: c.id });
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
     if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });

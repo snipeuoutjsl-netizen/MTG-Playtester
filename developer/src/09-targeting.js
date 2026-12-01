@@ -43,6 +43,7 @@ function parseTargetSpecs(text) {
       if (pl && !ty.length) { sp.kind = 'player'; sp.player = true; sp.pctrl = /\bopponent\b/.test(p) ? 'opp' : 'any'; }
       else { sp.kind = 'perm'; sp.types = ty; sp.player = pl; }
       sp.mods = (p.match(/\b(?:non)?legendary|nonland|noncreature|nonartifact|nonbasic|basic|nontoken|token|tapped|untapped|attacking|blocking|other\b/g) || []);
+      if (/\b(?:an)?other\s*$/i.test(before) && !sp.mods.includes('other')) sp.mods.push('other');   // v0.99.116 "another target creature" / "one other target creature": never the source itself (Reconfigure, Backup's wording on other cards)
       if (/\byou control\b/.test(p)) sp.ctrl = 'you'; else if (/\b(?:an opponent controls|you don't control|your opponents? controls?|opponents? control)\b/.test(p)) sp.ctrl = 'opp';
       sp.label = 'target ' + p;
     }
@@ -56,7 +57,7 @@ function permTypeLine(c) { return c.token ? (c.tk && c.tk.type ? c.tk.type : c.t
 // CR 105.2: an object's colors come from its mana cost (colorless when it has none); tokens use their listed colors.
 function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
-  if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split(''));
+  if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
   if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 718.3b)
   const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }

@@ -80,6 +80,7 @@ function resolvePendingTrigger(){
   else if(t.kind==='attach') openAttachChoice(t.cardId);
   else if(t.kind==='discardInstead') openDiscardInstead(t.cardId,t.what);
   else if(t.kind==='choose') openChoose(t.cardId,t.what);
+  else if(t.kind==='riot') openRiotChoice(t.cardId);   // v0.99.116 CR 702.136a
   else if(t.kind==='sagaSac') { state.sagaWait = (state.sagaWait || []).concat([t.cardId]); sagaCheck(); }
 }
 // v0.94.5 How much life the "you may pay N life; if you don't, it enters tapped" question costs (shocklands pay 2; the modal double-faced lands such as Soporific Springs pay 3). 0 = no such question.
@@ -146,7 +147,7 @@ function countForEach(phrase) {
   if (/enchantment you control/.test(t)) return bf.filter(c => isType(c, 'enchantment')).length;
   if (/land you control/.test(t)) return bf.filter(c => isLandName(c.name)).length;
   if (/card in your hand/.test(t)) return state.hand.length;
-  { const m = t.match(/^(?:each |an? )?([a-z][a-z'-]*)(?: you control| on the battlefield)?\.?$/); if (m && m[1] !== 'card' && m[1] !== 'permanent') { const n = countPermsOf(m[1]); if (n || /locus|goblin|elf|zombie|spirit|treasure|clue|food|army|orc/.test(m[1])) return n; } }
+  { const m = t.match(/^(?:each |an? )?([a-z][a-z'-]*)(?: you control| on the battlefield)?\.?$/); if (m && m[1] !== 'card' && m[1] !== 'permanent') { const n = countPermsOf(m[1]); if (n || /locus|goblin|elf|zombie|spirit|treasure|clue|food|army|orc/.test(m[1]) || isKnownSubtype(m[1])) return n; } }   // v0.99.116 none of a real subtype is a real 0 (Lashwrithe with no Swamps)
   return null;   // unsupported wording
 }
 function symCmc(mc) {

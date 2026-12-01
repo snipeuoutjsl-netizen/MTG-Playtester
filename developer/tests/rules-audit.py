@@ -8,15 +8,16 @@ if len(sys.argv)>1 and sys.argv[1]=='--refresh':
     # the rule numbers and names are kept, only tested / named / none are worked out again from the current source and tests.
     import re as _re
     base=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(base,'..','src')
-    app=''.join(open(os.path.join(src,f)).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-'))).lower()
-    tests=open(os.path.join(base,'cr-rules.js')).read(); tested=set(n for name in _re.findall(r"T\('([^']*)'",tests) for n in _re.findall(r'70[12]\.\d+',name))   # every rule number in a test's name
-    p40=os.path.join(src,'40-rules-table.js'); t=open(p40).read()
+    U=dict(encoding='utf-8',newline='')   # v0.99.116 the same bytes on every OS (UTF-8, line endings kept)
+    app=''.join(open(os.path.join(src,f),**U).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-'))).lower()
+    tests=open(os.path.join(base,'cr-rules.js'),**U).read(); tested=set(n for name in _re.findall(r"T\('([^']*)'",tests) for n in _re.findall(r'70[12]\.\d+',name))   # every rule number in a test's name
+    p40=os.path.join(src,'40-rules-table.js'); t=open(p40,**U).read()
     def st(m):
         num,name,kind=m.group(1),m.group(2),m.group(3); nm=name.replace("\\'","'").lower().split(' (')[0]
         s='tested' if num in tested else ('named' if nm in app else 'none')
         return "['%s', '%s', '%s', '%s']"%(num,name,kind,s)
     t2=_re.sub(r"\['([\d.]+)', '((?:[^'\\]|\\.)*)', '(\w+)', '\w+'\]",st,t)
-    open(p40,'w').write(t2)
+    open(p40,'w',**U).write(t2)
     import collections; print(collections.Counter(_re.findall(r"', '(tested|named|none)'\]",t2)))
     sys.exit(0)
 t=open(sys.argv[1]).read().split('\n'); SRC=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')

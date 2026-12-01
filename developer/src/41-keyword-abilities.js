@@ -20,9 +20,8 @@ const KW_TRIGGERS = [
   { cr: '702.123', kw: 'fabricate', ev: 'etb-self', cond: 'Fabricate: when this permanent enters', text: 'When this permanent enters, you may put N +1/+1 counters on it. If you don\'t, create N 1/1 colorless Servo artifact creature tokens.' },
   { cr: '702.43', kw: 'modular', ev: 'dies-self', cond: 'Modular: when this creature dies', text: 'When this creature dies, you may put its +1/+1 counters on target artifact creature.' },
   { cr: '702.54', kw: 'bloodthirst', ev: 'etb-self', cond: 'Bloodthirst: as this creature enters', text: 'If an opponent was dealt damage this turn, this creature enters with N +1/+1 counters on it.' },
-  { cr: '702.101', kw: 'extort', ev: 'cast', filter: '', cond: 'Extort: whenever you cast a spell', text: 'Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.' },
-  { cr: '702.136', kw: 'riot', ev: 'etb-self', cond: 'Riot: as this creature enters', text: 'This creature enters with your choice of a +1/+1 counter or haste.' }
-];
+  { cr: '702.101', kw: 'extort', ev: 'cast', filter: '', cond: 'Extort: whenever you cast a spell', text: 'Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain life equal to the total life lost this way.' }   // v0.99.116 CR 702.101a wording
+];   // v0.99.116 riot is not a trigger (CR 702.136a: a static ability, the choice is made as it enters, nothing uses the stack): src/79-batch3-keywords.js
 // The triggers a card's keyword line gives it (appended to parseTriggers' result).
 function kwTriggersFor(info) {
   const out = []; if (!info || !info.tx) return out;
@@ -31,8 +30,7 @@ function kwTriggersFor(info) {
     const m = it.match(new RegExp('^' + k.kw + '(?:(?:\\s+|\\s*[\\u2014-]\\s*)(.+))?$', 'i')); if (!m) continue;   // v0.96.7 the argument can be a number, a mana cost or a whole cost ("Cumulative upkeep\u2014Pay 1 life")
     const n = m[1] && /^\d+$/.test(m[1]) ? +m[1] : (k.kw === 'modular' || k.kw === 'mobilize' || k.kw === 'frenzy' || k.kw === 'devour' || k.kw === 'fabricate' || k.kw === 'renown' || k.kw === 'bloodthirst' || k.kw === 'annihilator' ? 1 : 0);
     const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.kw, n, arg, test: k.test || null });
-    break;
-  }
+  }   // v0.99.116 every instance triggers separately ("Backup 1, backup 1, backup 1" is three abilities, CR 113.2c)
   for (const raw of String(info.tx).replace(/\([^)]*\)/g, ' ').split('\n')) {   // CR 701.43d "You may exert ~ as it attacks. When you do, ..."
     const em = raw.trim().match(/^You may exert (?:~|this \w+|[^.]*?) as it attacks\.(?:\s*When you do,\s*(.*))?$/i); if (!em && !/^You may exert .* as it attacks/i.test(raw.trim())) continue;
     const rest = em && em[1] ? em[1] : '';
@@ -57,8 +55,8 @@ const KW_EFFECTS = {
   'bloodthirst': obj => [{ full: true, label: `An opponent was dealt damage this turn: put ${obj.n || 1} +1/+1 counter${(obj.n || 1) === 1 ? '' : 's'} on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, obj.n || 1, 'plus') }],
   'miracle': obj => { const f = findCard(obj.sourceId); return f && f.zone === 'hand' ? [{ full: true, label: `Reveal ${f.card.name} and cast it for its miracle cost`, fn: () => { f.card.miracleNow = true; castSpell(f.card.id); } }] : []; },
   'madness': obj => { const c = state.exile.find(x => x.id === obj.sourceId && x.madness); return c ? [{ full: true, label: `Choose: cast ${c.name} for ${c.madness}, or put it into your graveyard`, fn: () => madnessOffer(c.id) }] : []; },   // v0.99.115
-  'extort': obj => [{ full: true, label: 'I paid {W/B} (tap the mana first): each opponent loses 1 life and you gain 1', fn: () => { changeOppLife(-1); changeLife(1, true); } }],
-  'riot': obj => [{ full: true, label: `Put a +1/+1 counter on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, 1, 'plus') }, { full: true, label: `${obj.sourceName} gains haste`, fn: () => addKwFx(obj.sourceId, 'haste', { until: 'permanent' }) }]
+  'extort': obj => { const f = findCard(obj.sourceId), drain = () => { const before = state.oppLife; changeOppLife(-1); const lost = Math.max(0, before - state.oppLife); if (lost) changeLife(lost, true); log(`${obj.sourceName}: extort paid, each opponent loses 1 life and you gain ${lost} (the total life lost this way)`); };   // v0.99.116 the {W/B} is paid through the payment window; the gain is the life actually lost (CR 702.101a)
+    return [{ full: true, label: 'Pay {W/B}: each opponent loses 1 life and you gain life equal to the total life lost this way', fn: () => { payManaThen(f ? f.card : null, '{W/B}', `${obj.sourceName}: extort`, drain); } }, { full: true, label: "Don't pay", fn: () => log(`${obj.sourceName}: extort not paid`) }]; }
 };
 // Keyword actions inside effect text (CR 701): bolster, adapt, connive, discover.
 function kwActionOptions(tx, obj, opts) {

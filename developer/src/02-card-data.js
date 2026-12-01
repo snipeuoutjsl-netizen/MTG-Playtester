@@ -83,7 +83,7 @@ function faceFix(c) {
   if (!c.kind && c.fc.every(f => /\bRoom\b/.test(f.t || ''))) { c.kind = 'room'; c.mdfc = false; for (const r of c.fc) { r.kind = 'room'; r.half = true; r.land = false; } }   // v0.99.103 Room cards saved by an older version (read then as a two-faced card)
   for (const r of c.fc) {
     const pr = faceProd(r.tx, c.prod); if (pr) r.prod = pr; else delete r.prod;
-    if (c.mdfc && r.fi >= 1 && typeof symCmc === 'function') { try { r.cmc = symCmc(r.mc || '') || 0; } catch (e) { /* keep */ } }
+    if ((c.mdfc || c.kind === 'prepare') && r.fi >= 1 && typeof symCmc === 'function') { try { r.cmc = symCmc(r.mc || '') || 0; } catch (e) { /* keep */ } }   // v0.99.116 a prepare spell's copy has only the prepare spell's characteristics (CR 723.3c): its own mana value
     if (c.kind && c.kind !== 'prepare' && r.mc) r.col = faceCostCols(r.mc);
     if (c.lo === 'flip') r.col = (c.col || []).slice();
   }
@@ -210,11 +210,11 @@ try { const m = JSON.parse(localStorage.getItem('mtgpt.meta') || '{}'); for (con
 function saveMeta() { try { localStorage.setItem('mtgpt.meta', JSON.stringify(Object.fromEntries(META))); } catch (e) { /* ignore */ } }
 function setMeta(card, asked) {
   const c = normFaces(compact(card));
-  for (const k of [norm(card.name), asked && norm(asked), ...(c.faces || []).map(norm)]) if (k) META.set(k, c);
+  for (const k of [norm(card.name), asked && norm(asked), ...(c.faces || []).map(norm)]) if (k && (k === norm(card.name) || !META.has(k) || norm(META.get(k).name) !== k)) META.set(k, c);   // v0.99.116 a face's name never replaces the card that has that name
   if (!cardCount) updateDbStatus();
 }
 function deckMetaCount() { return new Set([...META.values()].map(c => c.name)).size; }
-function cardInfo(name) { const k = norm(name); return FACES.get(k) || CARDS.get(k) || META.get(k) || null; }
+function cardInfo(name) { const k = norm(name), F = FACES.get(k); if (F) { const full = [CARDS.get(k), META.get(k)].find(x => x && norm(x.name) === k); if (full) return full; } return F || CARDS.get(k) || META.get(k) || null; }   // v0.99.116 a card whose own name it is wins over another card's face of that name (Lightning Bolt, not Emeritus of Conflict's prepared Lightning Bolt)
 
 function resolve(name) {
   let k = norm(name);
@@ -232,9 +232,10 @@ const AW_CACHE = new WeakMap();
 function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.lastIndex = 0; return base; } AW_RE.lastIndex = 0; let r = AW_CACHE.get(base); if (!r || r.__src !== base.tx) { r = Object.assign({}, base, { tx: stripAW(base.tx), __src: base.tx }); AW_CACHE.set(base, r); } return r; }
 // v0.99.40 the rules a permanent has now: a Class (CR 716.2b) or Spacecraft (CR 721.2) only has the level/station sections it has reached,
 // so its triggers and statics are read from that text (marked ovr so the trigger cache keys on the text).
-function rulesInfo(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = classText(c, stationText(c, roomText(c, r.tx))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
+function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
+function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = levelerText(c, classText(c, stationText(c, roomText(c, r.tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
 function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return awInfo(base); }
-function cardText(c) { return classText(c, stationText(c, roomText(c, stripAW(cardTextRaw(c))))); }
+function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(cardTextRaw(c)))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
 function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return ov.grant.concat(c.gained || []).join('\n'); } if (c && c.token) return (c.tk && c.tk.tx) || ''; const i = c && cardInfo(c.name); let b = i && i.tx ? i.tx : ''; if (c && c.mutParts) { const mx = mutExtraText(c); if (mx) b += '\n' + mx; } if (c && c.splicedTx) b += '\n' + c.splicedTx; return c && c.gained && c.gained.length ? b + '\n' + c.gained.join('\n') : b; }
 // ---- v0.73 faces of a card in play
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
@@ -870,6 +871,7 @@ function ptCalc(c) {
   if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
   { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
+  { const lp = levelerPT(c); if (lp) { pt = lp; setBy = ''; } }   // v0.99.116 CR 711.2b a leveler with enough level counters has the P/T printed in that LEVEL section
   const parts = String(pt || '').split('/');
   const out = { p: 0, t: 0, unknown: false, dynamic: false, modified: false, why: [] };
   const sides = [parts[0], parts[1]];
