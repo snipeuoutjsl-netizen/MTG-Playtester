@@ -2384,6 +2384,55 @@ const { setup } = require('./common.js');
       const rc = mk("Raven's Crime", s.graveyard), ri = mk('Radical Idea', s.graveyard); out.gyOpts = d.gyCastOptions(rc).map(o => o.kind).join(',') + '|' + d.gyCastOptions(ri).map(o => o.kind).join(',');
       s.battlefield = []; s.graveyard = []; s.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }; return out; });
     return { ok: r.entwine === '{2}|2|{2}||false' && /Both halves \(fuse\)/.test(r.halves) && r.fuse === '0 Ornithopter,Seal of Fire,Wear // Tear' && r.gyOpts === 'retrace|jump-start', why: JSON.stringify(r) }; });
+  await T('723.3c + 723.4', 'a preparation card has only its normal characteristics in every zone, so the name of its prepare spell is not its name: with Emeritus of Conflict // Lightning Bolt and Emeritus of Ideation // Ancestral Recall loaded, "Lightning Bolt" is the real instant with mana value 1 and "Ancestral Recall" the real instant with mana value 1; the Emeritus cards keep their prepare spells; Goblin Glasswright\'s prepare spell Craft with Pride has its own mana value ({R}: 1), not the card\'s 2', async () => {
+    const r = await ev(() => { const d = __d, i = n => { const c = d.cardInfo(n); return c ? c.name + ' ' + d.mvOf(c) : 'none'; };
+      return { bolt: i('Lightning Bolt'), recall: i('Ancestral Recall'), emc: i('Emeritus of Conflict // Lightning Bolt'), emcFaces: ((d.cardInfo('Emeritus of Conflict // Lightning Bolt') || {}).fc || []).map(f => f.name).join('|'),
+        pride: (d.cardInfo('Craft with Pride') || {}).cmc + ' ' + d.mvOf(d.cardInfo('Craft with Pride')) }; });
+    return { ok: r.bolt === 'Lightning Bolt 1' && r.recall === 'Ancestral Recall 1' && /^Emeritus of Conflict \/\/ Lightning Bolt/.test(r.emc) && r.emcFaces === 'Emeritus of Conflict|Lightning Bolt' && r.pride === '1 1', why: JSON.stringify(r) }; });
+  // v0.99.116 keyword batch 3 (part 1): each keyword with real cards, through the same windows a player uses
+  const kb3 = async (body) => ev(async (body) => { const d = __d, s = d.state, W = ms => new Promise(r => setTimeout(r, ms)); if (s.phase === 'pregame') d.finishPregame();
+    d.settings.teaching.stackGuidance = false; s.step = d.STEPS.findIndex(x => x.id === 'main1');
+    const mk = (n, zone) => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; c.enteredTurn = s.turn - 1; (zone || s.hand).push(c); return c; };
+    const enter = n => { const c = Object.assign(d.newCard(n), { id: s.nextId++ }); c.counters = { plus: 0, minus: 0 }; d.enterBattlefield(c, { from: 'hand' }); c.enteredTurn = s.turn - 1; return c; };
+    const top = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop();
+    const drive = async pick => { for (let k = 0; k < 24; k++) { await W(80); const bd = top();   // one pick per window (a target, an option, a card), then its confirm button
+      if (bd) { if (pick && !bd.dataset.p) { const opt = [...bd.querySelectorAll('.tg-row, .frow, label, .row, button')].find(x => pick.test(x.textContent.trim())); if (opt) { bd.dataset.p = 1; (opt.matches('.tg-row') ? opt.querySelector('button') || opt : opt).click(); continue; } }
+        const b = [...bd.querySelectorAll('button')].find(x => /^(Ask every time|Pay and cast|Pay and activate|Continue|Confirm targets|Confirm|Put on the stack|Done|Finish|OK)$/.test(x.textContent.trim()) && !x.disabled); if (b) { b.click(); continue; } bd.remove(); continue; }
+      if (s.pendingTriggers.length) { d.flushTriggers(); continue; } if (s.stack.length) { d.resolveTopOfStack(); continue; } break; } };
+    const reset = pool => { document.getElementById('modalRoot').innerHTML = ''; s.stack.length = 0; s.pendingTriggers.length = 0; s.battlefield = []; s.hand = []; s.graveyard = []; s.exile = []; s.fx = []; s.oppLife = 20; s.life = 20; s.manaPool = Object.assign({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, pool || {}); };
+    const pt = c => { const r = d.ptCalc(c); return r.p + '/' + r.t; }, abil = c => d.activatedAbilitiesFor(c).map(a => a.cost);
+    const out = await (new Function('d', 's', 'W', 'mk', 'enter', 'drive', 'reset', 'pt', 'abil', 'return (async () => {' + body + '})()'))(d, s, W, mk, enter, drive, reset, pt, abil);
+    reset(); return out; }, body);
+  await T('702.92 + 702.135 + 702.136 + 702.101', 'Living weapon, afterlife, riot and extort with real cards: Batterbone makes a 0/0 black Phyrexian Germ and is attached to it (a 1/1 with lifelink); Lashwrithe with no Swamps leaves its Germ at 0/0, so it dies and Lashwrithe stays unattached; Ministrant of Obligation dying makes two 1/1 white and black flying Spirits; Zhur-Taa Goblin enters with your choice of a +1/+1 counter (3/3, still summoning sick) or haste (2/2), never both, and nothing goes on the stack; Tithe Drinker\'s extort pays {W/B} from your mana when you cast a spell (Ornithopter): the opponent loses 1 and you gain 1', async () => {
+    const r = await kb3(`const out = {};
+      reset(); { const bb = enter('Batterbone'); await drive(null); const gm = s.battlefield.find(x => x.name === 'Phyrexian Germ'); out.lw = [gm ? pt(gm) : null, !!gm && bb.att === gm.id, !!gm && d.hasKw(gm, 'lifelink'), gm ? [...d.cardColorSet(gm)].join('') : ''].join('|'); }
+      reset(); { enter('Lashwrithe'); await drive(null); d.render(); await W(300); out.lw2 =s.battlefield.map(x => x.name).join(',') + '|' + s.battlefield.some(x => x.att); }
+      reset(); { const m = mk('Ministrant of Obligation', s.battlefield); d.moveCard(m.id, 'graveyard'); await drive(null); out.after = s.battlefield.map(x => x.name + ' ' + pt(x) + ' ' + [...d.cardColorSet(x)].sort().join('') + ' ' + d.hasKw(x, 'flying')).join(','); }
+      reset(); { const z = enter('Zhur-Taa Goblin'); z.enteredTurn = s.turn; const st0 = s.stack.length + s.pendingTriggers.filter(t => t.kind === 'ability').length; await drive(/counter/i); out.riotC = pt(z) + ' ' + d.isSick(z) + ' ' + st0; }
+      reset(); { const z = enter('Zhur-Taa Goblin'); z.enteredTurn = s.turn; await drive(/haste/i); out.riotH = pt(z) + ' ' + d.isSick(z); }
+      reset({ W: 1 }); { mk('Tithe Drinker', s.battlefield); const o = mk('Ornithopter'); d.castSpell(o.id); await drive(/^Pay \\{W\\/B\\}/); out.extort = s.oppLife + ' ' + s.life + ' W' + s.manaPool.W; }
+      return out;`);
+    return { ok: r.lw === '1/1|true|true|B' && r.lw2 === 'Lashwrithe|false' && r.after === 'Spirit 1/1 BW true,Spirit 1/1 BW true' && r.riotC === '3/3 true 0' && r.riotH === '2/2 false' && r.extort === '19 21 W0', why: JSON.stringify(r) }; });
+  await T('702.87 + 702.165 + 702.151 + 702.167', 'Level up, backup, reconfigure and craft with real cards, never read from reminder text: Student of Warfare levels up for {W} at sorcery speed (level 2: a 3/3 with first strike; level 7: a 4/4 with double strike); Saiba Cryptomancer\'s backup puts a +1/+1 counter on Grizzly Bears and gives it hexproof until end of turn, Chomping Kavu gives its evasion line as text; Leech Gauntlet reconfigures onto another creature, Grizzly Bears (it is no longer a creature, the Bears has lifelink), and back; Oteclan Landmark crafts with Ornithopter for {2}{W}: both are exiled and it returns as Oteclan Levitator; "two that share a card type" accepts Ornithopter + Grizzly Bears but not Island + Lightning Bolt; "a Dinosaur, a Merfolk, a Pirate, and a Vampire" accepts Merfolk Looter, Vampire Nighthawk and two Changeling Outcasts but not with Grizzly Bears in place of one', async () => {
+    const r = await kb3(`const out = {};
+      reset({ W: 2 }); { const st = mk('Student of Warfare', s.battlefield); out.luAb = abil(st).join('|');
+        d.activateAbility(st.id, false, 0); await drive(null); d.activateAbility(st.id, false, 0); await drive(null);
+        out.lu2 = [d.levelOf(st), pt(st), d.hasKw(st, 'first strike'), d.hasKw(st, 'double strike')].join(' ');
+        st.counters.level = 7; out.lu7 = [pt(st), d.hasKw(st, 'first strike'), d.hasKw(st, 'double strike')].join(' '); st.counters.level = 0; out.lu0 = pt(st) + ' ' + d.hasKw(st, 'first strike'); }
+      reset(); { const bear = mk('Grizzly Bears', s.battlefield); enter('Saiba Cryptomancer'); await drive(/^Grizzly Bears/); out.backup = pt(bear) + ' ' + d.hasKw(bear, 'hexproof'); }
+      reset(); { const bear = mk('Grizzly Bears', s.battlefield); enter('Chomping Kavu'); await drive(/^Grizzly Bears/); out.backup2 =pt(bear) + ' ' + /can't be blocked by creatures with power 2 or less/.test(d.cardText(bear)); }
+      reset({ C: 8 }); { const bear = mk('Grizzly Bears', s.battlefield), g = mk('Leech Gauntlet', s.battlefield); out.rcAb = abil(g).join('|');
+        d.activateAbility(g.id, false, 0); await drive(/Grizzly Bears/); out.rc1 = [g.att === bear.id, d.permZone(g), d.hasKw(bear, 'lifelink'), abil(g).length].join(' ');
+        d.activateAbility(g.id, false, d.activatedAbilitiesFor(g).findIndex(a => /unattach/.test(a.cost))); await drive(null); out.rc2 = [!!g.att, d.permZone(g)].join(' '); }
+      reset({ W: 1, C: 2 }); { const o = mk('Oteclan Landmark // Oteclan Levitator', s.battlefield); mk('Ornithopter', s.battlefield); out.cfAb = abil(o).join('|');
+        d.activateAbility(o.id, false, 0); await drive(/Ornithopter/); out.craft = s.battlefield.map(x => x.name).join(',') + '|' + s.exile.map(x => x.name).join(',') + '|' + (s.manaPool.W + s.manaPool.C); }
+      { const okW = (mat, names) => d.craftSpec(mat).ok(names.map(n => d.newCard(n)));   // Eye of Ojer Taq and Throne of the Grim Captain's materials
+        out.share = [okW('two that share a card type', ['Ornithopter', 'Grizzly Bears']), okW('two that share a card type', ['Island', 'Lightning Bolt'])].join(' ');
+        out.four = [okW('a Dinosaur, a Merfolk, a Pirate, and a Vampire', ['Merfolk Looter', 'Vampire Nighthawk', 'Changeling Outcast', 'Changeling Outcast']), okW('a Dinosaur, a Merfolk, a Pirate, and a Vampire', ['Merfolk Looter', 'Vampire Nighthawk', 'Changeling Outcast', 'Grizzly Bears'])].join(' '); }
+      return out;`);
+    return { ok: r.luAb === 'Level up {W}' && r.lu2 === '2 3/3 true false' && r.lu7 === '4/4 false true' && r.lu0 === '1/1 false' && r.backup === '3/3 true' && r.backup2 === '3/3 true'
+      && r.rcAb === 'Reconfigure {4}' && r.rc1 === 'true noncreature true 2' && r.rc2 === 'false creatures' && r.cfAb === 'Craft with artifact {2}{W}' && r.craft === 'Oteclan Levitator|Ornithopter|0'
+      && r.share === 'true false' && r.four === 'true false', why: JSON.stringify(r) }; });
   await T('UI archive', 'the Archive (Library sidebar) lists every card across all your decks (In your decks: how many decks use it), the cards from packs (From packs), and both together (Everything); the deck filter narrows it to one deck', async () => { await reset();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {};
       const dk = JSON.parse(localStorage.getItem('mtgpt.decks') || '{}'); dk.ArcA = { text: '4 Lightning Bolt\n4 Goblin Guide\n20 Mountain' }; dk.ArcB = { text: '4 Lightning Bolt\n4 Grizzly Bears\n20 Forest' }; localStorage.setItem('mtgpt.decks', JSON.stringify(dk));

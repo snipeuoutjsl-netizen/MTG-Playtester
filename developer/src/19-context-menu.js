@@ -41,7 +41,7 @@ function activatedAbilitiesFor(c){
     if(/^Boast\s*[\u2014-]\s*/i.test(line)){ line=line.replace(/^Boast\s*[\u2014-]\s*/i,''); boast=true; }   // CR 702.142a: "Boast \u2014 [Cost]: [Effect]" means "[Cost]: [Effect]. Activate only if this creature attacked this turn and only once each turn."
     if(!line || /^(When|Whenever|At)\b/i.test(line) || /^[+−–-]?\d+:/.test(line) || SAGA_CH_RE.test(line)) continue;
     { const ci=line.indexOf(':'); if(ci>=0 && (line.slice(0,ci).split('"').length-1)%2===1) continue; }   // v0.99.44 the colon is inside a quoted ability a token or permanent gets (Malevolent Rumble's Spawn), not this card's own ability
-    { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+)$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control
+    { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+?)\s*(?:\([^)]*\))?$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control (v0.99.116 its reminder text is not part of the cost)
       if(eq){ const cs=eq[2].replace(/^\u2014\s*/,'').replace(/\.$/,''), pc=parseAbilityCost(cs,short);
         res.push({cost:'Equip '+eq[2].replace(/^\u2014\s*/,'\u2014 '),effect:`Attach ~ to target ${eq[1]?eq[1].toLowerCase():'creature'} you control. Activate only as a sorcery.`,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length,equip:true}); continue; } }
     { const lv=line.match(CLASS_LEVEL_RE);   // CR 716.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
@@ -52,6 +52,17 @@ function activatedAbilitiesFor(c){
     { const ol=line.match(/^Outlast\s+((?:\{[^}]+\})+)\s*(?:\(.*\))?$/i);   // Outlast (CR 702.107a): "[Cost], {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery."
       if(ol){ const pc=parseAbilityCost(ol[1]+', {T}',short);
         res.push({cost:'Outlast '+ol[1],effect:'Put a +1/+1 counter on ~. Activate only as a sorcery.',tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length}); continue; } }
+    // v0.99.116 keyword abilities that are activated abilities, read from the keyword and its cost (never from the reminder text):
+    { const lu=line.match(/^Level up\s+((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.87a "[Cost]: Put a level counter on this permanent. Activate only as a sorcery."
+      if(lu){ const pc=parseAbilityCost(lu[1],short); res.push({cost:'Level up '+lu[1],effect:'Put a level counter on ~. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,levelUp:true}); continue; } }
+    { const rc=line.match(/^Reconfigure\s+((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.151a: attach to another creature you control, or (while attached) unattach; sorcery speed
+      if(rc){ const pc=parseAbilityCost(rc[1],short);
+        res.push({cost:'Reconfigure '+rc[1],effect:'Attach ~ to another target creature you control. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,reconfigure:'attach'});
+        if(c.att) res.push({cost:'Reconfigure '+rc[1]+' (unattach)',effect:'Unattach ~. Activate only as a sorcery.',mana:pc.mana,comps:pc.comps,ix:res.length,reconfigure:'unattach'});
+        continue; } }
+    { const cf=line.match(/^Craft with (.+?) ((?:\{[^}]+\})+)\s*(?:\([^)]*\))?$/i);   // CR 702.167a: [cost], exile this and the materials: return it transformed; sorcery speed
+      if(cf){ const pc=parseAbilityCost(cf[2],short); res.push({cost:'Craft with '+cf[1]+' '+cf[2],effect:"Return ~ to the battlefield transformed under its owner's control. Activate only as a sorcery.",mana:pc.mana,comps:[],ix:res.length,craft:cf[1]}); continue; } }
+    if(!line.replace(/\([^)]*\)/g,'').includes(':')) continue;   // v0.99.116 a colon only inside reminder text is not an ability (Cycling, Ninjutsu ... on the battlefield)
     const i=line.indexOf(':'); if(i<1) continue;
     const cost=line.slice(0,i).trim(), effect=line.slice(i+1).trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');
     if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost)) continue;
@@ -115,6 +126,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
     render(); openStack();
   };
+  if(ab.craft){ craftActivate(f.card, ab); return; }   // v0.99.116 craft: choose the materials, pay, exile them and this, then the ability goes on the stack
   if(ab.crew){ crewPick(f.card, ab.crew, ()=>go(null,null,[])); return; }
   if(ab.station){ stationPick(f.card, n=>{ ab.effect=`Put ${n} charge counter${n===1?'':'s'} on ~. Activate only as a sorcery.`; go(null,null,[]); }); return; }
   const payThen=target=>{

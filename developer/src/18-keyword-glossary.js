@@ -191,6 +191,7 @@ function permZone(c) {
   if ((c.becomes && c.becomes.types.includes('creature')) || selfBecomes(c)) return 'creatures';
   if (c.token) return c.tk && c.tk.pt ? 'creatures' : 'noncreature';
   if (state && state.battlefield.includes(c) && stationPT(c)) return 'creatures';   // v0.99.75 CR 721.2: a Spacecraft at its station P/T threshold is an artifact creature (laid out, attacks and blocks as one)
+  if (state && (c.att || c.impended) && state.battlefield.includes(c) && !/\bCreature\b/.test(frontType(c))) return 'noncreature';   // v0.99.116 an attached reconfigure Equipment (CR 702.151b) and an impending permanent with a time counter (702.176a) are not creatures
   const info = cardInfo(c.name);
   if (isLandName(c.name)) return 'lands';
   if (!info) return 'creatures';
