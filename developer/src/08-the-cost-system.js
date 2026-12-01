@@ -76,6 +76,7 @@ function parseCostComps(text, short) {
     else if ((m = part.match(/^Return (a|an|one|two|three|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Blight (a|an|one|two|three|\d+)$/i))) out.push({ k: 'blight', n: 1, cnt: numw(m[1]), f: parseCostFilter('creature'), text: part });   // v0.86: put N -1/-1 counters on a creature you control
     else if ((m = part.match(/^Reveal (a|an|one|two|three|\d+) (.+?) cards? from your hand$/i))) out.push({ k: 'reveal', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });   // v0.86
+    else if ((m = part.match(/^Mill (a|an|one|two|three|\d+) cards?$/i))) out.push({ k: 'mill', n: numw(m[1]), text: part });   // v0.99.117 paid by the app; not more than the library holds (CR 701.17b)
     else out.push({ k: 'other', text: part });
   }
   return out;
@@ -771,7 +772,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
   state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
-  if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 722.3c + 601.2i)`); } }
+  if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }
   c.castFrom=castFrom0;   // v0.86: "if this spell wasn't cast from your hand"

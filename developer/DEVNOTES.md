@@ -1,5 +1,14 @@
 
 
+## v0.99.117
+- CR citations remapped to the 6 November 2026 edition by content, not by offset (713 Meld Cards was inserted, so June/August 713-733 are November 714-734; 701.71-72 and 702.196 are new): 02, 04, 06, 08, 09, 12, 14, 18, 19, 20, 32, 34, 37, 61, 77, 78, 82, 99, the cr-rules.js test ids and tests/README. The changelog and older DEVNOTES keep the numbers they had.
+- CR 605.1a (Nov 2026: "its cost and effect don't move any card to or from a library"): movesLibraryCard(cost, effect) in 13. Its own effect excludes a delayed trigger ("at the beginning of ...", Barbed Sextant) and a following/reflexive trigger ("When/Whenever ..."). rockInfo0 skips such abilities. activatedAbilitiesFor lists a {T}: Add that moves a library card. activateAbility puts it on the stack instead of the mana-ability path.
+- parseCostComps: 'mill' component {k:'mill', n}. parseAbilityCost sets out.mill. abilityReady and activateAbility refuse when the library is smaller (701.17b). go() mills as the cost is paid.
+- 30 CREATURE_TYPES = CR 205.3m (367, Time Lord included). 02 AW_RE = CR 207.2c (66) + Corrupted (207.2d flavor word).
+- Reminder text (207.2a) is stripped before a restriction is read: the generic effect in activatedAbilitiesFor, rockInfo0's cond, and the card model's restrictionNote. parseRestrictionPart has kind 'instant' (602.5e); checkRestrictionPart returns ok, since activating already needs priority.
+- Imprint: effectOptionsInner links the exile to the source by linkedExileText (607.2a: "the exiled card(s)" or "exiled with ~ / this <type> / <name>"), not /imprint/ on cardText (AW_RE now strips "Imprint —").
+- Test '605.1a + 701.17b' sets up its own five-Island library.
+
 ## v0.99.116
 - src/79-batch3-keywords.js: KW_TRIGGERS living weapon (was done at once in enterBattlefield), afterlife, backup (uses obj.targets; backupLines = printed non-backup lines below the backup line, 702.165a-c; granted rules text is fx kind 'text' until eot, read by fxTextGrants in cardText and rulesInfo). Riot = pendingTriggers kind 'riot' -> openRiotChoice, one per instance (riotCount). Levelers: levelerText / levelerPT (CR 711) in cardText, rulesInfo and ptCalc. activatedAbilitiesFor reads Level up, Reconfigure (attach; unattach only while c.att) and Craft (craftActivate; craftSpec reads every printed materials wording, an unknown one is not offered). kwAbilityOptions first in effectOptionsInner.
 - cardInfo: a CARDS/META record whose own name is the key wins over a FACES record (prepare spells named like real cards, CR 723.4); faceFix gives prepare faces their own cmc (723.3c).

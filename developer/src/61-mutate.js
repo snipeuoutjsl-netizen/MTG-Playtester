@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------- v0.98.3 Mutate (CR 702.140, 729)
+// ---------------------------------------------------------------- v0.98.3 Mutate (CR 702.140, 731)
 // Cast for its mutate cost, the spell targets a non-Human creature you own. As it resolves it merges with that creature: put it over (it becomes
 // the top card: name, types and P/T) or under (the creature keeps them). The merged permanent is ONE object, has the abilities of every card in it,
 // keeps its counters, auras and tapped state, and when it leaves the battlefield every card goes with it. If the target is gone the spell resolves
@@ -30,7 +30,7 @@ function mutExtraText(c) {
   for (const p of parts.slice(1)) { const i = cardInfo(p.name); if (i && i.tx) out.push(String(i.tx).replace(selfNameRe(p.name), c.name)); }
   return out.join('\n');
 }
-// Leaving the battlefield: every card of a merged permanent goes to the same place (CR 729.? / 702.140d). The top card is the object itself.
+// Leaving the battlefield: every card of a merged permanent goes to the same place (CR 731.3). The top card is the object itself.
 function mutSpawnParts(c, dest) {
   const parts = mutPartsOf(c); if (!parts) return;
   delete c.mutParts; delete c.mutCount;

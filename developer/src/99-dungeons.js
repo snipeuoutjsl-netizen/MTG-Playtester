@@ -1,4 +1,4 @@
-// ---- v0.99.103 Dungeons (CR 309), venture into the dungeon (701.49) and the initiative (725).
+// ---- v0.99.103 Dungeons (CR 309), venture into the dungeon (701.49) and the initiative (727).
 //  - Venturing with no dungeon: you choose a dungeon (Undercity only through "venture into Undercity" / the initiative, 309.2c) and put it
 //    into the command zone with your venture marker on its first room. Otherwise the marker moves to a room the current one leads to;
 //    with two exits you choose (by clicking the room on the map).
@@ -78,11 +78,11 @@ function dungeonSBA() {
     if (m) queueTrigger({ kind: 'ability', cardId: o.id, cardName: o.name, text: line.trim(), effect: m[1], special: null, optional: true, why: `You completed ${nm} (this card triggers from your graveyard)` }); }
   flushTriggers();
 }
-// ---- the initiative (CR 725)
+// ---- the initiative (CR 727)
 function takeInitiative(src) {
   const gs = state.gs || (state.gs = {}); gs.init = true;
-  log(`${src}: you take the initiative (rule 725)`);
-  queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'Whenever you take the initiative, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You took the initiative (rule 725.2)', noYield: true });
+  log(`${src}: you take the initiative (rule 727)`);
+  queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'Whenever you take the initiative, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You took the initiative (rule 727.2)', noYield: true });
   render(); flushTriggers();
 }
 // ---- reading the words: venture / initiative / monarch (called from the effect reader, src/98 rules batch 5)
@@ -121,7 +121,7 @@ function dungeonOptions(t, sents, obj, src, out, drop) {
         openPickCards({ title: `${src}: put a creature card onto the battlefield`, note: 'It enters with three +1/+1 counters and gains hexproof until your next turn. The rest are shuffled back.', cards: cre, max: 1, min: 1, done: fin }); } });
       for (const r of rest) drop.push(new RegExp('^' + r.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     }
-    else if (/^you become the monarch$/i.test(x)) out.push({ covers: [s], label: 'You become the monarch', fn: () => { const gs = state.gs || (state.gs = {}); gs.monarch = true; log(`${src}: you become the monarch (rule 724)`); render(); } });
+    else if (/^you become the monarch$/i.test(x)) out.push({ covers: [s], label: 'You become the monarch', fn: () => { const gs = state.gs || (state.gs = {}); gs.monarch = true; log(`${src}: you become the monarch (rule 726)`); render(); } });
   }
 }
 // conditions: "you've completed a dungeon", "you've completed Tomb of Annihilation", "you have the initiative", "you're the monarch"

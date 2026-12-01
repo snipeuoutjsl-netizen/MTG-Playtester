@@ -32,6 +32,7 @@ function rockInfo0(c) {
     // so Treasure, Lotus Petal, Eldrazi Spawn/Scion and the like are mana sources too. Costs it cannot pay itself (mana, life, other permanents) stay manual.
     let comps; try { comps = parseCostComps(m[1].trim(), (cardInfo(c.name) || {}).name ? cardInfo(c.name).name.split(' // ')[0] : c.name); } catch (e) { comps = null; }
     if (!comps || !comps.length || !comps.every(k => k.k === 'tap' || k.k === 'sacSelf' || k.k === 'mana') || comps.filter(k => k.k === 'mana').length > 1) continue;   // v0.99.73 a mana cost too (Signets: "{1}, {T}: Add {W}{B}"; Prophetic Prism)
+    if (movesLibraryCard(m[1], m[2])) continue;   // v0.99.117 CR 605.1a: "Add {W}{U}. Draw a card." (Skycloud Egg) is no mana ability: it is activated through the stack, not used to pay
     const body = m[2];
     const first = body.split(/(?<=\.)\s+/)[0], rest = body.slice(first.length).trim();
     let r = null;
@@ -46,13 +47,24 @@ function rockInfo0(c) {
     else if (/^one mana of any of the exiled card'?s colou?rs?\.?$/i.test(first)) r = { exiled: true, choice: [] };   // v0.95.2 imprint (Chrome Mox)
     if (!r) continue;
     r.tap = comps.some(k => k.k === 'tap'); r.sac = comps.some(k => k.k === 'sacSelf'); { const mc = comps.find(k => k.k === 'mana'); if (mc) r.payMana = mc.mana; }
-    const cm = (rest + ' ' + first).match(/Activate (?:this ability )?only ([^.]+)\./i);
+    const cm = (rest + ' ' + first).replace(/\([^)]*\)/g, ' ').match(/Activate (?:this ability )?only ([^.]+)\./i);   // v0.99.117 never from reminder text (CR 207.2a)
     r.cond = cm ? cm[1].trim() : null;
     { const rs = (rest + ' ' + first).replace(/\s+/g, ' '); if (/this mana can'?t be spent to cast (?:a )?nonartifact spells?/i.test(rs)) r.noSpend = 'nonartifact'; const so = rs.match(/spend this mana only (?:to|on) ([^.]+)\./i); if (so) r.only = so[1].trim(); }   // CR 106.6 restrictions on what the mana may pay for (Powerstone, Mishra's Workshop style)
     out = r; break;
   }
   ROCK_CACHE.set(key + '|' + tx.length + '|' + tx.slice(0, 40), out);
   return out;
+}
+// v0.99.117 CR 605.1a (6 November 2026 edition): an activated ability is a mana ability only if "its cost and effect don't move any card to or
+// from a library". Its own effect is what it does as it resolves: a draw in a delayed triggered ability it creates ("Draw a card at the beginning
+// of the next turn's upkeep", Barbed Sextant) or in a triggered ability that follows ("When you do, mill two cards", "When you next cast a spell
+// this turn, ...") is that triggered ability's effect, so it doesn't count.
+function movesLibraryCard(cost, effect) {
+  const own = String(effect || '').replace(/\([^)]*\)/g, ' ').replace(/[^.]*\bat the beginning of\b[^.]*\.?/gi, ' ').split(/(?:^|\.\s*)(?:When|Whenever)\b/)[0];
+  const t = String(cost || '').replace(/\([^)]*\)/g, ' ') + ' : ' + own;
+  return /\b(?:draws?|mills?)\b/i.test(t) || /\bsearch(?:es)? (?:your|their|its owner's|that player's|target player's) library\b/i.test(t)
+    || /\b(?:on (?:the )?(?:top|bottom) of|into) (?:your|their|its owner's|that player's) library\b/i.test(t) || /\bfrom (?:the top of )?(?:your|their|that player's) library\b/i.test(t)
+    || /\bexile the top\b[^.]*\blibrary\b/i.test(t);
 }
 // Soft check of a restriction phrase such as "if you control a Dragon" or "as a sorcery".
 // Returns { ok: true | false | null (unknown), why }. Callers warn but let the player override.
@@ -74,6 +86,7 @@ function parseRestrictionPart(p) {
   if ((m = p.match(/^(if .+?) or (if .+)$/i))) { const a = parseRestrictionPart(m[1]), b = parseRestrictionPart(m[2]); if (a && b) return { kind: 'any', parts: [a, b], label: a.label + ' or ' + b.label }; }   // v0.99.71 "if this land entered this turn or if you control a basic land"
   if (/^if (?:~|this (?:land|creature|artifact|permanent)|it) entered (?:the battlefield )?this turn$/i.test(p)) return { kind: 'entered', label: 'if it entered this turn' };
   if (/^(?:as a sorcery|any time you could cast a sorcery)$/i.test(p)) return { kind: 'sorcery', label: 'as a sorcery (your main phase, empty stack)' };
+  if (/^(?:as an instant|any time you could cast an instant)$/i.test(p)) return { kind: 'instant', label: 'as an instant (any time you have priority)' };   // v0.99.117 CR 602.5e: the timing rules for casting an instant
   if (/^if (?:this creature|~|it) attacked this turn$/i.test(p)) return { kind: 'attacked', label: 'if this creature attacked this turn' };   // CR 702.142a (boast)
   if (/^once each turn$/i.test(p)) return { kind: 'once', label: 'once each turn' };
   if (/^during your turn$/i.test(p)) return { kind: 'myturn', label: 'during your turn' };
@@ -97,6 +110,7 @@ function checkRestrictionPart(rec, card) {
   switch (rec.kind) {
     case 'sorcery': return canPlaySorcerySpeedNow() ? { ok: true, why: '' } : { ok: false, why: 'This can only be activated at sorcery speed: your main phase with an empty stack.' };
     case 'myturn': return { ok: true, why: '' };
+    case 'instant': return { ok: true, why: '' };   // CR 602.5e: an instant may be cast whenever you have priority, and activating already needs priority
     case 'cond': { let v = null; try { v = evalCond(rec.cond, card); } catch (e) { v = null; } return v === true ? { ok: true, why: '' } : v === false ? { ok: false, why: `Activate only ${rec.label}: not true right now.` } : { ok: null, why: `Restriction "Activate only ${rec.label}" could not be checked automatically. Make sure it is met.` }; }
     case 'any': { const rs = rec.parts.map(x => checkRestrictionPart(x, card)); if (rs.some(r => r.ok === true)) return { ok: true, why: '' }; if (rs.every(r => r.ok === false)) return { ok: false, why: 'Needs ' + rec.label + '.' }; return { ok: null, why: '' }; }
     case 'entered': return card && card.enteredTurn === state.turn ? { ok: true, why: '' } : { ok: false, why: 'It did not enter the battlefield this turn.' };

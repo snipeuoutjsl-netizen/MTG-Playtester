@@ -59,12 +59,12 @@ function compact(o) {
 // Split, aftermath and adventure cards keep the old combined reading for now (their halves are cast separately; see the changelog).
 const FACES = new Map();   // normalized back-face name -> face record
 function regFaces(c) { if (c && c.fc) { faceFix(c); for (const fr of c.fc) if (fr.fi >= 1 || (fr.half && fr.fi === 0)) FACES.set(norm(fr.name), fr); } return c; }
-// v0.99.102 each face is read as its own card (rule 712.8: a face up has only that face's characteristics). Runs on every load, so card data
+// v0.99.102 each face is read as its own card (rule 712.6: each face of a double-faced card has its own set of characteristics). Runs on every load, so card data
 // saved by an older version is corrected too:
 //  - the mana a face makes is read from that face's own text (Scryfall's produced_mana is for the whole card, so a Pathway's front face
 //    made both colours and a land on the back face - Soporific Springs, Azcanta, the Ixalan lands - made none);
-//  - a modal double-faced card's back face has the mana value of its own mana cost (712.8e covers only transforming cards, which keep the front's);
-//  - the halves of split / adventure / aftermath cards are the colours of their own mana costs (205.2 / 709.4a / 715.4), a flip card's
+//  - a modal double-faced card's back face has the mana value of its own mana cost (712.6d covers only transforming cards, which keep the front's);
+//  - the halves of split / adventure / aftermath cards are the colours of their own mana costs (205.2 / 709.4a / 716.4), a flip card's
 //    flipped half keeps the card's colours (710.1b).
 const FACE_ANY = ['W', 'U', 'B', 'R', 'G'];
 function faceProd(tx, whole) {
@@ -112,7 +112,7 @@ function normFaces(c) {
     if (adv) c.tx = txs[0];
     return regFaces(c);
   }
-  if (c.lo === 'prepare') { c.prep = true; c.kind = 'prepare'; }   // CR 722: a preparation card (creature + prepare spell); only the creature is cast from hand
+  if (c.lo === 'prepare') { c.prep = true; c.kind = 'prepare'; }   // CR 723: a preparation card (creature + prepare spell); only the creature is cast from hand
   const backCost = mls ? !!mls[1] : String(c.mc || '').split(' // ').filter(Boolean).length >= c.faces.length;
   c.mdfc = c.lo ? c.lo === 'modal_dfc' : (backCost || /^(?:Instant|Sorcery)\b/.test(ts[0]));
   c.fc = c.faces.map((n, i) => {
@@ -226,11 +226,11 @@ function resolve(name) {
 // v0.95.0 What a permanent says, as a card record: a token's own rules text, or the card's. Used by everything that reads abilities.
 // CR 207.2c: an ability word is only a label (italic text) with no rules meaning. "Metalcraft — ~ gets +2/+2 as long as you control three or more artifacts" is just that sentence,
 // so the engine reads every line without the label and the condition inside the sentence does the work. (The card still shows its printed text.)
-const AW_RE = /^(?:Addendum|Adamant|Alliance|Battalion|Bloodrush|Channel|Chroma|Cohort|Constellation|Converge|Corrupted|Coven|Delirium|Descend \d+|Domain|Eerie|Enrage|Fateful hour|Ferocious|Formidable|Grandeur|Hellbent|Heroic|Inspired|Join forces|Kinship|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Parley|Radiance|Raid|Rally|Revolt|Secret council|Spell mastery|Strive|Survival|Sweep|Tempting offer|Threshold|Undergrowth|Valiant|Void|Will of the council)\s*\u2014\s*/gim;
+const AW_RE = /^(?:Adamant|Addendum|Alliance|Battalion|Battlefront|Bloodrush|Celebration|Channel|Chroma|Cohort|Constellation|Converge|Corrupted|Council['’]s dilemma|Coven|Delirium|Descend \d+|Disappear|Domain|Eerie|Eminence|Enrage|Fateful hour|Fathomless descent|Federation|Ferocious|Flurry|Formidable|Grandeur|Hellbent|Heroic|Imprint|Infusion|Inspired|Join forces|Kinship|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Opus|Pack tactics|Paradox|Parley|Radiance|Raid|Rally|Renew|Repartee|Revolt|Rulebreaker|Secret council|Seek out|Spell mastery|Strange new worlds|Strive|Survival|Sweep|Tempting offer|Threshold|Undergrowth|Valiant|Vivid|Void|Will of the council)\s*\u2014\s*/gim;   // v0.99.117 every ability word of CR 207.2c (6 November 2026 edition), and Corrupted (a flavor word, 207.2d)
 const stripAW = tx => String(tx == null ? '' : tx).replace(AW_RE, '');
 const AW_CACHE = new WeakMap();
 function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.lastIndex = 0; return base; } AW_RE.lastIndex = 0; let r = AW_CACHE.get(base); if (!r || r.__src !== base.tx) { r = Object.assign({}, base, { tx: stripAW(base.tx), __src: base.tx }); AW_CACHE.set(base, r); } return r; }
-// v0.99.40 the rules a permanent has now: a Class (CR 716.2b) or Spacecraft (CR 721.2) only has the level/station sections it has reached,
+// v0.99.40 the rules a permanent has now: a Class (CR 717.2a) or Spacecraft (CR 722.2) only has the level/station sections it has reached,
 // so its triggers and statics are read from that text (marked ovr so the trigger cache keys on the text).
 function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
 function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = levelerText(c, classText(c, stationText(c, roomText(c, r.tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
@@ -241,7 +241,7 @@ function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return 
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
 function isTransformCard(c) { const p = faceParent(c); return !!(p && p.fc && p.fc.length > 1 && !p.mdfc && !p.kind); }   // a transform card (not a modal double-faced one)
 function mdfcLandFace(c) { const p = c && !c.token ? cardInfo(c.name) : null; return p && p.fc && p.mdfc && p.fc[1] && p.fc[1].land && !p.land ? p.fc[1] : null; }   // a spell whose back face is a land
-// Put a card on the face `fi` (0 = front). It stays the same object (rule 712.8); only what it is "called" and read as changes.
+// Put a card on the face `fi` (0 = front). It stays the same object (rule 712.15); only what it is "called" and read as changes.
 function setFace(c, fi) {
   const p = faceParent(c); if (!p || !p.fc || !p.fc[fi]) return false;
   if (fi === 0) { if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; } delete c.face; return true; }
@@ -260,7 +260,7 @@ function transformPerm(id, to) {
 // While a half is being cast the card is named after that half (c.faceOf keeps the real name), so cost, type, targets and effect are all read from
 // that half alone. It goes back to its whole-card name as soon as it leaves the stack, or if you abandon the cast.
 function halfParent(c) { const p = c && !c.token ? cardInfo(c.faceOf || c.name) : null; return p && p.fc && p.kind ? p : null; }
-// v0.99.102 CR 712.12: a modal double-faced card is cast as either face. Its faces go through the same "one half at a time" flow; a land face is played instead.
+// v0.99.102 CR 712.8b: a modal double-faced card is cast as either face. Its faces go through the same "one half at a time" flow; a land face is played instead.
 function mdfcParent(c) { const p = c && !c.token ? cardInfo(c.faceOf || c.name) : null; return p && p.fc && p.fc.length > 1 && p.mdfc && !p.kind ? p : null; }
 function halfOptions(c) {   // the ways this card in your hand can be cast: fi null = the card itself
   if (!c || c.token || c.faceOf || c.fromExile || c.fromGy) return [];
@@ -278,7 +278,7 @@ function fusedRecord(p) { const nm = p.fc[0].name + ' // ' + p.fc[1].name + ' (f
   const mc = (p.fc[0].mc || '') + (p.fc[1].mc || ''), r = Object.assign({}, p.fc[0], { name: nm, mc, cmc: (p.fc[0].cmc || 0) + (p.fc[1].cmc || 0), tx: strip(p.fc[0].tx) + '\n' + strip(p.fc[1].tx), col: [...new Set([...(p.fc[0].col || []), ...(p.fc[1].col || [])])], fi: 'fuse', fused: true });
   FACES.set(k, r); return r; }
 function castAsHalf(c, fi) { if (fi === 'fuse') { const p0 = halfParent(c); const fr = p0 && fusedRecord(p0); if (!fr) return; if (!c.faceOf) c.faceOf = c.name; c.name = fr.name; c.face = 0; c.half = true; c.fused = true; return; } const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
-function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
+function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.10: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.6a) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
 function withHalf(c, fi, fn) {
   if (fi === null || fi === undefined) return fn();
   const was = { n: c.name, f: c.faceOf, fc: c.face, h: c.half }; castAsHalf(c, fi);
@@ -454,7 +454,7 @@ function parseLookDistribute(tx, inner) {
 function openHalfChooser(c, opts, pick) {
   const md = !!mdfcParent(c), rm = !!roomParent(c);
   const m = modal(`Cast ${String(c.name).split(' // ').join(' / ')}: which ${rm ? 'door' : md ? 'face' : 'half'}?`, { width: 560, sticky: true, onCancel: () => {} });
-  m.body.append(h('div', { class: 'psub', text: rm ? 'Choose a door to cast (rule 709.5). The Room enters with that door unlocked; you can unlock the other door later by paying its cost as a sorcery.' : md ? 'A modal double-faced card is cast as one face or the other (rule 712.12). The face you choose is the spell, and the permanent it becomes.' : 'You cast one half at a time (rule 709 for split cards, 715 for adventures). The other half is ignored while this one is on the stack.' }));
+  m.body.append(h('div', { class: 'psub', text: rm ? 'Choose a door to cast (rule 709.5). The Room enters with that door unlocked; you can unlock the other door later by paying its cost as a sorcery.' : md ? 'A modal double-faced card is cast as one face or the other (rule 712.8b). The face you choose is the spell, and the permanent it becomes.' : 'You cast one half at a time (rule 709 for split cards, 716 for adventures). The other half is ignored while this one is on the stack.' }));
   const list = h('div', { class: 'prelist' });
   for (const o of opts) {
     const st = withHalf(c, o.fi, () => { if (!canCastNow(c)) return { ok: false, why: state.stack.length ? 'only instants can be cast now' : 'wrong timing' }; const pm = canPayMana(c); return pm && !pm.ok ? { ok: false, why: pm.reason === 'color' ? 'not the right colours' : 'not enough mana' } : { ok: true }; });
@@ -465,7 +465,7 @@ function openHalfChooser(c, opts, pick) {
   m.body.append(list);
   m.foot.append(h('button', { text: 'Cancel', onclick: () => m.close() }));
 }
-// v0.99.102 CR 712.12 / 305.9: a modal double-faced card with a land face in your hand (Sink into Stupor // Soporific Springs, a Pathway):
+// v0.99.102 CR 712.9 / 305.9: a modal double-faced card with a land face in your hand (Sink into Stupor // Soporific Springs, a Pathway):
 // using it asks which face. A land face is played with your land drop and enters as that face; a spell face is cast as usual.
 function mdfcHasLandFace(c) { const p = mdfcParent(c); return !!(p && !c.faceOf && p.fc.some(f => f.land)); }
 function playMdfc(c) {
@@ -477,7 +477,7 @@ function playMdfc(c) {
     return { r, i, ok, why };
   });
   const m = modal(`${String(c.name).split(' // ').join(' / ')}: which face?`, { width: 560, sticky: true, onCancel: () => {} });
-  m.body.append(h('div', { class: 'psub', text: 'A modal double-faced card is played as one face or the other (rule 712.12). A land face uses your land drop; a spell face is cast.' }));
+  m.body.append(h('div', { class: 'psub', text: 'A modal double-faced card is played as one face or the other (rules 712.8b and 712.9). A land face uses your land drop; a spell face is cast.' }));
   const list = h('div', { class: 'prelist' });
   for (const x of rows) {
     const row = h('div', { class: 'row' + (x.ok ? '' : ' dim') }, h('span', { class: 'nm' }, (x.r.land ? 'Play ' : 'Cast ') + x.r.name, ' ', x.r.mc ? symbols(x.r.mc) : ''), h('span', { class: 'muted small', text: x.ok ? x.r.t.replace(/\s+—.*$/, '') + (x.r.land ? ' · uses your land drop' : '') : `Cannot ${x.r.land ? 'play' : 'cast'}: ${x.why}` }));
@@ -868,9 +868,9 @@ function cdaValues(c) {
 function ptCalc(c) {
   let pt = c.token ? (c.tk && c.tk.pt) : (cardInfo(c.name) || {}).pt;
   const printed = pt; let setBy = '';   // v0.99.32 keep the PRINTED value: an effect that sets base P/T is a change from it (it used to be taken as the printed value, so a picture showed no P/T box)
-  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
+  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 719.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
-  { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
+  { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 722.2b a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
   { const lp = levelerPT(c); if (lp) { pt = lp; setBy = ''; } }   // v0.99.116 CR 711.2b a leveler with enough level counters has the P/T printed in that LEVEL section
   const parts = String(pt || '').split('/');
   const out = { p: 0, t: 0, unknown: false, dynamic: false, modified: false, why: [] };

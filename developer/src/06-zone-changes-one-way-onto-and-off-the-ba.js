@@ -37,7 +37,7 @@ function enterBattlefield(c, o = {}) {
     else if ((cm = tx0.match(/^As .+? enters(?: the battlefield)?(?: tapped)?, choose an? ([^.\n]+)\./im)) && !/\bfrom among\b/i.test(cm[1])) queueTrigger({ kind: 'choose', cardId: c.id, what: cm[1].trim().toLowerCase() }); }
   memNote('entered', c);
   if (o.afterPlace) o.afterPlace(c);
-  if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 722.3c
+  if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 723.3c
   landEntryTriggers(c, o.from !== 'hand');   // a land you played can be taken back; one put there by an effect cannot
   permanentEntered(c);
   return c;
@@ -55,15 +55,15 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
-  if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; delete c.face; }   // a transformed card is its front face again in any other zone (rule 712.14)
+  if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; delete c.face; }   // a transformed card is its front face again in any other zone (rule 712.6a)
   if (c.origName) { c.name = c.origName; delete c.origName; }
   const _mp = c.mutParts ? c : null;
   if (dest === 'graveyard' && !c.dieExileTurn && (state.fx || []).some(e => e.kind === 'dieexile' && (!e.dealtBy || (c.dmgBy && c.dmgBy.turn === state.turn && c.dmgBy.srcs.includes(e.dealtBy)))) && permZone(c) === 'creatures') c.dieExileTurn = state.turn;   // v0.99.80 "If a creature would die this turn, exile it instead"
   if (c.dieExileTurn === state.turn && dest === 'graveyard') { log(`${c.name} would die, so it is exiled instead`); dest = 'exile'; }   // v0.99.68 "If that creature would die this turn, exile it instead" (CR 614.1a)
   delete c.dieExileTurn;
   if (c.exileInstead && dest !== 'exile') { log(`${c.name} would leave the battlefield, so it is exiled instead`); dest = 'exile'; }
-  if (c.prepared) unprepare(c, 'it left the battlefield');   // CR 722.3c
-  delete c.exileInstead; delete c.monstrous; delete c.exerted; delete c.classLevel; delete c.doors;   /* v0.99.103 a Room that comes back is a new object with both doors locked (CR 709.5e) */   // CR 400.7 + 716.3: a Class that returns is a new object at level 1
+  if (c.prepared) unprepare(c, 'it left the battlefield');   // CR 723.3c
+  delete c.exileInstead; delete c.monstrous; delete c.exerted; delete c.classLevel; delete c.doors;   /* v0.99.103 a Room that comes back is a new object with both doors locked (CR 709.5e) */   // CR 400.7 + 717.2d: a Class that returns is a new object at level 1
     // CR 701.37b: monstrous lasts until it leaves the battlefield
   if (_mp) mutSpawnParts(c, dest);
   if (c.token) {   // a token that leaves the battlefield ceases to exist, but it did leave (and may have died)
