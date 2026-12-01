@@ -1202,8 +1202,13 @@ function ptNoteRow(c) {
 }
 // State-based action: a creature with toughness 0 or less is put into its owner's graveyard.
 let sbaRunning = false, sbaFlush = false;
+// v0.99.118 CR 704.3: state-based actions are checked when a player would receive priority, never in the middle of a resolving spell or ability.
+// While one ability applies its effects in order ("This creature fights another target creature you control. When this creature dies this turn,
+// return it ... transformed."), the check waits until the ability is done. Any new resolution or step clears a hold that was left behind.
+let sbaHold = false;
+function holdSBA(on) { sbaHold = !!on; if (!on) runToughnessSBA(); }
 function runToughnessSBA() {
-  if (sbaRunning || !state || state.phase === 'idle') return;
+  if (sbaRunning || sbaHold || !state || state.phase === 'idle') return;
   sbaRunning = true;
   try {
     // v0.82 more state-based actions (rule 704.5): +1/+1 and -1/-1 counters on one permanent cancel; a planeswalker with no loyalty is put into its owner's graveyard;
@@ -1218,14 +1223,16 @@ function runToughnessSBA() {
       if (state.drewEmpty && !state.lossShown) { state.lossShown = 'library'; log('You tried to draw from an empty library: you lose the game (state-based action)'); lethalFx('you', 'Drew from an empty library', 'In a real game you would lose here.'); }
     }
     for (let guard = 0; guard < 20; guard++) {
-      const dead = state.battlefield.find(c => permZone(c) === 'creatures' && (c.token || cardInfo(c.name)) && (() => { const r = ptCalc(c); return !r.unknown && (r.t <= 0 || ((c.dmg || 0) >= r.t && !hasKw(c, 'indestructible'))); })());
+      const dead = state.battlefield.find(c => permZone(c) === 'creatures' && (c.token || cardInfo(c.name)) && (() => { const r = ptCalc(c); return !r.unknown && (r.t <= 0 || (((c.dmg || 0) >= r.t || c.dtHit) && !hasKw(c, 'indestructible'))); })());
       if (!dead) break;
-      if ((dead.dmg || 0) > 0 && ptCalc(dead).t > 0 && tryRegenerate(dead, 'lethal damage')) continue;   // v0.99.62 lethal damage destroys, so a regeneration shield replaces it (toughness 0 does not)
+      const dt = !!dead.dtHit && ptCalc(dead).t > 0 && (dead.dmg || 0) < ptCalc(dead).t; delete dead.dtHit;   // v0.99.118 CR 704.5h: dealt damage by a source with deathtouch
+      if (((dead.dmg || 0) > 0 || dt) && ptCalc(dead).t > 0 && tryRegenerate(dead, dt ? 'damage from a source with deathtouch' : 'lethal damage')) continue;   // v0.99.62 lethal damage destroys, so a regeneration shield replaces it (toughness 0 does not)
       { const lethal = (dead.dmg || 0) > 0 && ptCalc(dead).t > 0;
-        log(lethal ? `${dead.name} has lethal damage marked on it (${dead.dmg}): destroyed (state-based action)` : `${dead.name} has toughness 0 or less: put into the graveyard (state-based action)`);
-        toast(`${dead.name} dies`, lethal ? 'A creature with damage marked equal to or greater than its toughness is destroyed.' : 'A creature with toughness 0 or less is put into its owner’s graveyard.'); }
+        log(dt ? `${dead.name} was dealt damage by a source with deathtouch: destroyed (state-based action, rule 704.5h)` : lethal ? `${dead.name} has lethal damage marked on it (${dead.dmg}): destroyed (state-based action)` : `${dead.name} has toughness 0 or less: put into the graveyard (state-based action)`);
+        toast(`${dead.name} dies`, dt ? 'A creature dealt damage by a source with deathtouch is destroyed.' : lethal ? 'A creature with damage marked equal to or greater than its toughness is destroyed.' : 'A creature with toughness 0 or less is put into its owner’s graveyard.'); }
       leaveBattlefield(dead, 'graveyard'); sbaFlush = true;
     }
+    for (const c of state.battlefield) delete c.dtHit;   // v0.99.118 "since the last time state-based actions were checked" (704.5h): an indestructible creature keeps no mark
   } finally { sbaRunning = false; }
   if (sbaFlush) setTimeout(() => { sbaFlush = false; flushTriggers(); }, 0);
 }
@@ -1289,6 +1296,7 @@ function parseTriggers(c) {
     const body = lm[2].replace(nameRe, '~');
     const cm = body.match(/^((?:When|Whenever|At)\b[^,]*),\s*(.*)$/s);
     if (!cm) continue;
+    cm[2] = kwActionExpand(cm[2], !/\b(?:Instant|Sorcery)\b/.test(String(info.t || '').split(' // ')[0]));   // v0.99.118 "support N" means what rule 701.41a says, so its targets are chosen like any other
     const cond = cm[1].toLowerCase(), word = lm[1] || '';
     let ev = null, filter = '', zone = null, from = null, cyc = false, dis = false, another = false, castAny = null, cAny = null, selfToo = false, q0 = null;
     if (/^at\b/.test(cond)) {
@@ -1322,6 +1330,15 @@ function parseTriggers(c) {
     else if (/^whenever you gain life/.test(cond)) ev = 'lifegain';
     else if (/^(?:when|whenever) (?:~|this \w+) deals combat damage to (?:a player|an opponent|a creature or player|a player or planeswalker)/.test(cond)) ev = 'combat-damage-self';
     else if (/^(?:when|whenever) (?:one or more |a |an )?(?:other )?creatures? you control deals? combat damage to (?:a player|an opponent)/.test(cond)) ev = 'combat-damage-any';
+    // v0.99.118 keyword actions as trigger events: surveil and scry (701.25d, 701.22), explore (701.44b), connive (701.50f), fight (701.14)
+    if (!ev && /^whenever you surveil$/.test(cond)) ev = 'surveil';
+    else if (!ev && /^whenever you scry$/.test(cond)) ev = 'scry';
+    else if (!ev && /^whenever you scry or surveil$/.test(cond)) ev = 'scrysurveil';
+    else if (!ev && (q0 = cond.match(/^whenever a creature you control explores(?: an? (land|nonland) card)?$/))) { ev = 'explore'; filter = q0[1] || ''; }
+    else if (!ev && /^whenever (?:~|this \w+) explores$/.test(cond)) ev = 'explore-self';
+    else if (!ev && /^whenever a creature you control connives$/.test(cond)) ev = 'connive';
+    else if (!ev && /^whenever (?:~|this \w+) connives$/.test(cond)) ev = 'connive-self';
+    else if (!ev && /^whenever a creature you control fights$/.test(cond)) ev = 'fight';
     if (!ev && /^(?:when|whenever) (?:~|this \w+) becomes monstrous/.test(cond)) ev = 'monstrous';   // CR 701.37
     if (!ev && /^(?:when|whenever) (?:~|this \w+) enters(?: the battlefield)? or attacks/.test(cond)) ev = 'etb-self';
     let ko = null; if (!ev && (ko = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) enters/))) ev = 'etb-self';   // v0.86
@@ -1336,7 +1353,7 @@ function parseTriggers(c) {
     }
     // v0.94.4 intervening-if on casts: "if it's the second creature spell you cast this turn, you may return ~ ..." (Vengevine) is checked when the spell is cast (CR 603.4) and then dropped from the effect text
     let nth = null;
-    if (ev === 'cast') { const n2 = /^(?:when|whenever) you cast your (first|second|third|fourth|fifth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell (?:each|this) turn$/i.exec(cm[1]); if (n2) { nth = { n: ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n2[1].toLowerCase()) + 1, type: (n2[2] || '').toLowerCase() }; filter = n2[2] ? n2[2].toLowerCase() + ' spell' : ''; } }   // CR 603.4-style ordinal cast triggers: flurry, "your second spell each turn"
+    if (ev === 'cast') { const n2 = /^(?:when|whenever) (?:you cast your|(?:a|any) player casts their) (first|second|third|fourth|fifth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell (?:each|this) turn$/i.exec(cm[1]); if (n2) { nth = { n: ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n2[1].toLowerCase()) + 1, type: (n2[2] || '').toLowerCase() }; filter = n2[2] ? n2[2].toLowerCase() + ' spell' : ''; } }   // CR 603.4-style ordinal cast triggers: flurry, "your second spell each turn"; v0.99.118 also "Whenever a player casts their second spell each turn" (Ledger Shredder): only you cast spells in a goldfish game
     if (ev === 'cast') { const nm = /^if it'?s the (first|second|third|fourth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell you cast (?:this|each) turn,\s*/i.exec(cm[2]); if (nm) { nth = { n: ['first', 'second', 'third', 'fourth'].indexOf(nm[1].toLowerCase()) + 1, type: (nm[2] || '').toLowerCase() }; cm[2] = cm[2].slice(nm[0].length); } }
     // CR 601.2h / 603.4: "if no mana was spent to cast it" / "if mana was spent to cast that spell" is checked as the spell is cast, then dropped from the effect text
     let manaCond = null; if (ev === 'cast') { const mm = /^if (no mana|mana) was spent to cast (?:it|that spell|the spell|this spell),?\s*/i.exec(cm[2]); if (mm) { manaCond = /^no/i.test(mm[1]) ? 'none' : 'some'; cm[2] = cm[2].slice(mm[0].length); } }
@@ -1450,6 +1467,17 @@ function fireTrigger(ev, ctx = {}) {
     for (const c of bf) if (c.id !== d.id) for (const t of parseTriggers(c)) if (t.ev === 'dies-other' && filterMatches(t.filter, d)) add(c, t, `${d.name} died and matches this ability's condition.`);
     for (const id of (d._hostOf || [])) { const a = findCard(id); if (a) for (const t of parseTriggers(a.card)) if (t.ev === 'host-dies') add(a.card, t, `${d.name} (the creature ${a.card.name} was attached to) died.`); }   // Skullclamp: "Whenever equipped creature dies"
     delete d._hostOf;
+    for (const dl of delayedDiesFor(d)) state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: `When ${dl.srcName} dies this turn, ${dl.text}`, effect: dl.text, special: null, optional: /\byou may\b/i.test(dl.text), why: `${d.name} died this turn, so the delayed triggered ability its ability created triggers (rule 603.7).` });   // v0.99.118
+  } else if (ev === 'surveil' || ev === 'scry') {   // v0.99.118 after the whole surveil or scry is done (701.25d)
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === ev || t.ev === 'scrysurveil') add(c, t, `You ${ev === 'scry' ? 'scried' : 'surveilled'}.`);
+  } else if (ev === 'explore' || ev === 'connive') {   // v0.99.118 the permanent explored or connived, even if part of it was impossible (701.44b, 701.50f); it may have left (last known information)
+    const x = ctx.card, isCr = !!x && (() => { try { return permTypeInfo(x).types.has('creature'); } catch (e) { return false; } })();
+    for (const c of bf) for (const t of parseTriggers(c)) {
+      if (t.ev === ev + '-self' && x && c.id === x.id) add(c, t, `${c.name} ${ev === 'explore' ? 'explored' : 'connived'}.`);
+      else if (t.ev === ev && isCr && (!t.filter || (ctx.revealed && (t.filter === 'land') === !!ctx.land))) add(c, t, `${x.name}, a creature you control, ${ev === 'explore' ? 'explored' + (t.filter ? ` and revealed a ${t.filter} card` : '') : 'connived'}.`);
+    }
+  } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
+    for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'draw') add(c, t, 'You drew a card.');
   } else if (ev === 'oppsearch') {
@@ -1912,6 +1940,7 @@ function visibleOptions(all) {
 }
 function effectOptions(tx, obj) {
   if (hasRawQuote(tx)) { const res = effectOptions(maskQuotes(tx), obj); return res.map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o); }   // quoted text is another object's ability
+  tx = kwActionExpand(tx, !!(obj && obj.sourceId != null));   // v0.99.118 "support N" (701.41a): "other" on a permanent's ability
   tx = applyKickedInstead(tx, !!(obj && obj.optPaid));
   tx = applyCondInstead(tx);   // "... deals 4 damage instead if you control three or more artifacts"
   tx = applyWhereX(tx, obj);   // "...where X is your devotion to blue" / "the number of Elves you control"
@@ -2050,13 +2079,13 @@ function effectOptionsBase(tx, obj) {
         for (const x of cands) mm.body.append(h('div', { class: 'row' }, h('span', { class: 'nm' }, x.name, ' ', symbols((cardInfo(x.name) || {}).mc || '')), h('button', { class: 'primary', text: 'Choose', onclick: () => { mm.close(); x.gfb = state.turn; log(`${x.name} gains flashback until end of turn (open the graveyard to cast it)`); render(); } })));
       } });
     } }
-  // v0.73 transform (rule 701.28). "Look at the top card of your library. You may reveal it. If an instant or sorcery card is revealed this way, transform ~." (Delver of Secrets)
+  // v0.73 transform (rule 701.27). "Look at the top card of your library. You may reveal it. If an instant or sorcery card is revealed this way, transform ~." (Delver of Secrets)
   if (obj.sourceId && /\btransform ~/i.test(txs)) {
     const lk = /look at the top card of your library\.\s*You may reveal (?:that|it)(?: card)?\.\s*If an? ([^.,]+?) card is revealed this way, transform ~/i.exec(txs);
     if (lk) {
       const words = lk[1].split(/,\s*|\s+or\s+/).map(w => w.trim()).filter(Boolean), re = new RegExp('\\b(?:' + words.join('|') + ')\\b', 'i');
       // v0.99.43 CR 701.16a + 608.2c: you look at the card first (only you see it), then decide whether to reveal it. Revealing any card is allowed;
-      // only a revealed card of the named kind transforms it (CR 701.28). The card stays on top of the library either way.
+      // only a revealed card of the named kind transforms it (CR 701.27). The card stays on top of the library either way.
       opts.push({ full: true, label: `Look at the top card of your library, then choose whether to reveal it (${src} transforms if you reveal ${/^[aeiou]/i.test(lk[1]) ? 'an' : 'a'} ${lk[1]} card)`, fn: () => {
         const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') { toast('Not on the battlefield', `${src} is no longer on the battlefield.`); return; }
         const top = state.library[0]; if (!top) { toast('Library empty', 'There is no card to look at.'); return; }
@@ -2223,8 +2252,8 @@ function openAbilityEffect(obj, done) {
         && labs.every((a, i) => labs.every((b2, j) => i === j || !b2.includes(a)));
       if (ok) { const all = pre.map(o => o.label).join('; '); log(`${obj.sourceName || 'Ability'}: applied automatically \u2014 ${all}`); toast(`${obj.sourceName || 'Ability'} resolves`, all);
         // v0.99.92 in order (CR 608.2c); a scry or surveil opens its window and the effects after it wait for it (Kozilek's Command: tokens, scry 5, then draw)
-        let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
-        step(); return; }
+        let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } holdSBA(false); gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
+        holdSBA(true); step(); return; }   // v0.99.118 no state-based actions until every effect is done (CR 704.3)
     }
     if (clean) {
       const lbl = one.label || 'its effect'; { const e = obj.sourceName ? ayGet(obj.sourceName, tx, obj.sourceId) : null; if (e && e.auto && !e.label && one.label) e.label = one.label; }
@@ -3159,7 +3188,7 @@ function suspendCastFree(id, done, label) {
   const c = f.card, md = spellModal(c);
   const fail = why => { log(`${c.name}: could not be cast (${why}); it stays in exile`); toast('Not cast', `${c.name} could not be cast (${why}), so it stays in exile with no time counters (rule 702.62).`); if (done) done(); };
   const go = modes => {
-    const ft = frontType(c), castText = md && modes ? modalText(md, modes) : cardText(c);
+    const ft = frontType(c), castText = kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
     const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(castText) : [];
     const put = picked => {
       const g = findCard(id); if (!g || g.zone !== 'exile') { if (done) done(); return; }
@@ -3507,7 +3536,7 @@ function castSpell0(id,reopen=true,modes) {
   { const pa=preAltKinds(f.card); if(pa.length && f.card.preAlt===undefined){ openPreAlt(f.card,pa,()=>castSpell(id,reopen,modes)); return; } }
   const md=spellModal(f.card);
   if(md && modes===undefined){ openModeChoice(f.card.name, md, idxs=>castSpell(id,reopen,idxs), effectiveCost(f.card).cost); return; }
-  { const ft=frontType(f.card), castText=md&&modes?modalText(md,modes):cardText(f.card);
+  { const ft=frontType(f.card), castText=kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
     const castText2=f.card.preAlt==='overload'?overloadText(castText):castText;
     const specs=f.card.preAlt==='bestow'?parseTargetSpecs('Bestow: attach to target creature.'):f.card.preAlt==='mutate'?parseTargetSpecs('Mutate: merge with target nonhuman creature you control.'):(!ft||/\b(?:Instant|Sorcery)\b/.test(ft))?parseTargetSpecs(castText2):[];
     if(specs.length){
@@ -3541,7 +3570,7 @@ function parseTargetSpecs(text) {
     { const q = t.replace(/["“][^"”]*["”]/g, x => x.replace(/\./g, ' ')), a = q.lastIndexOf('. ', m.index), b = q.indexOf('.', m.index); sp.clause = t.slice(a < 0 ? 0 : a + 2, b < 0 ? t.length : b + 1).trim(); }   // v0.94.5 the sentence this target belongs to, so the window can say which mode it is for
     let cm;
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
-    else if ((cm = before.match(/\bup to (one|two|three|four|five|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }
+    else if ((cm = before.match(/\bup to (one|two|three|four|five|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
     else if ((cm = before.match(/\b(one|two|three|four|five|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
@@ -3843,7 +3872,7 @@ function finishResolving() {   // the spell whose effect was just applied (or sk
 function buybackOnResolve(c) { if (!c || c.copy || !c.buybackPaid) return null; delete c.buybackPaid; if (c.gyExile) return null; state.hand.push(c); log(`${c.name}: buyback paid, so it returns to your hand`); return 'hand'; }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.stack.length) return; snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
+  if(!state||!state.stack.length) return; holdSBA(false); snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
   // v0.99.94 no flight off the stack: the card dissolves from the top of the pile (src/91) and simply appears where it goes
   const c=state.stack.pop(); state.priority={active:false,passed:false};
   if(c.opp && practiceResolve(c)) return;   // v0.99.91 the practice opponent's own Counterspell
@@ -3875,6 +3904,8 @@ function resolveTopOfStack() {
     // v0.90.11 rule 608.2n: an instant or sorcery stays on the stack until its effect is done, then goes to the graveyard. The effect window opens first.
     { const md0=c.modes?spellModal(c):null; let baseTx=md0?modalText(md0,c.modes):cardText(c); if(c.overloaded){ baseTx=overloadText(baseTx); delete c.overloaded; log(`${c.name}: overloaded, so every "target" is "each"`); } delete c.modes; delete c.modeTexts; delete c.splicedTx;
       baseTx=String(baseTx||'').split('\n').filter(l=>!/^(?:As an additional cost to cast this spell\b|This spell costs\b[^.]*\b(?:less|more) to cast\b)/i.test(l.trim()) && !/\brather than pay (?:this spell's|its) mana cost\b/i.test(l.replace(/\u2019/g,"'")) && !/^You may cast (?:this spell|~|it) as though it had flash\b/i.test(l.trim())).join('\n');   /* v0.99.113 an alternative cost (Soul Spike: "you may exile two black cards ... rather than pay") was chosen as it was cast: it is no question when it resolves */   // v0.99.75 CR 601.2f/601.2b: costs were paid as it was cast; they are not effects of the resolving spell (Lightning Axe asked about "discard a card or pay {5}")
+      baseTx=kwActionExpand(baseTx,false);   // v0.99.118 "support N" on an instant or sorcery (701.41a)
+      if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(baseTx,op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
       if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0}; delete c.targets; }
@@ -4521,6 +4552,7 @@ function toast(t1, t2) {
 }
 
 function enterStep(i, quiet) {
+  holdSBA(false);   // v0.99.118 a hold left by an unfinished resolution never outlives the step
   if (state.step !== i && manaTotal()) clearManaPool(`leaving ${STEPS[state.step]?.label || 'previous step'}`);
   state.step = i;
   const id = STEPS[i].id;
@@ -6382,7 +6414,7 @@ function renderManaPool() {
 // (2) the layout steps that force the browser to re-measure the page (fit cards to zones, spread the hand, place the strip) run ONCE per frame instead of once per redraw.
 let renderCache = null, layoutQueued = false;
 function renderMemo(key, fn) { if (!renderCache) return fn(); if (renderCache.has(key)) return renderCache.get(key); const v = fn(); renderCache.set(key, v); return v; }
-function render() { try { newGameCue(); libraryNotesTick(); } catch (e) {} const prev = renderCache; renderCache = new Map(); try { renderInner(); } finally { renderCache = prev; } try { mpQueueSnap(); } catch (e) { /* multiplayer sync only */ } try { autoResumeTurn(); } catch (e) { /* turn flow only */ } try { drawPuzzleBar(); } catch (e) { /* puzzle bar only */ } try { practiceHud(); } catch (e) { /* label only */ } }
+function render() { try { newGameCue(); libraryNotesTick(); } catch (e) {} try { if (state && state.phase === 'play') ascendCheck(); } catch (e) { /* v0.99.118 ascend is a static ability (702.131b): checked whenever the table changes */ } const prev = renderCache; renderCache = new Map(); try { renderInner(); } finally { renderCache = prev; } try { mpQueueSnap(); } catch (e) { /* multiplayer sync only */ } try { autoResumeTurn(); } catch (e) { /* turn flow only */ } try { drawPuzzleBar(); } catch (e) { /* puzzle bar only */ } try { practiceHud(); } catch (e) { /* label only */ } }
 function layoutPass() {
   layoutQueued = false;
   try { const sb = $('#stackBox'); stackBoxShown = !!(sb && sb.offsetParent); } catch (e) { /* layout only */ }
@@ -6846,7 +6878,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
       state.manaPool=plan.pool; go(target,plan.used.map(i=>srcs[i].card.id),picks);
     });
   };
-  { const specs=parseTargetSpecs(ab.effect);
+  { const specs=parseTargetSpecs(kwActionExpand(ab.effect,true));   // v0.99.118 "{4}{G}{W}: Support 2." chooses up to two other target creatures (701.41a)
     if(specs.length) chooseTargets(f.card.name,specs,picked=>payThen(picked),{srcId:f.card.id}); else payThen(null); }
 }
 function showCardMenu(c, zone, x, y) {
@@ -7104,7 +7136,10 @@ function openZone(zone) {
 
 function openScry(n, surveil=false, srcText='', onDone=null) {
   if(!state)return;
-  const want=n; n=Math.max(1,Math.min(n,state.library.length)); if(!state.library.length){ log(`${surveil?'Surveil':'Scry'} ${want}: library is empty`); toast(`${surveil?'Surveil':'Scry'} ${want}`,'Your library is empty, so there is nothing to look at.'); if(onDone) onDone(); return; }
+  const want=n;
+  if(!(want>0)){ log(`${surveil?'Surveil':'Scry'} 0: nothing happens, and it is no ${surveil?'surveil':'scry'} event (rule ${surveil?'701.25c':'701.22b'})`); if(onDone) onDone(); return; }   // v0.99.118 it looked at one card
+  const after=()=>{ fireTrigger(surveil?'surveil':'scry',{n:want}); if(onDone) onDone(); else flushTriggers(); };   // v0.99.118 "whenever you surveil" triggers once the whole process is done, even if some of it was impossible (701.25d)
+  n=Math.max(1,Math.min(n,state.library.length)); if(!state.library.length){ log(`${surveil?'Surveil':'Scry'} ${want}: library is empty`); toast(`${surveil?'Surveil':'Scry'} ${want}`,'Your library is empty, so there is nothing to look at.'); after(); return; }
   const top=state.library.slice(0,n);
   const word=surveil?'Surveil':'Scry', outName=surveil?'graveyard':'bottom of library';
   // two ordered lists of indexes into `top`: cards that stay on top (first = top card) and cards that leave
@@ -7142,7 +7177,7 @@ function openScry(n, surveil=false, srcText='', onDone=null) {
     const k=keep.map(i=>top[i]), o=out.map(i=>top[i]);
     if(surveil){ state.library=[...k,...state.library]; o.forEach(x=>gyPush(x,'library')); log(`Surveil ${n}: ${k.length} stay on top${o.length?`; ${o.map(x=>x.name).join(', ')} to the graveyard`:''}`); }
     else { state.library=[...k,...state.library,...o]; log(`Scry ${n}: ${k.length} stay on top${o.length?`; ${o.length} to the bottom`:''}`); }
-    m.close(); render(); if(onDone) onDone();
+    m.close(); render(); after();
   }});
   m.foot.append(confirm);
   draw(); showPreview(top[0]);
@@ -7330,8 +7365,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.117';
+const APP_VERSION = '0.99.118';
 const CHANGELOG = [
+  { v: '0.99.118', title: 'Keyword actions: explore, connive, support, fight, surveil, learn and ascend', notes: ['NEW: Explore (Merfolk Branchwalker, Jadelight Ranger). You reveal the top card of your library: a land goes into your hand; anything else gives the exploring creature a +1/+1 counter, and you choose whether the card goes to your graveyard or stays on top. "Whenever a creature you control explores" triggers too (Wildgrowth Walker).', 'FIX: Connive works. "It connives" (Raffine\'s Informant) was never read before. Connive N and "target creature you control connives" are read too, and discarding a land gives no counter. Ledger Shredder connives when you cast your second spell in a turn.', 'NEW: Support N (Expedition Raptor, Lead by Example). Up to N other target creatures each get a +1/+1 counter; on an instant or sorcery they don\'t have to be "other". A target that says "up to two other target creatures" is now up to two, not exactly two.', 'NEW: Fight (Golden Guardian, Wolverine). Each creature deals damage equal to its power to the other at the same time. Deathtouch destroys, lifelink gains you life, and wither and infect give -1/-1 counters instead of damage. A creature dies only after the whole ability has resolved (rule 704.3), so Golden Guardian\'s "When this creature dies this turn, return it to the battlefield transformed" brings it back as Gold-Forge Garrison.', 'NEW: Learn (Pop Quiz, Eyetwitch). You choose: discard a card and draw a card, put a Lesson card from your sideboard into your hand, or do nothing.', 'FIX: Surveil. "Whenever you surveil" triggers once the surveil is done (Dimir Spybug), and surveil 0 no longer shows you a card.', 'FIX: Ascend. The city\'s blessing needs a permanent with ascend, or an ascend spell as it resolves. Before, any ten permanents gave it, and only while the game-state icons were showing. "If you have the city\'s blessing" is read (Secrets of the Golden City, Arch of Orazca), and Wayward Swordtooth can\'t attack or block without it.', 'FIX: Transform is rule 701.27; the app called it 701.28, which is Convert.', 'TESTS: 341 rules checks; three new ones use 26 real cards.'] },
   { v: '0.99.117', title: 'The rules of 6 November 2026: rule numbers, mana abilities that draw or mill, creature types and ability words', notes: ['RULES: the app now follows the Comprehensive Rules effective 6 November 2026. Every rule number it shows (in the rules table, in messages and in card notes) is checked against that edition. Rules from 713 on moved up by one when Meld Cards got its own rule, so sagas, classes, prepared cards, the initiative, the monarch, day and night and the rest now point to the right rule.', 'RULES: an ability that moves a card to or from a library is no longer a mana ability (rule 605.1a). Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") now go on the stack and add their mana when they resolve, so they can\'t pay for a spell on their own. Barbed Sextant is still a mana ability, because its draw happens at the next upkeep.', 'NEW: costs that say "Mill a card" (or more) are paid by the app. You can\'t pay one with fewer cards in your library than it asks for (rule 701.17b), so Millikin can\'t be activated with an empty library.', 'RULES: "Choose a creature type" offers exactly the creature types of rule 205.3m, Time Lord included. Every ability word of rule 207.2c (Repartee, Opus, Flurry, Imprint and the rest) is read as a label with no rules meaning, so the ability after it is read as usual.', 'FIX: reminder text is never read as a rule. Skycloud Egg\'s "(Activate only as an instant.)" no longer stops the ability with a warning, and "Activate only as an instant" printed as real rules text is understood: you can activate it any time you have priority (rule 602.5e).', 'FIX: Chrome Mox, Ugin\'s Labyrinth and other imprint cards link the card they exile to their other ability by what that ability says ("the exiled card", "exiled with this land"; rule 607.2a), not by the word Imprint.', 'TESTS: 338 rules checks, all against the 6 November 2026 rules.'] },
   { v: '0.99.116', title: 'Keyword checks: afterlife, backup, level up, reconfigure and craft, and Lightning Bolt is Lightning Bolt again', notes: ['FIX: with a full card download, Lightning Bolt, Ancestral Recall and Seething Song were read as the prepare spell of a preparation card with the same name (Emeritus of Conflict, Emeritus of Ideation, Blazing Firesinger), so Lightning Bolt had mana value 2. A card\'s own name now always comes first (rule 723.4), and a prepare spell\'s copy has its own mana value (723.3c).', 'NEW: Afterlife (Ministrant of Obligation leaves two 1/1 white and black flying Spirits), Backup (Saiba Cryptomancer puts a +1/+1 counter on its target and gives it hexproof until end of turn), Level up (Student of Warfare is a 3/3 first striker at level 2 and a 4/4 double striker at level 7) and Reconfigure (Leech Gauntlet attaches to another creature you control, stops being a creature, and can come off again).', 'NEW: Craft (Oteclan Landmark exiles itself and an artifact, then returns as Oteclan Levitator). Every Craft wording printed on a real card is read, from craft with artifact to craft with two that share a card type and craft with a Dinosaur, a Merfolk, a Pirate, and a Vampire.', 'FIX: Riot is a choice made as the creature enters, not a trigger: a +1/+1 counter or haste, never both. Living weapon now uses the stack like other triggered abilities. Extort pays {W/B} through the payment window and gives you the life your opponent actually lost.', 'FIX: when a keyword trigger offers alternatives (pay or don\'t, exert or don\'t, which creature to sacrifice), you now choose one; before, the Resolve button could apply all of them. A keyword printed more than once (Conclave Sledge-Captain\'s three backups) triggers once for each.', 'FIX: tokens have their colours again (a white and black Spirit is white and black); an ability that says another target creature never offers its own source; for each Swamp you control is 0 with no Swamps, so a Lashwrithe Germ with no Swamps dies; an impending permanent with a time counter is no longer a creature on the table; reminder text never becomes an activated ability.', 'TESTS: 127 keywords and actions are tested. The rules tests run offline on any computer, and their card list can be rebuilt from a Scryfall file on Windows too.'] },
   { v: '0.99.115', title: 'Keyword checks: combat and casting', notes: ['NEW: Buyback (Whispers of the Muse returns to your hand when you pay it), Prototype (Phyrexian Fleshgorger as a black 3/3 for {1}{B}{B}), Madness (a discarded madness card is exiled and you may cast it for its madness cost), Entwine (choose all modes for the extra cost), Fuse (cast both halves of a split card from your hand), Retrace and Jump-start (cast from your graveyard by discarding a card).', 'FIX: a trampler with double strike blocked by the practice opponent now tramples over the full amount; lifelink gains life for damage dealt to a blocker too.', 'TESTS: rules tests now cover haste, vigilance, lifelink, double strike, defender, trample, flying, menace, indestructible, hexproof, shroud, ward and changeling with real cards. 119 keywords and actions are tested.'] },
@@ -9392,7 +9428,7 @@ function gameStates() {
   add('initiative', 'Initiative', !!gs.init, '', 'You have the initiative (rule 727): venture into the Undercity when you take it and at the beginning of your upkeep. Whoever deals combat damage to the player with the initiative takes it. Click to take or lose it.', { manual: true });
   { const dg = state.dungeon, dn = Array.isArray(gs.dungeonsDone) ? gs.dungeonsDone.length : 0;   // v0.99.103 venture into the dungeon (CR 309): click for the map
     add('dungeon', 'Dungeon', !!dg, dn || '', dg ? `In ${dg.name}: your venture marker is on ${dg.room}.${dn ? ` Dungeons completed: ${dn}.` : ''} Click to see the map.` : `No dungeon right now.${dn ? ` Dungeons completed: ${dn}.` : ''} Venturing into the dungeon puts one in the command zone (rule 309). Click to see the dungeons.`); }
-  add('ascend', 'City’s blessing', !!gs.citys, gs.citys ? '' : (perms >= 1 ? perms + '/10' : ''), 'Ascend (rule 702.131): you get the city’s blessing the moment you control ten or more permanents, and you keep it for the rest of the game. The app checks this for you; click to set or clear it by hand.', { manual: true });
+  add('ascend', 'City’s blessing', !!gs.citys, gs.citys ? '' : (perms >= 1 ? perms + '/10' : ''), 'Ascend (rule 702.131): while a permanent you control has ascend, you get the city’s blessing the moment you control ten or more permanents; an instant or sorcery with ascend checks as it resolves. You keep it for the rest of the game. The app checks this for you; click to set or clear it by hand.', { manual: true });
   add(gs.dn === 'night' ? 'night' : 'day', gs.dn === 'night' ? 'Night' : gs.dn === 'day' ? 'Day' : 'Day / night', !!gs.dn, '', 'Day and night (rule 732): once a daybound or nightbound permanent appears it becomes day. It becomes night if the active player cast no spells during their own previous turn, and day if they cast two or more. Click to cycle: not set, day, night.', { manual: true, gsKey: 'dn' });
   if (skipDrawSource()) add('skipdraw', 'Skip draws', !!gs.skipDraw, '', 'Necrodominance lets you skip any card you would draw. While this is on, every draw is skipped (your draw step too). Click to switch it on or off. Turn it off again when you want to draw.', { manual: true, functional: true });
   add('delirium', 'Delirium', types >= 4, types || '', `Four or more card types among cards in your graveyard. You have ${types} right now.`);
@@ -9406,6 +9442,16 @@ function gameStates() {
   add('opppoison', 'Opponent poison', (gs.oppPoison || 0) > 0, gs.oppPoison || '', 'Poison counters on your opponent (infect, toxic, proliferate): at ten they lose. Click to add one, right-click to remove one.', { counter: 'oppPoison' });   // v0.99.113
   add('experience', 'Experience', (gs.exp || 0) > 0, gs.exp || '', 'Experience counters: some cards count them. Click to add one, right-click to remove one.', { counter: 'exp' });
   return L;
+}
+// v0.99.118 Ascend (702.131). On a permanent it is a static ability: any time you control ten or more permanents and one of them has ascend, you
+// get the city's blessing for the rest of the game (702.131b). On an instant or sorcery it is a spell ability, done as the spell resolves
+// (702.131a): pass the spell's name. The blessing is a designation that only other rules and effects look at (702.131c).
+function hasAscend(c) { return /^ascend\b/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, '')); }
+function ascendCheck(spellName) {
+  if (!state) return false; const gs = state.gs || (state.gs = {}); if (gs.citys) return true;
+  const mine = state.battlefield.filter(c => !c.opp); if (mine.length < 10) return false;
+  const src = spellName || (mine.find(hasAscend) || {}).name; if (!src) return false;
+  gs.citys = true; log(`You get the city’s blessing for the rest of the game: you control ${mine.length} permanents and ${src} has ascend (rule 702.131${spellName ? 'a' : 'b'})`); return true;
 }
 // v0.99.71 one rule on every screen: all icons when they fit on one line; when they would wrap, only the active ones plus a ⋯ button that shows the rest.
 function fitStateIcons() {
@@ -9421,7 +9467,7 @@ function drawStateIcons() {
   const on = list0.length > 0;
   box.hidden = !on; if (!on) { box.replaceChildren(); return; }
   const gs = state.gs || (state.gs = {});
-  if (!gs.citys && state.battlefield.length >= 10) { gs.citys = true; log('You get the city’s blessing (ten or more permanents; Ascend, rule 702.131)'); }
+  ascendCheck();   // v0.99.118 only with a permanent that has ascend (it gave the blessing for any ten permanents, and only while these icons were shown)
   box.replaceChildren(...list0.map(s => {
     const e = h('button', { class: 'sti' + (s.on ? ' on' : ' off'), 'data-gs': s.key, title: `${s.label}${s.on ? ' — active' : ''}\n${s.desc}` });
     e.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GS_ICON[s.on || s.key !== 'day' ? s.key : 'dayoff'] || ''}</svg>`;
@@ -10361,7 +10407,7 @@ function triggerRuling(t) {
   if (/whenever you tap .* for mana|whenever .* is tapped for mana/.test(x)) return 'Mana-tap trigger (rule 605.5): it triggers when the mana ability resolves and goes on the stack after it. Apply by hand when you tap it.';
   if (/becomes the target/.test(x)) return 'Targeting trigger (rule 603.2): triggers when it becomes the target of a spell or ability. Apply by hand when that happens.';
   if (/you may pay \{.*\}\. when you do|reflexive/.test(x)) return 'Reflexive trigger (rule 603.12): you pay as the first ability resolves; only if you did, the second ability triggers and goes on the stack.';
-  if (/when ~ is turned face up|transforms|return him to the battlefield transformed|transformed under/.test(x)) return 'Transform (rule 701.28 / 712): turn the card to its other face; it stays the same object. Right-click it on the battlefield and choose Transform (a trigger that says transform offers it too).';
+  if (/when ~ is turned face up|transforms|return him to the battlefield transformed|transformed under/.test(x)) return 'Transform (rule 701.27 / 712): turn the card to its other face; it stays the same object. Right-click it on the battlefield and choose Transform (a trigger that says transform offers it too).';
   return null;
 }
 const COMPILE_CACHE = new Map();
@@ -10881,7 +10927,7 @@ const RULES_TABLE = [
   ['701.11', 'Triple', 'action', 'none'],
   ['701.12', 'Exchange', 'action', 'none'],
   ['701.13', 'Exile', 'action', 'named'],
-  ['701.14', 'Fight', 'action', 'named'],
+  ['701.14', 'Fight', 'action', 'tested'],
   ['701.15', 'Goad', 'action', 'named'],
   ['701.16', 'Investigate', 'action', 'tested'],
   ['701.17', 'Mill', 'action', 'tested'],
@@ -10892,10 +10938,10 @@ const RULES_TABLE = [
   ['701.22', 'Scry', 'action', 'tested'],
   ['701.23', 'Search', 'action', 'tested'],
   ['701.24', 'Shuffle', 'action', 'named'],
-  ['701.25', 'Surveil', 'action', 'named'],
+  ['701.25', 'Surveil', 'action', 'tested'],
   ['701.26', 'Tap and Untap', 'action', 'tested'],
-  ['701.27', 'Transform', 'action', 'named'],
-  ['701.28', 'Convert', 'action', 'tested'],
+  ['701.27', 'Transform', 'action', 'tested'],
+  ['701.28', 'Convert', 'action', 'named'],
   ['701.29', 'Fateseal', 'action', 'none'],
   ['701.30', 'Clash', 'action', 'none'],
   ['701.31', 'Planeswalk', 'action', 'named'],
@@ -10908,16 +10954,16 @@ const RULES_TABLE = [
   ['701.38', 'Vote', 'action', 'none'],
   ['701.39', 'Bolster', 'action', 'tested'],
   ['701.40', 'Manifest', 'action', 'none'],
-  ['701.41', 'Support', 'action', 'named'],
+  ['701.41', 'Support', 'action', 'tested'],
   ['701.42', 'Meld', 'action', 'none'],
   ['701.43', 'Exert', 'action', 'tested'],
-  ['701.44', 'Explore', 'action', 'named'],
+  ['701.44', 'Explore', 'action', 'tested'],
   ['701.45', 'Assemble', 'action', 'none'],
   ['701.46', 'Adapt', 'action', 'tested'],
   ['701.47', 'Amass', 'action', 'tested'],
-  ['701.48', 'Learn', 'action', 'named'],
+  ['701.48', 'Learn', 'action', 'tested'],
   ['701.49', 'Venture into the Dungeon', 'action', 'tested'],
-  ['701.50', 'Connive', 'action', 'named'],
+  ['701.50', 'Connive', 'action', 'tested'],
   ['701.51', 'Open an Attraction', 'action', 'none'],
   ['701.52', 'Roll to Visit Your Attractions', 'action', 'none'],
   ['701.53', 'Incubate', 'action', 'tested'],
@@ -11018,7 +11064,7 @@ const RULES_TABLE = [
   ['702.77', 'Reinforce', 'ability', 'tested'],
   ['702.78', 'Conspire', 'ability', 'none'],
   ['702.79', 'Persist', 'ability', 'tested'],
-  ['702.80', 'Wither', 'ability', 'named'],
+  ['702.80', 'Wither', 'ability', 'tested'],
   ['702.81', 'Retrace', 'ability', 'tested'],
   ['702.82', 'Devour', 'ability', 'tested'],
   ['702.83', 'Exalted', 'ability', 'tested'],
@@ -11069,7 +11115,7 @@ const RULES_TABLE = [
   ['702.128', 'Embalm', 'ability', 'tested'],
   ['702.129', 'Eternalize', 'ability', 'tested'],
   ['702.130', 'Afflict', 'ability', 'none'],
-  ['702.131', 'Ascend', 'ability', 'named'],
+  ['702.131', 'Ascend', 'ability', 'tested'],
   ['702.132', 'Assist', 'ability', 'named'],
   ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
@@ -11198,7 +11244,7 @@ const KW_EFFECTS = {
   'extort': obj => { const f = findCard(obj.sourceId), drain = () => { const before = state.oppLife; changeOppLife(-1); const lost = Math.max(0, before - state.oppLife); if (lost) changeLife(lost, true); log(`${obj.sourceName}: extort paid, each opponent loses 1 life and you gain ${lost} (the total life lost this way)`); };   // v0.99.116 the {W/B} is paid through the payment window; the gain is the life actually lost (CR 702.101a)
     return [{ full: true, label: 'Pay {W/B}: each opponent loses 1 life and you gain life equal to the total life lost this way', fn: () => { payManaThen(f ? f.card : null, '{W/B}', `${obj.sourceName}: extort`, drain); } }, { full: true, label: "Don't pay", fn: () => log(`${obj.sourceName}: extort not paid`) }]; }
 };
-// Keyword actions inside effect text (CR 701): bolster, adapt, connive, discover.
+// Keyword actions inside effect text (CR 701): bolster, adapt, discover; explore, connive, support, fight and learn are read in src/79-batch3b-actions.js.
 function kwActionOptions(tx, obj, opts) {
   kwActionOptions2(tx, obj, opts);   // v0.96.9 monstrosity, populate
   let m; const t = String(tx || '').replace(/\([^)]*\)/g, ' ');
@@ -11215,13 +11261,7 @@ function kwActionOptions(tx, obj, opts) {
     const n = +m[1];
     opts.push({ full: true, label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
   }
-  if (/\bconnive\b/i.test(t) && obj && obj.sourceId && !/\bconnives?\s+(?:to|with)\b/i.test(t)) {   // CR 701.50: draw, then discard; a nonland discard gives a +1/+1 counter
-    opts.push({ full: true, label: `${obj.sourceName} connives (draw a card, discard a card; a nonland card discarded gives it a +1/+1 counter)`, fn: () => {
-      snap(); const d = drawCards(1); log(`${obj.sourceName}: connive, drew ${d}`); render();
-      if (!state.hand.length) return;
-      pickFromHand({ n: 1, title: obj.sourceName, verb: 'discard', choose: true, note: 'Connive: discard a card. If it is not a land card, put a +1/+1 counter on the creature that connived.', done: ids => { const c = state.hand.find(x => x.id === ids[0]); if (!c) return; const land = isLandName(c.name); moveCard(c.id, 'graveyard'); log(`${obj.sourceName}: discarded ${c.name}`); if (!land) addCounter(obj.sourceId, 1, 'plus'); render(); } });
-    } });
-  }
+  kwActionOptions3(tx, obj, opts);   // v0.99.118 explore, connive (N), support, fight, learn, "when it dies this turn" (src/79-batch3b-actions.js)
   if ((m = t.match(/\bdiscover (\d+)\b/i))) {   // CR 701.57: exile until a nonland card with mana value N or less; cast it free or put it in hand; the rest go to the bottom at random
     const n = +m[1];
     opts.push({ full: true, label: `Discover ${n}`, fn: () => openDiscover(n, obj && obj.sourceName) });
@@ -12750,6 +12790,8 @@ function evalCond(text, g) {
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
+  if (/^you have the city's blessing$/.test(t)) return ascendCheck();   // v0.99.118 CR 702.131 (the static ability is checked first, as it applies at all times)
+  if (/^you don't have the city's blessing$/.test(t)) return !ascendCheck();
   { const ik = IND_COND_KEY(t); if (ik) { const g = gameStates().find(x => x.key === ik); return g ? !!g.on : null; } }   // the top-bar game-state checks are the one source of truth (Metalcraft, Threshold, Delirium, Revolt, Morbid ...)
   if (/^(?:~|it|this (?:permanent|creature|card)) is a creature$/.test(t)) { if (!g || g.id < 0) return true; try { return permTypeInfo(g).types.has('creature'); } catch (e) { return null; } }   // v0.99.71 Triton Wavebreaker: "As long as this permanent is a creature, it has prowess" (off while bestowed)
   if (/^it(?:'s| is) your turn$/.test(t)) return true;                       // a goldfish game is only ever your turn (the opponent's turn is not played out)
@@ -13409,7 +13451,10 @@ function priestExiles(c, from) {
 function selfCantUnless(c, kind) {   // why this creature can't attack/block right now, from its own "can't attack or block unless ..." line
   const info = c.token ? null : cardInfo(c.name); if (!info || !info.tx) return '';
   for (const ln of info.tx.replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n')) {
-    const m = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless you control (another|an?) ([a-z ]+?) with (power|toughness) (\d+) or greater\.?$/i); if (!m) continue;
+    const m = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless you control (another|an?) ([a-z ]+?) with (power|toughness) (\d+) or greater\.?$/i);
+    if (!m) {   // v0.99.118 any other condition the engine evaluates ("unless you have the city's blessing", Wayward Swordtooth); one it can't evaluate stops nothing
+      const g = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless (.+?)\.?$/i); if (!g || !new RegExp('\\b' + kind + '\\b').test(g[1])) continue;
+      let v = null; try { v = evalCond(g[2], c); } catch (e) { v = null; } if (v === false) return `${c.name} can't ${kind} unless ${g[2]}.`; continue; }
     if (!new RegExp('\\b' + kind + '\\b').test(m[1])) continue;
     const word = m[3].toLowerCase(), ok = state.battlefield.some(x => (m[2].toLowerCase() !== 'another' || x.id !== c.id) && pcPermIs(x, PC_TYPES[word] === undefined ? null : PC_TYPES[word]) && (() => { const r = ptCalc(x); return !r.unknown && (m[4].toLowerCase() === 'power' ? r.p : r.t) >= +m[5]; })());
     if (!ok) return `${c.name} can't ${kind} unless you control ${m[2].toLowerCase()} ${word} with ${m[4].toLowerCase()} ${m[5]} or greater.`;
@@ -13563,7 +13608,7 @@ async function syncTokens(force, onProgress) {
   } catch (e) { console.warn('Token download failed', e); return false; }
   finally { tokenSyncing = false; updateDbStatus(); }
 }
-// ---- Incubate (CR 701.53) and the Incubator token's transform (CR 701.28, 111.10)
+// ---- Incubate (CR 701.53) and the Incubator token's transform (CR 701.27, 111.10i)
 // "Incubate N." creates an Incubator token (a colorless artifact) with N +1/+1 counters on it and "{2}: Transform this artifact."
 // A transformed Incubator is a 0/0 colorless Phyrexian artifact creature token; its counters stay on it.
 function incubateOptions(tx, obj) {
@@ -14140,6 +14185,184 @@ function kwAbilityOptions(tx, obj) {
       enterBattlefield(card, { from: 'exile', logMsg: `${src}: returned to the battlefield transformed into ${card.name} (craft, CR 702.167a)` }); render(); flushTriggers(); } }];
   }
   return null;
+}
+// ---- v0.99.118 Keyword batch 3 (part 2): keyword actions. Each is read from the action itself (never from its reminder text) and does what the
+// Comprehensive Rules (effective 6 November 2026) say it means:
+//  Explore (701.44a): the permanent's controller reveals the top card of their library. A land card goes into their hand; otherwise the exploring
+//    permanent gets a +1/+1 counter and the revealed card may go into the graveyard. It explores even if some of that was impossible (701.44b);
+//    a permanent that has left the battlefield still explores, by its last known information (701.44c).
+//  Connive / connive N (701.50a, 701.50d): draw N cards, discard N cards, then a +1/+1 counter on the conniving permanent for each nonland card
+//    discarded. Connive 0 is no connive event (701.50e).
+//  Support N (701.41a): on a permanent "Put a +1/+1 counter on each of up to N other target creatures", on an instant or sorcery "... up to N
+//    target creatures".
+//  Fight (701.14): each creature deals damage equal to its power to the other (701.14a), not combat damage (701.14d). If either is no longer on the
+//    battlefield or no longer a creature, or is an illegal target, neither deals damage (701.14b). A creature that fights itself deals it twice its
+//    power (701.14c). The damage follows the source's abilities: deathtouch (702.2b, 704.5h), lifelink (702.15b), wither and infect (702.80a,
+//    702.90c: -1/-1 counters instead of damage).
+//  Learn (701.48a): "You may discard a card. If you do, draw a card. If you didn't discard a card, you may reveal a Lesson card you own from outside
+//    the game and put it into your hand." Outside the game is your sideboard here.
+//  Delayed "When this creature dies this turn, ..." (603.7a): created as the ability resolves. It refers to that object, which can die only once
+//    (a card that returns is a new object, 400.7); it affects the card only while it is still in the graveyard (603.7c).
+const KWA_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+function kwaNum(w, obj) { const k = String(w || '').toLowerCase(); if (k in KWA_NUM) return KWA_NUM[k]; if (/^\d+$/.test(k)) return +k; if (k === 'x' && obj && obj.xValue !== undefined) return +obj.xValue; return null; }
+// Support N by its definition (701.41a). A permanent's ability says "other"; an instant's or sorcery's does not.
+function kwActionExpand(tx, onPermanent) {
+  return String(tx == null ? '' : tx).replace(/\b(s)upport (\w+)\b/gi, (all, s, n) => {
+    if (kwaNum(n) === null && n.toUpperCase() !== 'X') return all;
+    return `${s === 'S' ? 'P' : 'p'}ut a +1/+1 counter on each of up to ${n.toLowerCase() === 'x' ? 'X' : n.toLowerCase()} ${onPermanent ? 'other ' : ''}target creatures`;
+  });
+}
+// A card in a library, hand or graveyard has only its front face's characteristics (712.8a): is it a land card / a Lesson card?
+function frontTypeOf(c) { const i = c && !c.token ? cardInfo(c.faceOf || c.name) : null; return String((i && i.t) || '').split(' // ')[0]; }
+const isLandCard = c => /\bLand\b/.test(frontTypeOf(c)) || (!frontTypeOf(c) && isLandName(c.name));
+const isLessonCard = c => /—.*\bLesson\b/.test(frontTypeOf(c));
+// Who does it: the source ("it", "~", "this creature", "he", "she") or the permanent chosen as the target.
+const faceNm = n => String(n || '').split(' // ')[0];   // a double-faced permanent is called by the face that is up
+function kwaActor(subj, obj) {
+  const s = String(subj || '').trim();
+  if (/^(?:it|~|he|she|this creature)$/i.test(s)) return obj && obj.sourceId != null ? { id: obj.sourceId, name: faceNm(obj.sourceName) || 'It' } : null;
+  if (/^(?:up to one )?target\b/i.test(s)) { const tg = ((obj && obj.targets) || []).find(t => t.kind === 'perm' && !t.gone); if (tg) return { id: tg.id, name: faceNm(tg.name) };
+    return ((obj && obj.targets) || []).some(t => t.kind === 'opp') ? { opp: true, name: 'the creature you chose' } : { none: true }; }
+  return null;
+}
+const kwaLki = a => { const f = a && a.id != null ? findCard(a.id) : null; return f ? f.card : { id: a ? a.id : -1, name: a ? a.name : '' }; };
+const kwaOnBf = id => { const f = findCard(id); return f && f.zone === 'battlefield' ? f.card : null; };
+
+// ---- Explore (701.44)
+function exploreRun(actor, times, cb) {
+  let left = times;
+  const one = () => {
+    if (left-- <= 0) { render(); if (cb) cb(); return; }
+    const lki = kwaLki(actor), top = state.library[0];
+    const done = (land, revealed) => { fireTrigger('explore', { card: lki, land, revealed }); render(); one(); };
+    if (!top) { log(`${actor.name} explores: your library is empty, so nothing is revealed (it still explores, rule 701.44b)`); done(false, null); return; }
+    snap();
+    if (isLandCard(top)) { state.library.shift(); state.hand.push(top); log(`${actor.name} explores: revealed ${top.name}, a land card, and put it into your hand`); done(true, top); return; }
+    const p = kwaOnBf(actor.id); if (p) addCounter(p.id, 1, 'plus');
+    log(`${actor.name} explores: revealed ${top.name}, not a land card${p ? `; ${p.name} gets a +1/+1 counter` : ` (${actor.name} is no longer on the battlefield, so it gets no counter)`}`);
+    const m = modal(`${actor.name} explores`, { width: 480, sticky: true, noClose: true });
+    m.body.append(h('div', { class: 'psub', text: `You revealed ${top.name}. It is not a land card, so ${p ? `${p.name} got a +1/+1 counter` : 'the exploring permanent would get a +1/+1 counter'}. You may put ${top.name} into your graveyard, or leave it on top of your library (rule 701.44a).` }));
+    m.foot.append(
+      h('button', { text: `Put ${top.name} into your graveyard`, onclick: () => { m.close(); const i = state.library.indexOf(top); if (i >= 0) { state.library.splice(i, 1); gyPush(top, 'library'); } log(`${actor.name} explores: ${top.name} put into your graveyard`); done(false, top); } }),
+      h('button', { class: 'primary', text: `Leave ${top.name} on top`, onclick: () => { m.close(); log(`${actor.name} explores: ${top.name} stays on top of your library`); done(false, top); } }));
+    try { showPreview(top); } catch (e) { /* preview only */ }
+  };
+  one();
+}
+// ---- Connive / connive N (701.50)
+function conniveRun(actor, n, cb) {
+  if (!(n > 0)) { log(`${actor.name} connives 0: no connive event happens (rule 701.50e)`); if (cb) cb(); return; }
+  const lki = kwaLki(actor); snap(); drawCards(n); render();
+  const fin = k => { const p = kwaOnBf(actor.id); if (k > 0 && p) addCounter(p.id, k, 'plus');
+    log(`${actor.name} connived${n > 1 ? ' ' + n : ''}: ${k} nonland card${k === 1 ? '' : 's'} discarded${k > 0 ? (p ? `, ${k} +1/+1 counter${k === 1 ? '' : 's'} on ${p.name}` : `; ${actor.name} is no longer on the battlefield, so no counter`) : ''}`);
+    fireTrigger('connive', { card: lki }); render(); if (cb) cb(); };
+  if (!state.hand.length) { fin(0); return; }
+  pickFromHand({ n, title: actor.name, verb: 'discard', choose: true, note: `Connive${n > 1 ? ' ' + n : ''} (rule 701.50): discard ${n === 1 ? 'a card' : n + ' cards'}. For each nonland card discarded, ${actor.name} gets a +1/+1 counter.`,
+    done: ids => { let k = 0; for (const id of ids || []) { const c = state.hand.find(x => x.id === id); if (!c) continue; if (!isLandCard(c)) k++; moveCard(c.id, 'graveyard'); } fin(k); } });
+}
+// ---- Learn (701.48)
+function learnRun(src, cb) {
+  const lessons = (state.sideboard || []).filter(isLessonCard);
+  const m = modal(`${src}: learn`, { width: 520, sticky: true, noClose: true }), fin = () => { render(); if (cb) cb(); };
+  m.body.append(h('div', { class: 'psub', text: 'Learn (rule 701.48a): you may discard a card; if you do, draw a card. If you didn\'t discard a card, you may reveal a Lesson card you own from outside the game (your sideboard) and put it into your hand.' }));
+  if (!lessons.length) m.body.append(h('div', { class: 'muted small', text: 'Your sideboard has no Lesson card.' }));
+  m.foot.append(
+    h('button', { text: 'Discard a card, then draw a card', disabled: !state.hand.length, onclick: () => { m.close();
+      pickFromHand({ n: 1, title: src, verb: 'discard', choose: true, note: 'Learn: discard a card. If you do, you draw a card.', done: ids => { const c = state.hand.find(x => x.id === (ids || [])[0]); if (!c) { log(`${src}: learn, nothing discarded`); fin(); return; } snap(); moveCard(c.id, 'graveyard'); drawCards(1); log(`${src}: learn, discarded ${c.name} and drew a card`); fin(); } }); } }),
+    h('button', { text: 'Put a Lesson into your hand', disabled: !lessons.length, onclick: () => { m.close();
+      openPickCards({ title: `${src}: learn`, cards: lessons, min: 0, max: 1, nothing: 'Choose nothing', note: 'Reveal a Lesson card you own from outside the game (your sideboard) and put it into your hand.', done: picked => {
+        const x = picked && picked[0], i = x ? state.sideboard.findIndex(y => y.id === (x.id ?? x)) : -1; if (i < 0) { log(`${src}: learn, nothing done`); fin(); return; }
+        snap(); const [card] = state.sideboard.splice(i, 1); state.hand.push(card); log(`${src}: learn, revealed ${card.name} from outside the game and put it into your hand`); fin(); } }); } }),
+    h('button', { class: 'primary', text: 'Do nothing', onclick: () => { m.close(); log(`${src}: learn, nothing done`); fin(); } }));
+}
+// ---- Damage one creature deals to another outside combat (a fight): prevention, deathtouch, lifelink, wither, infect
+function creatureDamage(src, tgt, n) {
+  if (!(n > 0) || !tgt) return 0;
+  n = preventDamage(tgt.id, n, src.name); if (!(n > 0)) return 0;
+  if (hasKw(src, 'wither') || hasKw(src, 'infect')) { addCounter(tgt.id, n, 'minus'); log(`${faceNm(src.name)}: ${n} damage to ${faceNm(tgt.name)} as -1/-1 counters (${hasKw(src, 'infect') ? 'infect, rule 702.90c' : 'wither, rule 702.80a'})`); }
+  else { tgt.dmg = (tgt.dmg || 0) + n; if (!tgt.dmgBy || tgt.dmgBy.turn !== state.turn) tgt.dmgBy = { turn: state.turn, srcs: [] }; tgt.dmgBy.srcs.push(src.name); log(`${faceNm(src.name)}: ${n} damage to ${faceNm(tgt.name)} (${tgt.dmg} marked this turn)`); }
+  if (hasKw(src, 'deathtouch')) tgt.dtHit = true;   // destroyed by the next state-based action check (704.5h)
+  if (hasKw(src, 'lifelink')) changeLife(n, true);
+  return n;
+}
+function fightRun(aId, bId, src, cb) {
+  const a = kwaOnBf(aId), b = kwaOnBf(bId), cr = x => x && permTypeInfo(x).types.has('creature');
+  if (!cr(a) || !cr(b)) { log(`${src}: no fight, ${!cr(a) ? (a ? faceNm(a.name) + ' is not a creature' : 'the first creature is gone') : (b ? faceNm(b.name) + ' is not a creature' : 'the other creature is gone')}, so neither deals damage (rule 701.14b)`); render(); if (cb) cb(); return; }
+  snap(); const pa = Math.max(0, ptCalc(a).p), pb = Math.max(0, ptCalc(b).p);   // both powers before any damage: the damage is dealt at the same time (701.14a)
+  if (a.id === b.id) { log(`${src}: ${faceNm(a.name)} fights itself and deals itself twice its power (rule 701.14c)`); creatureDamage(a, a, 2 * pa); }
+  else { log(`${src}: ${faceNm(a.name)} (power ${pa}) fights ${faceNm(b.name)} (power ${pb})`); creatureDamage(a, b, pa); creatureDamage(b, a, pb); }
+  fireTrigger('fight', { cards: a.id === b.id ? [a] : [a, b] });
+  render(); if (cb) cb();   // state-based actions (lethal damage, deathtouch) are checked once the whole ability has resolved (CR 704.3)
+}
+// ---- A delayed "When this creature dies this turn" (603.7): it triggers once, if that creature dies this turn
+function delayedDiesFor(d) {
+  const L = (state && state.delayedDies) || []; const due = L.filter(x => x.id === d.id && x.turn === state.turn);
+  state.delayedDies = L.filter(x => x.turn === state.turn && !due.includes(x));
+  return due;
+}
+
+// The reader: one option per sentence it carries out.
+function kwActionOptions3(tx, obj, opts) {
+  if (!state || !obj) return;
+  const src = String(obj.sourceName || 'It').split(' // ')[0], nameRe = obj.sourceName ? selfNameRe(obj.sourceName) : null;   // a double-faced card is called by the face that is up
+  const clean = String(tx || '').replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '').replace(/\s+/g, ' ').trim();
+  const sents = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean), alone = sents.length === 1;
+  const push = (s, label, run) => opts.push({ full: alone, covers: [s], label, fn: () => run(null), then: cb => run(cb) });
+  for (const s of sents) {
+    const t = (nameRe ? s.replace(nameRe, '~') : s).replace(/^then,?\s+/i, '').replace(/\.$/, '');
+    let m;
+    // explore: "it explores", "~ explores, then it explores again", "it explores X times", "target creature you control explores"
+    if ((m = /^(.+?) explores(?:,? then (?:it|~|he|she) explores again| (\w+) times?)?$/i.exec(t))) {
+      const who = kwaActor(m[1], obj), n = /again$/i.test(t) ? 2 : m[2] ? kwaNum(m[2], obj) : 1;
+      if (!who || n === null) continue;
+      if (who.none) { push(s, `${m[1]} explores: no target was chosen, nothing happens`, cb => { log(`${src}: no target, nothing explores`); if (cb) cb(); }); continue; }
+      if (who.opp) { push(s, `The creature you chose on your opponent's side explores (do it at the real table)`, cb => { log(`${src}: the opponent's creature explores (their library is not tracked here)`); if (cb) cb(); }); continue; }
+      push(s, `${who.name} explores${n > 1 ? ` ${n} times` : ''} (reveal the top card: a land goes to your hand, otherwise a +1/+1 counter and you may put the card into your graveyard)`, cb => exploreRun(who, n, cb));
+      continue;
+    }
+    // connive: "it connives", "target creature you control connives", "connives X" (X already worked out), "connive N"
+    if ((m = /^(.+?) connives?(?: (\w+))?$/i.exec(t)) && !/\bmay\b|\bhave\b/i.test(m[1])) {
+      const who = kwaActor(m[1].replace(/^(?:each of \w+ )/i, ''), obj), n = m[2] ? kwaNum(m[2], obj) : 1;
+      if (!who || n === null) continue;
+      if (who.none) { push(s, `${m[1]} connives: no target was chosen, nothing happens`, cb => { log(`${src}: no target, nothing connives`); if (cb) cb(); }); continue; }
+      if (who.opp) continue;
+      push(s, `${who.name} connives${n > 1 ? ' ' + n : ''} (draw ${n === 1 ? 'a card' : n + ' cards'}, then discard ${n === 1 ? 'a card' : n + ' cards'}; a +1/+1 counter for each nonland card discarded)`, cb => conniveRun(who, n, cb));
+      continue;
+    }
+    // fight
+    // fight: "~ fights another target creature you control", "he fights up to one other target creature", "target creature you control fights
+    // target creature you don't control", "that creature fights up to one other target creature", "two target creatures fight each other"
+    { let A = null, B = null; const tg = obj.targets || [];
+      if ((m = /^(?:~|it|he|she) fights (?:up to one )?(?:(?:another|other|one other) )?target creature\b/i.exec(t))) { A = obj.sourceId != null ? { id: obj.sourceId, name: src } : null; B = tg[0] || null; }
+      else if ((m = /^(?:that creature|target creature(?: you control)?) fights (?:up to one )?(?:(?:another|other|one other) )?target creature\b/i.exec(t)) || (m = /^(?:two )?target creatures (?:you control )?fight each other$/i.exec(t))) { A = tg[0] || null; B = tg[1] || null; }
+      if (m) {
+        if (tg.some(x => x.kind === 'opp')) { push(s, 'A creature on your opponent\'s side fights: do it at the real table', cb => { log(`${src}: a fight with your opponent's creature is done at the real table (their permanents are not tracked here)`); if (cb) cb(); }); continue; }
+        if (!A || !B || A.gone || B.gone || A.kind === 'player' || B.kind === 'player') { push(s, 'No fight: a creature is missing or no longer a legal target, so neither deals damage (rule 701.14b)', cb => { log(`${src}: no fight (rule 701.14b)`); if (cb) cb(); }); continue; }
+        const an = faceNm((kwaOnBf(A.id) || {}).name || A.name || src), bn = faceNm((kwaOnBf(B.id) || {}).name || B.name);
+        push(s, `${an} fights ${bn} (each deals damage equal to its power to the other)`, cb => fightRun(A.id, B.id, src, cb));
+        continue;
+      } }
+    // learn
+    if (/^learn$/i.test(t)) { push(s, 'Learn (discard a card to draw a card, or put a Lesson from outside the game into your hand)', cb => learnRun(src, cb)); continue; }
+    // a delayed "When this creature dies this turn, ..." (603.7)
+    if ((m = /^when (?:~|it|he|she|this creature) dies this turn, (.+)$/i.exec(t)) && obj.sourceId != null) {
+      const eff = m[1].replace(/~/g, src) + '.';
+      push(s, `Set up: when ${src} dies this turn, ${m[1].replace(/~/g, src)}`, cb => { (state.delayedDies || (state.delayedDies = [])).push({ id: obj.sourceId, turn: state.turn, text: eff, srcName: src }); log(`${src}: a delayed trigger is set up: when it dies this turn, ${eff} (rule 603.7)`); if (cb) cb(); });
+      continue;
+    }
+    // "return it to the battlefield transformed under your control" (the card a delayed trigger is about)
+    if (/^return (?:it|~|him|her|this card) to the battlefield transformed under (?:your|its owner's) control$/i.test(t) && obj.sourceId != null && !obj.craft) {
+      push(s, `Return ${src} to the battlefield transformed`, cb => {
+        const zone = 'graveyard', i = state.graveyard.findIndex(x => x.id === obj.sourceId);
+        if (i < 0) { log(`${src}: the card is no longer in your graveyard, so it does not return (rule 603.7c)`); if (cb) cb(); return; }
+        const card = state[zone][i], p = faceParent(card), back = p && p.fc && p.fc[1];
+        if (!back) { log(`${src}: not a double-faced card, so it can't return transformed: it stays in your ${zone} (rule 701.27d)`); if (cb) cb(); return; }
+        if (/\b(?:Instant|Sorcery)\b/.test(back.t || '')) { log(`${src}: its back face is an instant or sorcery, so it stays in your ${zone} (rule 701.27j)`); if (cb) cb(); return; }
+        snap(); state[zone].splice(i, 1); setFace(card, 1);
+        enterBattlefield(card, { from: zone, logMsg: `${src}: returned to the battlefield transformed into ${card.name}` }); render(); if (cb) cb(); });
+      continue;
+    }
+  }
 }
 // ---------------------------------------------------------------- v0.99.37 printings (alternate art) and "Buy this deck"
 // Every printing of a card is listed by Scryfall (one search, unique=prints). Choosing one saves its picture as this deck's art for the card (the same per-deck

@@ -1,4 +1,4 @@
-// ---- Incubate (CR 701.53) and the Incubator token's transform (CR 701.28, 111.10)
+// ---- Incubate (CR 701.53) and the Incubator token's transform (CR 701.27, 111.10i)
 // "Incubate N." creates an Incubator token (a colorless artifact) with N +1/+1 counters on it and "{2}: Transform this artifact."
 // A transformed Incubator is a 0/0 colorless Phyrexian artifact creature token; its counters stay on it.
 function incubateOptions(tx, obj) {

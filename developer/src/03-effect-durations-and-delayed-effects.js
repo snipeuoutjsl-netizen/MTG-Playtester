@@ -204,8 +204,13 @@ function ptNoteRow(c) {
 }
 // State-based action: a creature with toughness 0 or less is put into its owner's graveyard.
 let sbaRunning = false, sbaFlush = false;
+// v0.99.118 CR 704.3: state-based actions are checked when a player would receive priority, never in the middle of a resolving spell or ability.
+// While one ability applies its effects in order ("This creature fights another target creature you control. When this creature dies this turn,
+// return it ... transformed."), the check waits until the ability is done. Any new resolution or step clears a hold that was left behind.
+let sbaHold = false;
+function holdSBA(on) { sbaHold = !!on; if (!on) runToughnessSBA(); }
 function runToughnessSBA() {
-  if (sbaRunning || !state || state.phase === 'idle') return;
+  if (sbaRunning || sbaHold || !state || state.phase === 'idle') return;
   sbaRunning = true;
   try {
     // v0.82 more state-based actions (rule 704.5): +1/+1 and -1/-1 counters on one permanent cancel; a planeswalker with no loyalty is put into its owner's graveyard;
@@ -220,14 +225,16 @@ function runToughnessSBA() {
       if (state.drewEmpty && !state.lossShown) { state.lossShown = 'library'; log('You tried to draw from an empty library: you lose the game (state-based action)'); lethalFx('you', 'Drew from an empty library', 'In a real game you would lose here.'); }
     }
     for (let guard = 0; guard < 20; guard++) {
-      const dead = state.battlefield.find(c => permZone(c) === 'creatures' && (c.token || cardInfo(c.name)) && (() => { const r = ptCalc(c); return !r.unknown && (r.t <= 0 || ((c.dmg || 0) >= r.t && !hasKw(c, 'indestructible'))); })());
+      const dead = state.battlefield.find(c => permZone(c) === 'creatures' && (c.token || cardInfo(c.name)) && (() => { const r = ptCalc(c); return !r.unknown && (r.t <= 0 || (((c.dmg || 0) >= r.t || c.dtHit) && !hasKw(c, 'indestructible'))); })());
       if (!dead) break;
-      if ((dead.dmg || 0) > 0 && ptCalc(dead).t > 0 && tryRegenerate(dead, 'lethal damage')) continue;   // v0.99.62 lethal damage destroys, so a regeneration shield replaces it (toughness 0 does not)
+      const dt = !!dead.dtHit && ptCalc(dead).t > 0 && (dead.dmg || 0) < ptCalc(dead).t; delete dead.dtHit;   // v0.99.118 CR 704.5h: dealt damage by a source with deathtouch
+      if (((dead.dmg || 0) > 0 || dt) && ptCalc(dead).t > 0 && tryRegenerate(dead, dt ? 'damage from a source with deathtouch' : 'lethal damage')) continue;   // v0.99.62 lethal damage destroys, so a regeneration shield replaces it (toughness 0 does not)
       { const lethal = (dead.dmg || 0) > 0 && ptCalc(dead).t > 0;
-        log(lethal ? `${dead.name} has lethal damage marked on it (${dead.dmg}): destroyed (state-based action)` : `${dead.name} has toughness 0 or less: put into the graveyard (state-based action)`);
-        toast(`${dead.name} dies`, lethal ? 'A creature with damage marked equal to or greater than its toughness is destroyed.' : 'A creature with toughness 0 or less is put into its owner’s graveyard.'); }
+        log(dt ? `${dead.name} was dealt damage by a source with deathtouch: destroyed (state-based action, rule 704.5h)` : lethal ? `${dead.name} has lethal damage marked on it (${dead.dmg}): destroyed (state-based action)` : `${dead.name} has toughness 0 or less: put into the graveyard (state-based action)`);
+        toast(`${dead.name} dies`, dt ? 'A creature dealt damage by a source with deathtouch is destroyed.' : lethal ? 'A creature with damage marked equal to or greater than its toughness is destroyed.' : 'A creature with toughness 0 or less is put into its owner’s graveyard.'); }
       leaveBattlefield(dead, 'graveyard'); sbaFlush = true;
     }
+    for (const c of state.battlefield) delete c.dtHit;   // v0.99.118 "since the last time state-based actions were checked" (704.5h): an indestructible creature keeps no mark
   } finally { sbaRunning = false; }
   if (sbaFlush) setTimeout(() => { sbaFlush = false; flushTriggers(); }, 0);
 }

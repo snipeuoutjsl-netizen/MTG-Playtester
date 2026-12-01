@@ -58,7 +58,7 @@ const KW_EFFECTS = {
   'extort': obj => { const f = findCard(obj.sourceId), drain = () => { const before = state.oppLife; changeOppLife(-1); const lost = Math.max(0, before - state.oppLife); if (lost) changeLife(lost, true); log(`${obj.sourceName}: extort paid, each opponent loses 1 life and you gain ${lost} (the total life lost this way)`); };   // v0.99.116 the {W/B} is paid through the payment window; the gain is the life actually lost (CR 702.101a)
     return [{ full: true, label: 'Pay {W/B}: each opponent loses 1 life and you gain life equal to the total life lost this way', fn: () => { payManaThen(f ? f.card : null, '{W/B}', `${obj.sourceName}: extort`, drain); } }, { full: true, label: "Don't pay", fn: () => log(`${obj.sourceName}: extort not paid`) }]; }
 };
-// Keyword actions inside effect text (CR 701): bolster, adapt, connive, discover.
+// Keyword actions inside effect text (CR 701): bolster, adapt, discover; explore, connive, support, fight and learn are read in src/79-batch3b-actions.js.
 function kwActionOptions(tx, obj, opts) {
   kwActionOptions2(tx, obj, opts);   // v0.96.9 monstrosity, populate
   let m; const t = String(tx || '').replace(/\([^)]*\)/g, ' ');
@@ -75,13 +75,7 @@ function kwActionOptions(tx, obj, opts) {
     const n = +m[1];
     opts.push({ full: true, label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
   }
-  if (/\bconnive\b/i.test(t) && obj && obj.sourceId && !/\bconnives?\s+(?:to|with)\b/i.test(t)) {   // CR 701.50: draw, then discard; a nonland discard gives a +1/+1 counter
-    opts.push({ full: true, label: `${obj.sourceName} connives (draw a card, discard a card; a nonland card discarded gives it a +1/+1 counter)`, fn: () => {
-      snap(); const d = drawCards(1); log(`${obj.sourceName}: connive, drew ${d}`); render();
-      if (!state.hand.length) return;
-      pickFromHand({ n: 1, title: obj.sourceName, verb: 'discard', choose: true, note: 'Connive: discard a card. If it is not a land card, put a +1/+1 counter on the creature that connived.', done: ids => { const c = state.hand.find(x => x.id === ids[0]); if (!c) return; const land = isLandName(c.name); moveCard(c.id, 'graveyard'); log(`${obj.sourceName}: discarded ${c.name}`); if (!land) addCounter(obj.sourceId, 1, 'plus'); render(); } });
-    } });
-  }
+  kwActionOptions3(tx, obj, opts);   // v0.99.118 explore, connive (N), support, fight, learn, "when it dies this turn" (src/79-batch3b-actions.js)
   if ((m = t.match(/\bdiscover (\d+)\b/i))) {   // CR 701.57: exile until a nonland card with mana value N or less; cast it free or put it in hand; the rest go to the bottom at random
     const n = +m[1];
     opts.push({ full: true, label: `Discover ${n}`, fn: () => openDiscover(n, obj && obj.sourceName) });

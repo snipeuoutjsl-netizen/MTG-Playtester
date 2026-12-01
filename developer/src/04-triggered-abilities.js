@@ -34,6 +34,7 @@ function parseTriggers(c) {
     const body = lm[2].replace(nameRe, '~');
     const cm = body.match(/^((?:When|Whenever|At)\b[^,]*),\s*(.*)$/s);
     if (!cm) continue;
+    cm[2] = kwActionExpand(cm[2], !/\b(?:Instant|Sorcery)\b/.test(String(info.t || '').split(' // ')[0]));   // v0.99.118 "support N" means what rule 701.41a says, so its targets are chosen like any other
     const cond = cm[1].toLowerCase(), word = lm[1] || '';
     let ev = null, filter = '', zone = null, from = null, cyc = false, dis = false, another = false, castAny = null, cAny = null, selfToo = false, q0 = null;
     if (/^at\b/.test(cond)) {
@@ -67,6 +68,15 @@ function parseTriggers(c) {
     else if (/^whenever you gain life/.test(cond)) ev = 'lifegain';
     else if (/^(?:when|whenever) (?:~|this \w+) deals combat damage to (?:a player|an opponent|a creature or player|a player or planeswalker)/.test(cond)) ev = 'combat-damage-self';
     else if (/^(?:when|whenever) (?:one or more |a |an )?(?:other )?creatures? you control deals? combat damage to (?:a player|an opponent)/.test(cond)) ev = 'combat-damage-any';
+    // v0.99.118 keyword actions as trigger events: surveil and scry (701.25d, 701.22), explore (701.44b), connive (701.50f), fight (701.14)
+    if (!ev && /^whenever you surveil$/.test(cond)) ev = 'surveil';
+    else if (!ev && /^whenever you scry$/.test(cond)) ev = 'scry';
+    else if (!ev && /^whenever you scry or surveil$/.test(cond)) ev = 'scrysurveil';
+    else if (!ev && (q0 = cond.match(/^whenever a creature you control explores(?: an? (land|nonland) card)?$/))) { ev = 'explore'; filter = q0[1] || ''; }
+    else if (!ev && /^whenever (?:~|this \w+) explores$/.test(cond)) ev = 'explore-self';
+    else if (!ev && /^whenever a creature you control connives$/.test(cond)) ev = 'connive';
+    else if (!ev && /^whenever (?:~|this \w+) connives$/.test(cond)) ev = 'connive-self';
+    else if (!ev && /^whenever a creature you control fights$/.test(cond)) ev = 'fight';
     if (!ev && /^(?:when|whenever) (?:~|this \w+) becomes monstrous/.test(cond)) ev = 'monstrous';   // CR 701.37
     if (!ev && /^(?:when|whenever) (?:~|this \w+) enters(?: the battlefield)? or attacks/.test(cond)) ev = 'etb-self';
     let ko = null; if (!ev && (ko = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) enters/))) ev = 'etb-self';   // v0.86
@@ -81,7 +91,7 @@ function parseTriggers(c) {
     }
     // v0.94.4 intervening-if on casts: "if it's the second creature spell you cast this turn, you may return ~ ..." (Vengevine) is checked when the spell is cast (CR 603.4) and then dropped from the effect text
     let nth = null;
-    if (ev === 'cast') { const n2 = /^(?:when|whenever) you cast your (first|second|third|fourth|fifth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell (?:each|this) turn$/i.exec(cm[1]); if (n2) { nth = { n: ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n2[1].toLowerCase()) + 1, type: (n2[2] || '').toLowerCase() }; filter = n2[2] ? n2[2].toLowerCase() + ' spell' : ''; } }   // CR 603.4-style ordinal cast triggers: flurry, "your second spell each turn"
+    if (ev === 'cast') { const n2 = /^(?:when|whenever) (?:you cast your|(?:a|any) player casts their) (first|second|third|fourth|fifth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell (?:each|this) turn$/i.exec(cm[1]); if (n2) { nth = { n: ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n2[1].toLowerCase()) + 1, type: (n2[2] || '').toLowerCase() }; filter = n2[2] ? n2[2].toLowerCase() + ' spell' : ''; } }   // CR 603.4-style ordinal cast triggers: flurry, "your second spell each turn"; v0.99.118 also "Whenever a player casts their second spell each turn" (Ledger Shredder): only you cast spells in a goldfish game
     if (ev === 'cast') { const nm = /^if it'?s the (first|second|third|fourth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell you cast (?:this|each) turn,\s*/i.exec(cm[2]); if (nm) { nth = { n: ['first', 'second', 'third', 'fourth'].indexOf(nm[1].toLowerCase()) + 1, type: (nm[2] || '').toLowerCase() }; cm[2] = cm[2].slice(nm[0].length); } }
     // CR 601.2h / 603.4: "if no mana was spent to cast it" / "if mana was spent to cast that spell" is checked as the spell is cast, then dropped from the effect text
     let manaCond = null; if (ev === 'cast') { const mm = /^if (no mana|mana) was spent to cast (?:it|that spell|the spell|this spell),?\s*/i.exec(cm[2]); if (mm) { manaCond = /^no/i.test(mm[1]) ? 'none' : 'some'; cm[2] = cm[2].slice(mm[0].length); } }
@@ -195,6 +205,17 @@ function fireTrigger(ev, ctx = {}) {
     for (const c of bf) if (c.id !== d.id) for (const t of parseTriggers(c)) if (t.ev === 'dies-other' && filterMatches(t.filter, d)) add(c, t, `${d.name} died and matches this ability's condition.`);
     for (const id of (d._hostOf || [])) { const a = findCard(id); if (a) for (const t of parseTriggers(a.card)) if (t.ev === 'host-dies') add(a.card, t, `${d.name} (the creature ${a.card.name} was attached to) died.`); }   // Skullclamp: "Whenever equipped creature dies"
     delete d._hostOf;
+    for (const dl of delayedDiesFor(d)) state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: `When ${dl.srcName} dies this turn, ${dl.text}`, effect: dl.text, special: null, optional: /\byou may\b/i.test(dl.text), why: `${d.name} died this turn, so the delayed triggered ability its ability created triggers (rule 603.7).` });   // v0.99.118
+  } else if (ev === 'surveil' || ev === 'scry') {   // v0.99.118 after the whole surveil or scry is done (701.25d)
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === ev || t.ev === 'scrysurveil') add(c, t, `You ${ev === 'scry' ? 'scried' : 'surveilled'}.`);
+  } else if (ev === 'explore' || ev === 'connive') {   // v0.99.118 the permanent explored or connived, even if part of it was impossible (701.44b, 701.50f); it may have left (last known information)
+    const x = ctx.card, isCr = !!x && (() => { try { return permTypeInfo(x).types.has('creature'); } catch (e) { return false; } })();
+    for (const c of bf) for (const t of parseTriggers(c)) {
+      if (t.ev === ev + '-self' && x && c.id === x.id) add(c, t, `${c.name} ${ev === 'explore' ? 'explored' : 'connived'}.`);
+      else if (t.ev === ev && isCr && (!t.filter || (ctx.revealed && (t.filter === 'land') === !!ctx.land))) add(c, t, `${x.name}, a creature you control, ${ev === 'explore' ? 'explored' + (t.filter ? ` and revealed a ${t.filter} card` : '') : 'connived'}.`);
+    }
+  } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
+    for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'draw') add(c, t, 'You drew a card.');
   } else if (ev === 'oppsearch') {
@@ -657,6 +678,7 @@ function visibleOptions(all) {
 }
 function effectOptions(tx, obj) {
   if (hasRawQuote(tx)) { const res = effectOptions(maskQuotes(tx), obj); return res.map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o); }   // quoted text is another object's ability
+  tx = kwActionExpand(tx, !!(obj && obj.sourceId != null));   // v0.99.118 "support N" (701.41a): "other" on a permanent's ability
   tx = applyKickedInstead(tx, !!(obj && obj.optPaid));
   tx = applyCondInstead(tx);   // "... deals 4 damage instead if you control three or more artifacts"
   tx = applyWhereX(tx, obj);   // "...where X is your devotion to blue" / "the number of Elves you control"
@@ -795,13 +817,13 @@ function effectOptionsBase(tx, obj) {
         for (const x of cands) mm.body.append(h('div', { class: 'row' }, h('span', { class: 'nm' }, x.name, ' ', symbols((cardInfo(x.name) || {}).mc || '')), h('button', { class: 'primary', text: 'Choose', onclick: () => { mm.close(); x.gfb = state.turn; log(`${x.name} gains flashback until end of turn (open the graveyard to cast it)`); render(); } })));
       } });
     } }
-  // v0.73 transform (rule 701.28). "Look at the top card of your library. You may reveal it. If an instant or sorcery card is revealed this way, transform ~." (Delver of Secrets)
+  // v0.73 transform (rule 701.27). "Look at the top card of your library. You may reveal it. If an instant or sorcery card is revealed this way, transform ~." (Delver of Secrets)
   if (obj.sourceId && /\btransform ~/i.test(txs)) {
     const lk = /look at the top card of your library\.\s*You may reveal (?:that|it)(?: card)?\.\s*If an? ([^.,]+?) card is revealed this way, transform ~/i.exec(txs);
     if (lk) {
       const words = lk[1].split(/,\s*|\s+or\s+/).map(w => w.trim()).filter(Boolean), re = new RegExp('\\b(?:' + words.join('|') + ')\\b', 'i');
       // v0.99.43 CR 701.16a + 608.2c: you look at the card first (only you see it), then decide whether to reveal it. Revealing any card is allowed;
-      // only a revealed card of the named kind transforms it (CR 701.28). The card stays on top of the library either way.
+      // only a revealed card of the named kind transforms it (CR 701.27). The card stays on top of the library either way.
       opts.push({ full: true, label: `Look at the top card of your library, then choose whether to reveal it (${src} transforms if you reveal ${/^[aeiou]/i.test(lk[1]) ? 'an' : 'a'} ${lk[1]} card)`, fn: () => {
         const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') { toast('Not on the battlefield', `${src} is no longer on the battlefield.`); return; }
         const top = state.library[0]; if (!top) { toast('Library empty', 'There is no card to look at.'); return; }
@@ -968,8 +990,8 @@ function openAbilityEffect(obj, done) {
         && labs.every((a, i) => labs.every((b2, j) => i === j || !b2.includes(a)));
       if (ok) { const all = pre.map(o => o.label).join('; '); log(`${obj.sourceName || 'Ability'}: applied automatically \u2014 ${all}`); toast(`${obj.sourceName || 'Ability'} resolves`, all);
         // v0.99.92 in order (CR 608.2c); a scry or surveil opens its window and the effects after it wait for it (Kozilek's Command: tokens, scry 5, then draw)
-        let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
-        step(); return; }
+        let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } holdSBA(false); gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
+        holdSBA(true); step(); return; }   // v0.99.118 no state-based actions until every effect is done (CR 704.3)
     }
     if (clean) {
       const lbl = one.label || 'its effect'; { const e = obj.sourceName ? ayGet(obj.sourceName, tx, obj.sourceId) : null; if (e && e.auto && !e.label && one.label) e.label = one.label; }
