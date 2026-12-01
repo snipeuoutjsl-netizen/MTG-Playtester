@@ -17,7 +17,7 @@ function parseTargetSpecs(text) {
     { const q = t.replace(/["“][^"”]*["”]/g, x => x.replace(/\./g, ' ')), a = q.lastIndexOf('. ', m.index), b = q.indexOf('.', m.index); sp.clause = t.slice(a < 0 ? 0 : a + 2, b < 0 ? t.length : b + 1).trim(); }   // v0.94.5 the sentence this target belongs to, so the window can say which mode it is for
     let cm;
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
-    else if ((cm = before.match(/\bup to (one|two|three|four|five|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }
+    else if ((cm = before.match(/\bup to (one|two|three|four|five|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
     else if ((cm = before.match(/\b(one|two|three|four|five|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
@@ -319,7 +319,7 @@ function finishResolving() {   // the spell whose effect was just applied (or sk
 function buybackOnResolve(c) { if (!c || c.copy || !c.buybackPaid) return null; delete c.buybackPaid; if (c.gyExile) return null; state.hand.push(c); log(`${c.name}: buyback paid, so it returns to your hand`); return 'hand'; }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.stack.length) return; snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
+  if(!state||!state.stack.length) return; holdSBA(false); snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
   // v0.99.94 no flight off the stack: the card dissolves from the top of the pile (src/91) and simply appears where it goes
   const c=state.stack.pop(); state.priority={active:false,passed:false};
   if(c.opp && practiceResolve(c)) return;   // v0.99.91 the practice opponent's own Counterspell
@@ -351,6 +351,8 @@ function resolveTopOfStack() {
     // v0.90.11 rule 608.2n: an instant or sorcery stays on the stack until its effect is done, then goes to the graveyard. The effect window opens first.
     { const md0=c.modes?spellModal(c):null; let baseTx=md0?modalText(md0,c.modes):cardText(c); if(c.overloaded){ baseTx=overloadText(baseTx); delete c.overloaded; log(`${c.name}: overloaded, so every "target" is "each"`); } delete c.modes; delete c.modeTexts; delete c.splicedTx;
       baseTx=String(baseTx||'').split('\n').filter(l=>!/^(?:As an additional cost to cast this spell\b|This spell costs\b[^.]*\b(?:less|more) to cast\b)/i.test(l.trim()) && !/\brather than pay (?:this spell's|its) mana cost\b/i.test(l.replace(/\u2019/g,"'")) && !/^You may cast (?:this spell|~|it) as though it had flash\b/i.test(l.trim())).join('\n');   /* v0.99.113 an alternative cost (Soul Spike: "you may exile two black cards ... rather than pay") was chosen as it was cast: it is no question when it resolves */   // v0.99.75 CR 601.2f/601.2b: costs were paid as it was cast; they are not effects of the resolving spell (Lightning Axe asked about "discard a card or pay {5}")
+      baseTx=kwActionExpand(baseTx,false);   // v0.99.118 "support N" on an instant or sorcery (701.41a)
+      if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(baseTx,op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
       if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0}; delete c.targets; }

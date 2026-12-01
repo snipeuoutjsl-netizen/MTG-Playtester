@@ -47,6 +47,8 @@ function evalCond(text, g) {
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
+  if (/^you have the city's blessing$/.test(t)) return ascendCheck();   // v0.99.118 CR 702.131 (the static ability is checked first, as it applies at all times)
+  if (/^you don't have the city's blessing$/.test(t)) return !ascendCheck();
   { const ik = IND_COND_KEY(t); if (ik) { const g = gameStates().find(x => x.key === ik); return g ? !!g.on : null; } }   // the top-bar game-state checks are the one source of truth (Metalcraft, Threshold, Delirium, Revolt, Morbid ...)
   if (/^(?:~|it|this (?:permanent|creature|card)) is a creature$/.test(t)) { if (!g || g.id < 0) return true; try { return permTypeInfo(g).types.has('creature'); } catch (e) { return null; } }   // v0.99.71 Triton Wavebreaker: "As long as this permanent is a creature, it has prowess" (off while bestowed)
   if (/^it(?:'s| is) your turn$/.test(t)) return true;                       // a goldfish game is only ever your turn (the opponent's turn is not played out)

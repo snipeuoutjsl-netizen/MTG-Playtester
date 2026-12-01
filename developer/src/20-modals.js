@@ -200,7 +200,10 @@ function openZone(zone) {
 
 function openScry(n, surveil=false, srcText='', onDone=null) {
   if(!state)return;
-  const want=n; n=Math.max(1,Math.min(n,state.library.length)); if(!state.library.length){ log(`${surveil?'Surveil':'Scry'} ${want}: library is empty`); toast(`${surveil?'Surveil':'Scry'} ${want}`,'Your library is empty, so there is nothing to look at.'); if(onDone) onDone(); return; }
+  const want=n;
+  if(!(want>0)){ log(`${surveil?'Surveil':'Scry'} 0: nothing happens, and it is no ${surveil?'surveil':'scry'} event (rule ${surveil?'701.25c':'701.22b'})`); if(onDone) onDone(); return; }   // v0.99.118 it looked at one card
+  const after=()=>{ fireTrigger(surveil?'surveil':'scry',{n:want}); if(onDone) onDone(); else flushTriggers(); };   // v0.99.118 "whenever you surveil" triggers once the whole process is done, even if some of it was impossible (701.25d)
+  n=Math.max(1,Math.min(n,state.library.length)); if(!state.library.length){ log(`${surveil?'Surveil':'Scry'} ${want}: library is empty`); toast(`${surveil?'Surveil':'Scry'} ${want}`,'Your library is empty, so there is nothing to look at.'); after(); return; }
   const top=state.library.slice(0,n);
   const word=surveil?'Surveil':'Scry', outName=surveil?'graveyard':'bottom of library';
   // two ordered lists of indexes into `top`: cards that stay on top (first = top card) and cards that leave
@@ -238,7 +241,7 @@ function openScry(n, surveil=false, srcText='', onDone=null) {
     const k=keep.map(i=>top[i]), o=out.map(i=>top[i]);
     if(surveil){ state.library=[...k,...state.library]; o.forEach(x=>gyPush(x,'library')); log(`Surveil ${n}: ${k.length} stay on top${o.length?`; ${o.map(x=>x.name).join(', ')} to the graveyard`:''}`); }
     else { state.library=[...k,...state.library,...o]; log(`Scry ${n}: ${k.length} stay on top${o.length?`; ${o.length} to the bottom`:''}`); }
-    m.close(); render(); if(onDone) onDone();
+    m.close(); render(); after();
   }});
   m.foot.append(confirm);
   draw(); showPreview(top[0]);

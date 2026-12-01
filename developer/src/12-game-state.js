@@ -291,6 +291,7 @@ function toast(t1, t2) {
 }
 
 function enterStep(i, quiet) {
+  holdSBA(false);   // v0.99.118 a hold left by an unfinished resolution never outlives the step
   if (state.step !== i && manaTotal()) clearManaPool(`leaving ${STEPS[state.step]?.label || 'previous step'}`);
   state.step = i;
   const id = STEPS[i].id;

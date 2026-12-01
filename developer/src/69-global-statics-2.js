@@ -43,7 +43,10 @@ function priestExiles(c, from) {
 function selfCantUnless(c, kind) {   // why this creature can't attack/block right now, from its own "can't attack or block unless ..." line
   const info = c.token ? null : cardInfo(c.name); if (!info || !info.tx) return '';
   for (const ln of info.tx.replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n')) {
-    const m = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless you control (another|an?) ([a-z ]+?) with (power|toughness) (\d+) or greater\.?$/i); if (!m) continue;
+    const m = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless you control (another|an?) ([a-z ]+?) with (power|toughness) (\d+) or greater\.?$/i);
+    if (!m) {   // v0.99.118 any other condition the engine evaluates ("unless you have the city's blessing", Wayward Swordtooth); one it can't evaluate stops nothing
+      const g = selfLn(c, ln.trim()).match(/^~ can't (attack|block|attack or block) unless (.+?)\.?$/i); if (!g || !new RegExp('\\b' + kind + '\\b').test(g[1])) continue;
+      let v = null; try { v = evalCond(g[2], c); } catch (e) { v = null; } if (v === false) return `${c.name} can't ${kind} unless ${g[2]}.`; continue; }
     if (!new RegExp('\\b' + kind + '\\b').test(m[1])) continue;
     const word = m[3].toLowerCase(), ok = state.battlefield.some(x => (m[2].toLowerCase() !== 'another' || x.id !== c.id) && pcPermIs(x, PC_TYPES[word] === undefined ? null : PC_TYPES[word]) && (() => { const r = ptCalc(x); return !r.unknown && (m[4].toLowerCase() === 'power' ? r.p : r.t) >= +m[5]; })());
     if (!ok) return `${c.name} can't ${kind} unless you control ${m[2].toLowerCase()} ${word} with ${m[4].toLowerCase()} ${m[5]} or greater.`;

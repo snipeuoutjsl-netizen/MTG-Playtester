@@ -546,7 +546,7 @@ function suspendCastFree(id, done, label) {
   const c = f.card, md = spellModal(c);
   const fail = why => { log(`${c.name}: could not be cast (${why}); it stays in exile`); toast('Not cast', `${c.name} could not be cast (${why}), so it stays in exile with no time counters (rule 702.62).`); if (done) done(); };
   const go = modes => {
-    const ft = frontType(c), castText = md && modes ? modalText(md, modes) : cardText(c);
+    const ft = frontType(c), castText = kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
     const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(castText) : [];
     const put = picked => {
       const g = findCard(id); if (!g || g.zone !== 'exile') { if (done) done(); return; }
@@ -894,7 +894,7 @@ function castSpell0(id,reopen=true,modes) {
   { const pa=preAltKinds(f.card); if(pa.length && f.card.preAlt===undefined){ openPreAlt(f.card,pa,()=>castSpell(id,reopen,modes)); return; } }
   const md=spellModal(f.card);
   if(md && modes===undefined){ openModeChoice(f.card.name, md, idxs=>castSpell(id,reopen,idxs), effectiveCost(f.card).cost); return; }
-  { const ft=frontType(f.card), castText=md&&modes?modalText(md,modes):cardText(f.card);
+  { const ft=frontType(f.card), castText=kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
     const castText2=f.card.preAlt==='overload'?overloadText(castText):castText;
     const specs=f.card.preAlt==='bestow'?parseTargetSpecs('Bestow: attach to target creature.'):f.card.preAlt==='mutate'?parseTargetSpecs('Mutate: merge with target nonhuman creature you control.'):(!ft||/\b(?:Instant|Sorcery)\b/.test(ft))?parseTargetSpecs(castText2):[];
     if(specs.length){

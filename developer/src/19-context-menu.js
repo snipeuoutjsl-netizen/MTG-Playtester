@@ -146,7 +146,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
       state.manaPool=plan.pool; go(target,plan.used.map(i=>srcs[i].card.id),picks);
     });
   };
-  { const specs=parseTargetSpecs(ab.effect);
+  { const specs=parseTargetSpecs(kwActionExpand(ab.effect,true));   // v0.99.118 "{4}{G}{W}: Support 2." chooses up to two other target creatures (701.41a)
     if(specs.length) chooseTargets(f.card.name,specs,picked=>payThen(picked),{srcId:f.card.id}); else payThen(null); }
 }
 function showCardMenu(c, zone, x, y) {

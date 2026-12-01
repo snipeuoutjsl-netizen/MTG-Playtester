@@ -48,7 +48,7 @@ function gameStates() {
   add('initiative', 'Initiative', !!gs.init, '', 'You have the initiative (rule 727): venture into the Undercity when you take it and at the beginning of your upkeep. Whoever deals combat damage to the player with the initiative takes it. Click to take or lose it.', { manual: true });
   { const dg = state.dungeon, dn = Array.isArray(gs.dungeonsDone) ? gs.dungeonsDone.length : 0;   // v0.99.103 venture into the dungeon (CR 309): click for the map
     add('dungeon', 'Dungeon', !!dg, dn || '', dg ? `In ${dg.name}: your venture marker is on ${dg.room}.${dn ? ` Dungeons completed: ${dn}.` : ''} Click to see the map.` : `No dungeon right now.${dn ? ` Dungeons completed: ${dn}.` : ''} Venturing into the dungeon puts one in the command zone (rule 309). Click to see the dungeons.`); }
-  add('ascend', 'City’s blessing', !!gs.citys, gs.citys ? '' : (perms >= 1 ? perms + '/10' : ''), 'Ascend (rule 702.131): you get the city’s blessing the moment you control ten or more permanents, and you keep it for the rest of the game. The app checks this for you; click to set or clear it by hand.', { manual: true });
+  add('ascend', 'City’s blessing', !!gs.citys, gs.citys ? '' : (perms >= 1 ? perms + '/10' : ''), 'Ascend (rule 702.131): while a permanent you control has ascend, you get the city’s blessing the moment you control ten or more permanents; an instant or sorcery with ascend checks as it resolves. You keep it for the rest of the game. The app checks this for you; click to set or clear it by hand.', { manual: true });
   add(gs.dn === 'night' ? 'night' : 'day', gs.dn === 'night' ? 'Night' : gs.dn === 'day' ? 'Day' : 'Day / night', !!gs.dn, '', 'Day and night (rule 732): once a daybound or nightbound permanent appears it becomes day. It becomes night if the active player cast no spells during their own previous turn, and day if they cast two or more. Click to cycle: not set, day, night.', { manual: true, gsKey: 'dn' });
   if (skipDrawSource()) add('skipdraw', 'Skip draws', !!gs.skipDraw, '', 'Necrodominance lets you skip any card you would draw. While this is on, every draw is skipped (your draw step too). Click to switch it on or off. Turn it off again when you want to draw.', { manual: true, functional: true });
   add('delirium', 'Delirium', types >= 4, types || '', `Four or more card types among cards in your graveyard. You have ${types} right now.`);
@@ -62,6 +62,16 @@ function gameStates() {
   add('opppoison', 'Opponent poison', (gs.oppPoison || 0) > 0, gs.oppPoison || '', 'Poison counters on your opponent (infect, toxic, proliferate): at ten they lose. Click to add one, right-click to remove one.', { counter: 'oppPoison' });   // v0.99.113
   add('experience', 'Experience', (gs.exp || 0) > 0, gs.exp || '', 'Experience counters: some cards count them. Click to add one, right-click to remove one.', { counter: 'exp' });
   return L;
+}
+// v0.99.118 Ascend (702.131). On a permanent it is a static ability: any time you control ten or more permanents and one of them has ascend, you
+// get the city's blessing for the rest of the game (702.131b). On an instant or sorcery it is a spell ability, done as the spell resolves
+// (702.131a): pass the spell's name. The blessing is a designation that only other rules and effects look at (702.131c).
+function hasAscend(c) { return /^ascend\b/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, '')); }
+function ascendCheck(spellName) {
+  if (!state) return false; const gs = state.gs || (state.gs = {}); if (gs.citys) return true;
+  const mine = state.battlefield.filter(c => !c.opp); if (mine.length < 10) return false;
+  const src = spellName || (mine.find(hasAscend) || {}).name; if (!src) return false;
+  gs.citys = true; log(`You get the city’s blessing for the rest of the game: you control ${mine.length} permanents and ${src} has ascend (rule 702.131${spellName ? 'a' : 'b'})`); return true;
 }
 // v0.99.71 one rule on every screen: all icons when they fit on one line; when they would wrap, only the active ones plus a ⋯ button that shows the rest.
 function fitStateIcons() {
@@ -77,7 +87,7 @@ function drawStateIcons() {
   const on = list0.length > 0;
   box.hidden = !on; if (!on) { box.replaceChildren(); return; }
   const gs = state.gs || (state.gs = {});
-  if (!gs.citys && state.battlefield.length >= 10) { gs.citys = true; log('You get the city’s blessing (ten or more permanents; Ascend, rule 702.131)'); }
+  ascendCheck();   // v0.99.118 only with a permanent that has ascend (it gave the blessing for any ten permanents, and only while these icons were shown)
   box.replaceChildren(...list0.map(s => {
     const e = h('button', { class: 'sti' + (s.on ? ' on' : ' off'), 'data-gs': s.key, title: `${s.label}${s.on ? ' — active' : ''}\n${s.desc}` });
     e.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GS_ICON[s.on || s.key !== 'day' ? s.key : 'dayoff'] || ''}</svg>`;
