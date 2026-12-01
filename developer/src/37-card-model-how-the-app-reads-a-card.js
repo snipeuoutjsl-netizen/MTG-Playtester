@@ -19,7 +19,7 @@ const KW_ENFORCED = { has(n) {
 } };
 const STATIC_PATTERNS = [
   [/^(?:once each turn, )?you may pay (?:\{[^}]+\})+ rather than pay the mana cost for (?:a |an |the first )?(?:[\w\- ]*?)spells? you cast(?: from your hand)?(?: each turn)?(?: with mana value (?:\d+|x) or less(?:, where x is the number of [+\-\w\/]+ counters on (?:this \w+|~))?)?\.?$/i, 'Alternative cost for your spells (rule 118.9): each spell it allows gets a "Pay … instead" way to cast, limited by mana value (counted from the counters) and to once a turn where it says so. Cards with no mana cost have mana value 0, so they qualify.'],
-  [/^(?:~|this creature) enters prepared\.?$/i, 'Prepared (CR 722.3c): it enters prepared, so a copy of its prepare spell waits in exile; cast it from the creature\'s menu or the exile zone. Casting it unprepares the creature.'],
+  [/^(?:~|this creature) enters prepared\.?$/i, 'Prepared (CR 723.3c): it enters prepared, so a copy of its prepare spell waits in exile; cast it from the creature\'s menu or the exile zone. Casting it unprepares the creature.'],
   [/^you can'?t spend mana to cast this spell\.?$/i, "Can't spend mana (CR 601.2h): the whole cost has to be paid by convoke, delve and the like; the app refuses mana for it."],
   [/^you may cast (?:this card|~) from your graveyard\.?$/i, 'Cast from the graveyard (CR 601.3): the graveyard shows a Cast button for it, with the normal timing and cost.'],
   [/don'?t lose unspent (?:white |blue |black |red |green )?mana as steps and phases end|mana pools? (?:don'?t|doesn'?t) empty|(?:white|blue|black|red|green) mana doesn'?t empty from/i, 'Mana stays in your pool when a step or phase ends (rule 106.4): the app skips emptying the pool for those colours.'],
@@ -68,8 +68,8 @@ const RULINGS = [
   [/^(?:flashback|retrace|jump-start|disturb|aftermath)\b/i, 'Graveyard casting (rules 702.34 and similar): cast it from the graveyard by paying the stated cost; it is exiled if it would leave the stack.'],
   [/^untap ~ during each other player'?s untap step/i, 'Untap (rule 502.3): you also untap this during your opponents\' untap steps. Untap it yourself when the opponent\'s turn begins.'],
   [/^(?:metalcraft|threshold|spell mastery|revolt|ferocious|hellbent|formidable|raid|morbid|fateful hour|coven|descend \d+) —/i, 'Ability word (rule 207.2c): the condition is checked continuously. Count it yourself (metalcraft = three or more artifacts, threshold = seven or more cards in your graveyard).'],
-  [/^(?:i|ii|iii|iv|v)(?:, (?:i|ii|iii|iv|v))* —/i, 'Saga chapter (rule 714): put a lore counter on it as your first main phase begins, then the chapter ability triggers; sacrifice it after the final chapter has resolved.'],
-  [/^level up\b|^level \d/i, 'Class level (rule 716): offered as an ability at sorcery speed, one level at a time; a level\'s abilities apply only once the Class reaches it.'],
+  [/^(?:i|ii|iii|iv|v)(?:, (?:i|ii|iii|iv|v))* —/i, 'Saga chapter (rule 715): put a lore counter on it as your first main phase begins, then the chapter ability triggers; sacrifice it after the final chapter has resolved.'],
+  [/^level up\b|^level \d/i, 'Class level (rule 717): offered as an ability at sorcery speed, one level at a time; a level\'s abilities apply only once the Class reaches it.'],
   [/^(?:this spell|~) can'?t be countered/i, "Can't be countered (rule 101.2 / 701.5): the app refuses to counter it."],
   [/^when you cast this spell, take an extra turn|^take an extra turn after this one/i, 'Extra turn (rule 500.7): the extra turn is taken immediately after this one; extra turns stack, with the last created taken first. Use the "extra turn" tools to start another turn.'],
   [/^this spell costs \{\w\} less to cast for each/i, 'Cost reduction by count (rule 601.2f): the reduction is applied while paying. Enter it in the cost window.'],
@@ -109,13 +109,13 @@ function compileCardOne(c) {
   const lines = [];
   const push = (text, kind, status, note, extra) => lines.push({ text, kind, status, note, ...extra });
   const restrictionNote = (txt) => {
-    const rm = txt.match(/Activate (?:this ability )?only ([^.]+)\./i); if (!rm) return { note: '', ok: true };
+    const rm = String(txt).replace(/\([^)]*\)/g, ' ').match(/Activate (?:this ability )?only ([^.]+)\./i); if (!rm) return { note: '', ok: true };   // v0.99.117 never from reminder text (CR 207.2a)
     const parts = parseRestriction(rm[1]); const bad = parts.filter(p => !p.rec);
     return { note: bad.length ? ` Restriction "${bad.map(b => b.raw).join('; ')}" is not understood and is only a reminder.` : ` Restriction understood: ${parts.map(p => p.rec.label).join(' and ')} (checked as a soft warning).`, ok: !bad.length };
   };
   const faceTypes = String(info.t || '').split(' // '); let faceIx = 0;
   for (const raw of String(info.tx || '').replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {
-    const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 721.2: it has it once N charge counters are on it)
+    const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 722.2a: it has it once N charge counters are on it)
     if (text === '//') { faceIx++; isSpell = /\b(Instant|Sorcery)\b/.test(faceTypes[faceIx] || ''); continue; }
     const stripped = stripAW(text.replace(/\([^)]*\)/g, '').trim());   // CR 207.2c: the label is not read
     if (!stripped) { push(text, 'reminder', 'info', 'Reminder text: it only explains the rules.'); continue; }

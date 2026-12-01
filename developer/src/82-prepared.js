@@ -1,17 +1,17 @@
-// ---- v0.99.47 Preparation cards (CR 722, Secrets of Strixhaven / Reality Fracture). Scryfall layout "prepare": face 0 is the creature, face 1 its prepare spell.
-// 722.3a "Prepared" is a designation (a marker, like monstrous). A permanent without a prepare spell can't become prepared, and one that is prepared can't become prepared again.
-// 722.3c As it becomes prepared, its controller creates a copy of its prepare spell in exile. That copy stays there while the permanent stays on the battlefield
+// ---- v0.99.47 Preparation cards (CR 723, Secrets of Strixhaven / Reality Fracture). Scryfall layout "prepare": face 0 is the creature, face 1 its prepare spell.
+// 723.3a "Prepared" is a designation (a marker, like monstrous). A permanent without a prepare spell can't become prepared, and one that is prepared can't become prepared again.
+// 723.3c As it becomes prepared, its controller creates a copy of its prepare spell in exile. That copy stays there while the permanent stays on the battlefield
 //        and prepared; its controller may cast it (paying its own mana cost, normal timing). The permanent stops being prepared as the copy becomes cast (601.2i),
 //        so a countered copy still leaves it unprepared. Leaving the battlefield or an "unprepare" effect ends the designation and the copy ceases to exist.
 function prepSpellOf(c) { if (!c || c.token && !c.tk) return null; const i = cardInfo(c.faceOf || c.origName || c.name); return i && i.lo === 'prepare' && i.fc && i.fc[1] ? i.fc[1] : (i && i.prep && i.fc && i.fc[1] ? i.fc[1] : null); }
 function becomePrepared(c, why) {
   if (!state || !c) return false; const sp = prepSpellOf(c);
-  if (!sp) { log(`${c.name} has no prepare spell, so it can't become prepared (CR 722.3a)`); return false; }
-  if (c.prepared) { log(`${c.name} is already prepared (CR 722.3a)`); return false; }
+  if (!sp) { log(`${c.name} has no prepare spell, so it can't become prepared (CR 723.3a)`); return false; }
+  if (c.prepared) { log(`${c.name} is already prepared (CR 723.3a)`); return false; }
   c.prepared = true;
   const parent = (cardInfo(c.faceOf || c.origName || c.name) || {}).name || c.name;   // the copy is the prepare half of the same card (like a split card's half)
   const cp = Object.assign(newCard(parent), { id: state.nextId++, copy: true, prepCopy: c.id, prepSource: c.name }); castAsHalf(cp, 1);
-  state.exile.push(cp); log(`${c.name} became prepared${why ? ' (' + why + ')' : ''}: a copy of ${sp.name} is in exile; you may cast it (CR 722.3c)`); render(); return true;
+  state.exile.push(cp); log(`${c.name} became prepared${why ? ' (' + why + ')' : ''}: a copy of ${sp.name} is in exile; you may cast it (CR 723.3c)`); render(); return true;
 }
 function unprepare(c, why) {
   if (!state || !c || !c.prepared) return; delete c.prepared;

@@ -27,6 +27,7 @@ function parseAbilityCost(cost, short) {
     else if (k.k === 'sacSelf') out.selfSac = true;
     else if (k.k === 'removeCounter') { out.removeN = k.n; out.removeKind = k.kind; }
     else if (k.k === 'life') out.life = k.n;
+    else if (k.k === 'mill') out.mill = (out.mill || 0) + k.n;   // v0.99.117 "Mill a card" (Millikin, Deranged Assistant)
     else if (k.k === 'other') out.byHand.push(k.text);
     else out.comps.push(k);
   }
@@ -44,7 +45,7 @@ function activatedAbilitiesFor(c){
     { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+?)\s*(?:\([^)]*\))?$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control (v0.99.116 its reminder text is not part of the cost)
       if(eq){ const cs=eq[2].replace(/^\u2014\s*/,'').replace(/\.$/,''), pc=parseAbilityCost(cs,short);
         res.push({cost:'Equip '+eq[2].replace(/^\u2014\s*/,'\u2014 '),effect:`Attach ~ to target ${eq[1]?eq[1].toLowerCase():'creature'} you control. Activate only as a sorcery.`,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length,equip:true}); continue; } }
-    { const lv=line.match(CLASS_LEVEL_RE);   // CR 716.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
+    { const lv=line.match(CLASS_LEVEL_RE);   // CR 717.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
       if(lv && isClassCard(c)){ const pc=parseAbilityCost(lv[1],short); res.push({cost:lv[1]+': Level '+lv[2],effect:`~ becomes level ${lv[2]}. Activate only as a sorcery.`,mana:pc.mana,comps:pc.comps,ix:res.length,classLevel:+lv[2]}); continue; } }
     if(/^Station\b(?!\s*\d)/i.test(line)){ res.push({cost:'Station',effect:'Tap another untapped creature you control: put charge counters equal to its power on ~. Activate only as a sorcery.',ix:res.length,station:true}); continue; }   // CR 702.184a
     { const cr=line.match(/^Crew (\d+)\b/i);   // Crew (CR 702.122a): "Tap any number of untapped creatures you control with total power N or more: this permanent becomes an artifact creature until end of turn."
@@ -64,10 +65,10 @@ function activatedAbilitiesFor(c){
       if(cf){ const pc=parseAbilityCost(cf[2],short); res.push({cost:'Craft with '+cf[1]+' '+cf[2],effect:"Return ~ to the battlefield transformed under its owner's control. Activate only as a sorcery.",mana:pc.mana,comps:[],ix:res.length,craft:cf[1]}); continue; } }
     if(!line.replace(/\([^)]*\)/g,'').includes(':')) continue;   // v0.99.116 a colon only inside reminder text is not an ability (Cycling, Ninjutsu ... on the battlefield)
     const i=line.indexOf(':'); if(i<1) continue;
-    const cost=line.slice(0,i).trim(), effect=line.slice(i+1).trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');
-    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost)) continue;
+    const cost=line.slice(0,i).trim(), effect=line.slice(i+1).replace(/\s*\([^)]*\)/g,'').trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');   // v0.99.117 reminder text has no game function (CR 207.2a): "Draw a card. (Activate only as an instant.)" is not a restriction
+    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost) && !movesLibraryCard(cost,effect)) continue;   // v0.99.117 a {T}: Add that moves a library card is no mana ability (CR 605.1a): it is listed here and uses the stack
     const pc=parseAbilityCost(cost,short);
-    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length});
+    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,mill:pc.mill||0,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length});
   }
   for(const u of roomUnlockAbilities(c,res.length)) res.push(u);   // v0.99.103 unlocking a Room's locked door (special action, CR 709.5)
   return res;
@@ -77,9 +78,10 @@ function abilityReady(c, ab) {   // can this particular ability be activated rig
   if (ab.tap && (c.tapped || isSick(c))) return 'tap';
   if (ab.crew && crewPower(c) < ab.crew) return 'cost';
   if (ab.station && !stationCands(c).length) return 'cost';
-  if (ab.classLevel && classLevelOf(c) !== ab.classLevel - 1) return 'restriction';   // CR 716.2a: only from the level just below
+  if (ab.classLevel && classLevelOf(c) !== ab.classLevel - 1) return 'restriction';   // CR 717.2a: only from the level just below
   if (ab.removeN) { const cc = typeof c.counters === 'number' ? { plus: c.counters, minus: 0 } : (c.counters || {}); if ((cc[ab.removeKind] || 0) < ab.removeN) return 'counters'; }
   if (ab.life && state.life < ab.life) return 'life';
+  if (ab.mill && state.library.length < ab.mill) return 'cost';   // v0.99.117 CR 701.17b
   if (ab.comps && ab.comps.length && compsFeasible(ab.comps, c.id)) return 'cost';
   const rm = ab.effect.match(/Activate (?:this ability )?only ([^.]+)\./i);
   if (rm && staticCheck(rm[1].trim(), c).ok === false) return 'restriction';
@@ -98,6 +100,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   if(ab.tap && isSick(f.card) && !ack){ softWarn(`${f.card.name}: summoning sick`, 'Summoning sickness: this creature came under your control this turn, so it cannot use abilities with {T} in the cost (and it has no haste). If a card effect gave it haste, you may continue.', ()=>activateAbility(id,true,ix)); return; }
   if(ab.removeN && abilityReady(f.card,ab)==='counters'){ toast('Cannot pay the cost',`This ability needs you to remove ${ab.removeN} ${ab.removeKind==='plus'?'+1/+1':'−1/−1'} counter${ab.removeN===1?'':'s'} from ${f.card.name}, and it does not have enough.`); return; }
   if(ab.life && state.life<ab.life){ toast('Cannot pay the cost',`You cannot pay ${ab.life} life.`); return; }
+  if(ab.mill && state.library.length<ab.mill){ toast('Cannot pay the cost',`You can't mill ${ab.mill} card${ab.mill===1?'':'s'}: your library has ${state.library.length} (rule 701.17b).`); return; }
   const rm=ab.effect.match(/Activate (?:this ability )?only ([^.]+)\./i), chk=rm?staticCheck(rm[1].trim(), f.card):{ok:true};
   if(chk.ok!==true && !ack){ softWarn(`${f.card.name}: restriction`, chk.why, ()=>activateAbility(id,true,ix)); return; }
   const go=(picked,manaIds,picks)=>{
@@ -110,13 +113,15 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     markAbilityUsed(c);
     if(picks&&picks.length) applyCostPicks(c,picks,0);
     if(ab.life){ state.life-=ab.life; log(`${c.name}: paid ${ab.life} life as a cost`); }
+    if(ab.mill){ millCards(ab.mill); log(`${c.name}: milled ${ab.mill} as a cost`); }
     if(ab.removeN){ addCounter(c.id,-ab.removeN,ab.removeKind); log(`${c.name}: removed ${ab.removeN} counter${ab.removeN===1?'':'s'} as a cost`); }
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
     if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); leaveBattlefield(c,'graveyard'); }
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
     const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets};
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
-    if(!targets && /^Add\b/i.test(String(ab.effect).trim())){
+    // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
+    if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
       log(`Activated ${c.name}: ${ab.cost} — a mana ability: it resolves immediately and does not use the stack (rule 605.3b)`);
       if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
       render(); openAbilityEffect(obj,()=>{ render(); }); return;
@@ -148,7 +153,7 @@ function showCardMenu(c, zone, x, y) {
   if (!state) return;
   const items = [];
   if (zone === 'battlefield') {
-    { const sp = prepSpellOf(c); if (sp && c.prepared && !c.opp) items.push({ label: `Cast ${sp.name} ${sp.mc || ''} (prepared)`, fn: () => castPrepared(c) }); }   // CR 722.3c
+    { const sp = prepSpellOf(c); if (sp && c.prepared && !c.opp) items.push({ label: `Cast ${sp.name} ${sp.mc || ''} (prepared)`, fn: () => castPrepared(c) }); }   // CR 723.3c
     if (isManaPermanent(c) && !c.tapped && !isSacManaSource(c) && !(isLandName(c.name) && fetchInfo(c))) items.push({ label: 'Tap for mana…', fn: () => tapForMana(c.id) });
     else { items.push({ label: c.tapped ? 'Untap' : 'Tap', fn: () => toggleTap(c.id) }); if (c.tapped) items.push({ label: 'Untap (a card effect untaps it)', fn: () => untapByEffect(c.id) }); }
     if (isLandName(c.name) && !c.tapped) items.push({ label: 'Tap without floating mana', fn: () => { snap(); c.tapped=true; render(); } });

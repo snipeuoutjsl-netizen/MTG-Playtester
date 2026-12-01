@@ -48,7 +48,7 @@ function parseTriggers(c) {
       ev = 'cast-any'; castAny = { counters: cAny[2] || '', mv: cAny[3] !== undefined ? +cAny[3] : null, cmp: cAny[4] || 'equal' }; }
     else if ((q0 = cond.match(/^(?:when|whenever) (?:a player|any player) casts (.+)$/))) { ev = 'cast'; filter = q0[1]; }   // v0.99.71 in a goldfish game only you cast spells (Vexing Bauble)
     else if (/^(?:when|whenever) (?:~|this \w+) mutates$/.test(cond)) ev = 'mutates-self';
-    else if ((q0 = cond.match(/^when (?:~|this class) becomes level (\d+)$/))) { ev = 'class-level'; filter = q0[1]; }   // CR 716.2c
+    else if ((q0 = cond.match(/^when (?:~|this class) becomes level (\d+)$/))) { ev = 'class-level'; filter = q0[1]; }   // CR 717.2a + 603.2
     else if (/^(?:when|whenever) (?:~|this \w+) enters/.test(cond)) ev = 'etb-self';
     else if (word === 'Landfall' || /\ba land (?:you control )?enters|land enters the battlefield under your control/.test(cond)) ev = 'landfall';
     else if (/^(?:when|whenever) (?:another|a|an|one or more) .*enters/.test(cond) && !/opponent/.test(cond)) { ev = 'etb-other'; filter = cond; }
@@ -107,7 +107,7 @@ function frontType(c) {
     t = [a, ...add].join(' ') + (subs.length ? ' \u2014 ' + subs.join(' ') : '');
   }
   if (c && t && (c.ovr || (state && state.battlefield.length))) t = ovrTypeLine(c, t);
-  if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 721.2 it is an artifact creature while it has the counters
+  if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 722.2b it is an artifact creature while it has the counters
   if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176a not a creature while its impending cost was paid and it has a time counter
   if (c && c.att && t && /\bCreature\b/.test(t) && /^Reconfigure\b/im.test((i && i.tx) || '')) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // v0.99.116 CR 702.151b not a creature while it is attached (reconfigure)
   return t;
@@ -183,7 +183,7 @@ function fireTrigger(ev, ctx = {}) {
     for (const a of atk) for (const t of parseTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker.`);
     for (const a of atk) for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-attacks') add(x, t, `${a.name} (equipped or enchanted by ${x.name}) attacked.`);
     if (atk.length) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, 'You declared attackers.');
-  } else if (ev === 'class-level') {   // CR 716.2c "When this Class becomes level N"
+  } else if (ev === 'class-level') {   // CR 717.2a + 603.2 "When this Class becomes level N" (its level becomes N as the level ability resolves)
     const cc = ctx.card; for (const t of parseTriggers(cc)) if (t.ev === 'class-level' && +t.filter === ctx.level) add(cc, t, `${cc.name} became level ${ctx.level}.`);
   } else if (ev === 'mutates') {
     const mc = ctx.card; for (const t of parseTriggers(mc)) if (t.ev === 'mutates-self') add(mc, t, `${mc.name} mutated (a creature spell merged with it).`);
@@ -757,7 +757,9 @@ function effectOptionsBase(tx, obj) {
     } });
   }
   // v0.95.2 Imprint: "you may exile a [nonartifact, nonland] card from your hand" (Chrome Mox). The exiled card is remembered on the source; its colours feed the mana ability.
-  { const im = tx.match(/\bexile (?:an?|one) ([a-z, \-]*?)card(?: with mana value (\d+) or (greater|less))? from your hand\b/i); if (im && obj.sourceId && /imprint/i.test(cardText((findCard(obj.sourceId) || {}).card || {}) || '')) {
+  // v0.99.117 CR 607.2a: the exiling ability is linked to another ability printed on the same object that refers to "the exiled card(s)" or to cards "exiled with [this object]".
+  function linkedExileText(t, name) { const nm = String(name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /\bthe exiled cards?\b/i.test(t) || new RegExp('\\bexiled with (?:~|this (?:artifact|land|creature|enchantment|permanent|card)' + (nm ? '|' + nm : '') + ')(?![\\w\'])', 'i').test(t); }
+  { const im = tx.match(/\bexile (?:an?|one) ([a-z, \-]*?)card(?: with mana value (\d+) or (greater|less))? from your hand\b/i); if (im && obj.sourceId && linkedExileText(cardText((findCard(obj.sourceId) || {}).card || {}) || '', obj.sourceName)) {   // v0.99.117 the link is CR 607.2a, not the word "Imprint" (an ability word, CR 207.2c, with no rules meaning)
     const words = im[1].toLowerCase().split(/[ ,]+/).filter(Boolean), srcN = obj.sourceName;
     const okType = c => { const t = frontType(c), inf = cardInfo(c.name) || {}; if (im[2] && (im[3].toLowerCase() === 'greater' ? (inf.cmc || 0) < +im[2] : (inf.cmc || 0) > +im[2])) return false; return words.every(w => w === 'colorless' ? !((inf.col || []).length) :  /^non(.+)$/.test(w) ? !new RegExp('\\b' + w.slice(3) + '\\b', 'i').test(t) : new RegExp('\\b' + w + '\\b', 'i').test(t)); };   // v0.96.30 "colorless" and "with mana value N or greater/less" (Ugin's Labyrinth)
     opts.push({ full: true, label: `Imprint: exile ${im[1].trim() ? 'a ' + im[1].trim() + ' ' : 'a '}card from your hand`, fn: () => {

@@ -1,9 +1,9 @@
-// ---- Spacecraft and Station (CR 702.184, 721)
+// ---- Spacecraft and Station (CR 702.184, 722)
 // Station: "Tap another untapped creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery."
-// STATION N+ lines (CR 721.2): while it has N or more charge counters it has the abilities printed under that symbol; the highest reached one with a power/toughness makes it an artifact creature with that P/T.
+// STATION N+ lines (CR 722.2a): while it has N or more charge counters it has the abilities printed under that symbol; the highest reached one with a power/toughness makes it an artifact creature with that P/T.
 // Oracle text (Scryfall) writes each station symbol as "N+ | ability" with the Spacecraft's power/toughness in the card's P/T box, and the reminder
 // "It's an artifact creature at N+." names the threshold that box belongs to; an older form wrote "STATION N+" on its own line with the P/T under it. Both are read.
-// Lines that follow a station line without a threshold of their own belong to that station box (CR 721.2a).
+// Lines that follow a station line without a threshold of their own belong to that station box (CR 722.2).
 const STATION_RE = /^STATION\s+(\d+)\+?\s*$/i, STATION_BAR = /^(\d+)\+\s*\|\s*(.*)$/;
 function stationSections(c) {
   if (!c) return null; let raw; try { raw = stripAW(cardTextRaw(c)); } catch (e) { return null; }

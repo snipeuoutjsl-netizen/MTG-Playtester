@@ -145,12 +145,12 @@ function compact(o) {
 // Split, aftermath and adventure cards keep the old combined reading for now (their halves are cast separately; see the changelog).
 const FACES = new Map();   // normalized back-face name -> face record
 function regFaces(c) { if (c && c.fc) { faceFix(c); for (const fr of c.fc) if (fr.fi >= 1 || (fr.half && fr.fi === 0)) FACES.set(norm(fr.name), fr); } return c; }
-// v0.99.102 each face is read as its own card (rule 712.8: a face up has only that face's characteristics). Runs on every load, so card data
+// v0.99.102 each face is read as its own card (rule 712.6: each face of a double-faced card has its own set of characteristics). Runs on every load, so card data
 // saved by an older version is corrected too:
 //  - the mana a face makes is read from that face's own text (Scryfall's produced_mana is for the whole card, so a Pathway's front face
 //    made both colours and a land on the back face - Soporific Springs, Azcanta, the Ixalan lands - made none);
-//  - a modal double-faced card's back face has the mana value of its own mana cost (712.8e covers only transforming cards, which keep the front's);
-//  - the halves of split / adventure / aftermath cards are the colours of their own mana costs (205.2 / 709.4a / 715.4), a flip card's
+//  - a modal double-faced card's back face has the mana value of its own mana cost (712.6d covers only transforming cards, which keep the front's);
+//  - the halves of split / adventure / aftermath cards are the colours of their own mana costs (205.2 / 709.4a / 716.4), a flip card's
 //    flipped half keeps the card's colours (710.1b).
 const FACE_ANY = ['W', 'U', 'B', 'R', 'G'];
 function faceProd(tx, whole) {
@@ -198,7 +198,7 @@ function normFaces(c) {
     if (adv) c.tx = txs[0];
     return regFaces(c);
   }
-  if (c.lo === 'prepare') { c.prep = true; c.kind = 'prepare'; }   // CR 722: a preparation card (creature + prepare spell); only the creature is cast from hand
+  if (c.lo === 'prepare') { c.prep = true; c.kind = 'prepare'; }   // CR 723: a preparation card (creature + prepare spell); only the creature is cast from hand
   const backCost = mls ? !!mls[1] : String(c.mc || '').split(' // ').filter(Boolean).length >= c.faces.length;
   c.mdfc = c.lo ? c.lo === 'modal_dfc' : (backCost || /^(?:Instant|Sorcery)\b/.test(ts[0]));
   c.fc = c.faces.map((n, i) => {
@@ -312,11 +312,11 @@ function resolve(name) {
 // v0.95.0 What a permanent says, as a card record: a token's own rules text, or the card's. Used by everything that reads abilities.
 // CR 207.2c: an ability word is only a label (italic text) with no rules meaning. "Metalcraft — ~ gets +2/+2 as long as you control three or more artifacts" is just that sentence,
 // so the engine reads every line without the label and the condition inside the sentence does the work. (The card still shows its printed text.)
-const AW_RE = /^(?:Addendum|Adamant|Alliance|Battalion|Bloodrush|Channel|Chroma|Cohort|Constellation|Converge|Corrupted|Coven|Delirium|Descend \d+|Domain|Eerie|Enrage|Fateful hour|Ferocious|Formidable|Grandeur|Hellbent|Heroic|Inspired|Join forces|Kinship|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Pack tactics|Paradox|Parley|Radiance|Raid|Rally|Revolt|Secret council|Spell mastery|Strive|Survival|Sweep|Tempting offer|Threshold|Undergrowth|Valiant|Void|Will of the council)\s*\u2014\s*/gim;
+const AW_RE = /^(?:Adamant|Addendum|Alliance|Battalion|Battlefront|Bloodrush|Celebration|Channel|Chroma|Cohort|Constellation|Converge|Corrupted|Council['’]s dilemma|Coven|Delirium|Descend \d+|Disappear|Domain|Eerie|Eminence|Enrage|Fateful hour|Fathomless descent|Federation|Ferocious|Flurry|Formidable|Grandeur|Hellbent|Heroic|Imprint|Infusion|Inspired|Join forces|Kinship|Landfall|Lieutenant|Magecraft|Metalcraft|Morbid|Opus|Pack tactics|Paradox|Parley|Radiance|Raid|Rally|Renew|Repartee|Revolt|Rulebreaker|Secret council|Seek out|Spell mastery|Strange new worlds|Strive|Survival|Sweep|Tempting offer|Threshold|Undergrowth|Valiant|Vivid|Void|Will of the council)\s*\u2014\s*/gim;   // v0.99.117 every ability word of CR 207.2c (6 November 2026 edition), and Corrupted (a flavor word, 207.2d)
 const stripAW = tx => String(tx == null ? '' : tx).replace(AW_RE, '');
 const AW_CACHE = new WeakMap();
 function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.lastIndex = 0; return base; } AW_RE.lastIndex = 0; let r = AW_CACHE.get(base); if (!r || r.__src !== base.tx) { r = Object.assign({}, base, { tx: stripAW(base.tx), __src: base.tx }); AW_CACHE.set(base, r); } return r; }
-// v0.99.40 the rules a permanent has now: a Class (CR 716.2b) or Spacecraft (CR 721.2) only has the level/station sections it has reached,
+// v0.99.40 the rules a permanent has now: a Class (CR 717.2a) or Spacecraft (CR 722.2) only has the level/station sections it has reached,
 // so its triggers and statics are read from that text (marked ovr so the trigger cache keys on the text).
 function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
 function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = levelerText(c, classText(c, stationText(c, roomText(c, r.tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
@@ -327,7 +327,7 @@ function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return 
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
 function isTransformCard(c) { const p = faceParent(c); return !!(p && p.fc && p.fc.length > 1 && !p.mdfc && !p.kind); }   // a transform card (not a modal double-faced one)
 function mdfcLandFace(c) { const p = c && !c.token ? cardInfo(c.name) : null; return p && p.fc && p.mdfc && p.fc[1] && p.fc[1].land && !p.land ? p.fc[1] : null; }   // a spell whose back face is a land
-// Put a card on the face `fi` (0 = front). It stays the same object (rule 712.8); only what it is "called" and read as changes.
+// Put a card on the face `fi` (0 = front). It stays the same object (rule 712.15); only what it is "called" and read as changes.
 function setFace(c, fi) {
   const p = faceParent(c); if (!p || !p.fc || !p.fc[fi]) return false;
   if (fi === 0) { if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; } delete c.face; return true; }
@@ -346,7 +346,7 @@ function transformPerm(id, to) {
 // While a half is being cast the card is named after that half (c.faceOf keeps the real name), so cost, type, targets and effect are all read from
 // that half alone. It goes back to its whole-card name as soon as it leaves the stack, or if you abandon the cast.
 function halfParent(c) { const p = c && !c.token ? cardInfo(c.faceOf || c.name) : null; return p && p.fc && p.kind ? p : null; }
-// v0.99.102 CR 712.12: a modal double-faced card is cast as either face. Its faces go through the same "one half at a time" flow; a land face is played instead.
+// v0.99.102 CR 712.8b: a modal double-faced card is cast as either face. Its faces go through the same "one half at a time" flow; a land face is played instead.
 function mdfcParent(c) { const p = c && !c.token ? cardInfo(c.faceOf || c.name) : null; return p && p.fc && p.fc.length > 1 && p.mdfc && !p.kind ? p : null; }
 function halfOptions(c) {   // the ways this card in your hand can be cast: fi null = the card itself
   if (!c || c.token || c.faceOf || c.fromExile || c.fromGy) return [];
@@ -364,7 +364,7 @@ function fusedRecord(p) { const nm = p.fc[0].name + ' // ' + p.fc[1].name + ' (f
   const mc = (p.fc[0].mc || '') + (p.fc[1].mc || ''), r = Object.assign({}, p.fc[0], { name: nm, mc, cmc: (p.fc[0].cmc || 0) + (p.fc[1].cmc || 0), tx: strip(p.fc[0].tx) + '\n' + strip(p.fc[1].tx), col: [...new Set([...(p.fc[0].col || []), ...(p.fc[1].col || [])])], fi: 'fuse', fused: true });
   FACES.set(k, r); return r; }
 function castAsHalf(c, fi) { if (fi === 'fuse') { const p0 = halfParent(c); const fr = p0 && fusedRecord(p0); if (!fr) return; if (!c.faceOf) c.faceOf = c.name; c.name = fr.name; c.face = 0; c.half = true; c.fused = true; return; } const p = halfParent(c) || mdfcParent(c); if (!p) return; if (!c.faceOf) c.faceOf = c.name; c.name = p.fc[fi].name; c.face = fi; c.half = true; }
-function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.12: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.14) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
+function restoreHalf(c) { if (c && c.half) { delete c.fused; if (state && mdfcParent(c) && state.battlefield.includes(c)) { delete c.half; return; } if (state && roomParent(c) && state.battlefield.includes(c)) { roomResolved(c); return; }   /* v0.99.102 CR 712.10: a modal face cast as the spell is the permanent it becomes; it is the whole card again when it leaves (rule 712.6a) */ c.name = c.faceOf || c.name; delete c.faceOf; delete c.face; delete c.half; } }
 function withHalf(c, fi, fn) {
   if (fi === null || fi === undefined) return fn();
   const was = { n: c.name, f: c.faceOf, fc: c.face, h: c.half }; castAsHalf(c, fi);
@@ -540,7 +540,7 @@ function parseLookDistribute(tx, inner) {
 function openHalfChooser(c, opts, pick) {
   const md = !!mdfcParent(c), rm = !!roomParent(c);
   const m = modal(`Cast ${String(c.name).split(' // ').join(' / ')}: which ${rm ? 'door' : md ? 'face' : 'half'}?`, { width: 560, sticky: true, onCancel: () => {} });
-  m.body.append(h('div', { class: 'psub', text: rm ? 'Choose a door to cast (rule 709.5). The Room enters with that door unlocked; you can unlock the other door later by paying its cost as a sorcery.' : md ? 'A modal double-faced card is cast as one face or the other (rule 712.12). The face you choose is the spell, and the permanent it becomes.' : 'You cast one half at a time (rule 709 for split cards, 715 for adventures). The other half is ignored while this one is on the stack.' }));
+  m.body.append(h('div', { class: 'psub', text: rm ? 'Choose a door to cast (rule 709.5). The Room enters with that door unlocked; you can unlock the other door later by paying its cost as a sorcery.' : md ? 'A modal double-faced card is cast as one face or the other (rule 712.8b). The face you choose is the spell, and the permanent it becomes.' : 'You cast one half at a time (rule 709 for split cards, 716 for adventures). The other half is ignored while this one is on the stack.' }));
   const list = h('div', { class: 'prelist' });
   for (const o of opts) {
     const st = withHalf(c, o.fi, () => { if (!canCastNow(c)) return { ok: false, why: state.stack.length ? 'only instants can be cast now' : 'wrong timing' }; const pm = canPayMana(c); return pm && !pm.ok ? { ok: false, why: pm.reason === 'color' ? 'not the right colours' : 'not enough mana' } : { ok: true }; });
@@ -551,7 +551,7 @@ function openHalfChooser(c, opts, pick) {
   m.body.append(list);
   m.foot.append(h('button', { text: 'Cancel', onclick: () => m.close() }));
 }
-// v0.99.102 CR 712.12 / 305.9: a modal double-faced card with a land face in your hand (Sink into Stupor // Soporific Springs, a Pathway):
+// v0.99.102 CR 712.9 / 305.9: a modal double-faced card with a land face in your hand (Sink into Stupor // Soporific Springs, a Pathway):
 // using it asks which face. A land face is played with your land drop and enters as that face; a spell face is cast as usual.
 function mdfcHasLandFace(c) { const p = mdfcParent(c); return !!(p && !c.faceOf && p.fc.some(f => f.land)); }
 function playMdfc(c) {
@@ -563,7 +563,7 @@ function playMdfc(c) {
     return { r, i, ok, why };
   });
   const m = modal(`${String(c.name).split(' // ').join(' / ')}: which face?`, { width: 560, sticky: true, onCancel: () => {} });
-  m.body.append(h('div', { class: 'psub', text: 'A modal double-faced card is played as one face or the other (rule 712.12). A land face uses your land drop; a spell face is cast.' }));
+  m.body.append(h('div', { class: 'psub', text: 'A modal double-faced card is played as one face or the other (rules 712.8b and 712.9). A land face uses your land drop; a spell face is cast.' }));
   const list = h('div', { class: 'prelist' });
   for (const x of rows) {
     const row = h('div', { class: 'row' + (x.ok ? '' : ' dim') }, h('span', { class: 'nm' }, (x.r.land ? 'Play ' : 'Cast ') + x.r.name, ' ', x.r.mc ? symbols(x.r.mc) : ''), h('span', { class: 'muted small', text: x.ok ? x.r.t.replace(/\s+—.*$/, '') + (x.r.land ? ' · uses your land drop' : '') : `Cannot ${x.r.land ? 'play' : 'cast'}: ${x.why}` }));
@@ -954,9 +954,9 @@ function cdaValues(c) {
 function ptCalc(c) {
   let pt = c.token ? (c.tk && c.tk.pt) : (cardInfo(c.name) || {}).pt;
   const printed = pt; let setBy = '';   // v0.99.32 keep the PRINTED value: an effect that sets base P/T is a change from it (it used to be taken as the printed value, so a picture showed no P/T box)
-  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 718.3b)
+  if (c.prototyped && c.prototyped.pt) pt = c.prototyped.pt;   // v0.99.115 a prototyped permanent has the prototype's power and toughness (CR 719.3b)
   { const bc = c.becomes || selfBecomes(c); if (bc && bc.pt) { pt = bc.pt; setBy = bc.src || 'an effect that makes it a creature'; } if (c.basePT) { pt = c.basePT; setBy = 'an effect that sets its base power and toughness'; } { const ov = ovrOf(c); if (ov && ov.pt) { pt = ov.pt; setBy = 'an effect that sets its base power and toughness'; } } }   // CR 613.4b: an effect that sets base power and toughness
-  { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 721.2 a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
+  { const sp = stationPT(c); if (sp) { pt = sp; setBy = ''; } }   // CR 722.2b a Spacecraft with enough charge counters has the P/T of its highest reached STATION line (printed on the card itself)
   { const lp = levelerPT(c); if (lp) { pt = lp; setBy = ''; } }   // v0.99.116 CR 711.2b a leveler with enough level counters has the P/T printed in that LEVEL section
   const parts = String(pt || '').split('/');
   const out = { p: 0, t: 0, unknown: false, dynamic: false, modified: false, why: [] };
@@ -1303,7 +1303,7 @@ function parseTriggers(c) {
       ev = 'cast-any'; castAny = { counters: cAny[2] || '', mv: cAny[3] !== undefined ? +cAny[3] : null, cmp: cAny[4] || 'equal' }; }
     else if ((q0 = cond.match(/^(?:when|whenever) (?:a player|any player) casts (.+)$/))) { ev = 'cast'; filter = q0[1]; }   // v0.99.71 in a goldfish game only you cast spells (Vexing Bauble)
     else if (/^(?:when|whenever) (?:~|this \w+) mutates$/.test(cond)) ev = 'mutates-self';
-    else if ((q0 = cond.match(/^when (?:~|this class) becomes level (\d+)$/))) { ev = 'class-level'; filter = q0[1]; }   // CR 716.2c
+    else if ((q0 = cond.match(/^when (?:~|this class) becomes level (\d+)$/))) { ev = 'class-level'; filter = q0[1]; }   // CR 717.2a + 603.2
     else if (/^(?:when|whenever) (?:~|this \w+) enters/.test(cond)) ev = 'etb-self';
     else if (word === 'Landfall' || /\ba land (?:you control )?enters|land enters the battlefield under your control/.test(cond)) ev = 'landfall';
     else if (/^(?:when|whenever) (?:another|a|an|one or more) .*enters/.test(cond) && !/opponent/.test(cond)) { ev = 'etb-other'; filter = cond; }
@@ -1362,7 +1362,7 @@ function frontType(c) {
     t = [a, ...add].join(' ') + (subs.length ? ' \u2014 ' + subs.join(' ') : '');
   }
   if (c && t && (c.ovr || (state && state.battlefield.length))) t = ovrTypeLine(c, t);
-  if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 721.2 it is an artifact creature while it has the counters
+  if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 722.2b it is an artifact creature while it has the counters
   if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176a not a creature while its impending cost was paid and it has a time counter
   if (c && c.att && t && /\bCreature\b/.test(t) && /^Reconfigure\b/im.test((i && i.tx) || '')) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // v0.99.116 CR 702.151b not a creature while it is attached (reconfigure)
   return t;
@@ -1438,7 +1438,7 @@ function fireTrigger(ev, ctx = {}) {
     for (const a of atk) for (const t of parseTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker.`);
     for (const a of atk) for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-attacks') add(x, t, `${a.name} (equipped or enchanted by ${x.name}) attacked.`);
     if (atk.length) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, 'You declared attackers.');
-  } else if (ev === 'class-level') {   // CR 716.2c "When this Class becomes level N"
+  } else if (ev === 'class-level') {   // CR 717.2a + 603.2 "When this Class becomes level N" (its level becomes N as the level ability resolves)
     const cc = ctx.card; for (const t of parseTriggers(cc)) if (t.ev === 'class-level' && +t.filter === ctx.level) add(cc, t, `${cc.name} became level ${ctx.level}.`);
   } else if (ev === 'mutates') {
     const mc = ctx.card; for (const t of parseTriggers(mc)) if (t.ev === 'mutates-self') add(mc, t, `${mc.name} mutated (a creature spell merged with it).`);
@@ -2012,7 +2012,9 @@ function effectOptionsBase(tx, obj) {
     } });
   }
   // v0.95.2 Imprint: "you may exile a [nonartifact, nonland] card from your hand" (Chrome Mox). The exiled card is remembered on the source; its colours feed the mana ability.
-  { const im = tx.match(/\bexile (?:an?|one) ([a-z, \-]*?)card(?: with mana value (\d+) or (greater|less))? from your hand\b/i); if (im && obj.sourceId && /imprint/i.test(cardText((findCard(obj.sourceId) || {}).card || {}) || '')) {
+  // v0.99.117 CR 607.2a: the exiling ability is linked to another ability printed on the same object that refers to "the exiled card(s)" or to cards "exiled with [this object]".
+  function linkedExileText(t, name) { const nm = String(name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /\bthe exiled cards?\b/i.test(t) || new RegExp('\\bexiled with (?:~|this (?:artifact|land|creature|enchantment|permanent|card)' + (nm ? '|' + nm : '') + ')(?![\\w\'])', 'i').test(t); }
+  { const im = tx.match(/\bexile (?:an?|one) ([a-z, \-]*?)card(?: with mana value (\d+) or (greater|less))? from your hand\b/i); if (im && obj.sourceId && linkedExileText(cardText((findCard(obj.sourceId) || {}).card || {}) || '', obj.sourceName)) {   // v0.99.117 the link is CR 607.2a, not the word "Imprint" (an ability word, CR 207.2c, with no rules meaning)
     const words = im[1].toLowerCase().split(/[ ,]+/).filter(Boolean), srcN = obj.sourceName;
     const okType = c => { const t = frontType(c), inf = cardInfo(c.name) || {}; if (im[2] && (im[3].toLowerCase() === 'greater' ? (inf.cmc || 0) < +im[2] : (inf.cmc || 0) > +im[2])) return false; return words.every(w => w === 'colorless' ? !((inf.col || []).length) :  /^non(.+)$/.test(w) ? !new RegExp('\\b' + w.slice(3) + '\\b', 'i').test(t) : new RegExp('\\b' + w + '\\b', 'i').test(t)); };   // v0.96.30 "colorless" and "with mana value N or greater/less" (Ugin's Labyrinth)
     opts.push({ full: true, label: `Imprint: exile ${im[1].trim() ? 'a ' + im[1].trim() + ' ' : 'a '}card from your hand`, fn: () => {
@@ -2372,7 +2374,7 @@ function enterBattlefield(c, o = {}) {
     else if ((cm = tx0.match(/^As .+? enters(?: the battlefield)?(?: tapped)?, choose an? ([^.\n]+)\./im)) && !/\bfrom among\b/i.test(cm[1])) queueTrigger({ kind: 'choose', cardId: c.id, what: cm[1].trim().toLowerCase() }); }
   memNote('entered', c);
   if (o.afterPlace) o.afterPlace(c);
-  if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 722.3c
+  if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 723.3c
   landEntryTriggers(c, o.from !== 'hand');   // a land you played can be taken back; one put there by an effect cannot
   permanentEntered(c);
   return c;
@@ -2390,15 +2392,15 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
-  if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; delete c.face; }   // a transformed card is its front face again in any other zone (rule 712.14)
+  if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; delete c.face; }   // a transformed card is its front face again in any other zone (rule 712.6a)
   if (c.origName) { c.name = c.origName; delete c.origName; }
   const _mp = c.mutParts ? c : null;
   if (dest === 'graveyard' && !c.dieExileTurn && (state.fx || []).some(e => e.kind === 'dieexile' && (!e.dealtBy || (c.dmgBy && c.dmgBy.turn === state.turn && c.dmgBy.srcs.includes(e.dealtBy)))) && permZone(c) === 'creatures') c.dieExileTurn = state.turn;   // v0.99.80 "If a creature would die this turn, exile it instead"
   if (c.dieExileTurn === state.turn && dest === 'graveyard') { log(`${c.name} would die, so it is exiled instead`); dest = 'exile'; }   // v0.99.68 "If that creature would die this turn, exile it instead" (CR 614.1a)
   delete c.dieExileTurn;
   if (c.exileInstead && dest !== 'exile') { log(`${c.name} would leave the battlefield, so it is exiled instead`); dest = 'exile'; }
-  if (c.prepared) unprepare(c, 'it left the battlefield');   // CR 722.3c
-  delete c.exileInstead; delete c.monstrous; delete c.exerted; delete c.classLevel; delete c.doors;   /* v0.99.103 a Room that comes back is a new object with both doors locked (CR 709.5e) */   // CR 400.7 + 716.3: a Class that returns is a new object at level 1
+  if (c.prepared) unprepare(c, 'it left the battlefield');   // CR 723.3c
+  delete c.exileInstead; delete c.monstrous; delete c.exerted; delete c.classLevel; delete c.doors;   /* v0.99.103 a Room that comes back is a new object with both doors locked (CR 709.5e) */   // CR 400.7 + 717.2d: a Class that returns is a new object at level 1
     // CR 701.37b: monstrous lasts until it leaves the battlefield
   if (_mp) mutSpawnParts(c, dest);
   if (c.token) {   // a token that leaves the battlefield ceases to exist, but it did leave (and may have died)
@@ -2687,6 +2689,7 @@ function parseCostComps(text, short) {
     else if ((m = part.match(/^Return (a|an|one|two|three|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Blight (a|an|one|two|three|\d+)$/i))) out.push({ k: 'blight', n: 1, cnt: numw(m[1]), f: parseCostFilter('creature'), text: part });   // v0.86: put N -1/-1 counters on a creature you control
     else if ((m = part.match(/^Reveal (a|an|one|two|three|\d+) (.+?) cards? from your hand$/i))) out.push({ k: 'reveal', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });   // v0.86
+    else if ((m = part.match(/^Mill (a|an|one|two|three|\d+) cards?$/i))) out.push({ k: 'mill', n: numw(m[1]), text: part });   // v0.99.117 paid by the app; not more than the library holds (CR 701.17b)
     else out.push({ k: 'other', text: part });
   }
   return out;
@@ -3382,7 +3385,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
   state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand'; if(c.fromGy){ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
-  if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 722.3c + 601.2i)`); } }
+  if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
   if(c.fromExile){ delete c.fromExile; delete c.mayPlayTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.warpExile; delete c.plotted; delete c.foretold; const wasAdv=c.onAdv; delete c.onAdv; log(`${c.name}: cast from exile${wasAdv?' (it was on an adventure)':''}`); }
   if(c.fromCmd){ delete c.fromCmd; c.cmdCasts=(c.cmdCasts||0)+1; log(`${c.name}: cast from the command zone (cast ${c.cmdCasts} time${c.cmdCasts===1?'':'s'}; it will cost {${2*c.cmdCasts}} more next time)`); }
   c.castFrom=castFrom0;   // v0.86: "if this spell wasn't cast from your hand"
@@ -3579,7 +3582,7 @@ function permTypeLine(c) { return c.token ? (c.tk && c.tk.type ? c.tk.type : c.t
 function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
   if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
-  if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 718.3b)
+  if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 719.3b)
   const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }
 const CARD_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -4543,7 +4546,7 @@ function enterStep(i, quiet) {
     else if (dredgeOptions().length && teach('dredgePrompts')) { log('Draw step: you may dredge instead of drawing'); askDredge(1); }
     else log(drawCards(1) ? 'Draw' : 'Library is empty!');
   } else if (id === 'upkeep') {
-    if (state.gs && state.gs.init) queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'At the beginning of your upkeep, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You have the initiative (rule 725.2).' });
+    if (state.gs && state.gs.init) queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'At the beginning of your upkeep, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You have the initiative (rule 727.2).' });
   } else if (id === 'main1') {
     runDelayed('main1');
     for (const c of state.battlefield.slice()) if (isSaga(c)) sagaAdvance(c, false);
@@ -4551,7 +4554,7 @@ function enterStep(i, quiet) {
     runDelayed('endcombat');
   } else if (id === 'end') {
     runDelayed('end');
-    if (state.gs && state.gs.monarch) queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The monarch', text: 'At the beginning of your end step, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: 'You are the monarch (rule 724.2).' });
+    if (state.gs && state.gs.monarch) queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The monarch', text: 'At the beginning of your end step, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: 'You are the monarch (rule 726.2).' });
   } else if (id === 'damage') {
     dealCombatDamage();
   } else if (id === 'cleanup') {
@@ -4863,6 +4866,7 @@ function rockInfo0(c) {
     // so Treasure, Lotus Petal, Eldrazi Spawn/Scion and the like are mana sources too. Costs it cannot pay itself (mana, life, other permanents) stay manual.
     let comps; try { comps = parseCostComps(m[1].trim(), (cardInfo(c.name) || {}).name ? cardInfo(c.name).name.split(' // ')[0] : c.name); } catch (e) { comps = null; }
     if (!comps || !comps.length || !comps.every(k => k.k === 'tap' || k.k === 'sacSelf' || k.k === 'mana') || comps.filter(k => k.k === 'mana').length > 1) continue;   // v0.99.73 a mana cost too (Signets: "{1}, {T}: Add {W}{B}"; Prophetic Prism)
+    if (movesLibraryCard(m[1], m[2])) continue;   // v0.99.117 CR 605.1a: "Add {W}{U}. Draw a card." (Skycloud Egg) is no mana ability: it is activated through the stack, not used to pay
     const body = m[2];
     const first = body.split(/(?<=\.)\s+/)[0], rest = body.slice(first.length).trim();
     let r = null;
@@ -4877,13 +4881,24 @@ function rockInfo0(c) {
     else if (/^one mana of any of the exiled card'?s colou?rs?\.?$/i.test(first)) r = { exiled: true, choice: [] };   // v0.95.2 imprint (Chrome Mox)
     if (!r) continue;
     r.tap = comps.some(k => k.k === 'tap'); r.sac = comps.some(k => k.k === 'sacSelf'); { const mc = comps.find(k => k.k === 'mana'); if (mc) r.payMana = mc.mana; }
-    const cm = (rest + ' ' + first).match(/Activate (?:this ability )?only ([^.]+)\./i);
+    const cm = (rest + ' ' + first).replace(/\([^)]*\)/g, ' ').match(/Activate (?:this ability )?only ([^.]+)\./i);   // v0.99.117 never from reminder text (CR 207.2a)
     r.cond = cm ? cm[1].trim() : null;
     { const rs = (rest + ' ' + first).replace(/\s+/g, ' '); if (/this mana can'?t be spent to cast (?:a )?nonartifact spells?/i.test(rs)) r.noSpend = 'nonartifact'; const so = rs.match(/spend this mana only (?:to|on) ([^.]+)\./i); if (so) r.only = so[1].trim(); }   // CR 106.6 restrictions on what the mana may pay for (Powerstone, Mishra's Workshop style)
     out = r; break;
   }
   ROCK_CACHE.set(key + '|' + tx.length + '|' + tx.slice(0, 40), out);
   return out;
+}
+// v0.99.117 CR 605.1a (6 November 2026 edition): an activated ability is a mana ability only if "its cost and effect don't move any card to or
+// from a library". Its own effect is what it does as it resolves: a draw in a delayed triggered ability it creates ("Draw a card at the beginning
+// of the next turn's upkeep", Barbed Sextant) or in a triggered ability that follows ("When you do, mill two cards", "When you next cast a spell
+// this turn, ...") is that triggered ability's effect, so it doesn't count.
+function movesLibraryCard(cost, effect) {
+  const own = String(effect || '').replace(/\([^)]*\)/g, ' ').replace(/[^.]*\bat the beginning of\b[^.]*\.?/gi, ' ').split(/(?:^|\.\s*)(?:When|Whenever)\b/)[0];
+  const t = String(cost || '').replace(/\([^)]*\)/g, ' ') + ' : ' + own;
+  return /\b(?:draws?|mills?)\b/i.test(t) || /\bsearch(?:es)? (?:your|their|its owner's|that player's|target player's) library\b/i.test(t)
+    || /\b(?:on (?:the )?(?:top|bottom) of|into) (?:your|their|its owner's|that player's) library\b/i.test(t) || /\bfrom (?:the top of )?(?:your|their|that player's) library\b/i.test(t)
+    || /\bexile the top\b[^.]*\blibrary\b/i.test(t);
 }
 // Soft check of a restriction phrase such as "if you control a Dragon" or "as a sorcery".
 // Returns { ok: true | false | null (unknown), why }. Callers warn but let the player override.
@@ -4905,6 +4920,7 @@ function parseRestrictionPart(p) {
   if ((m = p.match(/^(if .+?) or (if .+)$/i))) { const a = parseRestrictionPart(m[1]), b = parseRestrictionPart(m[2]); if (a && b) return { kind: 'any', parts: [a, b], label: a.label + ' or ' + b.label }; }   // v0.99.71 "if this land entered this turn or if you control a basic land"
   if (/^if (?:~|this (?:land|creature|artifact|permanent)|it) entered (?:the battlefield )?this turn$/i.test(p)) return { kind: 'entered', label: 'if it entered this turn' };
   if (/^(?:as a sorcery|any time you could cast a sorcery)$/i.test(p)) return { kind: 'sorcery', label: 'as a sorcery (your main phase, empty stack)' };
+  if (/^(?:as an instant|any time you could cast an instant)$/i.test(p)) return { kind: 'instant', label: 'as an instant (any time you have priority)' };   // v0.99.117 CR 602.5e: the timing rules for casting an instant
   if (/^if (?:this creature|~|it) attacked this turn$/i.test(p)) return { kind: 'attacked', label: 'if this creature attacked this turn' };   // CR 702.142a (boast)
   if (/^once each turn$/i.test(p)) return { kind: 'once', label: 'once each turn' };
   if (/^during your turn$/i.test(p)) return { kind: 'myturn', label: 'during your turn' };
@@ -4928,6 +4944,7 @@ function checkRestrictionPart(rec, card) {
   switch (rec.kind) {
     case 'sorcery': return canPlaySorcerySpeedNow() ? { ok: true, why: '' } : { ok: false, why: 'This can only be activated at sorcery speed: your main phase with an empty stack.' };
     case 'myturn': return { ok: true, why: '' };
+    case 'instant': return { ok: true, why: '' };   // CR 602.5e: an instant may be cast whenever you have priority, and activating already needs priority
     case 'cond': { let v = null; try { v = evalCond(rec.cond, card); } catch (e) { v = null; } return v === true ? { ok: true, why: '' } : v === false ? { ok: false, why: `Activate only ${rec.label}: not true right now.` } : { ok: null, why: `Restriction "Activate only ${rec.label}" could not be checked automatically. Make sure it is met.` }; }
     case 'any': { const rs = rec.parts.map(x => checkRestrictionPart(x, card)); if (rs.some(r => r.ok === true)) return { ok: true, why: '' }; if (rs.every(r => r.ok === false)) return { ok: false, why: 'Needs ' + rec.label + '.' }; return { ok: null, why: '' }; }
     case 'entered': return card && card.enteredTurn === state.turn ? { ok: true, why: '' } : { ok: false, why: 'It did not enter the battlefield this turn.' };
@@ -5312,7 +5329,7 @@ function openOppDraw() {
 }
 function treasureDef() { return { name: 'Treasure', pt: '', col: [], types: ['Artifact'], subs: ['treasure'], tx: TOKEN_PRE.treasure.tx, type: 'Token Artifact \u2014 Treasure' }; }
 // ---- The opponent searched their library (CR 701.23): ask WHAT they searched for so the right permanents react.
-// "searches their library for a land card" abilities look at the kind; Opposition Agent (CR 722 control of a player) exiles the card they found and lets you play it.
+// "searches their library for a land card" abilities look at the kind; Opposition Agent (CR 724.2 control of a player) exiles the card they found and lets you play it.
 const SEARCH_KINDS = [['basic land', 'Basic land'], ['land', 'Nonbasic land'], ['creature', 'Creature'], ['other', 'Other card'], ['none', 'Found nothing']];
 function oppSearchMatches(filter, found) {
   const f = String(filter || '').toLowerCase().trim(); if (!f) return true; if (!found) return false;
@@ -6139,7 +6156,7 @@ function showPreviewText(c) {
 function permZone(c) {
   if ((c.becomes && c.becomes.types.includes('creature')) || selfBecomes(c)) return 'creatures';
   if (c.token) return c.tk && c.tk.pt ? 'creatures' : 'noncreature';
-  if (state && state.battlefield.includes(c) && stationPT(c)) return 'creatures';   // v0.99.75 CR 721.2: a Spacecraft at its station P/T threshold is an artifact creature (laid out, attacks and blocks as one)
+  if (state && state.battlefield.includes(c) && stationPT(c)) return 'creatures';   // v0.99.75 CR 722.2b: a Spacecraft at its station P/T threshold is an artifact creature (laid out, attacks and blocks as one)
   if (state && (c.att || c.impended) && state.battlefield.includes(c) && !/\bCreature\b/.test(frontType(c))) return 'noncreature';   // v0.99.116 an attached reconfigure Equipment (CR 702.151b) and an impending permanent with a time counter (702.176a) are not creatures
   const info = cardInfo(c.name);
   if (isLandName(c.name)) return 'lands';
@@ -6710,6 +6727,7 @@ function parseAbilityCost(cost, short) {
     else if (k.k === 'sacSelf') out.selfSac = true;
     else if (k.k === 'removeCounter') { out.removeN = k.n; out.removeKind = k.kind; }
     else if (k.k === 'life') out.life = k.n;
+    else if (k.k === 'mill') out.mill = (out.mill || 0) + k.n;   // v0.99.117 "Mill a card" (Millikin, Deranged Assistant)
     else if (k.k === 'other') out.byHand.push(k.text);
     else out.comps.push(k);
   }
@@ -6727,7 +6745,7 @@ function activatedAbilitiesFor(c){
     { const eq=line.match(/^Equip\b\s*(?:(legendary creature|[a-z]+ creature)\s+)?((?:\{[^}]+\})+|\u2014.+?)\s*(?:\([^)]*\))?$/i);   // Equip (v0.64): a sorcery-speed ability that attaches to a creature you control (v0.99.116 its reminder text is not part of the cost)
       if(eq){ const cs=eq[2].replace(/^\u2014\s*/,'').replace(/\.$/,''), pc=parseAbilityCost(cs,short);
         res.push({cost:'Equip '+eq[2].replace(/^\u2014\s*/,'\u2014 '),effect:`Attach ~ to target ${eq[1]?eq[1].toLowerCase():'creature'} you control. Activate only as a sorcery.`,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length,equip:true}); continue; } }
-    { const lv=line.match(CLASS_LEVEL_RE);   // CR 716.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
+    { const lv=line.match(CLASS_LEVEL_RE);   // CR 717.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
       if(lv && isClassCard(c)){ const pc=parseAbilityCost(lv[1],short); res.push({cost:lv[1]+': Level '+lv[2],effect:`~ becomes level ${lv[2]}. Activate only as a sorcery.`,mana:pc.mana,comps:pc.comps,ix:res.length,classLevel:+lv[2]}); continue; } }
     if(/^Station\b(?!\s*\d)/i.test(line)){ res.push({cost:'Station',effect:'Tap another untapped creature you control: put charge counters equal to its power on ~. Activate only as a sorcery.',ix:res.length,station:true}); continue; }   // CR 702.184a
     { const cr=line.match(/^Crew (\d+)\b/i);   // Crew (CR 702.122a): "Tap any number of untapped creatures you control with total power N or more: this permanent becomes an artifact creature until end of turn."
@@ -6747,10 +6765,10 @@ function activatedAbilitiesFor(c){
       if(cf){ const pc=parseAbilityCost(cf[2],short); res.push({cost:'Craft with '+cf[1]+' '+cf[2],effect:"Return ~ to the battlefield transformed under its owner's control. Activate only as a sorcery.",mana:pc.mana,comps:[],ix:res.length,craft:cf[1]}); continue; } }
     if(!line.replace(/\([^)]*\)/g,'').includes(':')) continue;   // v0.99.116 a colon only inside reminder text is not an ability (Cycling, Ninjutsu ... on the battlefield)
     const i=line.indexOf(':'); if(i<1) continue;
-    const cost=line.slice(0,i).trim(), effect=line.slice(i+1).trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');
-    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost)) continue;
+    const cost=line.slice(0,i).trim(), effect=line.slice(i+1).replace(/\s*\([^)]*\)/g,'').trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');   // v0.99.117 reminder text has no game function (CR 207.2a): "Draw a card. (Activate only as an instant.)" is not a restriction
+    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost) && !movesLibraryCard(cost,effect)) continue;   // v0.99.117 a {T}: Add that moves a library card is no mana ability (CR 605.1a): it is listed here and uses the stack
     const pc=parseAbilityCost(cost,short);
-    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length});
+    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,mill:pc.mill||0,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length});
   }
   for(const u of roomUnlockAbilities(c,res.length)) res.push(u);   // v0.99.103 unlocking a Room's locked door (special action, CR 709.5)
   return res;
@@ -6760,9 +6778,10 @@ function abilityReady(c, ab) {   // can this particular ability be activated rig
   if (ab.tap && (c.tapped || isSick(c))) return 'tap';
   if (ab.crew && crewPower(c) < ab.crew) return 'cost';
   if (ab.station && !stationCands(c).length) return 'cost';
-  if (ab.classLevel && classLevelOf(c) !== ab.classLevel - 1) return 'restriction';   // CR 716.2a: only from the level just below
+  if (ab.classLevel && classLevelOf(c) !== ab.classLevel - 1) return 'restriction';   // CR 717.2a: only from the level just below
   if (ab.removeN) { const cc = typeof c.counters === 'number' ? { plus: c.counters, minus: 0 } : (c.counters || {}); if ((cc[ab.removeKind] || 0) < ab.removeN) return 'counters'; }
   if (ab.life && state.life < ab.life) return 'life';
+  if (ab.mill && state.library.length < ab.mill) return 'cost';   // v0.99.117 CR 701.17b
   if (ab.comps && ab.comps.length && compsFeasible(ab.comps, c.id)) return 'cost';
   const rm = ab.effect.match(/Activate (?:this ability )?only ([^.]+)\./i);
   if (rm && staticCheck(rm[1].trim(), c).ok === false) return 'restriction';
@@ -6781,6 +6800,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   if(ab.tap && isSick(f.card) && !ack){ softWarn(`${f.card.name}: summoning sick`, 'Summoning sickness: this creature came under your control this turn, so it cannot use abilities with {T} in the cost (and it has no haste). If a card effect gave it haste, you may continue.', ()=>activateAbility(id,true,ix)); return; }
   if(ab.removeN && abilityReady(f.card,ab)==='counters'){ toast('Cannot pay the cost',`This ability needs you to remove ${ab.removeN} ${ab.removeKind==='plus'?'+1/+1':'−1/−1'} counter${ab.removeN===1?'':'s'} from ${f.card.name}, and it does not have enough.`); return; }
   if(ab.life && state.life<ab.life){ toast('Cannot pay the cost',`You cannot pay ${ab.life} life.`); return; }
+  if(ab.mill && state.library.length<ab.mill){ toast('Cannot pay the cost',`You can't mill ${ab.mill} card${ab.mill===1?'':'s'}: your library has ${state.library.length} (rule 701.17b).`); return; }
   const rm=ab.effect.match(/Activate (?:this ability )?only ([^.]+)\./i), chk=rm?staticCheck(rm[1].trim(), f.card):{ok:true};
   if(chk.ok!==true && !ack){ softWarn(`${f.card.name}: restriction`, chk.why, ()=>activateAbility(id,true,ix)); return; }
   const go=(picked,manaIds,picks)=>{
@@ -6793,13 +6813,15 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     markAbilityUsed(c);
     if(picks&&picks.length) applyCostPicks(c,picks,0);
     if(ab.life){ state.life-=ab.life; log(`${c.name}: paid ${ab.life} life as a cost`); }
+    if(ab.mill){ millCards(ab.mill); log(`${c.name}: milled ${ab.mill} as a cost`); }
     if(ab.removeN){ addCounter(c.id,-ab.removeN,ab.removeKind); log(`${c.name}: removed ${ab.removeN} counter${ab.removeN===1?'':'s'} as a cost`); }
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
     if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); leaveBattlefield(c,'graveyard'); }
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
     const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets};
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
-    if(!targets && /^Add\b/i.test(String(ab.effect).trim())){
+    // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
+    if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
       log(`Activated ${c.name}: ${ab.cost} — a mana ability: it resolves immediately and does not use the stack (rule 605.3b)`);
       if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
       render(); openAbilityEffect(obj,()=>{ render(); }); return;
@@ -6831,7 +6853,7 @@ function showCardMenu(c, zone, x, y) {
   if (!state) return;
   const items = [];
   if (zone === 'battlefield') {
-    { const sp = prepSpellOf(c); if (sp && c.prepared && !c.opp) items.push({ label: `Cast ${sp.name} ${sp.mc || ''} (prepared)`, fn: () => castPrepared(c) }); }   // CR 722.3c
+    { const sp = prepSpellOf(c); if (sp && c.prepared && !c.opp) items.push({ label: `Cast ${sp.name} ${sp.mc || ''} (prepared)`, fn: () => castPrepared(c) }); }   // CR 723.3c
     if (isManaPermanent(c) && !c.tapped && !isSacManaSource(c) && !(isLandName(c.name) && fetchInfo(c))) items.push({ label: 'Tap for mana…', fn: () => tapForMana(c.id) });
     else { items.push({ label: c.tapped ? 'Untap' : 'Tap', fn: () => toggleTap(c.id) }); if (c.tapped) items.push({ label: 'Untap (a card effect untaps it)', fn: () => untapByEffect(c.id) }); }
     if (isLandName(c.name) && !c.tapped) items.push({ label: 'Tap without floating mana', fn: () => { snap(); c.tapped=true; render(); } });
@@ -7059,7 +7081,7 @@ function openZone(zone) {
       if (zone === 'command' && c.isCommander) row.append(h('button', { class: 'primary', text: `Cast${(c.cmdCasts || 0) ? ' (+{' + 2 * c.cmdCasts + '} tax)' : ''}`, title: 'Cast your commander from the command zone (CR 903.8): it costs {2} more for each time you have cast it from there', onclick: () => { m.close(); castFromCommand(c.id); } }));
       if (zone === 'exile' && mayPlayNow(c) && !(c.mayCastOnly && isLandName(c.name))) row.append(h('button', { class: 'primary', text: isLandName(c.name) ? 'Play land' : 'Cast', title: 'You may play this card this turn (it was exiled with permission)', onclick: () => { m.close(); playFromExile(c.id); } }));
       if (zone === 'exile' && c.freeCastTurn === state.turn && !isLandName(c.name)) row.append(h('button', { class: 'primary', text: 'Cast free (this turn)', title: 'An effect lets you cast this exiled card without paying its mana cost until end of turn', onclick: () => { m.close(); suspendCastFree(c.id, null, 'Free cast'); } }));
-      if (zone === 'exile' && c.prepCopy !== undefined && preparedCastable(c)) row.append(h('button', { class: 'primary', text: `Cast (prepared by ${c.prepSource})`, title: 'A copy of a prepared creature\'s spell: cast it for its own mana cost, with its normal timing. Casting it unprepares the creature (CR 722.3c).', onclick: () => { m.close(); castPrepared(c); } }));
+      if (zone === 'exile' && c.prepCopy !== undefined && preparedCastable(c)) row.append(h('button', { class: 'primary', text: `Cast (prepared by ${c.prepSource})`, title: 'A copy of a prepared creature\'s spell: cast it for its own mana cost, with its normal timing. Casting it unprepares the creature (CR 723.3c).', onclick: () => { m.close(); castPrepared(c); } }));
       if (zone === 'exile' && warpCastable(c)) row.append(h('button', { class: 'primary', text: 'Cast (warped earlier)', title: 'This card was exiled by warp: you may cast it from exile on a later turn, for its normal cost', onclick: () => { m.close(); castFromExile(c.id); } }));
       if (zone === 'exile' && stashReady(c)) row.append(h('button', { class: 'primary', text: c.plotted ? 'Cast free (plotted)' : 'Cast (foretold)', title: c.plotted ? 'You plotted this on an earlier turn: cast it without paying its mana cost, at sorcery speed' : 'You foretold this on an earlier turn: cast it for its foretell cost', onclick: () => { m.close(); castFromExile(c.id); } }));
       if (zone === 'exile' && c.onAdv) row.append(h('button', { class: 'primary', text: 'Cast creature', title: 'This card was exiled on an adventure: you may cast it from exile', onclick: () => { m.close(); castFromExile(c.id); } }));
@@ -7308,8 +7330,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.116';
+const APP_VERSION = '0.99.117';
 const CHANGELOG = [
+  { v: '0.99.117', title: 'The rules of 6 November 2026: rule numbers, mana abilities that draw or mill, creature types and ability words', notes: ['RULES: the app now follows the Comprehensive Rules effective 6 November 2026. Every rule number it shows (in the rules table, in messages and in card notes) is checked against that edition. Rules from 713 on moved up by one when Meld Cards got its own rule, so sagas, classes, prepared cards, the initiative, the monarch, day and night and the rest now point to the right rule.', 'RULES: an ability that moves a card to or from a library is no longer a mana ability (rule 605.1a). Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") now go on the stack and add their mana when they resolve, so they can\'t pay for a spell on their own. Barbed Sextant is still a mana ability, because its draw happens at the next upkeep.', 'NEW: costs that say "Mill a card" (or more) are paid by the app. You can\'t pay one with fewer cards in your library than it asks for (rule 701.17b), so Millikin can\'t be activated with an empty library.', 'RULES: "Choose a creature type" offers exactly the creature types of rule 205.3m, Time Lord included. Every ability word of rule 207.2c (Repartee, Opus, Flurry, Imprint and the rest) is read as a label with no rules meaning, so the ability after it is read as usual.', 'FIX: reminder text is never read as a rule. Skycloud Egg\'s "(Activate only as an instant.)" no longer stops the ability with a warning, and "Activate only as an instant" printed as real rules text is understood: you can activate it any time you have priority (rule 602.5e).', 'FIX: Chrome Mox, Ugin\'s Labyrinth and other imprint cards link the card they exile to their other ability by what that ability says ("the exiled card", "exiled with this land"; rule 607.2a), not by the word Imprint.', 'TESTS: 338 rules checks, all against the 6 November 2026 rules.'] },
   { v: '0.99.116', title: 'Keyword checks: afterlife, backup, level up, reconfigure and craft, and Lightning Bolt is Lightning Bolt again', notes: ['FIX: with a full card download, Lightning Bolt, Ancestral Recall and Seething Song were read as the prepare spell of a preparation card with the same name (Emeritus of Conflict, Emeritus of Ideation, Blazing Firesinger), so Lightning Bolt had mana value 2. A card\'s own name now always comes first (rule 723.4), and a prepare spell\'s copy has its own mana value (723.3c).', 'NEW: Afterlife (Ministrant of Obligation leaves two 1/1 white and black flying Spirits), Backup (Saiba Cryptomancer puts a +1/+1 counter on its target and gives it hexproof until end of turn), Level up (Student of Warfare is a 3/3 first striker at level 2 and a 4/4 double striker at level 7) and Reconfigure (Leech Gauntlet attaches to another creature you control, stops being a creature, and can come off again).', 'NEW: Craft (Oteclan Landmark exiles itself and an artifact, then returns as Oteclan Levitator). Every Craft wording printed on a real card is read, from craft with artifact to craft with two that share a card type and craft with a Dinosaur, a Merfolk, a Pirate, and a Vampire.', 'FIX: Riot is a choice made as the creature enters, not a trigger: a +1/+1 counter or haste, never both. Living weapon now uses the stack like other triggered abilities. Extort pays {W/B} through the payment window and gives you the life your opponent actually lost.', 'FIX: when a keyword trigger offers alternatives (pay or don\'t, exert or don\'t, which creature to sacrifice), you now choose one; before, the Resolve button could apply all of them. A keyword printed more than once (Conclave Sledge-Captain\'s three backups) triggers once for each.', 'FIX: tokens have their colours again (a white and black Spirit is white and black); an ability that says another target creature never offers its own source; for each Swamp you control is 0 with no Swamps, so a Lashwrithe Germ with no Swamps dies; an impending permanent with a time counter is no longer a creature on the table; reminder text never becomes an activated ability.', 'TESTS: 127 keywords and actions are tested. The rules tests run offline on any computer, and their card list can be rebuilt from a Scryfall file on Windows too.'] },
   { v: '0.99.115', title: 'Keyword checks: combat and casting', notes: ['NEW: Buyback (Whispers of the Muse returns to your hand when you pay it), Prototype (Phyrexian Fleshgorger as a black 3/3 for {1}{B}{B}), Madness (a discarded madness card is exiled and you may cast it for its madness cost), Entwine (choose all modes for the extra cost), Fuse (cast both halves of a split card from your hand), Retrace and Jump-start (cast from your graveyard by discarding a card).', 'FIX: a trampler with double strike blocked by the practice opponent now tramples over the full amount; lifelink gains life for damage dealt to a blocker too.', 'TESTS: rules tests now cover haste, vigilance, lifelink, double strike, defender, trample, flying, menace, indestructible, hexproof, shroud, ward and changeling with real cards. 119 keywords and actions are tested.'] },
   { v: '0.99.114', title: 'Life goes to the right player', notes: ['FIX: "Target opponent loses 2 life and you gain 2 life" (Collective Brutality, and every card worded like it) gave the opponent the life. The engine now reads who each part of a sentence is about: the target, its controller, or you.', 'FIX: Soul Spike asked a question when it resolved and could stop there: its alternative cost (exile two black cards) belongs to casting it, not to its effect. It now deals 4 damage and you gain 4 life.', 'FIX: spells that make a Food (Bake into a Pie, Tainted Treats, Savor and others) gave you 3 life at once: reminder text in parentheses is never an effect now.', 'FIX: Extended Absence now also deals 1 damage to each opponent; Deadly Riposte at an opponent\'s creature still gives you 2 life; Infuse with Vitality no longer gives the opponent life.', 'NEW: "you gain life equal to the damage dealt / life lost this way" (Corrupt, Drain Life), "loses two times X life" (Debt to the Deathless), and "You gain X plus N life" now work.', 'CHECKED: about 800 instants and sorceries that gain, lose or deal damage were each resolved and their life changes compared with what the card says.'] },
@@ -9145,7 +9168,7 @@ function openDiscardInstead(cardId, what) {
 }
 // "As ~ enters the battlefield, choose a creature type / nonland card name / color ..." The choice is stored on the permanent (c.chosen).
 // v0.99.110 every creature type (CR 205.3m), so a choice is never limited to the types of the cards loaded right now (Cavern of Souls could not name Human when no Human was loaded, and the window could not be closed)
-const CREATURE_TYPES = 'Advisor|Aenar|Aetherborn|Alien|Ally|Andorian|Android|Angel|Antelope|Ape|Archer|Archon|Armadillo|Artificer|Assassin|Assembly-Worker|Astartes|Athlete|Atog|Aurochs|Avatar|Azra|Badger|Bajoran|Barbarian|Bard|Basilisk|Bat|Bear|Beast|Beaver|Beeble|Beholder|Berserker|Betazoid|Bird|Bison|Boar|Bolian|Book|Borg|Brikar|Bringer|Brushwagg|C\'tan|Caitian|Camel|Capybara|Cardassian|Carrier|Cat|Centaur|Champion|Chimera|Citizen|Cleric|Clown|Cockatrice|Construct|Cow|Coward|Coyote|Crab|Crocodile|Custodes|Cyberman|Cyclops|Dalek|Dauthi|Demigod|Demon|Denobulan|Detective|Devil|Dinosaur|Djinn|Doctor|Dog|Dragon|Drake|Dreadnought|Drix|Drone|Druid|Dryad|Dwarf|Echidna|Edosian|Efreet|Egg|El-Aurian|Elder|Eldrazi|Elemental|Elephant|Elf|Elk|Eternal|Excalbian|Eye|Faerie|Ferengi|Ferret|Fish|Flagbearer|Fox|Fractal|Frog|Fungus|Gamer|Gamma|Gargoyle|Germ|Giant|Giraffe|Gith|Glimmer|Gnoll|Gnome|Goat|Goblin|God|Golem|Gorgon|Gorn|Gremlin|Griffin|Hag|Halfling|Hamster|Harpy|Hedgehog|Hellion|Hero|Hippo|Hippogriff|Hirogen|Homarid|Homunculus|Horror|Horse|Human|Hydra|Hyena|Illusion|Illyrian|Imp|Incarnation|Inhuman|Inkling|Inquisitor|Insect|Jackal|Jellyfish|Jem\'Hadar|Juggernaut|Kangaroo|Kavu|Kelpien|Kirin|Kithkin|Klingon|Knight|Kobold|Kor|Kraken|Kree|Kwejian|Lamia|Lammasu|Lanthanite|Leech|Lemur|Leviathan|Lhurgoyf|Licid|Lizard|Lobster|Manticore|Masticore|Medusan|Melkotian|Mercenary|Merfolk|Metathran|Minion|Minotaur|Mite|Mole|Monger|Mongoose|Monk|Monkey|Moogle|Moonfolk|Mount|Mouse|Mutant|Myr|Mystic|Na\'kuhl|Nautilus|Necron|Nephilim|Nightmare|Nightstalker|Ninja|Noble|Noggle|Nomad|Nymph|Ocampa|Octopus|Officer|Ogre|Ooze|Orc|Orgg|Orion|Otter|Ouphe|Ox|Oyster|Pangolin|Peasant|Pegasus|Performer|Pest|Phelddagrif|Phoenix|Phyrexian|Pilot|Pirate|Plant|Platypus|Pony|Porcupine|Possum|Praetor|Primarch|Processor|Q|Qu|Rabbit|Raccoon|Ranger|Rat|Rebel|Reflection|Rhino|Rigger|Robot|Rogue|Romulan|Sable|Salamander|Samurai|Sand|Saproling|Satyr|Scarecrow|Scientist|Scorpion|Scout|Seal|Serpent|Shade|Shaman|Shapeshifter|Shark|Sheep|Shi\'ar|Siren|Skeleton|Skrull|Skunk|Slith|Sliver|Sloth|Slug|Snail|Snake|Soldier|Soltari|Sorcerer|Spawn|Specter|Spellshaper|Sphinx|Spider|Spike|Spirit|Sponge|Spuzzem|Spy|Squid|Squirrel|Starfish|Surrakar|Survivor|Symbiote|Synth|Talaxian|Talosian|Tamarian|Tellarite|Thalakos|Tholian|Thopter|Thrull|Tiefling|Time Lord|Tosk|Toy|Treefolk|Tribble|Trill|Trilobite|Troll|Turtle|Tyranid|Unicorn|Utrom|Vampire|Varmint|Vau-N\'Akat|Vedalken|Villain|Volver|Vorta|Vulcan|Wall|Walrus|Warlock|Warrior|Weasel|Weird|Werewolf|Whale|Wizard|Wolf|Wolverine|Wombat|Worm|Wraith|Wurm|Xindi|Yeti|Zombie|Zubera'.split('|');
+const CREATURE_TYPES = 'Advisor|Aenar|Aetherborn|Alien|Ally|Andorian|Android|Angel|Antelope|Ape|Archer|Archon|Armadillo|Army|Artificer|Assassin|Assembly-Worker|Astartes|Atog|Aurochs|Avatar|Azra|Badger|Bajoran|Balloon|Barbarian|Bard|Basilisk|Bat|Bear|Beast|Beaver|Beeble|Beholder|Berserker|Betazoid|Bird|Bison|Blinkmoth|Boar|Bolian|Borg|Brikar|Bringer|Brushwagg|C\'tan|Caitian|Camarid|Camel|Capybara|Cardassian|Caribou|Carrier|Cat|Centaur|Child|Chimera|Citizen|Cleric|Clown|Cockatrice|Construct|Coward|Coyote|Crab|Crocodile|Custodes|Cyberman|Cyclops|Dalek|Dauthi|Demigod|Demon|Denobulan|Deserter|Detective|Devil|Dinosaur|Djinn|Doctor|Dog|Dragon|Drake|Dreadnought|Drix|Drone|Druid|Dryad|Dwarf|Echidna|Edosian|Efreet|Egg|El-Aurian|Elder|Eldrazi|Elemental|Elephant|Elf|Elk|Employee|Eternal|Excalbian|Eye|Faerie|Ferengi|Ferret|Fish|Flagbearer|Fox|Fractal|Frog|Fungus|Gamer|Gamma|Gargoyle|Germ|Giant|Giraffe|Gith|Glimmer|Gnoll|Gnome|Goat|Goblin|God|Golem|Gorgon|Gorn|Graveborn|Gremlin|Griffin|Guest|Hag|Halfling|Hamster|Harpy|Hedgehog|Hellion|Hero|Hippo|Hippogriff|Hirogen|Homarid|Homunculus|Horror|Horse|Human|Hydra|Hyena|Illusion|Illyrian|Imp|Incarnation|Inhuman|Inkling|Inquisitor|Insect|Jackal|Jellyfish|Jem\'Hadar|Juggernaut|Kangaroo|Kavu|Kelpien|Kirin|Kithkin|Klingon|Knight|Kobold|Kor|Kraken|Kree|Kwejian|Lamia|Lammasu|Lanthanite|Leech|Lemur|Leviathan|Lhurgoyf|Licid|Lizard|Llama|Lobster|Manticore|Masticore|Medusan|Melkotian|Mercenary|Merfolk|Metathran|Minion|Minotaur|Mite|Mole|Monger|Mongoose|Monk|Monkey|Moogle|Moonfolk|Mount|Mouse|Mutant|Myr|Mystic|Na\'kuhl|Nautilus|Necron|Nephilim|Nightmare|Nightstalker|Ninja|Noble|Noggle|Nomad|Nymph|Ocampa|Octopus|Officer|Ogre|Ooze|Orb|Orc|Orgg|Orion|Otter|Ouphe|Ox|Oyster|Pangolin|Peasant|Pegasus|Pentavite|Performer|Pest|Phelddagrif|Phoenix|Phyrexian|Pilot|Pincher|Pirate|Plant|Platypus|Porcupine|Possum|Praetor|Primarch|Prism|Processor|Q|Qu|Rabbit|Raccoon|Ranger|Rat|Rebel|Reflection|Rhino|Rigger|Robot|Rogue|Romulan|Sable|Salamander|Samurai|Sand|Saproling|Satyr|Scarecrow|Scientist|Scion|Scorpion|Scout|Sculpture|Seal|Serf|Serpent|Servo|Shade|Shaman|Shapeshifter|Shark|Sheep|Shi\'ar|Siren|Skeleton|Skrull|Skunk|Slith|Sliver|Sloth|Slug|Snail|Snake|Soldier|Soltari|Sorcerer|Spawn|Specter|Spellshaper|Sphinx|Spider|Spike|Spirit|Splinter|Sponge|Spy|Squid|Squirrel|Starfish|Surrakar|Survivor|Symbiote|Synth|Talaxian|Talosian|Tamarian|Tellarite|Tentacle|Tetravite|Thalakos|Tholian|Thopter|Thrull|Tiefling|Time Lord|Tosk|Toy|Treefolk|Tribble|Trill|Trilobite|Triskelavite|Troll|Turtle|Tyranid|Unicorn|Utrom|Vampire|Varmint|Vau-N\'Akat|Vedalken|Villain|Volver|Vorta|Vulcan|Wall|Walrus|Warlock|Warrior|Weasel|Weird|Werewolf|Whale|Wizard|Wolf|Wolverine|Wombat|Worm|Wraith|Wurm|Xindi|Yeti|Zombie|Zubera'.split('|');   // v0.99.117 exactly the creature types of CR 205.3m (6 November 2026 edition), Time Lord included
 let _typePool = null, _namePool = null;
 function choicePool(kind) {
   if (/color/.test(kind)) return ['White', 'Blue', 'Black', 'Red', 'Green'];
@@ -9365,12 +9388,12 @@ function gameStates() {
   const sc = spellsCastNow();
   const add = (key, label, on, count, desc, o = {}) => L.push({ key, label, on, count, desc, ...o });
   add('storm', 'Storm', sc > 0, sc || '', `Spells cast this turn (yours and your opponent's): ${sc}. A spell with storm is copied once for each spell cast before it this turn (rule 702.40).`);
-  add('monarch', 'Monarch', !!gs.monarch, '', 'You are the monarch (rule 724): you draw a card at the beginning of your end step (the app queues that trigger for you), and whoever deals combat damage to the monarch takes the crown. Click to take or lose it.', { manual: true });
-  add('initiative', 'Initiative', !!gs.init, '', 'You have the initiative (rule 725): venture into the Undercity when you take it and at the beginning of your upkeep. Whoever deals combat damage to the player with the initiative takes it. Click to take or lose it.', { manual: true });
+  add('monarch', 'Monarch', !!gs.monarch, '', 'You are the monarch (rule 726): you draw a card at the beginning of your end step (the app queues that trigger for you), and whoever deals combat damage to the monarch takes the crown. Click to take or lose it.', { manual: true });
+  add('initiative', 'Initiative', !!gs.init, '', 'You have the initiative (rule 727): venture into the Undercity when you take it and at the beginning of your upkeep. Whoever deals combat damage to the player with the initiative takes it. Click to take or lose it.', { manual: true });
   { const dg = state.dungeon, dn = Array.isArray(gs.dungeonsDone) ? gs.dungeonsDone.length : 0;   // v0.99.103 venture into the dungeon (CR 309): click for the map
     add('dungeon', 'Dungeon', !!dg, dn || '', dg ? `In ${dg.name}: your venture marker is on ${dg.room}.${dn ? ` Dungeons completed: ${dn}.` : ''} Click to see the map.` : `No dungeon right now.${dn ? ` Dungeons completed: ${dn}.` : ''} Venturing into the dungeon puts one in the command zone (rule 309). Click to see the dungeons.`); }
   add('ascend', 'City’s blessing', !!gs.citys, gs.citys ? '' : (perms >= 1 ? perms + '/10' : ''), 'Ascend (rule 702.131): you get the city’s blessing the moment you control ten or more permanents, and you keep it for the rest of the game. The app checks this for you; click to set or clear it by hand.', { manual: true });
-  add(gs.dn === 'night' ? 'night' : 'day', gs.dn === 'night' ? 'Night' : gs.dn === 'day' ? 'Day' : 'Day / night', !!gs.dn, '', 'Day and night (rule 726): once a daybound or nightbound permanent appears it becomes day. It becomes night if the active player cast no spells during their own previous turn, and day if they cast two or more. Click to cycle: not set, day, night.', { manual: true, gsKey: 'dn' });
+  add(gs.dn === 'night' ? 'night' : 'day', gs.dn === 'night' ? 'Night' : gs.dn === 'day' ? 'Day' : 'Day / night', !!gs.dn, '', 'Day and night (rule 732): once a daybound or nightbound permanent appears it becomes day. It becomes night if the active player cast no spells during their own previous turn, and day if they cast two or more. Click to cycle: not set, day, night.', { manual: true, gsKey: 'dn' });
   if (skipDrawSource()) add('skipdraw', 'Skip draws', !!gs.skipDraw, '', 'Necrodominance lets you skip any card you would draw. While this is on, every draw is skipped (your draw step too). Click to switch it on or off. Turn it off again when you want to draw.', { manual: true, functional: true });
   add('delirium', 'Delirium', types >= 4, types || '', `Four or more card types among cards in your graveyard. You have ${types} right now.`);
   add('threshold', 'Threshold', gy >= 7, gy || '', `Seven or more cards in your graveyard. You have ${gy}.`);
@@ -9416,7 +9439,7 @@ document.addEventListener('click', ev => {
     snap();
     if (s.gsKey === 'dn') { gs.dn = !gs.dn ? 'day' : gs.dn === 'day' ? 'night' : ''; log(`It is now ${gs.dn || 'neither day nor night'}`); }
     else if (s.key === 'monarch') { gs.monarch = !gs.monarch; log(gs.monarch ? 'You are the monarch' : 'You are no longer the monarch'); }
-    else if (s.key === 'initiative') { if (!gs.init) { takeInitiative('You'); return; } gs.init = false; log('You no longer have the initiative'); }   // v0.99.103 taking it ventures into Undercity (rule 725.2)
+    else if (s.key === 'initiative') { if (!gs.init) { takeInitiative('You'); return; } gs.init = false; log('You no longer have the initiative'); }   // v0.99.103 taking it ventures into Undercity (rule 727.2)
     else if (s.key === 'skipdraw') { gs.skipDraw = !gs.skipDraw; log(gs.skipDraw ? 'Skip draws is ON: cards you would draw are skipped' : 'Skip draws is OFF: you draw normally'); }
     else if (s.key === 'ascend') { gs.citys = !gs.citys; log(gs.citys ? 'You have the city’s blessing' : 'City’s blessing cleared'); }
     render(); return;
@@ -9667,7 +9690,7 @@ function placeBoardStrip() {
 window.addEventListener('resize', () => { try { placeBoardStrip(); } catch (e) { /* ignore */ } });
 
 // ---------------------------------------------------------------- Sagas (v0.65)
-// Rule 714: a Saga enters with a lore counter; you add another after your draw step (precombat main); chapter abilities trigger as
+// Rule 715: a Saga enters with a lore counter; you add another after your draw step (precombat main); chapter abilities trigger as
 // the counter total reaches each chapter number; the Saga is sacrificed once the last chapter ability has left the stack.
 const SAGA_CH_RE = /^((?:[IVX]+)(?:, [IVX]+)*) \u2014 (.+)$/;
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
@@ -9700,7 +9723,7 @@ function sagaSacrifice(id) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield') return;
   const last = Math.max(...sagaChapters(f.card).flatMap(x => x.nums));
   if ((f.card.counters.lore || 0) < last) return;
-  log(`${f.card.name}: final chapter resolved, sacrificed (rule 714.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
+  log(`${f.card.name}: final chapter resolved, sacrificed (rule 715.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
   moveCard(f.card.id, 'graveyard'); render();
 }
 
@@ -10268,7 +10291,7 @@ const KW_ENFORCED = { has(n) {
 } };
 const STATIC_PATTERNS = [
   [/^(?:once each turn, )?you may pay (?:\{[^}]+\})+ rather than pay the mana cost for (?:a |an |the first )?(?:[\w\- ]*?)spells? you cast(?: from your hand)?(?: each turn)?(?: with mana value (?:\d+|x) or less(?:, where x is the number of [+\-\w\/]+ counters on (?:this \w+|~))?)?\.?$/i, 'Alternative cost for your spells (rule 118.9): each spell it allows gets a "Pay … instead" way to cast, limited by mana value (counted from the counters) and to once a turn where it says so. Cards with no mana cost have mana value 0, so they qualify.'],
-  [/^(?:~|this creature) enters prepared\.?$/i, 'Prepared (CR 722.3c): it enters prepared, so a copy of its prepare spell waits in exile; cast it from the creature\'s menu or the exile zone. Casting it unprepares the creature.'],
+  [/^(?:~|this creature) enters prepared\.?$/i, 'Prepared (CR 723.3c): it enters prepared, so a copy of its prepare spell waits in exile; cast it from the creature\'s menu or the exile zone. Casting it unprepares the creature.'],
   [/^you can'?t spend mana to cast this spell\.?$/i, "Can't spend mana (CR 601.2h): the whole cost has to be paid by convoke, delve and the like; the app refuses mana for it."],
   [/^you may cast (?:this card|~) from your graveyard\.?$/i, 'Cast from the graveyard (CR 601.3): the graveyard shows a Cast button for it, with the normal timing and cost.'],
   [/don'?t lose unspent (?:white |blue |black |red |green )?mana as steps and phases end|mana pools? (?:don'?t|doesn'?t) empty|(?:white|blue|black|red|green) mana doesn'?t empty from/i, 'Mana stays in your pool when a step or phase ends (rule 106.4): the app skips emptying the pool for those colours.'],
@@ -10317,8 +10340,8 @@ const RULINGS = [
   [/^(?:flashback|retrace|jump-start|disturb|aftermath)\b/i, 'Graveyard casting (rules 702.34 and similar): cast it from the graveyard by paying the stated cost; it is exiled if it would leave the stack.'],
   [/^untap ~ during each other player'?s untap step/i, 'Untap (rule 502.3): you also untap this during your opponents\' untap steps. Untap it yourself when the opponent\'s turn begins.'],
   [/^(?:metalcraft|threshold|spell mastery|revolt|ferocious|hellbent|formidable|raid|morbid|fateful hour|coven|descend \d+) —/i, 'Ability word (rule 207.2c): the condition is checked continuously. Count it yourself (metalcraft = three or more artifacts, threshold = seven or more cards in your graveyard).'],
-  [/^(?:i|ii|iii|iv|v)(?:, (?:i|ii|iii|iv|v))* —/i, 'Saga chapter (rule 714): put a lore counter on it as your first main phase begins, then the chapter ability triggers; sacrifice it after the final chapter has resolved.'],
-  [/^level up\b|^level \d/i, 'Class level (rule 716): offered as an ability at sorcery speed, one level at a time; a level\'s abilities apply only once the Class reaches it.'],
+  [/^(?:i|ii|iii|iv|v)(?:, (?:i|ii|iii|iv|v))* —/i, 'Saga chapter (rule 715): put a lore counter on it as your first main phase begins, then the chapter ability triggers; sacrifice it after the final chapter has resolved.'],
+  [/^level up\b|^level \d/i, 'Class level (rule 717): offered as an ability at sorcery speed, one level at a time; a level\'s abilities apply only once the Class reaches it.'],
   [/^(?:this spell|~) can'?t be countered/i, "Can't be countered (rule 101.2 / 701.5): the app refuses to counter it."],
   [/^when you cast this spell, take an extra turn|^take an extra turn after this one/i, 'Extra turn (rule 500.7): the extra turn is taken immediately after this one; extra turns stack, with the last created taken first. Use the "extra turn" tools to start another turn.'],
   [/^this spell costs \{\w\} less to cast for each/i, 'Cost reduction by count (rule 601.2f): the reduction is applied while paying. Enter it in the cost window.'],
@@ -10358,13 +10381,13 @@ function compileCardOne(c) {
   const lines = [];
   const push = (text, kind, status, note, extra) => lines.push({ text, kind, status, note, ...extra });
   const restrictionNote = (txt) => {
-    const rm = txt.match(/Activate (?:this ability )?only ([^.]+)\./i); if (!rm) return { note: '', ok: true };
+    const rm = String(txt).replace(/\([^)]*\)/g, ' ').match(/Activate (?:this ability )?only ([^.]+)\./i); if (!rm) return { note: '', ok: true };   // v0.99.117 never from reminder text (CR 207.2a)
     const parts = parseRestriction(rm[1]); const bad = parts.filter(p => !p.rec);
     return { note: bad.length ? ` Restriction "${bad.map(b => b.raw).join('; ')}" is not understood and is only a reminder.` : ` Restriction understood: ${parts.map(p => p.rec.label).join(' and ')} (checked as a soft warning).`, ok: !bad.length };
   };
   const faceTypes = String(info.t || '').split(' // '); let faceIx = 0;
   for (const raw of String(info.tx || '').replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {
-    const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 721.2: it has it once N charge counters are on it)
+    const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 722.2a: it has it once N charge counters are on it)
     if (text === '//') { faceIx++; isSpell = /\b(Instant|Sorcery)\b/.test(faceTypes[faceIx] || ''); continue; }
     const stripped = stripAW(text.replace(/\([^)]*\)/g, '').trim());   // CR 207.2c: the label is not read
     if (!stripped) { push(text, 'reminder', 'info', 'Reminder text: it only explains the rules.'); continue; }
@@ -10987,7 +11010,7 @@ const RULES_TABLE = [
   ['702.69', 'Gravestorm', 'ability', 'none'],
   ['702.70', 'Poisonous', 'ability', 'none'],
   ['702.71', 'Transfigure', 'ability', 'named'],
-  ['702.72', 'Champion', 'ability', 'named'],
+  ['702.72', 'Champion', 'ability', 'none'],
   ['702.73', 'Changeling', 'ability', 'tested'],
   ['702.74', 'Evoke', 'ability', 'named'],
   ['702.75', 'Hideaway', 'ability', 'tested'],
@@ -11047,7 +11070,7 @@ const RULES_TABLE = [
   ['702.129', 'Eternalize', 'ability', 'tested'],
   ['702.130', 'Afflict', 'ability', 'none'],
   ['702.131', 'Ascend', 'ability', 'named'],
-  ['702.132', 'Assist', 'ability', 'none'],
+  ['702.132', 'Assist', 'ability', 'named'],
   ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
   ['702.135', 'Afterlife', 'ability', 'tested'],
@@ -12516,7 +12539,7 @@ function openTokenGlossary() {
   m.foot.append(h('button', { class: 'primary', text: 'Done', onclick: () => m.close() }));
   draw();
 }
-// ---------------------------------------------------------------- v0.98.3 Mutate (CR 702.140, 729)
+// ---------------------------------------------------------------- v0.98.3 Mutate (CR 702.140, 731)
 // Cast for its mutate cost, the spell targets a non-Human creature you own. As it resolves it merges with that creature: put it over (it becomes
 // the top card: name, types and P/T) or under (the creature keeps them). The merged permanent is ONE object, has the abilities of every card in it,
 // keeps its counters, auras and tapped state, and when it leaves the battlefield every card goes with it. If the target is gone the spell resolves
@@ -12548,7 +12571,7 @@ function mutExtraText(c) {
   for (const p of parts.slice(1)) { const i = cardInfo(p.name); if (i && i.tx) out.push(String(i.tx).replace(selfNameRe(p.name), c.name)); }
   return out.join('\n');
 }
-// Leaving the battlefield: every card of a merged permanent goes to the same place (CR 729.? / 702.140d). The top card is the object itself.
+// Leaving the battlefield: every card of a merged permanent goes to the same place (CR 731.3). The top card is the object itself.
 function mutSpawnParts(c, dest) {
   const parts = mutPartsOf(c); if (!parts) return;
   delete c.mutParts; delete c.mutCount;
@@ -13799,12 +13822,12 @@ function sacUnlessOptions(tx, obj) {
   if (!yes) yes = { full: true, label: `I did it by hand (${cost}): keep ${src}`, fn: () => log(`${src}: "${cost}" done by hand, so it stays`) };
   return [yes, no];
 }
-// ---- Spacecraft and Station (CR 702.184, 721)
+// ---- Spacecraft and Station (CR 702.184, 722)
 // Station: "Tap another untapped creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery."
-// STATION N+ lines (CR 721.2): while it has N or more charge counters it has the abilities printed under that symbol; the highest reached one with a power/toughness makes it an artifact creature with that P/T.
+// STATION N+ lines (CR 722.2a): while it has N or more charge counters it has the abilities printed under that symbol; the highest reached one with a power/toughness makes it an artifact creature with that P/T.
 // Oracle text (Scryfall) writes each station symbol as "N+ | ability" with the Spacecraft's power/toughness in the card's P/T box, and the reminder
 // "It's an artifact creature at N+." names the threshold that box belongs to; an older form wrote "STATION N+" on its own line with the P/T under it. Both are read.
-// Lines that follow a station line without a threshold of their own belong to that station box (CR 721.2a).
+// Lines that follow a station line without a threshold of their own belong to that station box (CR 722.2).
 const STATION_RE = /^STATION\s+(\d+)\+?\s*$/i, STATION_BAR = /^(\d+)\+\s*\|\s*(.*)$/;
 function stationSections(c) {
   if (!c) return null; let raw; try { raw = stripAW(cardTextRaw(c)); } catch (e) { return null; }
@@ -13831,10 +13854,10 @@ function stationPick(sp, cb) {
   openPickCards({ title: `${sp.name}: Station`, note: 'Tap another untapped creature you control. The Spacecraft gets charge counters equal to its power. Summoning-sick creatures can do this.', cards: cands, min: 1, max: 1,
     done: picked => { const x = picked[0], n = Math.max(0, powerOf(x).n); snap(); x.tapped = true; log(`${sp.name}: stationed by tapping ${x.name} (power ${n})`); cb(n); } });
 }
-// ---- Class enchantments (CR 716)
-// 716.2a "[Cost]: Level N" means "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
-// 716.2b The abilities printed after a level line are that level's abilities: the Class has them only while its level is N or greater.
-// 716.2c "When this Class becomes level N" triggers when the level ability resolves. 716.3 A Class enters at level 1.
+// ---- Class enchantments (CR 717)
+// 717.2a "[Cost]: Level N" means "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
+// 717.2a also: the abilities printed after a level line are that level's abilities: the Class has them only while its level is N or greater.
+// 603.2 + 717.2a: "When this Class becomes level N" triggers when the level ability resolves (its level becomes N then). 717.2d: a permanent with no level is treated as level 1, so a Class enters at level 1.
 const CLASS_LEVEL_RE = /^((?:\{[^}]+\})+):\s*Level (\d+)$/i;
 function isClassCard(c) { const t = c && !c.token ? ((cardInfo(c.name) || {}).t || '') : ''; return /\bClass\b/.test(t) && /\bEnchantment\b/.test(t); }
 const classLevelOf = c => Math.max(1, (c && c.classLevel) || 1);
@@ -13850,7 +13873,7 @@ function classLevelOptions(tx, obj) {
   return [{ full: true, label: `${name} becomes level ${n}`, fn: () => {
     const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') { toast('Already gone', `${name} is no longer on the battlefield.`); return; }
     if (classLevelOf(f.card) !== n - 1) { log(`${name}: already level ${classLevelOf(f.card)}, so level ${n} does nothing`); return; }
-    snap(); f.card.classLevel = n; log(`${name} is now level ${n} (CR 716)`); fireTrigger('class-level', { card: f.card, level: n }); render(); flushTriggers();
+    snap(); f.card.classLevel = n; log(`${name} is now level ${n} (CR 717)`); fireTrigger('class-level', { card: f.card, level: n }); render(); flushTriggers();
   } }];
 }
 // ---- "Can't be countered" (CR 101.2, 701.6a, 614): one engine-level check used by every counter effect and by the stack buttons.
@@ -14378,20 +14401,20 @@ function mayPayOptions(sents, obj) {
   return [{ full: whole, covers: whole ? sents : undefined, label: `Pay ${cost}: ${String(io.label || rest).replace(/^./, ch => ch.toLowerCase())}`, fn: () => { const card = obj && obj.sourceId ? (findCard(obj.sourceId) || {}).card || { name: src } : { name: src }; payManaThen(card, cost, `${src}: pay ${cost}`, () => { io.fn(); render(); }); } },
     { full: whole, label: `Don't pay ${cost}`, fn: () => log(`${src}: did not pay ${cost}`) }];
 }
-// ---- v0.99.47 Preparation cards (CR 722, Secrets of Strixhaven / Reality Fracture). Scryfall layout "prepare": face 0 is the creature, face 1 its prepare spell.
-// 722.3a "Prepared" is a designation (a marker, like monstrous). A permanent without a prepare spell can't become prepared, and one that is prepared can't become prepared again.
-// 722.3c As it becomes prepared, its controller creates a copy of its prepare spell in exile. That copy stays there while the permanent stays on the battlefield
+// ---- v0.99.47 Preparation cards (CR 723, Secrets of Strixhaven / Reality Fracture). Scryfall layout "prepare": face 0 is the creature, face 1 its prepare spell.
+// 723.3a "Prepared" is a designation (a marker, like monstrous). A permanent without a prepare spell can't become prepared, and one that is prepared can't become prepared again.
+// 723.3c As it becomes prepared, its controller creates a copy of its prepare spell in exile. That copy stays there while the permanent stays on the battlefield
 //        and prepared; its controller may cast it (paying its own mana cost, normal timing). The permanent stops being prepared as the copy becomes cast (601.2i),
 //        so a countered copy still leaves it unprepared. Leaving the battlefield or an "unprepare" effect ends the designation and the copy ceases to exist.
 function prepSpellOf(c) { if (!c || c.token && !c.tk) return null; const i = cardInfo(c.faceOf || c.origName || c.name); return i && i.lo === 'prepare' && i.fc && i.fc[1] ? i.fc[1] : (i && i.prep && i.fc && i.fc[1] ? i.fc[1] : null); }
 function becomePrepared(c, why) {
   if (!state || !c) return false; const sp = prepSpellOf(c);
-  if (!sp) { log(`${c.name} has no prepare spell, so it can't become prepared (CR 722.3a)`); return false; }
-  if (c.prepared) { log(`${c.name} is already prepared (CR 722.3a)`); return false; }
+  if (!sp) { log(`${c.name} has no prepare spell, so it can't become prepared (CR 723.3a)`); return false; }
+  if (c.prepared) { log(`${c.name} is already prepared (CR 723.3a)`); return false; }
   c.prepared = true;
   const parent = (cardInfo(c.faceOf || c.origName || c.name) || {}).name || c.name;   // the copy is the prepare half of the same card (like a split card's half)
   const cp = Object.assign(newCard(parent), { id: state.nextId++, copy: true, prepCopy: c.id, prepSource: c.name }); castAsHalf(cp, 1);
-  state.exile.push(cp); log(`${c.name} became prepared${why ? ' (' + why + ')' : ''}: a copy of ${sp.name} is in exile; you may cast it (CR 722.3c)`); render(); return true;
+  state.exile.push(cp); log(`${c.name} became prepared${why ? ' (' + why + ')' : ''}: a copy of ${sp.name} is in exile; you may cast it (CR 723.3c)`); render(); return true;
 }
 function unprepare(c, why) {
   if (!state || !c || !c.prepared) return; delete c.prepared;
@@ -16060,7 +16083,7 @@ function drawDungeonBox() {
   const d = state.dungeon, key = JSON.stringify([d, dungeonsDone()]); if (box._k === key) return; box._k = key;
   box.replaceChildren(h('div', { class: 'boxhead' }, h('span', { text: d ? d.name : 'Dungeon' }), h('button', { class: 'dg-open', text: 'Map', title: 'Open the dungeon map', onclick: () => openDungeonMap() })), ...dungeonPanelBody(false));
 }
-// ---- v0.99.103 Dungeons (CR 309), venture into the dungeon (701.49) and the initiative (725).
+// ---- v0.99.103 Dungeons (CR 309), venture into the dungeon (701.49) and the initiative (727).
 //  - Venturing with no dungeon: you choose a dungeon (Undercity only through "venture into Undercity" / the initiative, 309.2c) and put it
 //    into the command zone with your venture marker on its first room. Otherwise the marker moves to a room the current one leads to;
 //    with two exits you choose (by clicking the room on the map).
@@ -16140,11 +16163,11 @@ function dungeonSBA() {
     if (m) queueTrigger({ kind: 'ability', cardId: o.id, cardName: o.name, text: line.trim(), effect: m[1], special: null, optional: true, why: `You completed ${nm} (this card triggers from your graveyard)` }); }
   flushTriggers();
 }
-// ---- the initiative (CR 725)
+// ---- the initiative (CR 727)
 function takeInitiative(src) {
   const gs = state.gs || (state.gs = {}); gs.init = true;
-  log(`${src}: you take the initiative (rule 725)`);
-  queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'Whenever you take the initiative, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You took the initiative (rule 725.2)', noYield: true });
+  log(`${src}: you take the initiative (rule 727)`);
+  queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The initiative', text: 'Whenever you take the initiative, venture into Undercity.', effect: 'Venture into Undercity.', special: null, optional: false, why: 'You took the initiative (rule 727.2)', noYield: true });
   render(); flushTriggers();
 }
 // ---- reading the words: venture / initiative / monarch (called from the effect reader, src/98 rules batch 5)
@@ -16183,7 +16206,7 @@ function dungeonOptions(t, sents, obj, src, out, drop) {
         openPickCards({ title: `${src}: put a creature card onto the battlefield`, note: 'It enters with three +1/+1 counters and gains hexproof until your next turn. The rest are shuffled back.', cards: cre, max: 1, min: 1, done: fin }); } });
       for (const r of rest) drop.push(new RegExp('^' + r.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     }
-    else if (/^you become the monarch$/i.test(x)) out.push({ covers: [s], label: 'You become the monarch', fn: () => { const gs = state.gs || (state.gs = {}); gs.monarch = true; log(`${src}: you become the monarch (rule 724)`); render(); } });
+    else if (/^you become the monarch$/i.test(x)) out.push({ covers: [s], label: 'You become the monarch', fn: () => { const gs = state.gs || (state.gs = {}); gs.monarch = true; log(`${src}: you become the monarch (rule 726)`); render(); } });
   }
 }
 // conditions: "you've completed a dungeon", "you've completed Tomb of Annihilation", "you have the initiative", "you're the monarch"

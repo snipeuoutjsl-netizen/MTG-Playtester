@@ -1,7 +1,7 @@
-// ---- Class enchantments (CR 716)
-// 716.2a "[Cost]: Level N" means "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
-// 716.2b The abilities printed after a level line are that level's abilities: the Class has them only while its level is N or greater.
-// 716.2c "When this Class becomes level N" triggers when the level ability resolves. 716.3 A Class enters at level 1.
+// ---- Class enchantments (CR 717)
+// 717.2a "[Cost]: Level N" means "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
+// 717.2a also: the abilities printed after a level line are that level's abilities: the Class has them only while its level is N or greater.
+// 603.2 + 717.2a: "When this Class becomes level N" triggers when the level ability resolves (its level becomes N then). 717.2d: a permanent with no level is treated as level 1, so a Class enters at level 1.
 const CLASS_LEVEL_RE = /^((?:\{[^}]+\})+):\s*Level (\d+)$/i;
 function isClassCard(c) { const t = c && !c.token ? ((cardInfo(c.name) || {}).t || '') : ''; return /\bClass\b/.test(t) && /\bEnchantment\b/.test(t); }
 const classLevelOf = c => Math.max(1, (c && c.classLevel) || 1);
@@ -17,6 +17,6 @@ function classLevelOptions(tx, obj) {
   return [{ full: true, label: `${name} becomes level ${n}`, fn: () => {
     const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') { toast('Already gone', `${name} is no longer on the battlefield.`); return; }
     if (classLevelOf(f.card) !== n - 1) { log(`${name}: already level ${classLevelOf(f.card)}, so level ${n} does nothing`); return; }
-    snap(); f.card.classLevel = n; log(`${name} is now level ${n} (CR 716)`); fireTrigger('class-level', { card: f.card, level: n }); render(); flushTriggers();
+    snap(); f.card.classLevel = n; log(`${name} is now level ${n} (CR 717)`); fireTrigger('class-level', { card: f.card, level: n }); render(); flushTriggers();
   } }];
 }

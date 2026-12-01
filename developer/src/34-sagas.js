@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Sagas (v0.65)
-// Rule 714: a Saga enters with a lore counter; you add another after your draw step (precombat main); chapter abilities trigger as
+// Rule 715: a Saga enters with a lore counter; you add another after your draw step (precombat main); chapter abilities trigger as
 // the counter total reaches each chapter number; the Saga is sacrificed once the last chapter ability has left the stack.
 const SAGA_CH_RE = /^((?:[IVX]+)(?:, [IVX]+)*) \u2014 (.+)$/;
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
@@ -32,7 +32,7 @@ function sagaSacrifice(id) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield') return;
   const last = Math.max(...sagaChapters(f.card).flatMap(x => x.nums));
   if ((f.card.counters.lore || 0) < last) return;
-  log(`${f.card.name}: final chapter resolved, sacrificed (rule 714.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
+  log(`${f.card.name}: final chapter resolved, sacrificed (rule 715.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
   moveCard(f.card.id, 'graveyard'); render();
 }
 

@@ -1,7 +1,7 @@
 # Rules checks
 
 `cr-rules.js` plays a mock game in a headless browser and checks the behaviour the app has built against the Comprehensive Rules
-(edition of 19 June 2026). Every test names the rule number it checks, so a failure points at the rule.
+(edition of 6 November 2026). Every test names the rule number it checks, so a failure points at the rule.
 
     pip/npm: playwright must be installed (npm i playwright)
     cd tests

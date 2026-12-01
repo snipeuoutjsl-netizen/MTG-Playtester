@@ -179,7 +179,7 @@ function openOppDraw() {
 }
 function treasureDef() { return { name: 'Treasure', pt: '', col: [], types: ['Artifact'], subs: ['treasure'], tx: TOKEN_PRE.treasure.tx, type: 'Token Artifact \u2014 Treasure' }; }
 // ---- The opponent searched their library (CR 701.23): ask WHAT they searched for so the right permanents react.
-// "searches their library for a land card" abilities look at the kind; Opposition Agent (CR 722 control of a player) exiles the card they found and lets you play it.
+// "searches their library for a land card" abilities look at the kind; Opposition Agent (CR 724.2 control of a player) exiles the card they found and lets you play it.
 const SEARCH_KINDS = [['basic land', 'Basic land'], ['land', 'Nonbasic land'], ['creature', 'Creature'], ['other', 'Other card'], ['none', 'Found nothing']];
 function oppSearchMatches(filter, found) {
   const f = String(filter || '').toLowerCase().trim(); if (!f) return true; if (!found) return false;
