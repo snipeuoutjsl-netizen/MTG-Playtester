@@ -456,7 +456,7 @@ function startCast(c, reopen, modes, md) {
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; delete c.giftChoice; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -780,7 +780,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  state.halfChosen=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }

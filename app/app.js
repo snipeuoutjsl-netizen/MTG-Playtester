@@ -337,9 +337,10 @@ function setFace(c, fi) {
 function transformPerm(id, to) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield' || !isTransformCard(f.card)) return false;
   const c = f.card, p = faceParent(c), was = c.name, next = to !== undefined ? to : (c.face ? 0 : 1);
-  snap(); setFace(c, next);
-  log(`${was} transformed into ${c.name}`);
+  snap(); setFace(c, next); c.tfN = (c.tfN || 0) + 1;   // v0.99.120 the same object (701.27c, 712.15); tfN counts its transformations (701.27g)
+  log(`${String(was).split(' // ')[0]} transformed into ${String(c.name).split(' // ')[0]}`);
   checkNoCounterTriggers && checkNoCounterTriggers();
+  fireTrigger('transformed', { card: c });   // v0.99.120 "Whenever this creature transforms (into ...)" (701.27f)
   render(); return true;
 }
 // ---- v0.77 casting one half of an adventure / split / aftermath card
@@ -1305,6 +1306,7 @@ function parseTriggers(c) {
         else if (/beginning of combat/.test(cond)) ev = 'step:begin_combat';
         else for (const [re, id] of MAIN_STEPS) if (re.test(cond)) { ev = 'step:' + id; break; }
       }
+      else if (/^at the beginning of each opponent['’]s upkeep$/.test(cond)) ev = 'opp-step:upkeep';   // v0.99.120 your opponent's upkeep (src/12 beginNextTurn)
     } else if (/^(?:when|whenever) you cast (?:this spell|~)/.test(cond)) ev = 'cast-self';
     else if (/^(?:when|whenever) you cast /.test(cond)) { ev = 'cast'; filter = cond.replace(/^(?:when|whenever) you cast /, ''); }
     else if ((cAny = cond.match(/^(?:when|whenever) a player casts a spell(?: with mana value (equal to the number of ([a-z+\/-]+) counters on (?:~|this \w+)|(\d+)(?: or (less|greater))?))?$/)) && /^counter that spell\.?$/i.test(cm[2].trim())) {   // v0.96.31 Chalice of the Void: "Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell."
@@ -1339,6 +1341,8 @@ function parseTriggers(c) {
     else if (!ev && /^whenever a creature you control connives$/.test(cond)) ev = 'connive';
     else if (!ev && /^whenever (?:~|this \w+) connives$/.test(cond)) ev = 'connive-self';
     else if (!ev && /^whenever a creature you control fights$/.test(cond)) ev = 'fight';
+    else if (!ev && (q0 = cond.match(/^(?:when|whenever) (?:~|this \w+) transforms into (.+)$/))) { ev = 'transforms-into'; filter = q0[1]; }   // v0.99.120 CR 701.27f
+    else if (!ev && /^(?:when|whenever) (?:~|this \w+) transforms$/.test(cond)) ev = 'transforms';
     if (!ev && /^(?:when|whenever) (?:~|this \w+) becomes monstrous/.test(cond)) ev = 'monstrous';   // CR 701.37
     if (!ev && /^(?:when|whenever) (?:~|this \w+) enters(?: the battlefield)? or attacks/.test(cond)) ev = 'etb-self';
     let ko = null; if (!ev && (ko = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) enters/))) ev = 'etb-self';   // v0.86
@@ -1359,7 +1363,8 @@ function parseTriggers(c) {
     let manaCond = null; if (ev === 'cast') { const mm = /^if (no mana|mana) was spent to cast (?:it|that spell|the spell|this spell),?\s*/i.exec(cm[2]); if (mm) { manaCond = /^no/i.test(mm[1]) ? 'none' : 'some'; cm[2] = cm[2].slice(mm[0].length); } }
     if (/^if (?:~|this \w+) is in your graveyard\b/i.test(cm[2]) || (ev === 'gy-self')) zone = 'graveyard';
     if (ev !== 'gy-self' && /\breturn (?:~|this \w+|it) from your graveyard to the battlefield/i.test(cm[2])) zone = 'graveyard';   // v0.94.1 Bloodghast: Landfall \u2014 you may return ~ from your graveyard to the battlefield
-    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]) });
+    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]) });
+    if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
     if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
     if (ko) out.push({ ev: 'etb-other', cond: cm[1], effect: cm[2], line: body, filter: 'another ' + ko[1], optional: /\byou may\b/i.test(cm[2]), special: null });
     if (ev === 'etb-self' && /\band whenever an opponent draws a card/i.test(cond)) out.push({ ev: 'opp-draw', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
@@ -1476,6 +1481,14 @@ function fireTrigger(ev, ctx = {}) {
       if (t.ev === ev + '-self' && x && c.id === x.id) add(c, t, `${c.name} ${ev === 'explore' ? 'explored' : 'connived'}.`);
       else if (t.ev === ev && isCr && (!t.filter || (ctx.revealed && (t.filter === 'land') === !!ctx.land))) add(c, t, `${x.name}, a creature you control, ${ev === 'explore' ? 'explored' + (t.filter ? ` and revealed a ${t.filter} card` : '') : 'connived'}.`);
     }
+  } else if (ev === 'opp-upkeep') {   // v0.99.120 your opponent's upkeep: "each upkeep", "each player's upkeep" and "each opponent's upkeep" abilities; "that player" is the active player, your opponent
+    for (const c of bf) for (const t of parseTriggers(c)) if ((t.ev === 'step:upkeep' && t.each) || t.ev === 'opp-step:upkeep') {
+      const eff = String(t.effect).replace(/\bthat player['’]s\b/gi, "each opponent's").replace(/\bthat player\b/gi, 'each opponent');
+      add(c, Object.assign({}, t, { effect: eff }), `It is your opponent's upkeep, so this "at the beginning of each ${t.ev === 'opp-step:upkeep' ? "opponent's " : ''}upkeep" ability triggers.`);
+    }
+  } else if (ev === 'transformed') {   // v0.99.120 CR 701.27f: the face now up says what it transformed into ("~" = that face's own name)
+    const x = ctx.card, faceName = norm(String(x.name).split(' // ')[0]);
+    for (const t of parseTriggers(x)) if (t.ev === 'transforms' || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
   } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
     for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
@@ -1729,7 +1742,8 @@ function openTriggerBatch(batch) {
   };
   const pushWith = (t, text, picked) => {
     remaining.splice(remaining.indexOf(t), 1); t._picked = picked; t._text = text;
-    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt };
+    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
+      tfAt: (() => { const f = t.cardId != null ? findCard(t.cardId) : null; return f && f.zone === 'battlefield' ? (f.card.tfN || 0) : undefined; })() };   // v0.99.120 CR 701.27g: how often its source had transformed when it went on the stack
     if (picked) { obj.targets = picked; obj._tgtAsked = true; if (picked[0] && picked[0].kind === 'player') obj.target = picked[0].id; }
     state.stack.push(obj);
     state.priority = { active: true, passed: false };
@@ -1964,6 +1978,7 @@ function effectOptions(tx, obj) {
       return !alt.length || !alt.every(r => res.some(q => q && q.label === r.label)); });
   }
   // The same draw must not be offered twice ("Draw 1 card" from the plain reader and "You draw 1 card" from the targeted reader): applying both would draw twice.
+  if (res.some(o => o && o.flicker)) res = res.filter(o => !o || o.flicker || !/^Exile\b/i.test(o.label || ''));   // v0.99.120 "Exile X, then return it": the flicker carries both halves, so no bare "Exile X" (it would leave X in exile)
   const drawN = res.filter(o => o && /^(?:Draw|You draw|.+ draws?) (\d+|a|an) cards?$/i.test(o.label || '') && typeof o.fn === 'function' && !o.hidden);
   const chainOpt = res.find(o => o && o.chain && o.covers);   // v0.99.119 a draw that is a step of an ordered chain ("scries 5, then draws a card") is the one kept, so the draw happens once and after the scry
   const dup = new Set(); if (drawN.length > 1) { const keep = (chainOpt && drawN.find(o => chainOpt.covers.has(o.label))) || drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
@@ -1978,7 +1993,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -2019,7 +2034,7 @@ function effectOptionsBase(tx, obj) {
     return out;
   }
   const src = obj.sourceName || '~';
-  const txs = tx.replace(new RegExp(src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '~');
+  const txs = tx.replace(new RegExp(src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '~').replace(selfNameRe(src), '~');   // v0.99.120 the source by any of its names: its own, its short name, or "this creature/artifact/..." (current Oracle wording: "Transform this creature.")
   const opts = []; let mm, fe;
   kwActionOptions(tx, obj, opts);   // v0.96.1 bolster / adapt / connive / discover
   const bound = obj.targets && obj.targets.length ? targetedOptions(tx, obj) : [];
@@ -2056,7 +2071,7 @@ function effectOptionsBase(tx, obj) {
         src.card.imprint = { name: c.name, cols }; log(`${srcN}: imprinted ${c.name}${cols.length ? ' (' + cols.join('') + ')' : ' (colourless: no mana)'}`); render(); } });
     } });
   } }
-  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); moveCard(f.card.id, 'graveyard'); } else toast('Already gone', `${obj.sourceName} is no longer on the battlefield.`); } });
+  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); moveCard(f.card.id, 'graveyard'); } else { log(`${obj.sourceName}: the permanent its evoke trigger refers to is no longer on the battlefield, so nothing is sacrificed (if it left and came back, it is a new object, rule 400.7)`); toast('Nothing to sacrifice', `${obj.sourceName}: the permanent this trigger refers to left the battlefield. If it came back, it is a new object and stays (rule 400.7).`); } } });
   const delayed = /\bat the beginning of (?:the )?next (?:turn's )?upkeep\b/i.test(tx);
   if (/look at the top card of target player'?s library/i.test(tx)) opts.push({ special: 'lookTop', summary: 'look at the top card' });
   // v0.82 look at the top N cards and distribute them
@@ -2105,7 +2120,10 @@ function effectOptionsBase(tx, obj) {
           render(); };
         m.foot.append(h('button', { text: 'Keep it hidden', onclick: () => done(false) }), h('button', { class: hit ? 'primary' : '', text: hit ? `Reveal it (transform ${src})` : 'Reveal it', onclick: () => done(true) }));
       } });
-    } else opts.push({ label: `Transform ${src}`, fn: () => transformPerm(obj.sourceId) });
+    } else opts.push({ label: `Transform ${String(src).split(' // ')[0]}`, fn: () => {
+      const f = findCard(obj.sourceId);
+      if (f && f.zone === 'battlefield' && obj.tfAt !== undefined && (f.card.tfN || 0) !== obj.tfAt) { log(`${f.card.name}: it has transformed since this ability was put on the stack, so it doesn't transform again (rule 701.27g)`); return; }
+      transformPerm(obj.sourceId); } });
   }
   if (delayed && /\bdraw a card\b/i.test(tx)) opts.push({ special: 'delayedDraw', summary: 'draw a card next upkeep' });
   const drawBound = bound.length && /\btarget\b[^.]*\bdraws?\b/i.test(tx);   // v0.94.5 a targeted draw is already offered once, bound to its target: do not add the generic copy
@@ -2181,7 +2199,7 @@ function effectOptionsBase(tx, obj) {
     if (/flip a coin/i.test(tx)) { const lm = tx.match(/if you lose the flip,[^.]*?deals? (\d+) damage to you/i); opts.push({ label: lm ? `Flip a coin (lose: take ${lm[1]} damage)` : 'Flip a coin', fn: () => { flipCoinUI(win => { log(`${src}: coin flip - you ${win ? 'win' : 'lose'} the flip`); toast('Coin flip', win ? 'You won the flip.' : 'You lost the flip.' + (lm ? ` ${src} deals ${lm[1]} damage to you.` : '')); if (!win && lm) changeLife(-+lm[1], true); }); } }); }
     else if ((mm = txs.match(/\b(?:~|it) deals? (\d+) damage to you\b/i))) { const v = +mm[1], cond = /if ~ is tapped/i.test(txs); opts.push({ label: `${cond ? 'If tapped: ' : ''}take ${v} damage`, fn: () => { if (cond) { const f = obj.sourceId && findCard(obj.sourceId); if (f && !f.card.tapped) { toast('Not tapped', `${src} is untapped, so it deals no damage.`); return; } } changeLife(-preventDamage('you', v, src), true); } }); }
     if (obj.sourceId && /\buntap (?:~|this \w+)\b/i.test(txs)) opts.push({ label: `Untap ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield' && f.card.tapped) untapByEffect(f.card.id); } });
-    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); moveCard(f.card.id, 'graveyard'); } } });
+    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); moveCard(f.card.id, 'graveyard'); } else log(`${String(src).split(' // ')[0]}: the permanent this ability refers to is no longer on the battlefield, so nothing is sacrificed (a card that left and came back is a new object, rule 400.7)`); } });
     if (obj.sourceId && (mm = txs.match(/return ~ from your graveyard to (your hand|the battlefield)/i))) { const dest = mm[1].toLowerCase(); opts.push({ label: `Return ${src} from the graveyard to ${dest}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'graveyard') moveCard(f.card.id, /hand/i.test(dest) ? 'hand' : 'battlefield'); else toast('Not in graveyard', `${src} is no longer in your graveyard.`); } }); }   // v0.94.4 mm was reassigned by later matches, so the click threw (Vengevine/Bloodghast)
     if (obj.sourceId && (mm = txs.match(/put (a|an|one|two|three|\d+) ([a-z]+) counters? on (?:~|this \w+)/i)) && !/\+1\/\+1/.test(mm[0]) && mm[2].toLowerCase() !== 'a') { const v = wnum(mm[1]), kd = mm[2].toLowerCase(); opts.push({ label: `Put ${v === 1 ? 'a' : v} ${kd} counter${v === 1 ? '' : 's'} on ${src}`, fn: () => addCounter(obj.sourceId, v, kd) }); }
   }
@@ -3109,7 +3127,7 @@ function startCast(c, reopen, modes, md) {
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.miracleNow; delete c.giftChoice; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -3433,7 +3451,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  state.halfChosen=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
@@ -3636,7 +3654,9 @@ function cardColorSet(c) {
   { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
   if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
   if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 719.3b)
-  const inf = cardInfo(c.name); return new Set(((String((inf && (inf.mc || '')) || '').split(' // ')[0].match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
+  const inf = cardInfo(c.name), mc0 = String((inf && inf.mc) || '').split(' // ')[0];
+  if (!mc0 && inf && Array.isArray(inf.col) && inf.col.length) return new Set(inf.col.filter(x => 'WUBRG'.includes(x)));   // v0.99.120 CR 204: no mana cost, so its colour indicator sets its colours (a transformed back face, Ancestral Vision, Living End)
+  return new Set(((mc0.match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
 }
 const CARD_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function colorWordOk(word, colors) {   // "colorless", "one or more colors", "multicolored", or one color word
@@ -4385,7 +4405,7 @@ function moveCard(id, to, pos) {
   } else {
     [c] = state[f.zone].splice(f.idx, 1);
     if (c.token) { log(`Token ${c.name} removed`); render(); return; }
-    delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; delete c.escaped; delete c.giftPromised; delete c.giftChoice; delete c.cleaved; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
+    delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; delete c.escaped; delete c.giftPromised; delete c.giftChoice; delete c.cleaved; delete c.wantAlt; delete c.preAlt; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
     delete c.exiledWith;
     c.tapped = false; delete c.mt; c.counters = to === 'battlefield' ? (c.counters || { plus: 0, minus: 0 }) : { plus: 0, minus: 0 };
     if (to === 'battlefield') enterBattlefield(c, { from: f.zone });
@@ -4699,8 +4719,18 @@ function nextTurn() {
   beginNextTurn();
 }
 function beginNextTurn() {
-  try { if (state && !state.puzzle) practiceOppTurn(); } catch (e) { /* practice opponent only */ }   // v0.99.91 (src/97)
+  // v0.99.120 the opponent's turn comes between yours (not before an extra turn, CR 500.7): its upkeep is a real step, so "at the beginning of each upkeep"
+  // and "each opponent's upkeep" abilities trigger there, with "last turn" = the turn you just finished. Its triggers resolve before your turn begins.
+  const extra = state.extraTurns > 0, mine = spellsCastNow();
+  if (!extra && !state.puzzle) { state.lastTurnSpells = mine; state.oppUpkeepNow = state.turn; const n0 = state.pendingTriggers.length; fireTrigger('opp-upkeep');
+    if (state.pendingTriggers.length > n0) { state.oppResume = state.turn; log(`Your opponent's upkeep: ${state.pendingTriggers.length - n0} triggered abilit${state.pendingTriggers.length - n0 === 1 ? 'y' : 'ies'} of yours trigger`); render(); flushTriggers(); return; } }
+  finishBeginNextTurn(extra, mine);
+}
+function finishBeginNextTurn(extra, mine) {
+  state.oppResume = 0; state.oppUpkeepNow = 0;
+  try { if (state && !state.puzzle && !extra) practiceOppTurn(); } catch (e) { /* practice opponent only */ }   // v0.99.91 (src/97)
   if (state.puzzle && !state.puzzle.over) { puzzleResult(false, `${state.puzzle.title}: the turn ended and your opponent is at ${state.oppLife} life.`); return; }   // v0.99.90 a puzzle is one turn
+  state.lastTurnSpells = extra ? (mine !== undefined ? mine : spellsCastNow()) : 0;   // "last turn" from your coming turn: your opponent's turn (a goldfish opponent casts nothing), or your own after an extra turn
   state.turn++;
   if (state.extraTurns > 0) { state.extraTurns--; log('Extra turn begins'); }
   startTurn();
@@ -4884,6 +4914,11 @@ function consumePoolR() {
 // Every upkeep is checked: enterStep(1) fires the 'step' event each turn, so every "At the beginning of your upkeep" ability triggers again.
 let autoRunBusy = false;
 function autoResumeTurn() {
+  if (state && state.phase === 'play' && state.oppResume === state.turn && !autoRunBusy) {   // v0.99.120 the opponent's upkeep triggers have resolved: your turn begins
+    const busyO = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || document.querySelector('#modalRoot .backdrop:not(.dock)');
+    if (busyO()) return;
+    autoRunBusy = true; setTimeout(() => { autoRunBusy = false; if (!state || state.oppResume !== state.turn || busyO()) return; finishBeginNextTurn(false, state.lastTurnSpells); }, 300); return;
+  }
   if (!state || state.phase !== 'play' || state.autoRun !== state.turn || autoRunBusy) return;
   if (state.step >= MAIN1) { state.autoRun = 0; return; }
   const busy = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || state.phasePause || document.querySelector('#modalRoot .backdrop:not(.dock)');
@@ -6881,7 +6916,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
     if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); leaveBattlefield(c,'graveyard'); }
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
-    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets};
+    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
     // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
     if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
@@ -6912,6 +6947,15 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   { const specs=parseTargetSpecs(kwActionExpand(ab.effect,true));   // v0.99.118 "{4}{G}{W}: Support 2." chooses up to two other target creatures (701.41a)
     if(specs.length) chooseTargets(f.card.name,specs,picked=>payThen(picked),{srcId:f.card.id}); else payThen(null); }
 }
+// v0.99.120 Every way to cast a card from your hand, read from its rules text: the same routes the payment window offers (evoke, dash, blitz, cleave,
+// overload, prototype, warp, offering, emerge, "without paying its mana cost" ...), each its own entry, with why it can't be used right now.
+function castWayItems(c) {
+  let routes = []; try { routes = castRoutes(c); } catch (e) { routes = []; }
+  const SKIP = ['miracle', 'foretell', 'plotfree', 'madness', 'flashback'];   // these are offered where they apply (a draw, exile, a discard, the graveyard)
+  return routes.filter(r => r.alt && r.alt.kind && !SKIP.includes(r.alt.kind)).map(r => ({
+    label: `Cast with ${r.label}${r.mana && !String(r.label).includes(r.mana) ? ' ' + r.mana : ''}${r.ok ? '' : ` — can't now: ${r.detail}`}`,
+    fn: () => { if (PRE_ALT.includes(r.alt.kind)) c.preAlt = r.alt.kind; else c.wantAlt = r.alt.kind; castSpell(c.id); } }));
+}
 function showCardMenu(c, zone, x, y) {
   if (!state) return;
   const items = [];
@@ -6939,7 +6983,7 @@ function showCardMenu(c, zone, x, y) {
     if (mdfcHasLandFace(c)) { const p = mdfcParent(c); p.fc.forEach((r, i) => items.push(r.land ? { label: `Play ${r.name} (land)`, fn: () => playLand(c.id, i || undefined) } : { label: `Cast ${r.name} — put on stack`, fn: () => { state.halfChosen = c.id; if (i) castAsHalf(c, i); castSpell(c.id); } })); }
     else if (isLandName(c.name)) items.push({ label: 'Play land', fn: () => playLand(c.id) });
     else if (mdfcLandFace(c)) { items.push({ label: `Play ${mdfcLandFace(c).name} (land)`, fn: () => playLand(c.id, 1) }); items.push({ label: `Cast ${c.name.split(' // ')[0]} — put on stack`, fn: () => castSpell(c.id) }); }
-    else if (isSpellCard(c) || isInstantSpeed(c)) items.push({ label: 'Cast — put on stack', fn: () => castSpell(c.id) });
+    else if (isSpellCard(c) || isInstantSpeed(c)) { items.push({ label: 'Cast — put on stack', fn: () => castSpell(c.id) }); items.push(...castWayItems(c)); }   // v0.99.120 and each other way to cast it
     else items.push({ label: 'Play to battlefield', fn: () => {
       if (!canPlaySorcerySpeedNow()) { toast('Wrong phase', 'This card can only be played during your main phase.'); return; }
       moveCard(c.id, 'battlefield');
@@ -7396,8 +7440,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.119';
+const APP_VERSION = '0.99.120';
 const CHANGELOG = [
+  { v: '0.99.120', title: 'Transform on both faces, werewolves, flicker, and every way to cast from the hand menu', notes: ['FIX: Sagas that end by returning transformed work. Okiba Reckoner Raid\'s last chapter ("Exile this Saga, then return it to the battlefield transformed") brings it back as Nezumi Road Captain; before, the chapter was left to you and the Saga was sacrificed. The same goes for Fable of the Mirror-Breaker and the other 26 such Sagas, and for Sheoldred, Vorinclex, Tamiyo and the like.', 'FIX: a card that leaves the battlefield and comes back is a new permanent (rule 400.7). Ephemerate on an evoked Solitude now returns it: its enters ability triggers again, and the evoke "sacrifice it" trigger no longer finds the old Solitude, so it stays. Before, Ephemerate left Solitude in exile. All "exile ..., then return it to the battlefield" cards work: Cloudshift, Soulherder, Restoration Angel, Ephemerate and the rest, including "tapped" and "with a +1/+1 counter".', 'NEW: right-clicking a card in your hand lists every way to cast it: "Cast with Evoke — Exile a white card from your hand" on Solitude, and dash, blitz, cleave, overload, prototype, warp, offering and the like. A way you can\'t use right now says why.', 'NEW: werewolves. Your opponent\'s upkeep now happens between your turns, so "at the beginning of each upkeep" abilities trigger there too. Huntmaster of the Fells transforms after a turn in which no spells were cast, and back after a turn in which a player cast two or more. "Each opponent\'s upkeep" abilities trigger there as well, and "that player" means your opponent.', 'FIX: a transformed back face has its front face\'s mana value and the colour of its colour indicator. Insectile Aberration is blue with mana value 1; before, it was colourless with mana value 0. A card with no mana cost but a colour indicator (Ancestral Vision, Living End) has that colour too.', 'NEW: "Whenever this creature transforms into ..." triggers (Ravager of the Fells, Huntmaster of the Fells). A permanent that has already transformed since its ability was put on the stack doesn\'t transform again (rule 701.27g).', 'FIX: "Transform this creature." works; only "transform" followed by the card\'s name did before. "Then if there are three or more landmark counters on it, ..." (Treasure Map) is checked after the earlier steps, so it transforms only on the third counter; before, it transformed at once.', 'FIX: a keyword line such as "Rebound" is no longer reported as something to do by hand.', 'TESTS: 347 rules checks.'] },
   { v: '0.99.119', title: 'Casting keywords: cleave, gift, offering, escape, spree, and no table flash at start', notes: ['NEW: Cleave (Dig Up, Winged Portent). When you cast it you choose the normal cost or the cleave cost. With the cleave cost the words in square brackets are removed, so Dig Up finds any card and Winged Portent counts every creature you control. Cast normally, the bracketed words count.', 'NEW: Gift (Crumb and Get It, Scrapshooter). You choose whether to promise the gift as you cast it. If you do, your opponent gets it at the real table: first for an instant or sorcery, as it enters for a permanent. Everything the card says "if the gift was promised" then happens.', 'NEW: Offering (Patron of the Kitsune). You may sacrifice a permanent of the named type as you cast it. The cost is reduced by that permanent\'s mana cost, coloured mana first, and you may cast it any time you could cast an instant.', 'FIX: Escape. A card cast from your graveyard with escape has escaped. "Escapes with a +1/+1 counter" (Ox of Agonas) is applied, and "sacrifice it unless it escaped" (Uro, Kroxa) no longer sacrifices a card that escaped. "Discard your hand, then draw three cards" is read in that order; before, it drew without discarding.', 'FIX: Spree and other spells with several chosen modes resolve one mode at a time, in the order printed. Insatiable Avarice finishes its search before you draw three, and its draw is no longer lost. A mode that says "scries, then draws" draws once, after the scry; Kozilek\'s Command drew twice.', 'FIX: "For each creature you control with flying" counts only creatures with flying (it counted every creature).', 'FIX: when the app starts in the Library, the battlefield no longer flashes on screen before the deck screen.', 'TESTS: 344 rules checks. Delve, improvise, evoke, escape, cascade, cleave, spree, gift and offering are now tested with real cards.'] },
   { v: '0.99.118', title: 'Keyword actions: explore, connive, support, fight, surveil, learn and ascend', notes: ['NEW: Explore (Merfolk Branchwalker, Jadelight Ranger). You reveal the top card of your library: a land goes into your hand; anything else gives the exploring creature a +1/+1 counter, and you choose whether the card goes to your graveyard or stays on top. "Whenever a creature you control explores" triggers too (Wildgrowth Walker).', 'FIX: Connive works. "It connives" (Raffine\'s Informant) was never read before. Connive N and "target creature you control connives" are read too, and discarding a land gives no counter. Ledger Shredder connives when you cast your second spell in a turn.', 'NEW: Support N (Expedition Raptor, Lead by Example). Up to N other target creatures each get a +1/+1 counter; on an instant or sorcery they don\'t have to be "other". A target that says "up to two other target creatures" is now up to two, not exactly two.', 'NEW: Fight (Golden Guardian, Wolverine). Each creature deals damage equal to its power to the other at the same time. Deathtouch destroys, lifelink gains you life, and wither and infect give -1/-1 counters instead of damage. A creature dies only after the whole ability has resolved (rule 704.3), so Golden Guardian\'s "When this creature dies this turn, return it to the battlefield transformed" brings it back as Gold-Forge Garrison.', 'NEW: Learn (Pop Quiz, Eyetwitch). You choose: discard a card and draw a card, put a Lesson card from your sideboard into your hand, or do nothing.', 'FIX: Surveil. "Whenever you surveil" triggers once the surveil is done (Dimir Spybug), and surveil 0 no longer shows you a card.', 'FIX: Ascend. The city\'s blessing needs a permanent with ascend, or an ascend spell as it resolves. Before, any ten permanents gave it, and only while the game-state icons were showing. "If you have the city\'s blessing" is read (Secrets of the Golden City, Arch of Orazca), and Wayward Swordtooth can\'t attack or block without it.', 'FIX: Transform is rule 701.27; the app called it 701.28, which is Convert.', 'TESTS: 341 rules checks; three new ones use 26 real cards.'] },
   { v: '0.99.117', title: 'The rules of 6 November 2026: rule numbers, mana abilities that draw or mill, creature types and ability words', notes: ['RULES: the app now follows the Comprehensive Rules effective 6 November 2026. Every rule number it shows (in the rules table, in messages and in card notes) is checked against that edition. Rules from 713 on moved up by one when Meld Cards got its own rule, so sagas, classes, prepared cards, the initiative, the monarch, day and night and the rest now point to the right rule.', 'RULES: an ability that moves a card to or from a library is no longer a mana ability (rule 605.1a). Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") now go on the stack and add their mana when they resolve, so they can\'t pay for a spell on their own. Barbed Sextant is still a mana ability, because its draw happens at the next upkeep.', 'NEW: costs that say "Mill a card" (or more) are paid by the app. You can\'t pay one with fewer cards in your library than it asks for (rule 701.17b), so Millikin can\'t be activated with an empty library.', 'RULES: "Choose a creature type" offers exactly the creature types of rule 205.3m, Time Lord included. Every ability word of rule 207.2c (Repartee, Opus, Flurry, Imprint and the rest) is read as a label with no rules meaning, so the ability after it is read as usual.', 'FIX: reminder text is never read as a rule. Skycloud Egg\'s "(Activate only as an instant.)" no longer stops the ability with a warning, and "Activate only as an instant" printed as real rules text is understood: you can activate it any time you have priority (rule 602.5e).', 'FIX: Chrome Mox, Ugin\'s Labyrinth and other imprint cards link the card they exile to their other ability by what that ability says ("the exiled card", "exiled with this land"; rule 607.2a), not by the word Imprint.', 'TESTS: 338 rules checks, all against the 6 November 2026 rules.'] },
@@ -9799,6 +9844,7 @@ function sagaCheck() {
 }
 function sagaSacrifice(id) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield') return;
+  if (!isSaga(f.card) || !sagaChapters(f.card).length) return;   // v0.99.120 CR 715.4: only a Saga permanent with chapter abilities (a Saga that became a creature by transforming is no Saga)
   const last = Math.max(...sagaChapters(f.card).flatMap(x => x.nums));
   if ((f.card.counters.lore || 0) < last) return;
   log(`${f.card.name}: final chapter resolved, sacrificed (rule 715.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
@@ -10673,6 +10719,7 @@ function uncoveredClauses(effectText) {
   sents.forEach((x, i) => {
     if (covered.has(nz(x))) return;
     if (/^(?:Flashback|Kicker|Multikicker|Buyback|Cycling|Escape|Jump-start|Retrace|Entwine|Storm|Foretell|Suspend)\b/i.test(x)) return;
+    if (x.replace(/\.$/, '').split(/,\s*/).every(k => { const r = typeof crKeyword === 'function' ? crKeyword(k.trim().replace(/\s+(?:\d+|X)$/i, '')) : null; return !!r && r[2] === 'ability'; })) return;   // v0.99.120 a line of keyword abilities ("Rebound") is no effect left to do by hand: its rules are applied where they apply (CR 702)
     if (/^(?:Activate|Cast this spell|This ability|You can't|Spend only|Play this|Cast only|Cast it|This spell can't be countered)\b/i.test(x)) return;
     if (i > 0 && DEP_HANDLED.some(r => r.test(x))) return;
     if (i > 0 && DEP_SENT.test(x)) { if (!DEP_HANDLED.some(r => r.test(x))) missed.push(x); return; }
@@ -11439,6 +11486,7 @@ function altKwExtra(c) {
 }
 function routeLimits(c, routes) {
   if (offeringInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'offering');   // v0.99.119 CR 702.48a: at instant speed only by paying the offering
+  if (c.wantAlt) { const w = routes.filter(r => r.alt && r.alt.kind === c.wantAlt); if (w.length) return w; }   // v0.99.120 chosen from the hand menu ("Cast with Evoke ...")
   if (c.preAlt) return routes.filter(r => r.alt && r.alt.kind === c.preAlt);
   if (c.preAlt === '') return routes.filter(r => !(r.alt && PRE_ALT.includes(r.alt.kind)));
   if (c.miracleNow) return routes.filter(r => r.alt && r.alt.kind === 'miracle');
@@ -12074,6 +12122,7 @@ const globalStaticLine = line => GLOBAL_STATIC_RES.some(re => re.test(String(lin
 // CR 202.3: a spell's mana value, with X taken from the value chosen for it on the stack (CR 202.3e). "Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell."
 function spellMV(sp) {
   const info = sp && !sp.token ? cardInfo(sp.name) : null; if (!info) return 0; const mc = String(info.mc || '').split(' // ')[0], nx = (mc.match(/\{X\}/g) || []).length;
+  if (!mc) return info.cmc || 0;   // v0.99.120 CR 202.3b: a transformed back face has no mana cost of its own and takes its front face's mana value (the card's cmc); a card with no mana cost at all has 0
   return symCmc(mc.replace(/\{X\}/g, '')) + nx * (sp.xValue || 0);
 }
 function castAnyOk(ca, sp, src) {
@@ -12830,6 +12879,11 @@ function evalCond(text, g) {
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
+  { const lt = state.lastTurnSpells;   // v0.99.120 the spells cast during the previous turn (src/12 beginNextTurn keeps it): werewolves
+    if (/^no spells were cast last turn$/.test(t)) return lt === undefined ? null : lt === 0;
+    let q; if ((q = t.match(/^a player cast (\w+) or more spells last turn$/))) { const k = CS_NUM(q[1]); return lt === undefined || isNaN(k) ? null : lt >= k; } }
+  { let q;   // v0.99.120 "there are three or more landmark counters on it" (Treasure Map), "it has three or more +1/+1 counters on it"
+    if ((q = t.match(/^(?:there are (\w+) or more ([a-z+\/0-9-]+) counters on (?:it|~|this \w+)|(?:it|~|this \w+) has (\w+) or more ([a-z+\/0-9-]+) counters on it)$/))) { if (!g || g.id < 0) return null; const k = CS_NUM(q[1] || q[3]), kind = (q[2] || q[4]), key = /^\+1\/\+1$/.test(kind) ? 'plus' : /^-1\/-1$/.test(kind) ? 'minus' : kind; return isNaN(k) ? null : counterCount(g, key) >= k; } }
   if (/^(?:it|~|this \w+) escaped$/.test(t)) return g && g.id >= 0 ? !!g.escaped : null;   // v0.99.119 CR 702.138b (Uro: "sacrifice it unless it escaped")
   if (/^the gift was promised$|^its gift cost was paid$/.test(t)) return g && g.id >= 0 ? !!g.giftPromised : null;   // v0.99.119 CR 702.174
   if (/^the gift wasn't promised$/.test(t)) return g && g.id >= 0 ? !g.giftPromised : null;
@@ -14397,6 +14451,19 @@ function kwActionOptions3(tx, obj, opts) {
       push(s, `Set up: when ${src} dies this turn, ${m[1].replace(/~/g, src)}`, cb => { (state.delayedDies || (state.delayedDies = [])).push({ id: obj.sourceId, turn: state.turn, text: eff, srcName: src }); log(`${src}: a delayed trigger is set up: when it dies this turn, ${eff} (rule 603.7)`); if (cb) cb(); });
       continue;
     }
+    // v0.99.120 flicker: "Exile target creature you control, then return it to the battlefield under its owner's control" (Ephemerate, Cloudshift ...)
+    // and "Exile ~, then return it to the battlefield transformed under your control" (Saga final chapters, Sheoldred, Vorinclex, Tamiyo ...)
+    if ((m = /^(?:you may )?exile (~|it|him|her|(?:up to (?:one|two|three) |another |one |two )?(?:other )?target [^,]+?), then return (?:it|him|her|that card|them|those cards) to the battlefield( tapped)?( transformed)?( tapped)? under (?:its owner's|his owner's|her owner's|their owners?'?s?|your) control( with an? \+1\/\+1 counter on (?:it|each of them))?$/i.exec(t))) {
+      const self = /^(?:~|it|him|her)$/i.test(m[1]), o = { tapped: !!(m[2] || m[4]), transformed: !!m[3], plus: m[5] ? 1 : 0 };
+      const ids = self ? (obj.sourceId != null ? [obj.sourceId] : []) : (obj.targets || []).filter(x => x.kind === 'perm' && !x.gone).map(x => x.id);
+      const opp = !self && (obj.targets || []).some(x => x.kind === 'opp');
+      if (!self && !ids.length && !opp) { push(s, 'No target was chosen: nothing is exiled', cb => { log(`${src}: no target, nothing is exiled`); if (cb) cb(); }); continue; }
+      if (opp && !ids.length) { push(s, "Exile and return the permanent you chose on your opponent's side (at the real table)", cb => { log(`${src}: the opponent's permanent is exiled and returned at the real table (their permanents are not tracked here)`); if (cb) cb(); }); continue; }
+      const who = self ? src : (obj.targets || []).filter(x => ids.includes(x.id)).map(x => String(x.name).split(' // ')[0]).join(' and ');
+      push(s, `Exile ${who}, then return ${ids.length > 1 ? 'them' : 'it'} to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' transformed' : ''}${o.plus ? ' with a +1/+1 counter' : ''}`, cb => flickerRun(ids, src, o, cb));
+      opts[opts.length - 1].flicker = true;   // effectOptions drops a bare "Exile [the same target]" another reader made of the first half
+      continue;
+    }
     // "return it to the battlefield transformed under your control" (the card a delayed trigger is about)
     if (/^return (?:it|~|him|her|this card) to the battlefield transformed under (?:your|its owner's) control$/i.test(t) && obj.sourceId != null && !obj.craft) {
       push(s, `Return ${src} to the battlefield transformed`, cb => {
@@ -14516,6 +14583,74 @@ function escapeCountersText(c, tx) {
   const W = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   const what = m[1].replace(/^(\w+)/, w => (/^\d+$/.test(w) ? w : String(W[w.toLowerCase()] || w)));
   return `~ enters with ${what}.\n` + t2;
+}
+// ---- v0.99.120 Transform (701.27) and double-faced cards (712), as the Comprehensive Rules (6 November 2026) define them:
+//  - A permanent that transforms is the same object; effects on it keep applying (701.27c, 712.15). transformPerm counts its transformations
+//    (c.tfN) and fires "Whenever this creature transforms (into [face])" (701.27f). An ability of a permanent that transforms it does so only if it
+//    hasn't transformed since the ability went on the stack (701.27g): stack objects carry tfAt.
+//  - While its back face is up it has only the back face's characteristics, with the front face's mana value (712.6d, 202.3b); with no mana cost
+//    of its own its colours come from its colour indicator (204). In every other zone it has only its front face (712.6a).
+//  - "Exile [it], then return it to the battlefield transformed under [your / its owner's] control": the card leaves and comes back as a NEW object
+//    (400.7): no counters, untapped, a new id, summoning sick. It enters with its back face up (712.11a). A card that isn't a transforming
+//    double-faced card, or whose back face is an instant or sorcery, stays in exile (712.11a, 712.11b). A Saga whose final chapter returns it
+//    transformed is therefore no longer that Saga, and 715.4 doesn't sacrifice the new permanent.
+// ---- "A. B. Then if [condition], C, D, and E." (608.2c): the instructions happen in the order written, so the earlier sentences happen first and the
+// condition is checked when the text reaches it, with what they did (Treasure Map: the third landmark counter is put on before the check). Only if it
+// holds do C, D and E happen, in order. "Remove those counters" removes the counters the condition named. A condition the engine can't evaluate is
+// left to you, and nothing after it is done (no guessing); a final part that says "you may" is left to the readers that ask.
+function thenIfOptions(tx, obj) {
+  if (!state || !obj || obj.sourceId == null) return null;
+  const clean = String(tx || '').replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '').replace(/\s+/g, ' ').trim();
+  const sents = clean.split(/(?<=[.!?])\s+/).filter(Boolean), k = sents.length - 1;
+  const m = k > 0 ? /^Then if ([^,]+), (.+?)\.?$/i.exec(sents[k]) : null; if (!m || /\byou may\b/i.test(m[2])) return null;
+  const cond = m[1], src = String(obj.sourceName || 'It').split(' // ')[0], sub = Object.assign({}, obj, { _noRemCheck: true });
+  const single = s => { let o = []; try { o = visibleOptions(effectOptions(s, sub)).filter(x => x && typeof x.fn === 'function' && !x.special); } catch (e) { o = []; } return o.length === 1 ? o[0] : null; };
+  const before = sents.slice(0, k).map(s => ({ s, o: single(s) })); if (before.some(b => !b.o)) return null;   // every earlier sentence is one understood step
+  const cm = /\b(\w+) or more ([a-z+\/0-9-]+) counters on (?:it|~|this \w+)$/i.exec(cond), ckey = cm ? (/^\+1\/\+1$/.test(cm[2]) ? 'plus' : /^-1\/-1$/.test(cm[2]) ? 'minus' : cm[2].toLowerCase()) : null;
+  const clauses = m[2].split(/,\s*(?:and\s+|then\s+)?|\s+and\s+(?=(?:create|put|draw|transform|untap|tap|remove|return|exile|sacrifice|you)\b)/i).map(x => x.trim()).filter(Boolean);
+  const parts = clauses.map(c => {
+    if (/^remove those counters$/i.test(c)) return ckey ? { s: c, o: { label: `Remove those ${cm[2]} counters`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const n = counterCount(f.card, ckey); if (n) { addCounter(f.card.id, -n, ckey, true); log(`${src}: removed ${n} ${cm[2]} counter${n === 1 ? '' : 's'}`); } } } } : { s: c, o: null };
+    return { s: c, o: single(c.charAt(0).toUpperCase() + c.slice(1) + '.') };
+  });
+  if (parts.some(p => !p.o)) return null;
+  const label = before.map(b => b.o.label).concat(`then, if ${cond}: ${parts.map(p => p.o.label.replace(/^./, ch => ch.toLowerCase())).join(', ')}`).join('; ');
+  return [{ full: true, covers: sents, label, fn: () => {
+    const check = { opt: { label: `Check: ${cond}`, fn: () => {
+      const f = findCard(obj.sourceId); let v = null; try { v = evalCond(cond, f ? f.card : null); } catch (e) { v = null; }
+      if (v === true) { log(`${src}: ${cond}, so the rest happens`); runChain(parts.map(p => ({ opt: p.o, text: p.s, needs: false })), src, document.querySelectorAll('.modal').length); }
+      else if (v === false) log(`${src}: it is not true that ${cond}, so the rest does nothing`);
+      else { log(`${src}: do by hand (the app can't check "${cond}"): ${m[2]}`); toast('Do by hand', `${src}: if ${cond}, ${m[2]}.`); } } }, text: sents[k], needs: false };
+    runChain(before.map(b => ({ opt: b.o, text: b.s, needs: false })).concat(check), src, document.querySelectorAll('.modal').length);
+  } }];
+}
+function exileReturnTransformed(id, src, cb) { flickerRun([id], src, { transformed: true }, cb); }
+// ---- v0.99.120 Flicker: "Exile [target creature you control / ~], then return it to the battlefield [tapped] [transformed] under its owner's control
+// [with a +1/+1 counter on it]" (Ephemerate, Cloudshift, Soulherder, Restoration Angel ...). Each card that comes back is a NEW object (400.7): a new
+// id, no counters or damage, untapped unless the text says tapped, front face up unless it says transformed (712.11), and its enters-the-battlefield
+// abilities trigger. Anything that referred to the old object (an evoke "sacrifice it" trigger, a delayed trigger) no longer finds it. A token
+// exiled this way ceases to exist (111.7) and doesn't come back. The cards exiled together return together.
+function flickerRun(ids, src, o, cb) {
+  const name = String(src).split(' // ')[0], back = [];
+  snap();
+  for (const id of ids) {
+    const f = findCard(id); if (!f || f.zone !== 'battlefield') { log(`${name}: that permanent is no longer on the battlefield, so it isn't exiled and doesn't return`); continue; }
+    const nm = String(f.card.name).split(' // ')[0]; moveCard(id, 'exile');
+    const card = state.exile.find(x => x.id === id);
+    if (!card) { log(`${name}: ${nm} was exiled; a token ceases to exist in exile, so it doesn't return (rule 111.7)`); continue; }
+    back.push(card);
+  }
+  for (const card of back) {
+    const i = state.exile.indexOf(card); if (i < 0) continue;
+    if (o.transformed) {
+      const p = faceParent(card), bk = p && p.fc && p.fc[1];
+      if (!bk || p.mdfc || p.kind) { log(`${name}: ${card.name} isn't a transforming double-faced card, so it stays in exile (rule 712.11a)`); continue; }
+      if (/\b(?:Instant|Sorcery)\b/.test(bk.t || '')) { log(`${name}: its back face is an instant or sorcery, so it stays in exile (rule 712.11b)`); continue; }
+    }
+    state.exile.splice(i, 1); if (o.transformed) setFace(card, 1);
+    card.id = state.nextId++; card.counters = { plus: o.plus || 0, minus: 0 }; card.tapped = false; delete card.dmg; delete card.tfN; delete card.evoked;   // a new object (400.7)
+    enterBattlefield(card, Object.assign({ from: 'exile', logMsg: `${name}: ${card.name} was exiled and returned to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' transformed' : ''}${o.plus ? ` with ${o.plus} +1/+1 counter${o.plus === 1 ? '' : 's'}` : ''} (a new object, rule 400.7)` }, o.tapped ? { tapped: true } : {}));
+  }
+  render(); if (cb) cb();
 }
 // ---------------------------------------------------------------- v0.99.37 printings (alternate art) and "Buy this deck"
 // Every printing of a card is listed by Scryfall (one search, unique=prints). Choosing one saves its picture as this deck's art for the card (the same per-deck

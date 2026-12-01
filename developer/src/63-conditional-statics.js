@@ -47,6 +47,11 @@ function evalCond(text, g) {
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
+  { const lt = state.lastTurnSpells;   // v0.99.120 the spells cast during the previous turn (src/12 beginNextTurn keeps it): werewolves
+    if (/^no spells were cast last turn$/.test(t)) return lt === undefined ? null : lt === 0;
+    let q; if ((q = t.match(/^a player cast (\w+) or more spells last turn$/))) { const k = CS_NUM(q[1]); return lt === undefined || isNaN(k) ? null : lt >= k; } }
+  { let q;   // v0.99.120 "there are three or more landmark counters on it" (Treasure Map), "it has three or more +1/+1 counters on it"
+    if ((q = t.match(/^(?:there are (\w+) or more ([a-z+\/0-9-]+) counters on (?:it|~|this \w+)|(?:it|~|this \w+) has (\w+) or more ([a-z+\/0-9-]+) counters on it)$/))) { if (!g || g.id < 0) return null; const k = CS_NUM(q[1] || q[3]), kind = (q[2] || q[4]), key = /^\+1\/\+1$/.test(kind) ? 'plus' : /^-1\/-1$/.test(kind) ? 'minus' : kind; return isNaN(k) ? null : counterCount(g, key) >= k; } }
   if (/^(?:it|~|this \w+) escaped$/.test(t)) return g && g.id >= 0 ? !!g.escaped : null;   // v0.99.119 CR 702.138b (Uro: "sacrifice it unless it escaped")
   if (/^the gift was promised$|^its gift cost was paid$/.test(t)) return g && g.id >= 0 ? !!g.giftPromised : null;   // v0.99.119 CR 702.174
   if (/^the gift wasn't promised$/.test(t)) return g && g.id >= 0 ? !g.giftPromised : null;

@@ -251,9 +251,10 @@ function setFace(c, fi) {
 function transformPerm(id, to) {
   const f = findCard(id); if (!f || f.zone !== 'battlefield' || !isTransformCard(f.card)) return false;
   const c = f.card, p = faceParent(c), was = c.name, next = to !== undefined ? to : (c.face ? 0 : 1);
-  snap(); setFace(c, next);
-  log(`${was} transformed into ${c.name}`);
+  snap(); setFace(c, next); c.tfN = (c.tfN || 0) + 1;   // v0.99.120 the same object (701.27c, 712.15); tfN counts its transformations (701.27g)
+  log(`${String(was).split(' // ')[0]} transformed into ${String(c.name).split(' // ')[0]}`);
   checkNoCounterTriggers && checkNoCounterTriggers();
+  fireTrigger('transformed', { card: c });   // v0.99.120 "Whenever this creature transforms (into ...)" (701.27f)
   render(); return true;
 }
 // ---- v0.77 casting one half of an adventure / split / aftermath card

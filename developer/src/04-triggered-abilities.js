@@ -43,6 +43,7 @@ function parseTriggers(c) {
         else if (/beginning of combat/.test(cond)) ev = 'step:begin_combat';
         else for (const [re, id] of MAIN_STEPS) if (re.test(cond)) { ev = 'step:' + id; break; }
       }
+      else if (/^at the beginning of each opponent['’]s upkeep$/.test(cond)) ev = 'opp-step:upkeep';   // v0.99.120 your opponent's upkeep (src/12 beginNextTurn)
     } else if (/^(?:when|whenever) you cast (?:this spell|~)/.test(cond)) ev = 'cast-self';
     else if (/^(?:when|whenever) you cast /.test(cond)) { ev = 'cast'; filter = cond.replace(/^(?:when|whenever) you cast /, ''); }
     else if ((cAny = cond.match(/^(?:when|whenever) a player casts a spell(?: with mana value (equal to the number of ([a-z+\/-]+) counters on (?:~|this \w+)|(\d+)(?: or (less|greater))?))?$/)) && /^counter that spell\.?$/i.test(cm[2].trim())) {   // v0.96.31 Chalice of the Void: "Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell."
@@ -77,6 +78,8 @@ function parseTriggers(c) {
     else if (!ev && /^whenever a creature you control connives$/.test(cond)) ev = 'connive';
     else if (!ev && /^whenever (?:~|this \w+) connives$/.test(cond)) ev = 'connive-self';
     else if (!ev && /^whenever a creature you control fights$/.test(cond)) ev = 'fight';
+    else if (!ev && (q0 = cond.match(/^(?:when|whenever) (?:~|this \w+) transforms into (.+)$/))) { ev = 'transforms-into'; filter = q0[1]; }   // v0.99.120 CR 701.27f
+    else if (!ev && /^(?:when|whenever) (?:~|this \w+) transforms$/.test(cond)) ev = 'transforms';
     if (!ev && /^(?:when|whenever) (?:~|this \w+) becomes monstrous/.test(cond)) ev = 'monstrous';   // CR 701.37
     if (!ev && /^(?:when|whenever) (?:~|this \w+) enters(?: the battlefield)? or attacks/.test(cond)) ev = 'etb-self';
     let ko = null; if (!ev && (ko = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) enters/))) ev = 'etb-self';   // v0.86
@@ -97,7 +100,8 @@ function parseTriggers(c) {
     let manaCond = null; if (ev === 'cast') { const mm = /^if (no mana|mana) was spent to cast (?:it|that spell|the spell|this spell),?\s*/i.exec(cm[2]); if (mm) { manaCond = /^no/i.test(mm[1]) ? 'none' : 'some'; cm[2] = cm[2].slice(mm[0].length); } }
     if (/^if (?:~|this \w+) is in your graveyard\b/i.test(cm[2]) || (ev === 'gy-self')) zone = 'graveyard';
     if (ev !== 'gy-self' && /\breturn (?:~|this \w+|it) from your graveyard to the battlefield/i.test(cm[2])) zone = 'graveyard';   // v0.94.1 Bloodghast: Landfall \u2014 you may return ~ from your graveyard to the battlefield
-    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]) });
+    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]) });
+    if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
     if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
     if (ko) out.push({ ev: 'etb-other', cond: cm[1], effect: cm[2], line: body, filter: 'another ' + ko[1], optional: /\byou may\b/i.test(cm[2]), special: null });
     if (ev === 'etb-self' && /\band whenever an opponent draws a card/i.test(cond)) out.push({ ev: 'opp-draw', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
@@ -214,6 +218,14 @@ function fireTrigger(ev, ctx = {}) {
       if (t.ev === ev + '-self' && x && c.id === x.id) add(c, t, `${c.name} ${ev === 'explore' ? 'explored' : 'connived'}.`);
       else if (t.ev === ev && isCr && (!t.filter || (ctx.revealed && (t.filter === 'land') === !!ctx.land))) add(c, t, `${x.name}, a creature you control, ${ev === 'explore' ? 'explored' + (t.filter ? ` and revealed a ${t.filter} card` : '') : 'connived'}.`);
     }
+  } else if (ev === 'opp-upkeep') {   // v0.99.120 your opponent's upkeep: "each upkeep", "each player's upkeep" and "each opponent's upkeep" abilities; "that player" is the active player, your opponent
+    for (const c of bf) for (const t of parseTriggers(c)) if ((t.ev === 'step:upkeep' && t.each) || t.ev === 'opp-step:upkeep') {
+      const eff = String(t.effect).replace(/\bthat player['’]s\b/gi, "each opponent's").replace(/\bthat player\b/gi, 'each opponent');
+      add(c, Object.assign({}, t, { effect: eff }), `It is your opponent's upkeep, so this "at the beginning of each ${t.ev === 'opp-step:upkeep' ? "opponent's " : ''}upkeep" ability triggers.`);
+    }
+  } else if (ev === 'transformed') {   // v0.99.120 CR 701.27f: the face now up says what it transformed into ("~" = that face's own name)
+    const x = ctx.card, faceName = norm(String(x.name).split(' // ')[0]);
+    for (const t of parseTriggers(x)) if (t.ev === 'transforms' || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
   } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
     for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
@@ -467,7 +479,8 @@ function openTriggerBatch(batch) {
   };
   const pushWith = (t, text, picked) => {
     remaining.splice(remaining.indexOf(t), 1); t._picked = picked; t._text = text;
-    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt };
+    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
+      tfAt: (() => { const f = t.cardId != null ? findCard(t.cardId) : null; return f && f.zone === 'battlefield' ? (f.card.tfN || 0) : undefined; })() };   // v0.99.120 CR 701.27g: how often its source had transformed when it went on the stack
     if (picked) { obj.targets = picked; obj._tgtAsked = true; if (picked[0] && picked[0].kind === 'player') obj.target = picked[0].id; }
     state.stack.push(obj);
     state.priority = { active: true, passed: false };
@@ -702,6 +715,7 @@ function effectOptions(tx, obj) {
       return !alt.length || !alt.every(r => res.some(q => q && q.label === r.label)); });
   }
   // The same draw must not be offered twice ("Draw 1 card" from the plain reader and "You draw 1 card" from the targeted reader): applying both would draw twice.
+  if (res.some(o => o && o.flicker)) res = res.filter(o => !o || o.flicker || !/^Exile\b/i.test(o.label || ''));   // v0.99.120 "Exile X, then return it": the flicker carries both halves, so no bare "Exile X" (it would leave X in exile)
   const drawN = res.filter(o => o && /^(?:Draw|You draw|.+ draws?) (\d+|a|an) cards?$/i.test(o.label || '') && typeof o.fn === 'function' && !o.hidden);
   const chainOpt = res.find(o => o && o.chain && o.covers);   // v0.99.119 a draw that is a step of an ordered chain ("scries 5, then draws a card") is the one kept, so the draw happens once and after the scry
   const dup = new Set(); if (drawN.length > 1) { const keep = (chainOpt && drawN.find(o => chainOpt.covers.has(o.label))) || drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
@@ -716,7 +730,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -757,7 +771,7 @@ function effectOptionsBase(tx, obj) {
     return out;
   }
   const src = obj.sourceName || '~';
-  const txs = tx.replace(new RegExp(src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '~');
+  const txs = tx.replace(new RegExp(src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '~').replace(selfNameRe(src), '~');   // v0.99.120 the source by any of its names: its own, its short name, or "this creature/artifact/..." (current Oracle wording: "Transform this creature.")
   const opts = []; let mm, fe;
   kwActionOptions(tx, obj, opts);   // v0.96.1 bolster / adapt / connive / discover
   const bound = obj.targets && obj.targets.length ? targetedOptions(tx, obj) : [];
@@ -794,7 +808,7 @@ function effectOptionsBase(tx, obj) {
         src.card.imprint = { name: c.name, cols }; log(`${srcN}: imprinted ${c.name}${cols.length ? ' (' + cols.join('') + ')' : ' (colourless: no mana)'}`); render(); } });
     } });
   } }
-  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); moveCard(f.card.id, 'graveyard'); } else toast('Already gone', `${obj.sourceName} is no longer on the battlefield.`); } });
+  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); moveCard(f.card.id, 'graveyard'); } else { log(`${obj.sourceName}: the permanent its evoke trigger refers to is no longer on the battlefield, so nothing is sacrificed (if it left and came back, it is a new object, rule 400.7)`); toast('Nothing to sacrifice', `${obj.sourceName}: the permanent this trigger refers to left the battlefield. If it came back, it is a new object and stays (rule 400.7).`); } } });
   const delayed = /\bat the beginning of (?:the )?next (?:turn's )?upkeep\b/i.test(tx);
   if (/look at the top card of target player'?s library/i.test(tx)) opts.push({ special: 'lookTop', summary: 'look at the top card' });
   // v0.82 look at the top N cards and distribute them
@@ -843,7 +857,10 @@ function effectOptionsBase(tx, obj) {
           render(); };
         m.foot.append(h('button', { text: 'Keep it hidden', onclick: () => done(false) }), h('button', { class: hit ? 'primary' : '', text: hit ? `Reveal it (transform ${src})` : 'Reveal it', onclick: () => done(true) }));
       } });
-    } else opts.push({ label: `Transform ${src}`, fn: () => transformPerm(obj.sourceId) });
+    } else opts.push({ label: `Transform ${String(src).split(' // ')[0]}`, fn: () => {
+      const f = findCard(obj.sourceId);
+      if (f && f.zone === 'battlefield' && obj.tfAt !== undefined && (f.card.tfN || 0) !== obj.tfAt) { log(`${f.card.name}: it has transformed since this ability was put on the stack, so it doesn't transform again (rule 701.27g)`); return; }
+      transformPerm(obj.sourceId); } });
   }
   if (delayed && /\bdraw a card\b/i.test(tx)) opts.push({ special: 'delayedDraw', summary: 'draw a card next upkeep' });
   const drawBound = bound.length && /\btarget\b[^.]*\bdraws?\b/i.test(tx);   // v0.94.5 a targeted draw is already offered once, bound to its target: do not add the generic copy
@@ -919,7 +936,7 @@ function effectOptionsBase(tx, obj) {
     if (/flip a coin/i.test(tx)) { const lm = tx.match(/if you lose the flip,[^.]*?deals? (\d+) damage to you/i); opts.push({ label: lm ? `Flip a coin (lose: take ${lm[1]} damage)` : 'Flip a coin', fn: () => { flipCoinUI(win => { log(`${src}: coin flip - you ${win ? 'win' : 'lose'} the flip`); toast('Coin flip', win ? 'You won the flip.' : 'You lost the flip.' + (lm ? ` ${src} deals ${lm[1]} damage to you.` : '')); if (!win && lm) changeLife(-+lm[1], true); }); } }); }
     else if ((mm = txs.match(/\b(?:~|it) deals? (\d+) damage to you\b/i))) { const v = +mm[1], cond = /if ~ is tapped/i.test(txs); opts.push({ label: `${cond ? 'If tapped: ' : ''}take ${v} damage`, fn: () => { if (cond) { const f = obj.sourceId && findCard(obj.sourceId); if (f && !f.card.tapped) { toast('Not tapped', `${src} is untapped, so it deals no damage.`); return; } } changeLife(-preventDamage('you', v, src), true); } }); }
     if (obj.sourceId && /\buntap (?:~|this \w+)\b/i.test(txs)) opts.push({ label: `Untap ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield' && f.card.tapped) untapByEffect(f.card.id); } });
-    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); moveCard(f.card.id, 'graveyard'); } } });
+    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); moveCard(f.card.id, 'graveyard'); } else log(`${String(src).split(' // ')[0]}: the permanent this ability refers to is no longer on the battlefield, so nothing is sacrificed (a card that left and came back is a new object, rule 400.7)`); } });
     if (obj.sourceId && (mm = txs.match(/return ~ from your graveyard to (your hand|the battlefield)/i))) { const dest = mm[1].toLowerCase(); opts.push({ label: `Return ${src} from the graveyard to ${dest}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'graveyard') moveCard(f.card.id, /hand/i.test(dest) ? 'hand' : 'battlefield'); else toast('Not in graveyard', `${src} is no longer in your graveyard.`); } }); }   // v0.94.4 mm was reassigned by later matches, so the click threw (Vengevine/Bloodghast)
     if (obj.sourceId && (mm = txs.match(/put (a|an|one|two|three|\d+) ([a-z]+) counters? on (?:~|this \w+)/i)) && !/\+1\/\+1/.test(mm[0]) && mm[2].toLowerCase() !== 'a') { const v = wnum(mm[1]), kd = mm[2].toLowerCase(); opts.push({ label: `Put ${v === 1 ? 'a' : v} ${kd} counter${v === 1 ? '' : 's'} on ${src}`, fn: () => addCounter(obj.sourceId, v, kd) }); }
   }
