@@ -703,7 +703,8 @@ function effectOptions(tx, obj) {
   }
   // The same draw must not be offered twice ("Draw 1 card" from the plain reader and "You draw 1 card" from the targeted reader): applying both would draw twice.
   const drawN = res.filter(o => o && /^(?:Draw|You draw|.+ draws?) (\d+|a|an) cards?$/i.test(o.label || '') && typeof o.fn === 'function' && !o.hidden);
-  const dup = new Set(); if (drawN.length > 1) { const keep = drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
+  const chainOpt = res.find(o => o && o.chain && o.covers);   // v0.99.119 a draw that is a step of an ordered chain ("scries 5, then draws a card") is the one kept, so the draw happens once and after the scry
+  const dup = new Set(); if (drawN.length > 1) { const keep = (chainOpt && drawN.find(o => chainOpt.covers.has(o.label))) || drawN.find(o => !/^Draw /i.test(o.label)) || drawN[0]; for (const o of drawN) if (o !== keep && String(o.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase() === String(keep.label).replace(/^(?:You draw|.+ draws?)/i, 'Draw').toLowerCase()) dup.add(o); }
   const outList = res.filter(o => { if (dup.has(o)) return false; const k = o && o.label && typeof o.fn === 'function' ? o.label : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
   // CR 608.2c: effects happen in the order the text gives them, so list the suggestions in that order too.
   try {
@@ -926,6 +927,14 @@ function effectOptionsBase(tx, obj) {
 }
 let resolvingObj = null;   // v0.90.5 the stack object whose effect is being applied, so a hand pick can show it in the centre
 function openAbilityEffect(obj, done) {
+  if (obj && Array.isArray(obj.modeSteps) && obj.modeSteps.length > 1) {   // v0.99.119 the chosen modes, one after another in the order printed (CR 608.2c); each keeps the targets chosen for it
+    const steps = obj.modeSteps, all = obj.targets || []; let k = 0, off = 0;
+    const next = () => { if (k >= steps.length) { if (done) done(); return; }
+      const t = steps[k++], n = parseTargetSpecs(t).length, tg = all.filter(x => x.spec === undefined ? false : x.spec >= off && x.spec < off + n).map(x => Object.assign({}, x, { spec: x.spec - off })); off += n;
+      const pl = tg.find(x => x.kind === 'player'), base = document.querySelectorAll('.modal').length;
+      openAbilityEffect(Object.assign({}, obj, { text: t, modeSteps: null, targets: tg, target: pl ? pl.id : undefined }), () => { render(); let w = 0; const go = () => { if (chainBusy(base) && ++w < 400) { setTimeout(go, 150); return; } next(); }; go(); }); };   // a mode that opens a window (a search) is finished before the next one starts
+    next(); return;
+  }
   const tx = obj.text || ''; if (obj && obj.sourceName) resolvingObj = obj;
   if (obj.special === 'suspendTick') {
     const f = findCard(obj.sourceId);

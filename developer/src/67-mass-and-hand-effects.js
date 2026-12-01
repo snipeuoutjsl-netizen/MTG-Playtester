@@ -104,6 +104,10 @@ function handRefillOptions(tx, obj) {
       if (!greatest) { log(`${src}: your opponent also discards and draws (their hand is not tracked)`); draw(k); return; }
       askNumber(`${src}: opponent's discard`, `Your opponent's hand is not tracked. How many cards did your opponent discard? (You discarded ${mine}; you draw the greater number.)`, 0, o => { draw(Math.max(mine, o), ` (you discarded ${mine}, your opponent ${o})`); }); } }, ...massRest(sents, 1, obj)];
   }
+  if ((m = /^discard your hand, then draw (a|one|two|three|four|five|six|seven|\d+) cards?$/i.exec(s0))) {   // v0.99.119 Ox of Agonas: "discard your hand, then draw three cards" (in that order, CR 608.2c)
+    const k = /^an?$/i.test(m[1]) ? 1 : MASS_NUM(m[1]);
+    return [{ full: sents.length === 1, label: `Discard your hand, then draw ${k}`, fn: () => { snap(); discardFromHand(state.hand.slice(), src); draw(k); } }, ...massRest(sents, 1, obj)];
+  }
   if ((m = /^each player shuffles (?:their|his or her) hand and graveyard into (?:their|his or her) library, then draws (seven|six|five|four|three|\d+) cards?$/i.exec(s0))) {
     const k = MASS_NUM(m[1]);
     return [{ full: sents.length === 1, label: `You shuffle your hand and graveyard into your library, then draw ${k}`, fn: () => { snap(); let n = 0; for (const z of ['hand', 'graveyard']) { const cs = state[z].splice(0); n += cs.length; for (const c of cs) if (!c.token) state.library.push(c); } shuffleLib(); log(`${src}: ${n} card${n === 1 ? '' : 's'} shuffled into your library; your opponent does the same (not tracked)`); draw(k); } }, ...massRest(sents, 1, obj)];

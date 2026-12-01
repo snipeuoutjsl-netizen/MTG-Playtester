@@ -537,8 +537,8 @@ function canCastNow(c) {
   if (c.miracleNow) return true;   // v0.96.3 a miracle is cast as its trigger resolves, whatever the step
   // No player receives priority during untap or the normal cleanup step.
   if (state.step === 0 || state.step === CLEANUP) return false;
-  if (state.stack.length) return isInstantSpeed(c);
-  return isInstantSpeed(c) || canPlaySorcerySpeedNow();
+  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c);   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
+  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c);
 }
 // ---- keywords that change what you may do (v0.27)
 // A keyword counts when it sits in a keyword list line ("Flying, haste") or is granted by a permanent you control

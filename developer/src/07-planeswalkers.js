@@ -142,7 +142,9 @@ function countForEach(phrase) {
   if (/card in your graveyard/.test(t)) return state.graveyard.length;
   // v0.96.10 CR 613.1d/205.1: count permanents by their CURRENT card types (type-changing effects and token types included), not by the printed type line
   const isType = (c, ty) => { try { return permTypeInfo(c).types.has(ty); } catch (e) { return new RegExp('\\b' + ty + '\\b', 'i').test(typeOf(c)); } };
-  if (/creature (card )?you control|creature on the battlefield/.test(t)) return bf.filter(c => isType(c, 'creature')).length;
+  { const wk = t.match(/^(?:each |an? )?(creature|artifact|enchantment|permanent|land)s? you control with ([a-z ]+?)\.?$/);   // v0.99.119 "for each creature you control with flying" (Winged Portent): only those with the keyword
+    if (wk) { const kw = wk[2].trim(); if (!GRANTABLE.includes(kw) && !/^(?:flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|defender|indestructible|hexproof|first strike|double strike)$/.test(kw)) return null; return bf.filter(c => (wk[1] === 'permanent' || isType(c, wk[1])) && hasKw(c, kw)).length; } }
+  if (/creature (card )?you control(?! with)|creature on the battlefield(?! with)/.test(t)) return bf.filter(c => isType(c, 'creature')).length;   // v0.99.119 a "with ..." it can't read is not counted as every creature
   if (/artifact you control/.test(t)) return bf.filter(c => isType(c, 'artifact')).length;
   if (/enchantment you control/.test(t)) return bf.filter(c => isType(c, 'enchantment')).length;
   if (/land you control/.test(t)) return bf.filter(c => isLandName(c.name)).length;

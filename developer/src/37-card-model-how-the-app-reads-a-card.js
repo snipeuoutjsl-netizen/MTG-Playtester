@@ -114,7 +114,7 @@ function compileCardOne(c) {
     return { note: bad.length ? ` Restriction "${bad.map(b => b.raw).join('; ')}" is not understood and is only a reminder.` : ` Restriction understood: ${parts.map(p => p.rec.label).join(' and ')} (checked as a soft warning).`, ok: !bad.length };
   };
   const faceTypes = String(info.t || '').split(' // '); let faceIx = 0;
-  for (const raw of String(info.tx || '').replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {
+  for (const raw of readerText(String(info.tx || '')).replace(/,\n/g, ', ').replace(/\n(?=\s*[\u2022\u2023])/g, ' ').split('\n')) {   // v0.99.119 cleave and gift cards are read as they can resolve
     const text0 = raw.trim(), stb = /^(\d+)\+\s*\|\s*(.+)$/.exec(text0), text = stb ? stb[2].trim() : text0; if (!text) continue;   // v0.99.75 a STATION N+ line is read for what it grants (CR 722.2a: it has it once N charge counters are on it)
     if (text === '//') { faceIx++; isSpell = /\b(Instant|Sorcery)\b/.test(faceTypes[faceIx] || ''); continue; }
     const stripped = stripAW(text.replace(/\([^)]*\)/g, '').trim());   // CR 207.2c: the label is not read
@@ -140,6 +140,12 @@ function compileCardOne(c) {
       continue;
     }
     if (/^Suspend \d+\s*[\u2014\u2013-]\s*(?:\{[^}]+\})+/i.test(stripped)) { push(text, 'keyword', 'ok', 'Suspend (702.62): right-click the card in your hand and choose Suspend; it is exiled with time counters, one comes off each upkeep, and the last one casts it for free.'); continue; }
+    // v0.99.119 casting keywords carried out by the app
+    if (/^Cleave\s+(?:\{[^}]+\})+\s*$/i.test(stripped)) { push(text, 'keyword', 'ok', 'Cleave (702.148a): when you cast it you choose the normal cost or the cleave cost; with the cleave cost the words in square brackets are removed.'); continue; }
+    if (/^Gift (?:an? [^.]+?)\s*$/i.test(stripped)) { const gi = giftInfo({ name: info.name }); push(text, 'keyword', gi && gi.eff ? 'ok' : 'part', `Gift (702.174): when you cast it you choose whether to promise the gift. ${gi && gi.eff ? `If you do, ${gi.eff.toLowerCase()} (at the real table)` : 'This gift is not one rule 702.174 defines; give it by hand'}, and its "if the gift was promised" parts apply.`); continue; }
+    if (/^Escape\s*[—-]/i.test(stripped)) { push(text, 'keyword', 'ok', 'Escape (702.138a): the app offers it from your graveyard for its escape cost, with the other cards to exile. A permanent cast this way escaped (702.138b).'); continue; }
+    if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
+    if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
     // cost lines (v0.46)
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
       const w = m[1].toLowerCase();
