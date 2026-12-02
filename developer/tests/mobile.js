@@ -95,5 +95,20 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   await p.evaluate(()=>__d.townEnter(__d.TOWN_PLACES.find(x => x.id === 'board'))); await p.waitForTimeout(300); const board = await fits('#townRoot .town-dlg .town-box');
   await p.evaluate(()=>__d.closeTown());
   ok('upright phone: the pier\'s fishing box and the quest board fit the screen with no sideways scrolling, and tapping "Cast your line" casts (7 bait left)', pier && pier.ok && pier.sw && cv && cv.ok && cast.phase === 'wait' && cast.bait === 7 && board && board.ok && board.sw, JSON.stringify({ pier, cv, cast, board })); }
+// v0.99.128 The Wilds on an upright phone: the trail map, a stop's box and the duel fit the screen with no sideways scrolling, the hand's cards are
+// big enough to tap, and tapping Lightning Bolt and then an enemy casts it
+{ await p.evaluate(()=>{ localStorage.removeItem('mtgpt.wilds'); document.getElementById('modalRoot').innerHTML=''; __d.openWilds(); }); await p.waitForTimeout(400);
+  const fits = sel => p.evaluate(sel => { const b=document.querySelector(sel); if (!b) return null; const r=b.getBoundingClientRect(); return { ok: r.left >= -1 && r.right <= innerWidth + 1, sw: document.documentElement.scrollWidth <= innerWidth, w: innerWidth }; }, sel);
+  const map = await fits('#wildsRoot .wm-stage'), stops = await fits('#wildsRoot .wm-stops');
+  await p.evaluate(()=>__d.wildsStopDlg(0)); await p.waitForTimeout(200); const dlg = await fits('#wildsRoot .town-dlg .town-box');
+  await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForTimeout(300);
+  await p.evaluate(()=>{ const D=window.__live('wildsDuel'); D.hand=['Lightning Bolt','Savannah Lions','Grizzly Bears','Shock','Giant Growth']; __d.wildsRender(); }); await p.waitForTimeout(200);
+  const duel = await p.evaluate(()=>{ const r=document.getElementById('wdBox').getBoundingClientRect(), cards=[...document.querySelectorAll('#wdBox .wd-card')].map(c=>c.getBoundingClientRect()), end=document.getElementById('wdEnd').getBoundingClientRect(), foes=[...document.querySelectorAll('#wdBox .wd-unit.foe')].map(c=>c.getBoundingClientRect());
+    return { fits: r.left >= -1 && r.right <= innerWidth + 1, sw: document.documentElement.scrollWidth <= innerWidth, cardsBig: cards.length === 5 && cards.every(c=>c.width >= 44 && c.height >= 44), endOn: end.top >= 0 && end.bottom <= innerHeight, foesIn: foes.length === 2 && foes.every(f=>f.left >= -1 && f.right <= innerWidth + 1 && f.bottom <= innerHeight), w: innerWidth, h: innerHeight }; });
+  const tap = async sel => { const c = await p.evaluate(sel=>{ const b=document.querySelector(sel).getBoundingClientRect(); return { x: b.left + b.width/2, y: b.top + b.height/2 }; }, sel); await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[c] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await p.waitForTimeout(250); };
+  await tap('#wdBox .wd-card[data-i="0"]'); const picking = await p.evaluate(()=>document.querySelectorAll('#wdBox .wd-unit.tgt').length);
+  await tap('#wdBox .wd-unit.foe'); const after = await p.evaluate(()=>({ foes: document.querySelectorAll('#wdBox .wd-unit.foe').length, mana: window.__live('wildsDuel').mana }));
+  await p.evaluate(()=>{ __d.closeWilds(false); localStorage.removeItem('mtgpt.wilds'); });
+  ok('upright phone: the Wilds trail map, a stop\'s box and the duel fit the screen with no sideways scrolling, the enemies and End turn are on screen, the hand\'s cards are big enough to tap, and tapping Lightning Bolt and then an enemy casts it', !!(map && map.ok && map.sw && stops && stops.ok && dlg && dlg.ok && duel.fits && duel.sw && duel.cardsBig && duel.endOn && duel.foesIn && picking === 2 && after.foes === 1 && after.mana === 0), JSON.stringify({ map, stops, dlg, duel, picking, after })); }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();
