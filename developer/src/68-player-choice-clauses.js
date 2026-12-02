@@ -78,6 +78,7 @@ function applyWhereX(tx, obj) {
   // v0.99.39 Domain (CR 305.6 lands; the Domain ability word): "the number of basic land types among lands you control" (Tribal Flames). It used to fall through
   // to the generic counter below, which could not count it and gave 0, so the spell dealt 0 damage even with Leyline of the Guildpact out.
   else if ((m = /,? where X is the number of basic land types among lands you control/i.exec(T))) { n = domainCount(); T = T.replace(m[0], ''); }
+  else if ((m = /,? where X is the number of (?:attacking creatures|creatures attacking)(?: you control)?(?=[.,]|$)/i.exec(T))) { n = countForEach('attacking creatures') || 0; T = T.replace(m[0], ''); }   // v0.99.124 the creatures in combat as attackers now (Mishra, Claimed by Gix)
   else if ((m = /,? where X is the number of ([a-z' -]+?)(?: you control)?(?=[.,]|$)/i.exec(T))) { const src = obj && obj.sourceId > 0 && findCard(obj.sourceId); const ph = m[1].trim(), v = csCount(/\bin (?:your|a|any) (?:graveyard|hand|library)$|\bin all graveyards$/i.test(ph) ? ph : ph + ' you control', src ? src.card : { id: -1 });   // v0.99.39 "cards in your graveyard" is not "... you control"
     if (v === null || v === undefined || Number.isNaN(+v) || (typeof CARDS !== 'undefined' && CARDS.size && !countPhraseKnown(m[1]))) return T;   // v0.99.39 a count the app cannot work out is NOT taken as 0: the line stays as written and is left to you (shown as not understood)
     n = +v; T = T.replace(m[0], ''); }

@@ -1,6 +1,6 @@
 {
   "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "phases": [
     {
       "id": "fixes",
@@ -36,7 +36,7 @@
         },
         {
           "name": "Meld, the pair shown together on the table",
-          "done": false
+          "done": true
         }
       ]
     },

@@ -52,6 +52,7 @@ function flickerRun(ids, src, o, cb) {
     const card = state.exile.find(x => x.id === id);
     if (!card) { log(`${name}: ${nm} was exiled; a token ceases to exist in exile, so it doesn't return (rule 111.7)`); continue; }
     back.push(card);
+    if (card.meldMate) { const mate = state.exile.find(x => x.id === card.meldMate); delete card.meldMate; if (mate) back.push(mate); }   // v0.99.124 713.8c: a melded permanent comes back as both of its cards
   }
   for (const card of back) {
     const i = state.exile.indexOf(card); if (i < 0) continue;

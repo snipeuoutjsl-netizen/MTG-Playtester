@@ -1299,7 +1299,7 @@ function parseTriggers(c) {
     if (!cm) continue;
     cm[2] = kwActionExpand(cm[2], !/\b(?:Instant|Sorcery)\b/.test(String(info.t || '').split(' // ')[0]));   // v0.99.118 "support N" means what rule 701.41a says, so its targets are chosen like any other
     const cond = cm[1].toLowerCase(), word = lm[1] || '';
-    let ev = null, filter = '', zone = null, from = null, cyc = false, dis = false, another = false, castAny = null, cAny = null, selfToo = false, q0 = null;
+    let ev = null, filter = '', zone = null, from = null, cyc = false, dis = false, another = false, castAny = null, cAny = null, selfToo = false, q0 = null, yaTest = null;
     const cyT = cycleTrigger(cond);   // v0.99.121 "When you cycle this card" (702.29c), "When you cast or cycle ~", "Whenever a player cycles a card"
     if (cyT) { ev = cyT.ev; cyc = !!cyT.cyc; another = !!cyT.another; }
     else if (/^at\b/.test(cond)) {
@@ -1320,6 +1320,7 @@ function parseTriggers(c) {
     else if (word === 'Landfall' || /\ba land (?:you control )?enters|land enters the battlefield under your control/.test(cond)) ev = 'landfall';
     else if (/^(?:when|whenever) (?:another|a|an|one or more) .*enters/.test(cond) && !/opponent/.test(cond)) { ev = 'etb-other'; filter = cond; }
     else if (/^(?:when|whenever) (?:~|this \w+) attacks/.test(cond)) ev = 'attack-self';
+    else if ((q0 = youAttackTrigger(cond))) { if (!q0.unsupported) { ev = 'attack-any'; yaTest = q0.test; } }   // v0.99.124 "Whenever you attack [with ...]" (CR 508.3c-d, src/79-you-attack.js)
     else if (/creatures? you control attacks?/.test(cond)) ev = 'attack-any';
     else if (/^(?:when|whenever) (?:~|this \w+) (?:dies|is put into a graveyard from the battlefield)/.test(cond)) ev = 'dies-self';
     else if ((q0 = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) dies$/)) && !/opponent/.test(cond)) { ev = 'dies-other'; filter = 'another ' + q0[1] + ' dies'; selfToo = true; }   // CR 603.10a "Blood Artist"
@@ -1366,7 +1367,7 @@ function parseTriggers(c) {
     if (/^if (?:~|this \w+) is in your graveyard\b/i.test(cm[2]) || (ev === 'gy-self')) zone = 'graveyard';
     if (ev !== 'gy-self' && /\breturn (?:~|this \w+|it) from your graveyard to the battlefield/i.test(cm[2])) zone = 'graveyard';   // v0.94.1 Bloodghast: Landfall \u2014 you may return ~ from your graveyard to the battlefield
     if (ev !== 'gy-self' && ev !== 'cycle-self' && /\breturn (?:~|this (?:card|creature|permanent)) from your graveyard to your hand/i.test(cm[2])) zone = 'graveyard';   // v0.99.121 CR 113.6m: an effect that moves the object out of your graveyard works only there (Spellpyre Phoenix)
-    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]), firstEach: ev === 'discard' && /\bfor the first time each turn$/.test(cond) });
+    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]), test: yaTest || undefined, firstEach: ev === 'discard' && /\bfor the first time each turn$/.test(cond) });
     if (cyT) for (const x of cyT.extra || []) out.push({ ev: x.ev, cond: cm[1], effect: cm[2], line: body, filter: '', optional: /\byou may\b/i.test(cm[2]), special: null, cyc: !!x.cyc, another: !!x.another, extra: true });   // the other trigger condition of the same ability (113.6k)
     if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
     if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });
@@ -2009,7 +2010,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = classLevelOptions(tx, obj) || meldOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -2455,6 +2456,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   if (!state || !c) return null;
   const i = state.battlefield.findIndex(x => x.id === c.id);
   if (i >= 0) state.battlefield.splice(i, 1);
+  if (state.combat && Array.isArray(state.combat.attackers)) state.combat.attackers = state.combat.attackers.filter(a => (a && a.id !== undefined ? a.id : a) !== c.id);   // v0.99.124 CR 506.4: a permanent that leaves the battlefield is removed from combat
   memNote('left', c);
   if (c.pairedWith) unpairCard(c);
   fxOnLeave(c);
@@ -2481,12 +2483,13 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
     fireTrigger('leaves', { card: c });
     return 'gone';
   }
-  if (dest === 'graveyard') { const where = gyPush(c, 'battlefield'); if (where === 'graveyard') memNote('died', c); return where; }
+  if (dest === 'graveyard') { const where = gyPush(c, 'battlefield'); if (where === 'graveyard') memNote('died', c); if (c.meld) meldSplit(c, where); return where; }   // v0.99.124 a melded permanent is two cards there (713.8)
   if (dest === 'exile') state.exile.push(c);
   else if (dest === 'hand') state.hand.push(c);
   else if (dest === 'library') { if (o.pos === 'bottom') state.library.push(c); else state.library.unshift(c); }
   else state[dest].push(c);
   fireTrigger('leaves', { card: c });
+  if (c.meld) meldSplit(c, dest);   // v0.99.124 713.8: after its leave abilities saw the melded permanent
   return dest;
 }
 // Every card going to the graveyard goes through here so replacement effects can apply.
@@ -2666,6 +2669,7 @@ function countForEach(phrase) {
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage) this turn$/.test(t.trim())) return state.oppLifeLostTurn === state.turn ? 1 : 0;   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;   // v0.99.111 Fumigate
   if (/basic land type/.test(t)) return domainCount();
+  if (/^(?:the number of )?(?:attacking creatures|creatures attacking)(?: you control)?$/.test(t.trim())) { const ids = new Set(((state.combat && state.combat.attackers) || []).map(a => a && a.id !== undefined ? a.id : a)); return bf.filter(c => ids.has(c.id)).length; }   // v0.99.124 Mishra, Claimed by Gix: "where X is the number of attacking creatures"
   { const cd = t.trim().match(/^(?:each )?cards? you(?:'ve| have) (cycled or discarded|cycled|discarded) this turn$/); if (cd) return memCount(cd[1] === 'cycled' ? 'cycled' : 'discarded'); }   // v0.99.121 Hollow One (a cycled card is also discarded, 702.29a)
   if (/^(?:each )?cards? with (?:a )?cycling(?: abilit(?:y|ies))? in your graveyard$/.test(t.trim())) return state.graveyard.filter(hasCycling).length;   // v0.99.121 702.29f: typecycling counts (Vile Manifestation, Zenith Flare)
   if (/instant and sorcery card/.test(t) || /instant or sorcery card/.test(t)) return state.graveyard.filter(c => /\b(Instant|Sorcery)\b/.test(typeOf(c))).length;
@@ -4408,7 +4412,7 @@ function moveCard(id, to, pos) {
     [c] = state[f.zone].splice(f.idx, 1);
     if (c.token) { log(`Token ${c.name} removed`); render(); return; }
     delete c.xValue; delete c.buybackPaid; delete c.madnessCast; delete c.madness; delete c.prototyped; delete c.manaSpent; delete c.freeCastTurn; delete c.mayPlayUntil; delete c.mayCastOnly; delete c.modes; delete c.modeTexts; delete c.target; delete c.targets; delete c.dmg; delete c.tmpKw; delete c.exileAtEnd; delete c.exileInstead; delete c.imprint; delete c.rebound; delete c.evoked; delete c.kicked; delete c.castFrom; delete c.fromGy; delete c.escaped; delete c.giftPromised; delete c.giftChoice; delete c.cleaved; delete c.wantAlt; delete c.preAlt; if (to !== 'exile') { delete c.mayPlayTurn; delete c.warpExile; } if (to !== 'graveyard' && to !== 'exile') delete c.gyExile; if (to !== 'exile') delete c.timeCounters; if (to !== 'battlefield') delete c.suspHaste;
-    delete c.exiledWith;
+    delete c.exiledWith; delete c.meldMate;
     c.tapped = false; delete c.mt; c.counters = to === 'battlefield' ? (c.counters || { plus: 0, minus: 0 }) : { plus: 0, minus: 0 };
     if (to === 'battlefield') enterBattlefield(c, { from: f.zone });
     else if (to === 'library') { if (pos === 'bottom') state.library.push(c); else state.library.unshift(c); }
@@ -5965,7 +5969,7 @@ function cardEl(c, zone) {
   const ptc = ((!pw || selfBecomes(c)) && zone === 'battlefield' && permZone(c) === 'creatures' && (c.token || info)) ? ptCalc(c) : null;
   const pt = pw && !selfBecomes(c) ? null : ptc ? ptText(c) : (c.token ? c.tk.pt : info && info.pt);
   const e = h('div', {
-    class: `card c-${colorClass(c)}${isFoil(c) ? ' foil' : ''}${pt ? ' haspt' : ''}${c.tapped ? ' tapped' : ''}${c.prepared ? ' prepared' : ''}${selected === c.id ? ' sel' : ''}${bottomSel.has(c.id) ? ' bsel' : ''}${zone === 'hand' && state && (state.discarding || (state.phase === 'mull' && state.bottomPhase)) ? (!handPick || !handPick.ok || handPick.ok(c) ? ' pickable' : ' nopick') : ''}${zone === 'hand' && teach('playability') ? ' cast-' + handInteraction(c) : ''}${zone === 'hand' && isInstantSpeed(c) && teach('playability') ? ' instant-speed' : ''}${zone === 'battlefield' && teach('playability') && activationReady(c) ? ' cast-ready act-ready' : ''}${zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' sick' : ''}`,
+    class: `card c-${colorClass(c)}${isFoil(c) ? ' foil' : ''}${pt ? ' haspt' : ''}${c.tapped ? ' tapped' : ''}${c.prepared ? ' prepared' : ''}${selected === c.id ? ' sel' : ''}${bottomSel.has(c.id) ? ' bsel' : ''}${zone === 'hand' && state && (state.discarding || (state.phase === 'mull' && state.bottomPhase)) ? (!handPick || !handPick.ok || handPick.ok(c) ? ' pickable' : ' nopick') : ''}${zone === 'hand' && teach('playability') ? ' cast-' + handInteraction(c) : ''}${zone === 'hand' && isInstantSpeed(c) && teach('playability') ? ' instant-speed' : ''}${zone === 'battlefield' && teach('playability') && activationReady(c) ? ' cast-ready act-ready' : ''}${zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' sick' : ''}${zone === 'battlefield' && c.meld ? ' melded' : ''}`,
     draggable: 'true', 'data-id': c.id, title: c.name + (!c.token && cardInfo(c.name) && cardInfo(c.name).mc ? '  ' + cardInfo(c.name).mc : '') + (zone === 'hand' ? handTip(c) : '') + (zone === 'battlefield' && teach('playability') && activationReady(c) ? ' — ' + activationReady(c) : '') + (zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' — ' + SICK_TEXT : '')
   },
     isFoil(c) ? foilEl() : null,
@@ -5978,6 +5982,7 @@ function cardEl(c, zone) {
     pw && zone === 'battlefield' ? h('div', { class: 'cloyalty', text: String(c.loyalty ?? '?'), title: 'Loyalty counters. Double-click to use loyalty abilities.' }) : null,
     !c.token && isLandName(c.name) && effectiveLandTypes(c).types.length && effectiveLandTypes(c).types.join('|') !== baseLandTypesOf(c.name).types.join('|') ? h('div', { class: 'land-effect-badge', text: effectiveLandTypes(c).types.map(t => t[0]).join(' '), title: `Effective land types: ${effectiveLandTypes(c).types.join(', ')}` }) : null,
     zone === 'battlefield' && !c.token && teach('gapBadges') && ruleGaps(c).length ? h('div', { class: 'gapbadge', text: '\u26a0', title: 'The app only reminds you of these rules (apply them by hand):\n' + ruleGaps(c).map(g => '\u2022 ' + g.text).join('\n') }) : null,
+    zone === 'battlefield' && c.meld ? h('div', { class: 'fxbadge meldbadge', text: '\u29c9 Melded', title: `Melded permanent (rule 713): one permanent made of two cards, ${c.meld.join(' and ')}, with their back faces up as ${c.name}. Its mana value is the sum of theirs; if it leaves the battlefield, both cards go together.` }) : null,
     zone === 'battlefield' && c.mutParts ? h('div', { class: 'fxbadge', text: '\u29c9 Mutated \u00d7' + c.mutParts.length, title: 'A merged permanent: ' + c.mutParts.map(x => x.name).join(' + ') + '. It has all of their abilities; the top card is ' + c.mutParts[0].name }) : null,
     zone === 'battlefield' ? roomBadge(c) : null,
     zone === 'battlefield' && c.pairedWith ? h('div', { class: 'fxbadge', text: '\u26D3 Paired', title: 'Soulbond: paired with another creature for as long as you control both' }) : null,
@@ -7451,8 +7456,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.123';
+const APP_VERSION = '0.99.124';
 const CHANGELOG = [
+  { v: '0.99.124', title: 'Meld, and "whenever you attack"', notes: ['NEW: Meld. The seven meld pairs meld when their card says so: Gisela and Bruna into Brisela, Graf Rats and Midnight Scavengers into Chittering Host, Hanweir Garrison and Hanweir Battlements into Hanweir, the Writhing Township, Mishra and Phyrexian Dragon Engine into Mishra, Lost to Phyrexia, Urza and The Mightstone and Weakstone into Urza, Planeswalker, Titania and Argoth into Titania, Gaea Incarnate, and Fang and Vanille into Ragnarok. Both cards are exiled and come back as ONE permanent with the combined face; its mana value is the sum of the two (Brisela: 11).', 'On the table a melded permanent is drawn with the second card layered behind it and a "Melded" badge; hover the badge to see both cards.', 'When a melded permanent leaves the battlefield, both cards go together: it dies and both are in your graveyard, it is bounced and both are in your hand, it is flickered and both come back on their own. Its "dies" abilities see the melded permanent (Ragnarok).', 'NEW: "Whenever you attack" abilities trigger (Mishra, Claimed by Gix and 150 more), including "with two or more creatures", "with one or more Elves", "with one or more other creatures with flying" and "with creatures with total power 6 or greater". A few one-off wordings (your commander, enchanted player) are still left to you.', 'FIX: a creature that leaves the battlefield during combat is no longer counted as attacking (rule 506.4). "Where X is the number of attacking creatures" is counted.', 'TESTS: 357 rules checks.'] },
   { v: '0.99.123', title: 'Cards revealed from your opening hand', notes: ['FIX: cards you reveal from your opening hand now act at the time they name. Chancellor of the Dross ("at the beginning of the first upkeep") drains 3; before, only "at the beginning of your first upkeep" was read, so it did nothing. The same goes for Chancellor of the Forge, Chancellor of the Spires and Providence (the first upkeep), Chancellor of the Tangle (your first main phase: add {G}) and Sphinx of Foresight ("scry 3 at the beginning of your first upkeep").', 'FIX: on the draw, "the first upkeep" is your opponent\'s, so it now happens before your first turn (the log shows your opponent\'s first upkeep). On the play it is your own.', 'FIX: turn 1 now stops in its upkeep when something triggers there and resolves it before you draw (rule 503.1), as every other turn does; before, it ran on to Main 1 first.', 'FIX: "Each opponent loses 3 life, then you gain life equal to the life lost this way" now gains the life (", then" was missed). "Your life total becomes 26" is read: you gain or lose the difference (rule 119.5). "Each opponent mills seven cards" is noted in the log, since the opponent\'s library is not tracked.', 'Chancellor of the Annex counters the first spell your opponent casts; a goldfish opponent casts none, so here it never triggers, and the card\'s reading says so.', 'TESTS: 355 rules checks.'] },
   { v: '0.99.122', title: 'Life tracker for games with real cards', notes: ['NEW: Life tracker. Open it from "Life tracker" in the top bar or the Library, then set your phone or laptop on the table. Choose 60-card (20 life) or Commander (40 life), 2 to 4 players, the starting life, names, and whether the device lies flat on the table (the far side faces the far players) or stands upright (everything faces you).', 'Each player has a panel: tap the right half for +1 and the left half for −1, or hold for 10 at a time; on a laptop the scroll wheel works too. The change shows for a moment ("−3") so everyone sees it.', 'Counters in each panel (the ⋯ button): poison, commander damage from each opponent (it also costs that much life), commander tax, energy and experience, the monarch and the initiative. A player at 0 life, ten poison or 21 damage from one commander is greyed out but stays on the table.', 'Tokens: add a token someone forgot, from the app\'s token list with the same pictures as the game (yours, the official one or the drawn one), with how many, +1/+1 and −1/−1 counters and how many are tapped.', 'The center button: who goes first, flip a coin, roll dice (d4 to d100, several at once), undo, day and night, history, reset, new game and exit. "Arrange seats" turns any seat a quarter at a time or swaps two seats, for whatever table you sit at.', 'Touch screens (phones, tablets, touch-screen laptops), mouse, pen and keyboard all work. The screen stays awake while it is open, totals are kept when you close it, and your goldfish game is left exactly as it was.', 'TESTS: 354 rules checks and 10 phone checks.'] },
   { v: '0.99.121', title: 'Typecycling, cycling triggers, pitch cards and escalate', notes: ['FIX: typecycling works. Islandcycling, Mountaincycling, basic landcycling, Wizardcycling, Slivercycling and every other "[type]cycling" are now in the card\'s right-click menu in your hand. They pay the cost, discard the card and search your library for a card of that type (Ice Flan finds an Island, Watery Grave included); before, only plain "Cycling" was read. A card with two (Jhessian Zombies: Islandcycling and Swampcycling) lists both.', 'FIX: "When you cycle this card" abilities trigger (Krosan Tusker, Shark Typhoon, Decree of Justice, the Gempalms, the Sojourners and the rest). They go on the stack above the cycling ability, so they happen before you draw. Shark Typhoon asks for X and makes an X/X Shark. Before, these triggered only while the card was on the battlefield, when another card was cycled.', 'FIX: Warped Tusker ("When you cast or cycle") no longer triggers on every spell you cast; it triggers when you cast it or cycle it.', 'NEW: everything that cares about cycling includes typecycling (rule 702.29f): "whenever you cycle", Stabilizer ("Players can\'t cycle cards"), Fluctuator\'s {2} discount, Gavi and New Perspectives ("pay {0} rather than"), Tectonic Reformation and Homing Sliver giving cards in hand cycling, Hollow One, Vile Manifestation, Zenith Flare, Valiant Rescuer ("for the first time each turn") and Spellpyre Phoenix (from your graveyard).', 'FIX: Soul Spike can target your opponent. "deals 4 damage to any target and you gain 4 life" was read as the target "any target and you", which offered only a permanent; "any target" is now always a creature, player, planeswalker or battle.', 'FIX: pitch cards and other "rather than pay this spell\'s mana cost" costs check their condition. Force of Negation, Force of Despair, Force of Vigor and Force of Rage can be cast for free only when it\'s not your turn (your opponent\'s upkeep); Snuff Out needs a Swamp. Mindbreak Trap\'s "pay {0}", Foil\'s "discard an Island card and another card", Invigorate\'s "have an opponent gain 3 life" and Mogg Salvage\'s "cast this spell without paying its mana cost" are read too. A condition the app can\'t check says so in the menu.', 'FIX: an X spell cast for its alternative cost from the hand menu is cast that way. Sickening Shoal exiling Bloodghast has X = 2; before, nothing happened.', 'FIX: escalate costs that aren\'t mana are paid. Collective Brutality ("Escalate—Discard a card") discards a card for each mode beyond the first, and Collective Effort taps a creature; before, the extra modes were free.', 'FIX: searching your library highlights subtypes ("an Island card", "a Wizard card") and "or" ("an artifact or creature card", "a Plains, Island, Swamp, or Mountain card").', 'TESTS: 352 rules checks.'] },
@@ -11084,7 +11090,7 @@ const RULES_TABLE = [
   ['701.39', 'Bolster', 'action', 'tested'],
   ['701.40', 'Manifest', 'action', 'named'],
   ['701.41', 'Support', 'action', 'tested'],
-  ['701.42', 'Meld', 'action', 'none'],
+  ['701.42', 'Meld', 'action', 'tested'],
   ['701.43', 'Exert', 'action', 'tested'],
   ['701.44', 'Explore', 'action', 'tested'],
   ['701.45', 'Assemble', 'action', 'none'],
@@ -12965,6 +12971,7 @@ function evalCond(text, g) {
   if (!t) return null;
   { const sp = t.match(/^(.+?),? and (.+)$/); if (sp && !/\band\b.*\bcards\b|instant and|creature and|artifact and|land and|and\/or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a && b; } }
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
+  { const mc = meldCondValue(t, g); if (mc !== null) return mc; }   // v0.99.124 "you both own and control ~ and a creature named ..." (701.42, src/79-meld.js)
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
   { const lt = state.lastTurnSpells;   // v0.99.120 the spells cast during the previous turn (src/12 beginNextTurn keeps it): werewolves
@@ -13545,6 +13552,7 @@ function applyWhereX(tx, obj) {
   // v0.99.39 Domain (CR 305.6 lands; the Domain ability word): "the number of basic land types among lands you control" (Tribal Flames). It used to fall through
   // to the generic counter below, which could not count it and gave 0, so the spell dealt 0 damage even with Leyline of the Guildpact out.
   else if ((m = /,? where X is the number of basic land types among lands you control/i.exec(T))) { n = domainCount(); T = T.replace(m[0], ''); }
+  else if ((m = /,? where X is the number of (?:attacking creatures|creatures attacking)(?: you control)?(?=[.,]|$)/i.exec(T))) { n = countForEach('attacking creatures') || 0; T = T.replace(m[0], ''); }   // v0.99.124 the creatures in combat as attackers now (Mishra, Claimed by Gix)
   else if ((m = /,? where X is the number of ([a-z' -]+?)(?: you control)?(?=[.,]|$)/i.exec(T))) { const src = obj && obj.sourceId > 0 && findCard(obj.sourceId); const ph = m[1].trim(), v = csCount(/\bin (?:your|a|any) (?:graveyard|hand|library)$|\bin all graveyards$/i.test(ph) ? ph : ph + ' you control', src ? src.card : { id: -1 });   // v0.99.39 "cards in your graveyard" is not "... you control"
     if (v === null || v === undefined || Number.isNaN(+v) || (typeof CARDS !== 'undefined' && CARDS.size && !countPhraseKnown(m[1]))) return T;   // v0.99.39 a count the app cannot work out is NOT taken as 0: the line stays as written and is left to you (shown as not understood)
     n = +v; T = T.replace(m[0], ''); }
@@ -14833,6 +14841,100 @@ function cycleLineNote(line) {
   if (CYCLE_CANT_RE.test(s)) return "Can't cycle (702.29f, 101.2): while this is on the battlefield the app refuses every cycling and typecycling ability.";
   return null;
 }
+// ---- v0.99.124 Meld (701.42, 713), as the Comprehensive Rules (6 November 2026) define it:
+//  - There are seven meld pairs (713.2). One card of each pair has the ability that melds them: "... you both own and control [it] and a [type] named
+//    [partner], exile them, then meld them into [result]" (Mishra: "If ~ and a creature named [partner] are attacking, and you both own and control them").
+//  - To meld, both cards are exiled and put onto the battlefield as ONE permanent with their back faces up and combined (701.42a, 713.6). It has only
+//    the combined face's characteristics, and its mana value is the sum of the two front faces (713.5c). Tokens and cards that aren't the two halves
+//    of one pair can't be melded: they stay where they are (701.42b, 701.42c).
+//  - When a melded permanent leaves the battlefield, one permanent leaves and two cards go to the new zone (713.8); an effect that finds it there
+//    finds both cards (713.8c). Its "dies" and "leaves" abilities see the melded permanent (603.10a).
+// Which card is the partner and what they become comes from 713.2's list. The engine shortens a legendary card's name to the part before the comma,
+// so "meld them into Mishra, Lost to Phyrexia" would otherwise read as the card itself. WHEN they meld is read from the card's own text.
+const MELD_PAIRS = [
+  ['Midnight Scavengers', 'Graf Rats', 'Chittering Host'],
+  ['Hanweir Garrison', 'Hanweir Battlements', 'Hanweir, the Writhing Township'],
+  ['Bruna, the Fading Light', 'Gisela, the Broken Blade', 'Brisela, Voice of Nightmares'],
+  ['Phyrexian Dragon Engine', 'Mishra, Claimed by Gix', 'Mishra, Lost to Phyrexia'],
+  ['The Mightstone and Weakstone', 'Urza, Lord Protector', 'Urza, Planeswalker'],
+  ['Argoth, Sanctum of Nature', 'Titania, Voice of Gaea', 'Titania, Gaea Incarnate'],
+  ["Fang, Fearless l'Cie", "Vanille, Cheerful l'Cie", 'Ragnarok, Divine Deliverance'],
+];
+const meldKey = n => norm(String(n || '').split(' // ')[0].replace(/[’]/g, "'"));
+function meldPairOf(name) {
+  const n = meldKey(name);
+  for (const p of MELD_PAIRS) { if (meldKey(p[0]) === n) return { self: p[0], partner: p[1], result: p[2], parts: [p[0], p[1]] }; if (meldKey(p[1]) === n) return { self: p[1], partner: p[0], result: p[2], parts: [p[0], p[1]] }; }
+  return null;
+}
+const isMeldResult = name => MELD_PAIRS.some(p => meldKey(p[2]) === meldKey(name));
+// A permanent you own and control (the goldfish board is yours unless marked as the opponent's) with that name, not a token (701.42b). The name may be
+// cut at a comma by a reader that splits on commas ("named Bruna" for "Bruna, the Fading Light"), so a name that is the start of a real one up to its
+// comma matches too.
+function meldFind(name, type, not) {
+  const want = meldKey(name); if (!want || !state) return null;
+  return state.battlefield.find(c => !c.token && !c.opp && !c.meld && (!not || c.id !== not.id) && (() => { const k = meldKey(c.name); return k === want || k.startsWith(want + ','); })()
+    && (!type || type === 'permanent' || (() => { try { return permTypeInfo(c).types.has(type); } catch (e) { return false; } })())) || null;
+}
+// The meld conditions, for evalCond (src/63). t is in lower case; g is the card the ability belongs to. null = not one of these.
+function meldCondValue(t, g) {
+  if (!state) return null;
+  const selfOf = who => /^(?:~|this (?:creature|land|artifact|permanent))$/.test(who.trim()) ? (g && state.battlefield.find(x => x.id === g.id && !x.token && !x.opp)) || (g ? meldFind(g.name) : null) : meldFind(who);
+  let m = /^you both own and control (.+?) and (?:a|an) (creature|land|artifact|permanent) named (.+)$/.exec(t);
+  if (m) { const a = selfOf(m[1]); return !!(a && meldFind(m[3], m[2], a)); }
+  m = /^(.+?) and a creature named (.+?) are attacking, and you both own and control them$/.exec(t);
+  if (m) { const a = selfOf(m[1]), b = a && meldFind(m[2], 'creature', a), atk = new Set(((state.combat && state.combat.attackers) || []).map(x => x && x.id !== undefined ? x.id : x)); return !!(a && b && atk.has(a.id) && atk.has(b.id)); }
+  return null;
+}
+// "exile them, then meld them into [result]" in an ability's text: the meld, after the rest of the ability, with its condition checked as it resolves.
+function meldOptions(tx, obj) {
+  if (!state || !obj) return null;
+  const t = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const mm = /\bexile them, then meld them into [^.]+\.?(?:\s*It enters tapped and attacking\.?)?/i.exec(t); if (!mm) return null;
+  const f = obj.sourceId != null ? findCard(obj.sourceId) : null, srcCard = f ? f.card : null, srcName = String(obj.sourceName || (srcCard && srcCard.name) || '').split(' // ')[0];
+  const pair = meldPairOf(srcCard ? srcCard.name : srcName), attacking = /it enters tapped and attacking/i.test(mm[0]);
+  // the condition and the optional payment that lead into it
+  const lead = /(?:^|[.,;]\s*)if (.+?),\s*(?:you may pay ((?:\{[^}]+\})+)\.\s*if you do,\s*)?exile them, then meld them into/i.exec(t.slice(0, mm.index + 40));
+  const cond = lead && !/^you (?:do|don'?t)$/i.test(lead[1].trim()) ? lead[1] : '', pay = lead && lead[2] ? lead[2] : ((/you may pay ((?:\{[^}]+\})+)\.\s*if you do,\s*exile them, then meld them into/i.exec(t) || [])[1] || '');   // "If you do" is the payment's own gate (Vanille), not a condition
+  const restText = (lead ? t.slice(0, lead.index + (/^[.,;]/.test(lead[0]) ? 1 : 0)) : t.slice(0, mm.index)).trim();
+  const sub = Object.assign({}, obj, { _noRemCheck: true });
+  let restOpts = []; if (restText && !/^if\b/i.test(restText)) { try { restOpts = visibleOptions(effectOptions(restText, sub)).filter(o => o && typeof o.fn === 'function' && !o.special); } catch (e) { restOpts = []; } }
+  const run = () => {
+    if (!pair) { log(`${srcName}: only the two cards of a meld pair can be melded, so nothing happens (rule 701.42b)`); return; }
+    if (cond) { let v = null; try { v = evalCond(cond, srcCard || { name: srcName }); } catch (e) { v = null; }
+      if (v === false) { log(`${srcName}: it is not true that ${cond}, so nothing is exiled or melded`); return; }
+      if (v === null) { log(`${srcName}: do by hand (the app can't check "${cond}"): exile them, then meld them into ${pair.result}`); toast('Do by hand', `${srcName}: if ${cond}, exile them and meld them into ${pair.result}.`); return; } }
+    meldRun(srcCard, pair, attacking, srcName);
+  };
+  const label = pair ? `${cond ? 'If ' + cond.replace(/~/g, srcName) + ': ' : ''}exile ${pair.self} and ${pair.partner}, then meld them into ${pair.result}${attacking ? ' (tapped and attacking)' : ''}` : 'Meld: this card has no meld pair (nothing happens)';
+  // "you may pay [cost]. If you do, ..." (Vanille) is a choice: pay and meld, or don't. Otherwise the meld simply happens, after the rest of the ability.
+  if (pay) return [{ full: true, final: true, label: `Pay ${pay}: ${label}`, covers: [mm[0]], fn: () => payManaThen(srcCard, pay, `${srcName}: meld`, run) },
+    { full: true, final: true, label: `Don't pay ${pay}`, fn: () => log(`${srcName}: ${pay} not paid, so they are not melded`) }];
+  return restOpts.concat([{ full: !restText, label, covers: [mm[0]], fn: run }]);
+}
+function meldRun(srcCard, pair, attacking, srcName) {
+  const a = srcCard && state.battlefield.find(x => x.id === srcCard.id && !x.token && !x.opp), b = meldFind(pair.partner, null, a);
+  if (!a || !b) { log(`${srcName}: ${!a ? srcName : 'a ' + pair.partner} is not on the battlefield under your control, so nothing is exiled or melded (rule 701.42c)`); render(); return; }
+  snap();
+  const ids = [a.id, b.id];
+  snapMuted = true; try { simultaneously(() => { for (const id of ids) moveCard(id, 'exile'); }); } finally { snapMuted = false; }
+  const cards = ids.map(id => state.exile.find(x => x.id === id));
+  if (cards.some(x => !x)) { log(`${srcName}: the two cards were not both exiled, so they are not melded (rule 701.42c)`); render(); return; }
+  for (const c of cards) state.exile.splice(state.exile.indexOf(c), 1);
+  const m = newCard(pair.result); m.id = state.nextId++; m.counters = { plus: 0, minus: 0 }; m.meld = pair.parts.slice();
+  enterBattlefield(m, Object.assign({ from: 'exile', logMsg: `${srcName}: ${pair.parts.join(' and ')} were exiled and melded into ${pair.result}, one permanent (rule 701.42)${attacking ? ', tapped and attacking' : ''}` }, attacking ? { tapped: true } : {}));
+  if (attacking) { m.tapped = true; if (state.combat) state.combat.attackers = (state.combat.attackers || []).concat([m.id]); }   // put onto the battlefield attacking: never declared, so "whenever attacks" doesn't trigger (508.4)
+  render(); flushTriggers();
+}
+// 713.8 A melded permanent that left the battlefield is two cards in its new zone: c becomes the first, and the second is put next to it.
+function meldSplit(c, zone) {
+  const parts = c && c.meld; if (!parts || !parts.length) return; delete c.meld;
+  const was = c.name; c.name = parts[0];
+  const arr = state[zone] || state.graveyard, i = arr.indexOf(c);
+  const nc = newCard(parts[1]); nc.id = state.nextId++; nc.counters = { plus: 0, minus: 0 };
+  if (i >= 0) arr.splice(i + 1, 0, nc); else arr.push(nc);
+  c.meldMate = nc.id;
+  log(`${was} left the battlefield: one permanent, two cards (${parts[0]} and ${parts[1]}) put into ${zone === 'hand' ? 'your hand' : zone === 'library' ? 'your library' : 'the ' + zone} (rule 713.8)`);
+}
 // ---- v0.99.120 Transform (701.27) and double-faced cards (712), as the Comprehensive Rules (6 November 2026) define them:
 //  - A permanent that transforms is the same object; effects on it keep applying (701.27c, 712.15). transformPerm counts its transformations
 //    (c.tfN) and fires "Whenever this creature transforms (into [face])" (701.27f). An ability of a permanent that transforms it does so only if it
@@ -14887,6 +14989,7 @@ function flickerRun(ids, src, o, cb) {
     const card = state.exile.find(x => x.id === id);
     if (!card) { log(`${name}: ${nm} was exiled; a token ceases to exist in exile, so it doesn't return (rule 111.7)`); continue; }
     back.push(card);
+    if (card.meldMate) { const mate = state.exile.find(x => x.id === card.meldMate); delete card.meldMate; if (mate) back.push(mate); }   // v0.99.124 713.8c: a melded permanent comes back as both of its cards
   }
   for (const card of back) {
     const i = state.exile.indexOf(card); if (i < 0) continue;
@@ -14900,6 +15003,50 @@ function flickerRun(ids, src, o, cb) {
     enterBattlefield(card, Object.assign({ from: 'exile', logMsg: `${name}: ${card.name} was exiled and returned to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' transformed' : ''}${o.plus ? ` with ${o.plus} +1/+1 counter${o.plus === 1 ? '' : 's'}` : ''} (a new object, rule 400.7)` }, o.tapped ? { tapped: true } : {}));
   }
   render(); if (cb) cb();
+}
+// ---- v0.99.124 "Whenever you attack" (CR 508.3c, 508.3d): it triggers once, when you declare one or more attackers (not for a creature put onto the
+// battlefield attacking, 508.3a). The words after it narrow it, read here as a grammar rather than card by card:
+//   Whenever you attack[ a player | an opponent | a player or planeswalker][ with <how many> <which creatures>][ while <condition>],
+//   <how many>: one/two/three/four/five or more, at least N, exactly N;  <which>: creatures, other creatures, legendary creatures, non-X creatures,
+//   a subtype or several ("Elves", "Goblins and/or Orcs"), "with flying" (any keyword), "with power N or greater/less", "with counters on them",
+//   "that have <keyword>";  "with creatures with total power N or greater";  "while creatures you control have total power N or greater".
+// In a goldfish game every attack is at your opponent, so "a player" always holds. A wording outside this grammar (your commander, enchanted player,
+// the player with the initiative, "and whenever a God dies") is left unrecognised rather than guessed.
+const YA_NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+function yaKindTest(kind) {
+  let k = String(kind || '').trim(), other = false; const quals = [];
+  if (/^other /.test(k)) { other = true; k = k.slice(6); }
+  let m;
+  while ((m = /\s+(with (?:power|toughness) (\d+) or (greater|less)|with counters on them|with ([a-z][a-z ]*?)|that have ([a-z][a-z ]*?))$/.exec(k))) {
+    if (m[2]) { const stat = /toughness/.test(m[1]) ? 't' : 'p', n = +m[2], ge = m[3] === 'greater'; quals.push(c => { const v = ptCalc(c)[stat]; return ge ? v >= n : v <= n; }); }
+    else if (/counters on them/.test(m[1])) quals.push(c => counterCount(c) > 0);
+    else { const kw = (m[4] || m[5] || '').trim(); if (!kw) return null; quals.push(c => hasKw(c, kw)); }
+    k = k.slice(0, m.index).trim();
+  }
+  let base;
+  if (/^creatures?$/.test(k)) base = () => true;
+  else if (/^legendary creatures?$/.test(k)) base = c => { try { return permTypeInfo(c).legendary; } catch (e) { return false; } };
+  else if ((m = /^non-([a-z]+) creatures?$/.exec(k))) { const sub = singularWord(m[1]); base = c => { try { return !permTypeInfo(c).subs.has(sub); } catch (e) { return false; } }; }
+  else {
+    const subs = k.split(/\s+(?:and\/or|or|and)\s+|,\s*/).map(w => singularWord(w.trim())).filter(Boolean);
+    if (!subs.length || !subs.every(w => isKnownSubtype(w))) return null;
+    base = c => { try { const ti = permTypeInfo(c); return subs.some(w => ti.subs.has(w)) || (ti.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w)); } catch (e) { return false; } };
+  }
+  return (c, src) => { if (other && src && c.id === src.id) return false; let cr = false; try { cr = permTypeInfo(c).types.has('creature'); } catch (e) { cr = false; } return cr && base(c) && quals.every(q => q(c)); };
+}
+// -> { test(src, attackers) } for a "whenever you attack" condition (lower case), { unsupported: true } for one outside the grammar, null otherwise
+function youAttackTrigger(cond) {
+  const m = /^whenever you attack(?: (?:a player|an opponent|a player or planeswalker))?(?: with (.+?))?(?: while (.+?))?$/.exec(cond); if (!m) return null;
+  const withP = m[1] || '', whileP = m[2] || '';
+  let pick = null, k;
+  if (!withP) pick = () => true;
+  else if ((k = /^creatures with total power (\d+) or greater$/.exec(withP))) { const n = +k[1]; pick = (src, atk) => atk.reduce((a, c) => a + Math.max(0, ptCalc(c).p), 0) >= n; }
+  else if ((k = /^(one|two|three|four|five|six) or more (.+)$/.exec(withP)) || (k = /^at least (one|two|three|four|five|six) (.+)$/.exec(withP))) { const n = YA_NUM[k[1]], kt = yaKindTest(k[2]); if (!kt) return { unsupported: true }; pick = (src, atk) => atk.filter(c => kt(c, src)).length >= n; }
+  else if ((k = /^exactly (one|two|three|four|five|six) (.+)$/.exec(withP))) { const n = YA_NUM[k[1]], kt = yaKindTest(k[2]); if (!kt) return { unsupported: true }; pick = (src, atk) => atk.filter(c => kt(c, src)).length === n; }
+  else return { unsupported: true };
+  let hold = () => true;
+  if (whileP) { if ((k = /^creatures you control have total power (\d+) or greater$/.exec(whileP))) { const n = +k[1]; hold = () => state.battlefield.filter(c => !c.opp && (() => { try { return permTypeInfo(c).types.has('creature'); } catch (e) { return false; } })()).reduce((a, c) => a + Math.max(0, ptCalc(c).p), 0) >= n; } else return { unsupported: true }; }
+  return { test: (src, atk) => !!(atk && atk.length) && pick(src, atk || []) && hold() };
 }
 // ---------------------------------------------------------------- v0.99.37 printings (alternate art) and "Buy this deck"
 // Every printing of a card is listed by Scryfall (one search, unique=prints). Choosing one saves its picture as this deck's art for the card (the same per-deck
