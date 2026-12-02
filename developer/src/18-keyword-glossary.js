@@ -19,7 +19,7 @@ const KEYWORDS = [
   ['Ward', new RegExp(AMB + 'ward\\b(?=\\s*[—{\\d-])', 'i'), 'Whenever this becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost.'],
   ['Flash', new RegExp(AMB + 'flash\\b', 'i'), 'You may cast this spell any time you could cast an instant.'],
   ['Prowess', /\bprowess\b/i, 'Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.'],
-  ['Cycling', /\b\w*cycling\b/i, 'Pay the cycling cost and discard this card: draw a card (landcycling fetches a land of that type instead). Works from your hand at instant speed.'],
+  ['Cycling', /\b\w*cycling\b/i, 'Pay the cycling cost and discard this card: draw a card. Typecycling (Islandcycling, basic landcycling, Wizardcycling…) searches your library for a card of that type instead, puts it into your hand and shuffles; it still counts as cycling. Works from your hand any time you have priority.'],
   ['Kicker', /\b(?:multi)?kicker\b/i, 'You may pay an additional cost as you cast this spell. If you did, it has extra or stronger effects.'],
   ['Flashback', /\bflashback\b/i, 'You may cast this card from your graveyard by paying its flashback cost. Then exile it.'],
   ['Escape', /\bescape\b(?=\s*[—{])/i, 'You may cast this from your graveyard by paying its escape cost, including exiling other cards from your graveyard.'],

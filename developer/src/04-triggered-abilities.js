@@ -37,7 +37,9 @@ function parseTriggers(c) {
     cm[2] = kwActionExpand(cm[2], !/\b(?:Instant|Sorcery)\b/.test(String(info.t || '').split(' // ')[0]));   // v0.99.118 "support N" means what rule 701.41a says, so its targets are chosen like any other
     const cond = cm[1].toLowerCase(), word = lm[1] || '';
     let ev = null, filter = '', zone = null, from = null, cyc = false, dis = false, another = false, castAny = null, cAny = null, selfToo = false, q0 = null;
-    if (/^at\b/.test(cond)) {
+    const cyT = cycleTrigger(cond);   // v0.99.121 "When you cycle this card" (702.29c), "When you cast or cycle ~", "Whenever a player cycles a card"
+    if (cyT) { ev = cyT.ev; cyc = !!cyT.cyc; another = !!cyT.another; }
+    else if (/^at\b/.test(cond)) {
       if (!/opponent|\bnext\b/.test(cond)) {
         if (/end of combat/.test(cond)) ev = 'step:end_combat';
         else if (/beginning of combat/.test(cond)) ev = 'step:begin_combat';
@@ -100,11 +102,13 @@ function parseTriggers(c) {
     let manaCond = null; if (ev === 'cast') { const mm = /^if (no mana|mana) was spent to cast (?:it|that spell|the spell|this spell),?\s*/i.exec(cm[2]); if (mm) { manaCond = /^no/i.test(mm[1]) ? 'none' : 'some'; cm[2] = cm[2].slice(mm[0].length); } }
     if (/^if (?:~|this \w+) is in your graveyard\b/i.test(cm[2]) || (ev === 'gy-self')) zone = 'graveyard';
     if (ev !== 'gy-self' && /\breturn (?:~|this \w+|it) from your graveyard to the battlefield/i.test(cm[2])) zone = 'graveyard';   // v0.94.1 Bloodghast: Landfall \u2014 you may return ~ from your graveyard to the battlefield
-    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]) });
-    if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
-    if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
-    if (ko) out.push({ ev: 'etb-other', cond: cm[1], effect: cm[2], line: body, filter: 'another ' + ko[1], optional: /\byou may\b/i.test(cm[2]), special: null });
-    if (ev === 'etb-self' && /\band whenever an opponent draws a card/i.test(cond)) out.push({ ev: 'opp-draw', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null });
+    if (ev !== 'gy-self' && ev !== 'cycle-self' && /\breturn (?:~|this (?:card|creature|permanent)) from your graveyard to your hand/i.test(cm[2])) zone = 'graveyard';   // v0.99.121 CR 113.6m: an effect that moves the object out of your graveyard works only there (Spellpyre Phoenix)
+    out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]), firstEach: ev === 'discard' && /\bfor the first time each turn$/.test(cond) });
+    if (cyT) for (const x of cyT.extra || []) out.push({ ev: x.ev, cond: cm[1], effect: cm[2], line: body, filter: '', optional: /\byou may\b/i.test(cm[2]), special: null, cyc: !!x.cyc, another: !!x.another, extra: true });   // the other trigger condition of the same ability (113.6k)
+    if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
+    if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });
+    if (ko) out.push({ ev: 'etb-other', cond: cm[1], effect: cm[2], line: body, filter: 'another ' + ko[1], optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });
+    if (ev === 'etb-self' && /\band whenever an opponent draws a card/i.test(cond)) out.push({ ev: 'opp-draw', cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });
   }
   if (/\bcascade\b/i.test(info.tx)) out.push({ ev: 'cast-self', cond: 'When you cast this spell', effect: 'Cascade: exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.', line: 'Cascade (keyword): exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it free.', filter: '', optional: true, special: 'cascade' });
   { const n = prowessCount(info.tx); for (let k = 0; k < n; k++) out.push({ ...PROWESS_TRIG }); }   // CR 702.108: each instance triggers separately
@@ -172,7 +176,7 @@ function fireTrigger(ev, ctx = {}) {
   const inGy = x => state.graveyard.some(g => g.id === x.id);
   // CR 603.2d style "triggers an additional time" (Roaming Throne): another permanent you control says a triggered ability of a creature of the chosen type triggers an additional time
   const extraTimes = src => { let n = 0; if (!src || !state || !/\bCreature\b/.test(permTypeLine(src))) return 0; for (const g of state.battlefield) { if (g.id === src.id || !g.chosen) continue; if (!/If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time/i.test(cardText(g) || '')) continue; if (permTypeInfo(src).subs.has(String(g.chosen).toLowerCase()) || permTypeInfo(src).changeling) n++; } return n; };
-  const add0 = (src, t, why) => { if (t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && !(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ state.pendingTriggers.push({ kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add0 = (src, t, why) => { if (t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ state.pendingTriggers.push({ kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
   const add = (src, t, why) => { { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
     const n0 = state.pendingTriggers.length; add0(src, t, why); if (state.pendingTriggers.length > n0) { const x = extraTimes(src); for (let k = 0; k < x; k++) { const q = Object.assign({}, state.pendingTriggers[state.pendingTriggers.length - 1]); q.why = (q.why || '') + ' It triggers an additional time (' + 'a permanent you control says so).'; state.pendingTriggers.push(q); } } };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
@@ -251,7 +255,11 @@ function fireTrigger(ev, ctx = {}) {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'gy-other' && c.id !== d.id && fromOk(t.from) && filterMatches(t.filter, d)) add(c, t, `${d.name} was put into your graveyard from ${from === 'stack' ? 'the stack' : from === 'battlefield' ? 'the battlefield' : 'your ' + from}, which matches "${t.filter}".`);
   } else if (ev === 'discard') {
     const d = ctx.card, how = ctx.how;
-    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'discard' && !(t.another && c.id === d.id) && ((how === 'cycle' && (t.cyc || t.dis)) || (how === 'discard' && t.dis)) && filterMatches(t.filter, d)) add(c, t, `You ${how === 'cycle' ? 'cycled' : 'discarded'} ${d.name}.`);
+    const firstOther = c => cycledThisTurn().filter(i => i !== c.id).length === 1;   // v0.99.121 "for the first time each turn" (Valiant Rescuer)
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'discard' && !(t.another && c.id === d.id) && ((how === 'cycle' && (t.cyc || t.dis)) || (how !== 'cycle' && t.dis)) && (!t.firstEach || (how === 'cycle' && firstOther(c))) && filterMatches(t.filter, d)) add(c, t, `You ${how === 'cycle' ? 'cycled' : 'discarded'} ${d.name}.`);   // cycling is a discard (702.29a); so is any other discard paid as a cost (reinforce)
+  } else if (ev === 'cycle') {   // v0.99.121 CR 702.29c "When you cycle this card": it triggers from wherever the card went (113.6k). An X in it is the X of the cycling cost (107.3e).
+    const d = ctx.card;
+    for (const t of parseTriggers(d)) if (t.ev === 'cycle-self') { const xs = ctx.x !== undefined && /\bX\b/.test(t.effect) && !/\{X\}/.test(t.effect); add(d, xs ? { ...t, effect: t.effect.replace(/\bX\b/g, String(ctx.x)), line: t.line.replace(/\bX\b/g, String(ctx.x)) } : t, `You cycled ${d.name}, so its "when you cycle this card" ability triggers (rule 702.29c)${xs ? `; X is ${ctx.x}, the X you paid` : ''}.`); }
   } else if (ev === 'tapmana') {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
@@ -347,8 +355,8 @@ function parseModal0(tx) {
   // What kind of ability is this "choose one" part of? Look at the words that lead into it on the same line.
   const lead = tx.slice(tx.lastIndexOf('\n', m.index) + 1, m.index);
   const kind = /\b(?:when|whenever|at the beginning of)\b/i.test(lead) ? 'trigger' : lead.includes(':') ? 'ability' : 'spell';
-  const esc = tx.match(/^Escalate\s+((?:\{[^}]+\})+)/im);   // v0.96.3 escalate (CR 702.120): each mode beyond the first costs extra
-  return { spree: false, min, max, label, modes, kind, escalate: esc ? esc[1] : '' };
+  const esc = tx.replace(/\([^)]*\)/g, '').match(/^Escalate\s*(?:((?:\{[^}]+\})+)|[—–]\s*(.+?))\s*\.?\s*$/im);   // v0.96.3 escalate (CR 702.120): each mode beyond the first costs extra; v0.99.121 also a cost that isn't mana ("Escalate—Discard a card.")
+  return { spree: false, min, max, label, modes, kind, escalate: esc && esc[1] ? esc[1] : '', escalateOther: esc && esc[2] ? esc[2].trim() : '' };
 }
 // The mode choice made while CASTING: only a real spell (instant/sorcery) has one. A permanent's
 // "choose one" belongs to a triggered or activated ability and is chosen when that ability goes on the stack.
@@ -368,7 +376,13 @@ function modalText(md, idxs) {
   return out.join(' ');
 }
 function mergeGeneric(cost) { let n = 0; const rest = []; for (const m of String(cost || '').match(/\{[^}]+\}/g) || []) { if (/^\{\d+\}$/.test(m)) n += +m.slice(1, -1); else rest.push(m); } return (n ? `{${n}}` : '') + rest.join(''); }
-function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : md.entwine && idxs.length === md.modes.length ? md.entwine : ''; }
+function modalCost(md, idxs) { return md.spree ? idxs.map(i => md.modes[i].cost).join('') : md.escalate ? md.escalate.repeat(Math.max(0, idxs.length - 1)) : md.escalateOther ? modalCostComps(md, idxs).filter(k => k.k === 'mana').map(k => k.mana).join('') : md.entwine && idxs.length === md.modes.length ? md.entwine : ''; }
+// v0.99.121 CR 702.120a "Escalate [cost]" means "For each mode you choose beyond the first as you cast this spell, you pay an additional [cost]." A cost that
+// isn't mana ("Discard a card", "Tap an untapped creature you control") is paid that many times: Collective Brutality with three modes discards two cards.
+function modalCostComps(md, idxs) {
+  const k = Math.max(0, (idxs || []).length - 1); if (!md || !md.escalateOther || !k) return [];
+  return parseCostComps(md.escalateOther, '~').map(x => x.k === 'mana' ? { k: 'mana', mana: x.mana.repeat(k) } : x.n !== undefined ? Object.assign({}, x, { n: x.n * k, text: k > 1 ? `${x.text || md.escalateOther} (×${k}, escalate)` : `${x.text || md.escalateOther} (escalate)` }) : x);
+}
 // v0.99.78 is the condition that lets you choose more modes met right now? true / false / null (the app cannot tell: you say)
 function modeUpgradeMet(cond, name) {
   const c = String(cond || '').replace(/\s+as you cast this spell$/i, '').trim(); let m;
@@ -400,6 +414,7 @@ function openModeChoice(name, md, cb, baseCost, onCancel) {
     else for (const r of rows) r.box.disabled = !chosen.has(r.i) && n >= md.max;
     ok.disabled = n < md.min || n > md.max || (md.entwine && n !== md.entwineBase && n !== md.modes.length);
     if (md.spree || md.escalate || md.entwine) total.textContent = `Total cost: ${mergeGeneric((baseCost || '') + modalCost(md, [...chosen])).replace(/[{}]/g, '') || '0'}`;
+    else if (md.escalateOther) { const k = Math.max(0, n - 1); total.textContent = `Escalate: ${md.escalateOther.replace(/^./, ch => ch.toLowerCase())} for each mode beyond the first${k ? ` — ${k} time${k === 1 ? '' : 's'} with ${n} modes` : ''} (rule 702.120a).`; }
   };
   md.modes.forEach((mo, i) => {
     const box = md.repeat ? h('span', { class: 'mode-count' }) : h('input', { type: 'checkbox' });

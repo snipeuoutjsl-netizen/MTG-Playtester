@@ -5,12 +5,14 @@
 //   memBump('attacked', n)    fireTrigger('attack')      memBump('gained', n)  fireTrigger('lifegain')
 //   memBump('lost', n)        fireTrigger('lifeloss')    memBump('drawn', 1)   fireTrigger('draw')
 //   memBump('warped', 1)      a spell cast for its warp cost
+//   memBump('discarded', 1)   fireTrigger('discard')     memBump('cycled', 1) + cycledIds   when the discard paid a cycling cost (v0.99.121)
 // The same conditions drive: intervening "if" on triggered abilities (CR 603.4, checked when it triggers and again as it resolves),
 // "enters with … counters if …" (Raid), "Activate only if …" (CR 602.5b) and "This spell costs {N} less to cast if …" (CR 601.2f).
 function memCur() {
   if (!state) return null;
   let m = state.mem; if (!m || m.turn !== state.turn) m = state.mem = { turn: state.turn, entered: [], left: [], died: [] };
-  for (const k of ['attacked', 'gained', 'lost', 'drawn', 'warped']) if (typeof m[k] !== 'number') m[k] = 0;
+  for (const k of ['attacked', 'gained', 'lost', 'drawn', 'warped', 'cycled', 'discarded']) if (typeof m[k] !== 'number') m[k] = 0;
+  if (!m.cycledIds) m.cycledIds = [];
   return m;
 }
 function memBump(key, n) { const m = memCur(); if (m && n > 0) m[key] += n; }
@@ -22,6 +24,7 @@ function memOnEvent(ev, ctx) {
   else if (ev === 'lifegain') memBump('gained', +(ctx && ctx.amount) || 0);
   else if (ev === 'lifeloss') memBump('lost', +(ctx && ctx.amount) || 0);
   else if (ev === 'draw') memBump('drawn', 1);
+  else if (ev === 'discard') { memBump('discarded', 1); if (ctx && ctx.how === 'cycle') { memBump('cycled', 1); memCur().cycledIds.push(ctx.card && ctx.card.id); } }   // v0.99.121 a cycled card is also discarded (702.29a)
 }
 const isNonlandMem = x => !/\bLand\b/.test(x.type || '');
 // A "this turn" condition in the card's words (lower case, no full stop) -> true / false, or null when it is not one of these.
@@ -45,6 +48,9 @@ function turnCond(t, g) {
   if (/^you(?:'ve| have)? cast another spell this turn$/.test(t)) return spellsCastNow() >= 1 + (g && g._castCounted === state.turn ? 1 : 0);
   if (/^you(?:'ve| have)? cast (?:a|another) (?:noncreature|instant or sorcery|instant|sorcery|creature|artifact|enchantment) spell this turn$/.test(t)) return null;   // the kind of spell is not recorded yet
   if (/^you(?:'ve| have)? played a land this turn$/.test(t)) return (state.landsPlayed || 0) > 0;
+  if ((m = t.match(/^you(?:'ve| have)? cycled (\w+) or more cards this turn$/))) { const k = CS_NUM(m[1]); return isNaN(k) ? null : memCount('cycled') >= k; }   // v0.99.121 Spellpyre Phoenix
+  if (/^you(?:'ve| have)? cycled (?:a|another) card this turn$/.test(t)) return memCount('cycled') > 0;
+  if (/^you(?:'ve| have)? (?:cycled or discarded|discarded) (?:a|another) card this turn$/.test(t)) return memCount('discarded') > 0;
   if (/^(?:~|this (?:land|creature|permanent|artifact|enchantment)) entered (?:the battlefield )?this turn$/.test(t)) return !!g && g.enteredTurn === state.turn;   // "Activate only if this land entered this turn"
   if ((m = t.match(/^(\w+) or more (nonland permanents|creatures|artifacts|lands|permanents) entered (?:the battlefield )?under your control this turn$/))) { const k = CS_NUM(m[1]); if (isNaN(k)) return null;
     const ty = { 'nonland permanents': x => isNonlandMem(x), creatures: x => /\bCreature\b/.test(x.type || ''), artifacts: x => /\bArtifact\b/.test(x.type || ''), lands: x => /\bLand\b/.test(x.type || ''), permanents: () => true }[m[2]];

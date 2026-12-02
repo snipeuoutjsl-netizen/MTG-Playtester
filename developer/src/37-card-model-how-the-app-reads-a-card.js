@@ -49,7 +49,7 @@ const STATIC_PATTERNS = [
   [/you may have (?:~|this land) enter (?:the battlefield )?tapped as a copy of any land/i, 'Vesuva: a window asks which land to copy as it enters; it enters tapped (the Vesuva window handles the name swap).'],
   [/\bdraw a card\b.*\bcycling\b/i, null]
 ];
-const EVENT_DESC = { 'etb-self': 'this enters the battlefield', 'etb-other': 'another permanent enters', landfall: 'a land enters under your control', 'cast-self': 'you cast this spell', cast: 'you cast a matching spell', 'attack-self': 'this attacks', 'attack-any': 'you attack with creatures', 'dies-self': 'this dies', 'dies-other': 'another creature dies', draw: 'you draw a card', 'leaves-self': 'this leaves the battlefield', lifegain: 'you gain life', 'combat-damage-self': 'this deals combat damage', 'combat-damage-any': 'a creature you control deals combat damage' };
+const EVENT_DESC = { 'etb-self': 'this enters the battlefield', 'etb-other': 'another permanent enters', landfall: 'a land enters under your control', 'cast-self': 'you cast this spell', cast: 'you cast a matching spell', 'attack-self': 'this attacks', 'attack-any': 'you attack with creatures', 'dies-self': 'this dies', 'dies-other': 'another creature dies', draw: 'you draw a card', 'leaves-self': 'this leaves the battlefield', lifegain: 'you gain life', 'combat-damage-self': 'this deals combat damage', 'combat-damage-any': 'a creature you control deals combat damage', 'cycle-self': 'you cycle this card (rule 702.29c)', discard: 'you cycle or discard a card' };
 // Official-ruling notes for lines the app cannot automate (v0.63). Each is [pattern, note]; a matching line is shown as "partly" (never "understood")
 // and carries the rule to follow by hand, instead of the vague "not understood". Patterns run on the text with the card's name replaced by ~.
 const RULINGS = [
@@ -63,7 +63,7 @@ const RULINGS = [
   [/counters? would be put (?:on|onto)/i, 'Counter replacement (rule 614.1): adds extra counters whenever the counters are placed. Add the extra counters yourself when it is on the battlefield.'],
   [/^all creatures have |^creatures you control have |^each creature has /i, 'Granted ability (rule 613.1f): applies to every matching creature while this is on the battlefield. Treat the creatures as having it.'],
   [/^you may cast spells from your hand without paying their mana costs/i, 'Alternative cost (rule 118.9): you may cast spells from hand for {0}. Spells with X must use X=0, and additional costs and taxes still apply. Use the "pay" window and choose to pay nothing.'],
-  [/^(?:\w+)cycling\b/i, 'Typecycling (rule 702.29e): a cycling ability that searches your library for a card of that type instead of drawing. Pay the cost, discard it, then search by hand.'],
+  [/^(?:\w+)cycling\b/i, 'Typecycling (rule 702.29e): a cycling ability that searches your library for a card of that type instead of drawing. Right-click the card in your hand to use it.'],
   [/^escape\b/i, 'Escape (rule 702.138): you may cast it from your graveyard by paying the cost and exiling the stated number of other cards from it; some cards have an extra condition (for example, they are sacrificed unless they escaped).'],
   [/^(?:flashback|retrace|jump-start|disturb|aftermath)\b/i, 'Graveyard casting (rules 702.34 and similar): cast it from the graveyard by paying the stated cost; it is exiled if it would leave the stack.'],
   [/^untap ~ during each other player'?s untap step/i, 'Untap (rule 502.3): you also untap this during your opponents\' untap steps. Untap it yourself when the opponent\'s turn begins.'],
@@ -103,7 +103,7 @@ function compileCardOne(c) {
   const isLand = !!info.land, front = (info.t || '').split(' // ')[0];
   let isSpell = /\b(Instant|Sorcery)\b/.test(front);
   const card = { name: info.name };
-  const trig = parseTriggers(card);
+  const trig = parseTriggers(card).filter(t => !t.extra);   // v0.99.121 one entry per printed trigger line (a second trigger condition of the same ability is marked extra)
   let trigIx = 0;
   const statRecs = parseStaticCard({ id: -1, name: info.name, token: false });
   const lines = [];
@@ -146,6 +146,7 @@ function compileCardOne(c) {
     if (/^Escape\s*[—-]/i.test(stripped)) { push(text, 'keyword', 'ok', 'Escape (702.138a): the app offers it from your graveyard for its escape cost, with the other cards to exile. A permanent cast this way escaped (702.138b).'); continue; }
     if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
     if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
+    { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
       const w = m[1].toLowerCase();

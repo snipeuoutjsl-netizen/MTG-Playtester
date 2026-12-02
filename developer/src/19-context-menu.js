@@ -155,8 +155,8 @@ function castWayItems(c) {
   let routes = []; try { routes = castRoutes(c); } catch (e) { routes = []; }
   const SKIP = ['miracle', 'foretell', 'plotfree', 'madness', 'flashback'];   // these are offered where they apply (a draw, exile, a discard, the graveyard)
   return routes.filter(r => r.alt && r.alt.kind && !SKIP.includes(r.alt.kind)).map(r => ({
-    label: `Cast with ${r.label}${r.mana && !String(r.label).includes(r.mana) ? ' ' + r.mana : ''}${r.ok ? '' : ` — can't now: ${r.detail}`}`,
-    fn: () => { if (PRE_ALT.includes(r.alt.kind)) c.preAlt = r.alt.kind; else c.wantAlt = r.alt.kind; castSpell(c.id); } }));
+    label: `Cast with ${r.label}${r.mana && !String(r.label).includes(r.mana) ? ' ' + r.mana : ''}${r.ok ? (r.condNote ? ` — ${r.condNote}` : '') : ` — can't now: ${r.detail}`}`,
+    fn: () => { if (PRE_ALT.includes(r.alt.kind)) c.preAlt = r.alt.kind; else c.wantAlt = r.alt.kind + '|' + r.label; castSpell(c.id); } }));   // v0.99.121 the route itself, not only its kind (two "rather than" costs are both kind 'alt')
 }
 function showCardMenu(c, zone, x, y) {
   if (!state) return;
@@ -194,7 +194,7 @@ function showCardMenu(c, zone, x, y) {
     { const su = suspendFor(c); if (su) items.push({ label: `Suspend ${su.n} (${su.cost})`, fn: () => suspendCard(c.id) }); }
     { const nj = ninjutsuFor(c); if (nj) { const w = ninjutsuWhy(c); items.push({ label: `Ninjutsu (${nj.cost})` + (w ? ' \u2014 not now' : ''), title: w || 'Return an unblocked attacker and put this onto the battlefield tapped and attacking', fn: () => activateNinjutsu(c.id) }); } }
     { const rf = reinforceFor(c); if (rf) items.push({ label: `Reinforce ${rf.n} (${rf.cost})`, title: 'Pay the cost and discard this card: put counters on target creature', fn: () => reinforceCard(c.id) }); }
-    { const cy = cyclingFor(c); if (cy) items.push({ label: `Cycle (${cy.label.replace(/^Cycling\s*(?:\u2014\s*)?/, '') || 'free'})`, fn: () => cycleCard(c.id) }); }
+    items.push(...cycleMenuItems(c));   // v0.99.121 every cycling and typecycling ability, printed or given (CR 702.29)
   }
   if (c.token) {
     items.push({ label: 'Remove token', fn: () => moveCard(c.id, 'graveyard') });
