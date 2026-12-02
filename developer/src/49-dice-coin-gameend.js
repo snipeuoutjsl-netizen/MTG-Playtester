@@ -88,7 +88,7 @@ function showGameEnd(which, title, sub) {
   clearPromptsForGameEnd();
   const won = which !== 'you'; won ? matchRecord.w++ : matchRecord.l++;
   if (won) earnPack(`you won a game with ${currentDeckName() || 'your deck'}`);   // v0.99.106 a win earns a pack
-  if (won) { try { townEarn(50, `you won a game with ${currentDeckName() || 'your deck'}`); } catch (e) { /* no town */ } }   // v0.99.125 and 50 coins in Alexandria Town
+  if (won) { try { townEarn(50, `you won a game with ${currentDeckName() || 'your deck'}`); townQuest('win'); } catch (e) { /* no town */ } }   // v0.99.125 and 50 coins in Alexandria Town
   const name = currentDeckName(); let rc = null; try { rc = recapFinish(won, title || ''); } catch (e) { rc = null; }   // v0.99.89 the game's recap page
   const m = modal(won ? 'You won the game' : 'You lost the game', { width: 560, sticky: true });
   m.el.id = 'gameEndBox'; m.el.classList.add(won ? 'ge-win' : 'ge-loss');

@@ -67,6 +67,7 @@ function startPuzzle0(p) {
 function puzzleResult(won, why) {
   const pz = state && state.puzzle; if (!pz || pz.over) return; pz.over = true;
   let packNow = false;
+  if (won) { try { townQuest('puzzle'); } catch (e) { /* no town */ } }   // v0.99.126 a solved puzzle counts for the town's quest
   if (won) { const s = pzSolved(); packNow = !s[pz.id] && !pz.saved; s[pz.id] = Date.now(); lsSet(PZ_SOLVED, s); if (packNow) { earnPack(`you solved the puzzle "${pz.title}"`, pz.id); try { townEarn(100, `you solved the puzzle "${pz.title}"`); } catch (e) { /* no town */ } } }   // v0.99.106 the first solve of each puzzle earns a pack
   const m = modal(won ? 'Puzzle solved' : 'Not this time', { width: 460, sticky: true }); m.el.classList.add(won ? 'ge-win' : 'ge-loss');
   m.body.append(h('div', { class: 'ge-big', text: won ? 'Solved!' : 'Try again' }), h('div', { class: 'ge-sub', text: won ? `${pz.title}: your opponent is at ${state.oppLife} life.` : (why || `${pz.title}: your opponent survived the turn.`) }));

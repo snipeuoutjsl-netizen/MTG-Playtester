@@ -2767,6 +2767,45 @@ const { setup } = require('./common.js');
       return out;
     });
     return { ok: r.start === '125/1' && r.walk.split(' -> ')[0] !== r.walk.split(' -> ')[1] && r.blocked === '1,1' && /^The Card Shop at 20,5$/.test(r.shop) && r.bought === '25 coins, packs +1' && r.cantBuy === true && r.drew === 0 && r.escShop && r.escTown && r.win === 50 && r.library === true, why: JSON.stringify(r) }; });
+  await T('UI town 2', 'Alexandria Town, release 2: at the pier you get 8 bait a day; pressing before the bite loses the fish; hooking the bite and pressing Reel three times while the needle is in the green lands the fish into your basket, and two misses lose it; a sealed-pack catch adds a pack to open; with no bait left the line can\'t be cast. The Trader buys the basket (a Silver Koi pays 45) and only the copies beyond four of a card, cheapest first, after a confirm listing them (6 Llanowar Elves and 4 Lightning Bolt plus a foil one sell 2 Elves and a plain Bolt for 19 coins). The quest board has three different quests a day, the same all day and new the next; casting Llanowar Elves and Lightning Bolt counts two spells and one instant, draws count, and a finished quest is claimed once for its coins', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), F = () => window.__live('townFishRun'), out = {};
+      const dlgText = () => (document.querySelector('#townRoot .town-dlg') || {}).innerText || '', btn = re => [...document.querySelectorAll('#townRoot .town-dlg button')].find(b => re.test(b.textContent));
+      const act = () => document.querySelector('#townRoot .town-fishact'), msg = () => document.querySelector('#townRoot .town-fishmsg').textContent;
+      const pier = async () => { document.querySelector('#townRoot .town-lab[data-place="pier"]').click(); for (let k = 0; k < 80 && !act(); k++) await W(100); };
+      const closeDlg = async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(80); };
+      localStorage.removeItem('mtgpt.town'); d.openTown(); await W(150);
+      await pier(); out.idle = act().textContent;
+      act().click(); await W(20); out.wait = F().phase + ' ' + d.townState().bait; act().click(); await W(20); out.early = F().phase + ': ' + msg();
+      const hook = async fishId => { act().click(); F().bite = performance.now() - 1; for (let k = 0; k < 40 && F().phase !== 'bite'; k++) await W(20); act().click(); await W(10); F().fish = d.TOWN_FISH.find(f => f.id === fishId); };
+      const hit = async () => { F().zone = d.townNeedle(F(), performance.now()); act().click(); await W(10); };
+      const miss = async () => { const pos = d.townNeedle(F(), performance.now()); F().zone = pos > 0.5 ? 0 : 1; act().click(); await W(10); };
+      await hook('koi'); out.reel = F().phase; await hit(); await miss(); out.oneMiss = msg(); await hit(); await hit(); out.landed = msg(); out.basket = JSON.stringify(d.townState().basket);
+      await hook('trout'); await miss(); await miss(); out.lost = F().phase + ': ' + msg();
+      const p0 = d.packsToOpen(); await hook('chest'); await hit(); await hit(); await hit(); out.chest = d.packsToOpen() - p0;
+      out.baitLeft = d.townState().bait;
+      { const t = d.townState(); t.bait = 0; localStorage.setItem('mtgpt.town', JSON.stringify(t)); } await closeDlg(); await pier(); out.noBait = act().disabled + ' ' + act().textContent;
+      await closeDlg();
+      localStorage.setItem('mtgpt.collection', JSON.stringify({ cards: { 'tst#1': { n: 'Llanowar Elves', set: 'tst', cn: '1', r: 'common', c: 6, f: 0 }, 'tst#2': { n: 'Lightning Bolt', set: 'tst', cn: '2', r: 'rare', c: 4, f: 1 } }, seen: 2 }));
+      d.townEnter(d.TOWN_PLACES.find(p => p.id === 'trader')); await W(100); out.trader = /Silver Koi ×1 \(45 coins\)/.test(dlgText()) + ' ' + /3 copies beyond four of a card \(19 coins\)/.test(dlgText());
+      let c0 = d.townState().coins; btn(/^Sell my fish/).click(); await W(80); out.fishSold = d.townState().coins - c0 + ' ' + JSON.stringify(d.townState().basket);
+      btn(/^Sell spare cards/).click(); await W(80); out.confirm = /Llanowar Elves ×2, Lightning Bolt ×1/.test(dlgText()); const before = localStorage.getItem('mtgpt.collection');
+      c0 = d.townState().coins; btn(/^Sell for 19 coins/).click(); await W(80); out.cardsSold = d.townState().coins - c0;
+      const coll = JSON.parse(localStorage.getItem('mtgpt.collection')).cards; out.left = Object.values(coll).map(e => e.n + ' ' + e.c + '/' + e.f).join(', '); out.changed = before !== localStorage.getItem('mtgpt.collection');
+      await closeDlg();
+      { const t = d.townState(); const a = d.townQuestsToday(t).list.map(q => q.id).join(','), b = d.townQuestsToday(t).list.map(q => q.id).join(','); out.three = new Set(a.split(',')).size === 3 && a === b;
+        t.quests = { day: '2000-01-01', list: [{ id: 'win', p: 1, claimed: true }] }; out.newDay = d.townQuestsToday(t).list.every(q => q.p === 0 && !q.claimed) && t.quests.day !== '2000-01-01';
+        t.quests.list = ['cast', 'instant', 'draw'].map(id => ({ id, p: 0, claimed: false })); localStorage.setItem('mtgpt.town', JSON.stringify(t)); }
+      for (const n of ['Llanowar Elves', 'Lightning Bolt']) d.fireTrigger('cast', { card: Object.assign(d.newCard(n), { id: 990000 + n.length }) });
+      for (let k = 0; k < 3; k++) d.fireTrigger('draw', {}); if (d.state) d.state.pendingTriggers.length = 0;
+      out.progress = d.townState().quests.list.map(q => q.id + ' ' + q.p).join(', ');
+      d.townEnter(d.TOWN_PLACES.find(p => p.id === 'board')); await W(100); out.claims = [...document.querySelectorAll('#townRoot .town-dlg button')].filter(b => /^Claim/.test(b.textContent)).map(b => b.textContent).join(' | ');
+      c0 = d.townState().coins; btn(/^Claim/).click(); await W(80); out.claimed = d.townState().coins - c0 + ' ' + !btn(/^Claim/) + ' ' + d.townState().quests.list.filter(q => q.claimed).map(q => q.id).join(',');
+      await closeDlg(); await closeDlg();
+      return out;
+    });
+    return { ok: r.idle === 'Cast your line (8 bait left)' && r.wait === 'wait 7' && /^idle: Too soon/.test(r.early) && r.reel === 'reel' && /One more miss/.test(r.oneMiss) && /Silver Koi/.test(r.landed) && r.basket === '{"koi":1}' &&
+      /^idle: It got away/.test(r.lost) && r.chest === 1 && r.baitLeft === 4 && r.noBait === 'true Out of bait until tomorrow' && r.trader === 'true true' && r.fishSold === '45 {}' && r.confirm === true && r.cardsSold === 19 &&
+      r.left === 'Llanowar Elves 4/0, Lightning Bolt 3/1' && r.changed && r.three && r.newDay && r.progress === 'cast 2, instant 1, draw 3' && r.claims === 'Claim 30: Cast an instant' && r.claimed === '30 true instant', why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

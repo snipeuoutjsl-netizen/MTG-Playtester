@@ -24,7 +24,8 @@ function memOnEvent(ev, ctx) {
   else if (ev === 'lifegain') memBump('gained', +(ctx && ctx.amount) || 0);
   else if (ev === 'lifeloss') memBump('lost', +(ctx && ctx.amount) || 0);
   else if (ev === 'draw') memBump('drawn', 1);
-  else if (ev === 'discard') { memBump('discarded', 1); if (ctx && ctx.how === 'cycle') { memBump('cycled', 1); memCur().cycledIds.push(ctx.card && ctx.card.id); } }   // v0.99.121 a cycled card is also discarded (702.29a)
+  try { if (typeof townQuestEvent === 'function') townQuestEvent(ev, ctx); } catch (e) { /* town quests only */ }   // v0.99.126 Alexandria Town's daily quests count what you do in games
+  if (ev === 'discard') { memBump('discarded', 1); if (ctx && ctx.how === 'cycle') { memBump('cycled', 1); memCur().cycledIds.push(ctx.card && ctx.card.id); } }   // v0.99.121 a cycled card is also discarded (702.29a)
 }
 const isNonlandMem = x => !/\bLand\b/.test(x.type || '');
 // A "this turn" condition in the card's words (lower case, no full stop) -> true / false, or null when it is not one of these.

@@ -83,5 +83,17 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   const x2 = await p.evaluate(()=>{ const r=window.__live('townRun'); return r ? r.x : null; });
   await p.evaluate(()=>__d.closeTown());
   ok('upright phone: Alexandria Town fills the screen\'s height with the view following you, the touch pad shows, holding its right arrow walks right, no sideways page scrolling', tv.follow && tv.wide && tv.tall && tv.pad && tv.sw <= tv.w && x2 > tv.x, JSON.stringify({ tv, x2 })); }
+// v0.99.126 town release 2 on an upright phone: the pier's fishing box and the quest board fit the screen, and tapping "Cast your line" casts
+{ await p.evaluate(()=>{ localStorage.removeItem('mtgpt.town'); document.getElementById('modalRoot').innerHTML=''; __d.openTown(); }); await p.waitForTimeout(500);
+  const fits = sel => p.evaluate(sel => { const b=document.querySelector(sel); if (!b) return null; const r=b.getBoundingClientRect(); return { ok: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1, sw: document.documentElement.scrollWidth <= innerWidth }; }, sel);
+  await p.evaluate(()=>__d.townEnter({ id: 'pier', name: 'The pier' })); await p.waitForTimeout(300);
+  const pier = await fits('#townRoot .town-dlg .town-box'), cv = await fits('#townRoot .town-fishcv');
+  const cb = await p.evaluate(()=>{ const b=document.querySelector('#townRoot .town-fishact').getBoundingClientRect(); return { x: b.left + b.width/2, y: b.top + b.height/2 }; });
+  await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:cb.x,y:cb.y}] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await p.waitForTimeout(250);
+  const cast = await p.evaluate(()=>({ phase: (window.__live('townFishRun') || {}).phase, bait: __d.townState().bait }));
+  await p.evaluate(()=>{ document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }); await p.waitForTimeout(150);
+  await p.evaluate(()=>__d.townEnter(__d.TOWN_PLACES.find(x => x.id === 'board'))); await p.waitForTimeout(300); const board = await fits('#townRoot .town-dlg .town-box');
+  await p.evaluate(()=>__d.closeTown());
+  ok('upright phone: the pier\'s fishing box and the quest board fit the screen with no sideways scrolling, and tapping "Cast your line" casts (7 bait left)', pier && pier.ok && pier.sw && cv && cv.ok && cast.phase === 'wait' && cast.bait === 7 && board && board.ok && board.sw, JSON.stringify({ pier, cv, cast, board })); }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();
