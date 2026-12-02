@@ -138,6 +138,7 @@ function countForEach(phrase) {
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage) this turn$/.test(t.trim())) return state.oppLifeLostTurn === state.turn ? 1 : 0;   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;   // v0.99.111 Fumigate
   if (/basic land type/.test(t)) return domainCount();
+  if (/^(?:the number of )?(?:attacking creatures|creatures attacking)(?: you control)?$/.test(t.trim())) { const ids = new Set(((state.combat && state.combat.attackers) || []).map(a => a && a.id !== undefined ? a.id : a)); return bf.filter(c => ids.has(c.id)).length; }   // v0.99.124 Mishra, Claimed by Gix: "where X is the number of attacking creatures"
   { const cd = t.trim().match(/^(?:each )?cards? you(?:'ve| have) (cycled or discarded|cycled|discarded) this turn$/); if (cd) return memCount(cd[1] === 'cycled' ? 'cycled' : 'discarded'); }   // v0.99.121 Hollow One (a cycled card is also discarded, 702.29a)
   if (/^(?:each )?cards? with (?:a )?cycling(?: abilit(?:y|ies))? in your graveyard$/.test(t.trim())) return state.graveyard.filter(hasCycling).length;   // v0.99.121 702.29f: typecycling counts (Vile Manifestation, Zenith Flare)
   if (/instant and sorcery card/.test(t) || /instant or sorcery card/.test(t)) return state.graveyard.filter(c => /\b(Instant|Sorcery)\b/.test(typeOf(c))).length;

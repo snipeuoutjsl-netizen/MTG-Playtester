@@ -2703,6 +2703,46 @@ const { setup } = require('./common.js');
       return out;`);
     return { ok: r.t0 === '0/true' && r.scryAt === 'upkeep/3' && r.draw === 'turn 1 main1 | life 23 opp 17 | Phyrexian Goblin | hand 4' && r.gobSick === false && r.playT0 === '1/false' && r.play === 'turn 1 main1 | life 23 opp 17' && r.tangle === 'G1 | main1'
       && r.prov === 'Your life total becomes 26 (now 20) [full]' && /^Your opponent mills 7 cards \(their library is not tracked in a goldfish game\)$/.test(r.spires) && r.annex === 'opp-first-spell', why: JSON.stringify(r) }; });
+  // v0.99.124 Meld (701.42, 713) and "Whenever you attack" (508.3c-d)
+  await T('701.42 + 713.5c + 713.8 + 506.4', 'Meld with the real pairs: Gisela, the Broken Blade melds with Bruna, the Fading Light at your end step into ONE permanent, Brisela, Voice of Nightmares (9/10, flying, first strike, vigilance, lifelink, mana value 11 = 7 + 4), drawn with the second card layered under it; Gisela alone doesn\'t trigger; when Brisela dies both cards go to the graveyard; Hanweir Battlements\' ability melds Hanweir, the Writhing Township, which returns to your hand as two cards; a flickered melded permanent comes back as both of its cards; Graf Rats with Midnight Scavengers melds into Chittering Host at the beginning of combat, whose enters ability gives your other creatures +1/+0 and menace; Mishra, Claimed by Gix attacking with Phyrexian Dragon Engine drains 3 (the number of attacking creatures) and melds into Mishra, Lost to Phyrexia, tapped and attacking, and the exiled cards leave combat; Vanille pays {3}{B}{G} to meld with Fang into Ragnarok', async () => {
+    const r = await kb3(kbUI + `const out = {}; const bfn = () => s.battlefield.map(x => x.name + (x.meld ? '[' + x.meld.join('+') + ']' : '') + (x.tapped ? '(T)' : '')).join(', ');
+      const quiet = () => { s.pendingTriggers.length = 0; s.stack.length = 0; document.getElementById('modalRoot').innerHTML = ''; };
+      out.faces = ['Brisela, Voice of Nightmares', 'Chittering Host', 'Hanweir, the Writhing Township', 'Mishra, Lost to Phyrexia', 'Urza, Planeswalker', 'Titania, Gaea Incarnate', 'Ragnarok, Divine Deliverance'].filter(n => !d.cardInfo(n)).join(', ');   // rule 713.2: the seven combined faces are in the card data
+      reset({}); s.turn = 3; enter('Gisela, the Broken Blade'); enter('Bruna, the Fading Light'); quiet();
+      d.fireTrigger('step', { id: 'end' }); await drive();
+      const bri = s.battlefield.find(x => x.meld); d.render(); await W(80);
+      out.brisela = bfn() + ' | ' + (bri ? pt(bri) + ' mv' + d.spellMV(bri) + ' ' + ['flying', 'first strike', 'vigilance', 'lifelink'].filter(k => d.hasKw(bri, k)).length + 'kw' : '-') + ' | layered ' + !!document.querySelector('.card.melded .meldbadge');
+      if (bri) { d.moveCard(bri.id, 'graveyard'); await W(50); } out.died = bfn() + ' | gy ' + s.graveyard.map(x => x.name).join(', ');
+      reset({}); enter('Gisela, the Broken Blade'); quiet(); d.fireTrigger('step', { id: 'end' }); out.alone = s.pendingTriggers.length; quiet();
+      reset({}); const hb = enter('Hanweir Battlements'); enter('Hanweir Garrison'); quiet();
+      const ho = d.visibleOptions(d.effectOptions('If you both own and control this land and a creature named Hanweir Garrison, exile them, then meld them into Hanweir, the Writhing Township.', { sourceId: hb.id, sourceName: 'Hanweir Battlements' }));
+      if (ho[0]) ho[0].fn(); await W(50); quiet(); out.hanweir = bfn(); const hw = s.battlefield.find(x => x.meld); if (hw) { d.moveCard(hw.id, 'hand'); await W(50); } out.bounced = s.hand.map(x => x.name).sort().join(', ');
+      reset({}); const g2 = enter('Gisela, the Broken Blade'); enter('Bruna, the Fading Light'); quiet(); d.meldRun(g2, d.meldPairOf(g2.name), false, 'Gisela'); quiet();
+      const b2 = s.battlefield.find(x => x.meld); if (b2) { d.flickerRun([b2.id], 'Ephemerate', {}); await W(50); } quiet(); out.flicker = bfn();
+      reset({}); enter('Graf Rats'); enter('Midnight Scavengers'); quiet(); const bear = enter('Grizzly Bears'); quiet();
+      d.fireTrigger('step', { id: 'begin_combat' }); await drive(); out.host = bfn() + ' | bear ' + pt(bear) + (d.hasKw(bear, 'menace') ? ' menace' : '');
+      reset({}); const mi = enter('Mishra, Claimed by Gix'), pde = enter('Phyrexian Dragon Engine'), gb = enter('Grizzly Bears'); quiet();
+      s.combat = { attackers: [mi.id, pde.id, gb.id], blockers: {}, declared: true, dealt: false }; for (const c of [mi, pde, gb]) c.tapped = true;
+      d.fireTrigger('attack', { cards: [mi, pde, gb] }); await drive();
+      out.mishra = bfn() + ' | attacking ' + s.combat.attackers.map(id => (s.battlefield.find(x => x.id === id) || { name: '?' }).name).join(', ') + ' | life ' + s.life + ' opp ' + s.oppLife;
+      reset({ B: 1, G: 1, C: 3 }); enter("Vanille, Cheerful l'Cie"); enter("Fang, Fearless l'Cie"); quiet();
+      d.fireTrigger('step', { id: 'main1' }); await driveTo(/Pay \\{3\\}\\{B\\}\\{G\\}/); await clickBtn(/^Pay \\{3\\}\\{B\\}\\{G\\}/); await W(300); await drive();
+      out.vanille = bfn() + ' | pool ' + (s.manaPool.B + s.manaPool.G + s.manaPool.C);
+      return out;`);
+    return { ok: r.faces === '' && r.brisela === 'Brisela, Voice of Nightmares[Bruna, the Fading Light+Gisela, the Broken Blade] | 9/10 mv11 4kw | layered true' && r.died === ' | gy Bruna, the Fading Light, Gisela, the Broken Blade' && r.alone === 0
+      && r.hanweir === 'Hanweir, the Writhing Township[Hanweir Garrison+Hanweir Battlements]' && r.bounced === 'Hanweir Battlements, Hanweir Garrison' && r.flicker === 'Bruna, the Fading Light, Gisela, the Broken Blade'
+      && r.host === 'Grizzly Bears, Chittering Host[Midnight Scavengers+Graf Rats] | bear 3/2 menace'
+      && r.mishra === 'Grizzly Bears(T), Mishra, Lost to Phyrexia[Phyrexian Dragon Engine+Mishra, Claimed by Gix](T) | attacking Grizzly Bears, Mishra, Lost to Phyrexia | life 23 opp 17'
+      && r.vanille === "Ragnarok, Divine Deliverance[Fang, Fearless l'Cie+Vanille, Cheerful l'Cie] | pool 0", why: JSON.stringify(r) }; });
+  await T('508.3c + 508.3d', '"Whenever you attack" read as a grammar (real wordings): "Whenever you attack" triggers once when you declare attackers; "with two or more creatures" needs two attackers; "with one or more other creatures with flying" doesn\'t count the source itself; "with one or more Goblins and/or Orcs", "with creatures with total power 6 or greater" and "while creatures you control have total power 8 or greater" are read; "with your commander" and "enchanted player" are left unrecognised rather than guessed; Mishra, Claimed by Gix\'s "Whenever you attack" triggers', async () => {
+    const r = await kb3(`const out = {}; reset({}); const a1 = enter('Grizzly Bears'), a2 = enter('Grizzly Bears'), gis = enter('Gisela, the Broken Blade'); s.pendingTriggers.length = 0;
+      const ya = c => { const x = d.youAttackTrigger(c); return x ? (x.unsupported ? 'no' : 'ok') : 'none'; };
+      out.forms = ['whenever you attack', 'whenever you attack a player', 'whenever you attack with one or more goblins and/or orcs', 'whenever you attack with creatures with total power 6 or greater', 'whenever you attack while creatures you control have total power 8 or greater', 'whenever you attack with your commander', 'whenever you attack enchanted player'].map(ya).join(',');
+      const two = d.youAttackTrigger('whenever you attack with two or more creatures'), fl = d.youAttackTrigger('whenever you attack with one or more other creatures with flying');
+      out.two = [two.test(a1, [a1]), two.test(a1, [a1, a2])].join(','); out.flying = [fl.test(gis, [gis]), fl.test(a1, [gis])].join(',');
+      out.mishra = d.parseTriggers(d.newCard('Mishra, Claimed by Gix')).map(t => t.ev).join(',');
+      return out;`);
+    return { ok: r.forms === 'ok,ok,ok,ok,ok,no,none' && r.two === 'false,true' && r.flying === 'false,true' && r.mishra === 'attack-any', why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

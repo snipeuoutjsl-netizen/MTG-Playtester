@@ -41,7 +41,7 @@ const RULES_TABLE = [
   ['701.39', 'Bolster', 'action', 'tested'],
   ['701.40', 'Manifest', 'action', 'named'],
   ['701.41', 'Support', 'action', 'tested'],
-  ['701.42', 'Meld', 'action', 'none'],
+  ['701.42', 'Meld', 'action', 'tested'],
   ['701.43', 'Exert', 'action', 'tested'],
   ['701.44', 'Explore', 'action', 'tested'],
   ['701.45', 'Assemble', 'action', 'none'],

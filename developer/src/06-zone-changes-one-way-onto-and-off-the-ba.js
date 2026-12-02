@@ -46,6 +46,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   if (!state || !c) return null;
   const i = state.battlefield.findIndex(x => x.id === c.id);
   if (i >= 0) state.battlefield.splice(i, 1);
+  if (state.combat && Array.isArray(state.combat.attackers)) state.combat.attackers = state.combat.attackers.filter(a => (a && a.id !== undefined ? a.id : a) !== c.id);   // v0.99.124 CR 506.4: a permanent that leaves the battlefield is removed from combat
   memNote('left', c);
   if (c.pairedWith) unpairCard(c);
   fxOnLeave(c);
@@ -72,12 +73,13 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
     fireTrigger('leaves', { card: c });
     return 'gone';
   }
-  if (dest === 'graveyard') { const where = gyPush(c, 'battlefield'); if (where === 'graveyard') memNote('died', c); return where; }
+  if (dest === 'graveyard') { const where = gyPush(c, 'battlefield'); if (where === 'graveyard') memNote('died', c); if (c.meld) meldSplit(c, where); return where; }   // v0.99.124 a melded permanent is two cards there (713.8)
   if (dest === 'exile') state.exile.push(c);
   else if (dest === 'hand') state.hand.push(c);
   else if (dest === 'library') { if (o.pos === 'bottom') state.library.push(c); else state.library.unshift(c); }
   else state[dest].push(c);
   fireTrigger('leaves', { card: c });
+  if (c.meld) meldSplit(c, dest);   // v0.99.124 713.8: after its leave abilities saw the melded permanent
   return dest;
 }
 // Every card going to the graveyard goes through here so replacement effects can apply.
