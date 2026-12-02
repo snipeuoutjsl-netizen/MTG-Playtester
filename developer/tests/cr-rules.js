@@ -2806,6 +2806,110 @@ const { setup } = require('./common.js');
     return { ok: r.idle === 'Cast your line (8 bait left)' && r.wait === 'wait 7' && /^idle: Too soon/.test(r.early) && r.reel === 'reel' && /One more miss/.test(r.oneMiss) && /Silver Koi/.test(r.landed) && r.basket === '{"koi":1}' &&
       /^idle: It got away/.test(r.lost) && r.chest === 1 && r.baitLeft === 4 && r.noBait === 'true Out of bait until tomorrow' && r.trader === 'true true' && r.fishSold === '45 {}' && r.confirm === true && r.cardsSold === 19 &&
       r.left === 'Llanowar Elves 4/0, Lightning Bolt 3/1' && r.changed && r.three && r.newDay && r.progress === 'cast 2, instant 1, draw 3' && r.claims === 'Claim 30: Cast an instant' && r.claimed === '30 true instant', why: JSON.stringify(r) }; });
+  // v0.99.128 The Wilds (src/94-wilds.js): a side game past the town's east gate with rules of its own (not the rules engine); real cards only
+  await T('UI wilds', 'The Wilds, a side game with rules of its own: it uses a card only when it reads all of its text (Lightning Bolt, Grizzly Bears, Serra Angel, Llanowar Elves, Giant Growth, Divination, Flametongue Kavu, Elvish Visionary and Raise the Alarm yes; Counterspell, Fireball\'s X, Duress, Healing Salve\'s modes, Shivan Dragon\'s pump, Crusade and Mountain no, each with its reason; a saved deck keeps only the cards it reads); the enemies\' power, toughness, keywords, types and colours and the starter deck\'s data match the real cards. A duel starts at 20 life, 1 mana and 5 cards, and the mana grows by 1 a turn; a card dearer than your mana can\'t be cast; Lightning Bolt kills a Grizzly Bears enemy; a creature can\'t fight the turn it arrives; Giant Growth on a blocking Savannah Lions wins the fight and the first win pays 30 coins (a replay 10). Wind Drake fighting Hill Giant takes no damage back and the giant\'s damage stays; Tundra Wolves\' first strike kills Typhoid Rats before it strikes; Flametongue Kavu deals 4 as it enters; a boss (Craw Wurm, 3 lives) that falls to Murder rises again with no damage; Llanowar Elves taps for 1 mana from its second turn; your creatures\' damage heals at end of turn; a Typhoid Rats enemy\'s deathtouch kills a blocking Serra Angel; Grizzly Bears can\'t block a flyer but Giant Spider (reach) can; Goblin Trailblazer\'s menace needs two blockers; drawing from an empty library loses', async () => {
+    const r = await ev(() => { const d = __d, out = {}, R = n => d.wildsRead(n), alive = (L, c) => (L.includes(c) ? 'alive' : 'gone');
+      out.yes = ['Lightning Bolt', 'Grizzly Bears', 'Serra Angel', 'Llanowar Elves', 'Giant Growth', 'Divination', 'Flametongue Kavu', 'Elvish Visionary', 'Raise the Alarm'].filter(n => !R(n).ok).join(',') || 'all';
+      out.no = ['Counterspell', 'Fireball', 'Duress', 'Healing Salve', 'Shivan Dragon', 'Crusade', 'Mountain'].map(n => n + ': ' + (R(n).ok ? 'READ' : R(n).why)).join(' | ');
+      out.kavu = JSON.stringify(R('Flametongue Kavu').etb); out.visionary = JSON.stringify(R('Elvish Visionary').etb); out.alarm = JSON.stringify(R('Raise the Alarm').fx); out.elves = R('Llanowar Elves').mana; out.angel = R('Serra Angel').kw.join(',');
+      const dk = d.wildsDeckFrom(d.parseDeck('4 Lightning Bolt\n4 Counterspell\n2 Grizzly Bears\n20 Mountain').main); out.deck = dk.cards.length + ' cards, ' + dk.lands + ' lands, left ' + dk.left.map(x => x.name + ' x' + x.qty).join(',');
+      const foes = ['Grizzly Bears', 'Boros Recruit', 'Goblin Trailblazer', 'Spike Jester', 'Typhoid Rats', 'Gutter Skulk', 'Hill Giant', 'Tundra Wolves', 'Wind Drake', 'Moon Heron', 'Craw Wurm', 'Scion of Ugin'];
+      out.foeList = foes.slice().sort().join(',') === Object.keys(d.WILDS_FOES).sort().join(',') && d.WILDS_TRAIL.every(s => s.foes.every(n => foes.includes(n)));
+      out.foes = foes.filter(n => { const f = d.WILDS_FOES[n], c = d.cardInfo(n), w = R(n); return !(c && c.pt === f.p + '/' + f.t && c.t === f.ty && (c.col || []).slice().sort().join('') === f.col.slice().sort().join('') && w.ok && w.kw.slice().sort().join(',') === f.kw.slice().sort().join(',')); }).join(',') || 'all match';
+      const starter = ['Savannah Lions', 'Raging Goblin', 'Grizzly Bears', 'Typhoid Rats', 'Wind Drake', 'Giant Spider', 'Serra Angel', 'Llanowar Elves', 'Lightning Bolt', 'Shock', 'Giant Growth', 'Divination', 'Murder'];
+      out.starter = (starter.join(',') === d.WILDS_STARTER.map(x => x[0]).join(',') ? '' : 'order ') + (starter.filter(n => { const b = d.WILDS_CARDS[n], c = d.cardInfo(n); return !(c && b && c.t === b.t && c.mc === b.mc && c.cmc === b.cmc && (c.pt || '') === (b.pt || '') && c.tx === b.tx && (c.col || []).join('') === b.col.join('') && R(n).ok); }).join(',') || 'all match');
+      localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
+      // the forest edge: two Grizzly Bears
+      let D = d.wildsStart(0, [], { hand: ['Lightning Bolt', 'Grizzly Bears', 'Savannah Lions', 'Giant Growth', 'Shock'], lib: ['Divination', 'Wind Drake', 'Typhoid Rats'] }); const ix = n => D.hand.indexOf(n);
+      out.start = D.life + ' life, mana ' + D.max + '/' + D.mana + ', hand ' + D.hand.length + ', foes ' + D.foes.map(c => c.name + ' ' + c.p + '/' + c.t).join(', ');
+      out.tooDear = d.wildsCast(ix('Grizzly Bears')) === false && D.mana === 1;
+      d.wildsCast(ix('Lightning Bolt'), [D.foes[0].id]); out.bolt = D.foes.length + ' foe, mana ' + D.mana + ', graveyard ' + D.gy.join(',');
+      d.wildsEndTurn(); out.attack = D.phase + ' ' + D.attackers.length; d.wildsDoneBlocking(); out.t2 = 'life ' + D.life + ', turn ' + D.turn + ', mana ' + D.max + '/' + D.mana + ', drew ' + D.hand[D.hand.length - 1];
+      d.wildsCast(ix('Savannah Lions')); const lions = D.mine[0]; out.sick = d.wildsFight(lions.id, D.foes[0].id) === false && /just arrived/.test(D.why);
+      d.wildsEndTurn(); d.wildsBlock(lions.id, D.foes[0].id); d.wildsCast(ix('Giant Growth'), [lions.id]); out.growth = (lions.p + lions.pp) + '/' + (lions.t + lions.pt);
+      d.wildsDoneBlocking(); out.won = D.phase + ', lions ' + alive(D.mine, lions) + ' with ' + lions.dmg + ' damage, life ' + D.life + ', ' + JSON.stringify(D.reward) + ', coins ' + d.townState().coins + ', cleared ' + d.wildsState().cleared.join(',');
+      D = d.wildsStart(0, [], { hand: ['Lightning Bolt', 'Shock'], lib: ['Murder'] }); D.max = D.mana = 2; const c1 = d.townState().coins;
+      d.wildsCast(0, [D.foes[0].id]); d.wildsCast(0, [D.foes[0].id]); out.replay = D.phase + ' +' + (d.townState().coins - c1);
+      // the hills: two Hill Giants and two Tundra Wolves
+      D = d.wildsStart(3, [], { hand: ['Wind Drake', 'Typhoid Rats', 'Grizzly Bears', 'Llanowar Elves', 'Flametongue Kavu'], lib: ['Shock', 'Murder', 'Divination'] });
+      D.max = D.mana = 7; for (const n of ['Wind Drake', 'Typhoid Rats', 'Grizzly Bears', 'Llanowar Elves']) d.wildsCast(D.hand.indexOf(n));
+      const [drake, rats, bears, elves] = D.mine; out.elvesSick = d.wildsTapMana(elves.id) === false;
+      d.wildsEndTurn(); out.hills = D.attackers.length + ' attack'; d.wildsDoneBlocking(); out.hills += ', life ' + D.life + ', mana ' + D.max + '/' + D.mana;
+      d.wildsTapMana(elves.id); out.elvesMana = D.mana;
+      const giant = D.foes.find(c => c.name === 'Hill Giant'), [wolf1, wolf2] = D.foes.filter(c => c.name === 'Tundra Wolves');
+      d.wildsFight(drake.id, giant.id); out.fly = `drake ${drake.dmg}, giant ${giant.dmg}, drake tapped ${drake.tapped}`;
+      d.wildsFight(rats.id, wolf1.id); out.firstStrike = `rats ${alive(D.mine, rats)}, wolf ${wolf1.dmg}`;
+      d.wildsFight(bears.id, wolf2.id); out.bearsWolf = `bears ${bears.dmg}, wolf ${alive(D.foes, wolf2)}`;
+      d.wildsCast(D.hand.indexOf('Flametongue Kavu'), [wolf1.id]); out.kavuIn = `wolf ${alive(D.foes, wolf1)}, mana ${D.mana}`;
+      d.wildsEndTurn(); out.heal = `bears ${bears.dmg}, giant ${giant.dmg}, attackers ${D.attackers.length}`;
+      const kavu = D.mine.find(c => c.name === 'Flametongue Kavu'); d.wildsBlock(kavu.id, giant.id); d.wildsDoneBlocking(); out.hillsEnd = D.phase + ', kavu ' + alive(D.mine, kavu) + ', giant ' + alive(D.foes, giant) + ', life ' + D.life + ', coins ' + d.townState().coins;
+      // the wurm's den: Craw Wurm is a boss with 3 lives; Murder takes one and it rises again with no damage
+      D = d.wildsStart(5, [], { hand: ['Murder', 'Lightning Bolt'], lib: ['Shock'] }); D.max = D.mana = 4; const wurm = D.foes[0];
+      d.wildsCast(0, [wurm.id]); out.boss = `${alive(D.foes, wurm)}, lives ${wurm.lives}, damage ${wurm.dmg}: ${D.log[0]}`; d.wildsCast(0, [wurm.id]); out.boss += ` / bolted: damage ${wurm.dmg}, lives ${wurm.lives}`;
+      // the bog: two Typhoid Rats and three Gutter Skulk
+      D = d.wildsStart(2, [], { hand: ['Serra Angel', 'Murder'], lib: ['Shock', 'Shock'] }); D.max = D.mana = 5; d.wildsCast(0); const angel = D.mine[0];
+      d.wildsEndTurn(); const trat = D.foes.find(c => c.name === 'Typhoid Rats'); d.wildsBlock(angel.id, trat.id); d.wildsDoneBlocking();
+      out.deathtouch = `angel ${alive(D.mine, angel)}, rats ${alive(D.foes, trat)}, life ${D.life}`;
+      D.lib = []; d.wildsEndTurn(); d.wildsDoneBlocking(); out.decked = D.phase + ': ' + D.endWhy + ' life ' + D.life + ', losses ' + d.wildsState().losses;
+      // the cliffs: two Wind Drakes and two Moon Herons
+      D = d.wildsStart(4, [], { hand: ['Grizzly Bears', 'Giant Spider'], lib: ['Shock'] }); D.max = D.mana = 6; d.wildsCast(0); d.wildsCast(0);
+      const [gb, spider] = D.mine, wdr = D.foes.find(c => c.name === 'Wind Drake'), heron = D.foes.find(c => c.name === 'Moon Heron');
+      d.wildsEndTurn(); out.noBlock = d.wildsBlock(gb.id, wdr.id) === false ? D.why : 'blocked';
+      out.reach = d.wildsBlock(spider.id, heron.id); d.wildsDoneBlocking(); out.cliffs = `spider ${alive(D.mine, spider)} with ${spider.dmg} damage, heron ${alive(D.foes, heron)}, life ${D.life}`;
+      // the goblin camp: Goblin Trailblazer has menace
+      D = d.wildsStart(1, [], { hand: ['Grizzly Bears', 'Savannah Lions'], lib: ['Shock'] }); D.max = D.mana = 3; d.wildsCast(0); d.wildsCast(0);
+      const tb = D.foes.find(c => c.name === 'Goblin Trailblazer'), [b1, b2] = D.mine;
+      d.wildsEndTurn(); d.wildsBlock(b1.id, tb.id); out.menace1 = d.wildsDoneBlocking() === false ? D.why : 'allowed';
+      d.wildsBlock(b2.id, tb.id); out.menace2 = d.wildsDoneBlocking() + ', trailblazer ' + alive(D.foes, tb) + ', life ' + D.life;
+      localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
+      return out;
+    });
+    return { ok: r.yes === 'all' && /^Counterspell: it says "Counter target spell\.", which the Wilds doesn't read \| Fireball: X costs are not used \| Duress: it says "Target opponent reveals/.test(r.no) && /Healing Salve: it says "Choose one/.test(r.no) && /Shivan Dragon: it says "\{R\}: Shivan Dragon gets \+1\/\+0/.test(r.no) && /Crusade: only creatures, instants and sorceries are used \| Mountain: lands are not used/.test(r.no) &&
+      r.kavu === '[{"k":"dmg","n":4,"tg":"creature"}]' && r.visionary === '[{"k":"draw","n":1}]' && r.alarm === '[{"k":"token","n":2,"p":1,"t":1,"col":["W"],"sub":"Soldier","kw":[]}]' && r.elves === 1 && r.angel === 'flying,vigilance' && r.deck === '6 cards, 20 lands, left Counterspell x4' &&
+      r.foeList === true && r.foes === 'all match' && r.starter === 'all match' && r.start === '20 life, mana 1/1, hand 5, foes Grizzly Bears 2/2, Grizzly Bears 2/2' && r.tooDear === true && r.bolt === '1 foe, mana 0, graveyard Lightning Bolt' &&
+      r.attack === 'block 1' && r.t2 === 'life 18, turn 2, mana 2/2, drew Divination' && r.sick === true && r.growth === '5/4' && /^won, lions alive with 2 damage, life 18, \{"coins":30,"pack":false,"first":true\}, coins 130, cleared edge$/.test(r.won) && r.replay === 'won +10' &&
+      r.elvesSick === true && r.hills === '4 attack, life 12, mana 8/8' && r.elvesMana === 9 && r.fly === 'drake 0, giant 2, drake tapped true' && r.firstStrike === 'rats gone, wolf 0' && r.bearsWolf === 'bears 1, wolf gone' && r.kavuIn === 'wolf gone, mana 5' &&
+      r.heal === 'bears 0, giant 2, attackers 2' && r.hillsEnd === 'main, kavu gone, giant gone, life 9, coins 140' && r.boss === 'alive, lives 2, damage 0: Craw Wurm falls, and rises again! 2 lives left. / bolted: damage 3, lives 2' && r.deathtouch === 'angel gone, rats gone, life 13' && /^lost: You had to draw a card with none left in your library\. life 6, losses 1$/.test(r.decked) &&
+      r.noBlock === 'Wind Drake has flying: only a creature with flying or reach can block it' && r.reach === true && r.cliffs === 'spider alive with 0 damage, heron gone, life 13' &&
+      r.menace1 === 'Goblin Trailblazer has menace: block it with two or more creatures, or with none' && r.menace2 === 'true, trailblazer gone, life 13', why: JSON.stringify(r) }; });
+  await T('UI wilds 2', 'The Wilds on screen: walking to the town\'s east gate opens the way to the Wilds; the trail map has seven stops with only the first open, and a locked stop says to clear the one before; a stop shows its enemies and what a win pays; a saved deck with too few cards the Wilds reads can\'t be picked; Fight! starts a duel with 2 enemies and 5 cards in hand; tapping Lightning Bolt shows the creatures it can target, and tapping an enemy kills it; End turn brings the enemy attack and Done blocking your next turn; tapping a creature that just arrived says when it can fight; a key press (D) does not reach the game behind; winning shows the reward and opens the next stop; Escape on the map goes back to town, just inside the gate', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), out = {}, Q = s => document.querySelector(s), QA = s => [...document.querySelectorAll(s)];
+      const btn = re => QA('#wildsRoot .town-dlg button').find(b => re.test(b.textContent)), txt = s => ((Q(s) || {}).innerText || '').replace(/\s+/g, ' ').trim();
+      localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town'); const decks0 = localStorage.getItem('mtgpt.decks');
+      d.openTown(); await W(150);
+      Q('.town-lab[data-place="wilds"]').click(); for (let k = 0; k < 80 && !Q('#townRoot .town-dlg'); k++) await W(150);
+      const TR = window.__live('townRun'); out.gate = txt('#townRoot .town-dlg b') + ' at ' + (TR ? TR.x + ',' + TR.y : '?');
+      QA('#townRoot .town-dlg button').find(b => /^Set out$/.test(b.textContent)).click(); await W(150);
+      out.open = !!Q('#wildsRoot') && !Q('#townRoot');
+      out.pins = QA('#wildsRoot .wm-pin').map(b => b.className.replace('wm-pin ', '')).join(',');
+      Q('#wildsRoot .wm-stop[data-stop="camp"]').click(); await W(50); out.locked = txt('#wildsSay');
+      Q('#wildsRoot .wm-stop[data-stop="edge"]').click(); await W(50); out.stop = txt('#wildsRoot .town-dlg') + ' / sprites ' + QA('#wildsRoot .town-dlg .wm-foe canvas').length;
+      localStorage.setItem('mtgpt.decks', JSON.stringify({ 'Wilds test': { text: '4 Lightning Bolt\n4 Counterspell\n20 Mountain' } }));
+      btn(/^Change deck$/).click(); await W(50); out.decks = QA('#wildsRoot .town-dlg .town-box-btns button').map(b => b.textContent + (b.disabled ? ' (off)' : '')).join(' | ');
+      if (decks0 === null) localStorage.removeItem('mtgpt.decks'); else localStorage.setItem('mtgpt.decks', decks0);
+      btn(/^Close$/).click(); await W(30);
+      Q('#wildsRoot .wm-stop[data-stop="edge"]').click(); await W(50); btn(/^Fight!$/).click(); await W(100);
+      const D = window.__live('wildsDuel'); out.duel = QA('#wdBox .wd-unit.foe').length + ' foes, ' + QA('#wdBox .wd-card').length + ' cards';
+      D.hand = ['Lightning Bolt', 'Savannah Lions', 'Shock', 'Giant Growth', 'Grizzly Bears']; D.lib = ['Murder', 'Divination', 'Wind Drake']; d.wildsRender();
+      Q('#wdBox .wd-card[data-i="0"]').click(); await W(30); out.pick = txt('#wdBox .wd-prompt') + ' / targets ' + QA('#wdBox .wd-unit.tgt').length;
+      Q('#wdBox .wd-unit.foe').click(); await W(30); out.bolted = QA('#wdBox .wd-unit.foe').length + ' foe, mana ' + D.mana;
+      Q('#wdEnd').click(); await W(30); out.enemy = D.phase + ', attacking ' + QA('#wdBox .wd-unit.att').length + ', ' + !!Q('#wdDone');
+      Q('#wdDone').click(); await W(30); out.t2 = 'turn ' + D.turn + ', life ' + D.life + ', mana ' + D.mana + ', pips ' + QA('#wdBox .wd-pip.on').length;
+      Q('#wdBox .wd-card[data-i="0"]').click(); await W(30); out.cast = QA('#wdBox .wd-unit.mine').length + ' creature, mana ' + D.mana;
+      Q('#wdBox .wd-unit.mine').click(); await W(30); out.sickMsg = txt('#wdBox .wd-why');
+      const h0 = d.state ? d.state.hand.length : 0; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true })); await W(50); out.drew = (d.state ? d.state.hand.length : 0) - h0;
+      Q('#wdBox .wd-card[data-i="0"]').click(); await W(30); Q('#wdBox .wd-unit.foe').click(); await W(80);
+      out.win = txt('#wildsRoot .town-dlg');
+      btn(/^Back to the trail$/).click(); await W(60); out.after = QA('#wildsRoot .wm-pin').map(b => b.className.replace('wm-pin ', '')).join(',');
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(200);
+      const t = d.townState(); out.back = !Q('#wildsRoot') && !!Q('#townRoot') && t.x + ',' + t.y; d.closeTown();
+      localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
+      return out;
+    });
+    return { ok: r.gate === 'The Wilds at 25,7' && r.open && r.pins === 'open,locked,locked,locked,locked,locked,locked' && r.locked === 'Clear Forest edge first.' && /^Forest edge 2 Grizzly Bears block the way\. A win pays 30 coins\./.test(r.stop) && / sprites 2$/.test(r.stop) &&
+      r.decks === 'Starter deck (22) | Wilds test (4) (off) | Close' && r.duel === '2 foes, 5 cards' && r.pick === 'Choose a creature for Lightning Bolt: 3 damage to any target. / targets 2' && r.bolted === '1 foe, mana 0' &&
+      r.enemy === 'block, attacking 1, true' && r.t2 === 'turn 2, life 18, mana 2, pips 2' && r.cast === '1 creature, mana 1' && r.sickMsg === 'Savannah Lions just arrived: it can fight from your next turn (haste lets it fight at once).' && r.drew === 0 &&
+      /^Victory! You cleared Forest edge\. \+30 coins\. The way to Goblin camp is open\./.test(r.win) && r.after === 'done,open,locked,locked,locked,locked,locked' && r.back === '24,7', why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

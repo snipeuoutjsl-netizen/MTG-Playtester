@@ -3,7 +3,8 @@
 //    time. The Card Shop sells packs for 100 coins; a bought pack goes into the same pack bank as earned ones (src/99-packs.js) and opens on the
 //    pack screen, its cards going to your collection.
 //  - Places: the Library (your decks), the Card Shop, the Tavern (puzzles and the practice opponent), and since v0.99.126 the pier (fishing), the
-//    Trader's stall (buys fish and spare cards) and the quest board (three quests a day). Your Home opens in a later release.
+//    Trader's stall (buys fish and spare cards) and the quest board (three quests a day); since v0.99.128 the east gate leads to the Wilds
+//    (src/94-wilds.js). Your Home opens in a later release.
 //  - Everything is drawn here from pixel maps (no outside art). Arrow keys or WASD walk, Enter or Space uses a door; on touch screens tap where to
 //    walk (or use the pad) and tap a door to go in. While the town is open no key reaches the game behind it.
 const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100, TOWN_BAIT = 8;
@@ -20,6 +21,7 @@ const TOWN_PLACES = [
   { id: 'home', name: 'Your Home', x: 2, y: 11, w: 5, h: 3, door: [4, 13], wall: '#d8c2a0', roof: '#4f7a3a', trim: '#e3c27a', icon: 'heart', soon: 'Your Home opens in a later update: your binder, playmats and sleeves.' },
   { id: 'trader', name: "The Trader's stall", x: 10, y: 12, w: 3, h: 2, door: [11, 12], wall: '#a57a4c', roof: '#d9a62e', trim: '#f4e3b0', icon: 'coin', stall: true },
   { id: 'board', name: 'Quest board', x: 16, y: 8, w: 1, h: 1, door: [16, 8], wall: '#7a5228', roof: '#7a5228', trim: '#f4e3b0', board: true },
+  { id: 'wilds', name: 'The Wilds', x: TOWN_W - 1, y: 7, w: 1, h: 1, door: [TOWN_W - 1, 7], wall: '#5a3a1a', roof: '#7a5228', trim: '#3f8a35', gate: true },   // v0.99.128 the east gate (src/94-wilds.js)
 ];
 function townMap() {
   const g = Array.from({ length: TOWN_H }, (_, y) => Array.from({ length: TOWN_W }, (_, x) => (x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1) ? 'T' : '.'));
@@ -35,6 +37,7 @@ function townMap() {
   set(13, 9, 'F'); set(14, 9, 'F'); set(13, 10, 'F'); set(14, 10, 'F');
   for (const [x, y] of [[1, 9], [2, 8], [9, 9], [15, 14], [8, 16], [3, 16], [22, 8], [24, 9], [10, 9]]) set(x, y, ',');
   for (const [x, y] of [[1, 15], [2, 16], [6, 16], [12, 16], [14, 15], [24, 1], [1, 1], [17, 1], [9, 1]]) set(x, y, 'T');
+  g[7][TOWN_W - 1] = '=';   // the path runs out through the east gate to the Wilds
   return g;
 }
 const TOWN_GRID = townMap();
@@ -79,6 +82,10 @@ function townTile(ctx, t, x, y) {
 }
 function townDrawBuilding(ctx, p) {
   const x = p.x * TS, y = p.y * TS, w = p.w * TS, h = p.h * TS;
+  if (p.gate) {   // a wooden gate over the path, with a green pennant
+    ctx.fillStyle = p.wall; ctx.fillRect(x + 1, y - 9, 3, 25); ctx.fillRect(x + 12, y - 9, 3, 25); ctx.fillStyle = p.roof; ctx.fillRect(x - 1, y - 11, 18, 4); ctx.fillStyle = '#00000040'; ctx.fillRect(x - 1, y - 8, 18, 1);
+    ctx.fillStyle = p.trim; ctx.fillRect(x + 6, y - 7, 5, 3); ctx.fillRect(x + 6, y - 4, 3, 2); return;
+  }
   if (p.board) {   // a notice board on two posts, with papers pinned to it
     ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + 3, y + 6, 2, 10); ctx.fillRect(x + 11, y + 6, 2, 10); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x + 1, y + 1, 14, 9); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(x + 3, y + 3, 4, 5); ctx.fillRect(x + 9, y + 2, 4, 4); ctx.fillStyle = '#ffd447'; ctx.fillRect(x + 10, y + 7, 3, 2); return;
   }
@@ -208,6 +215,7 @@ function townEnter(place) {
   if (place.id === 'pier') { townFish(); return; }
   if (place.id === 'trader') { townTrader(); return; }
   if (place.id === 'board') { townBoard(); return; }
+  if (place.id === 'wilds') { townWildsGate(); return; }
 }
 function townShop() {
   const t = townState(), bank = (() => { try { return packsToOpen(); } catch (e) { return 0; } })();
@@ -358,6 +366,7 @@ const TOWN_QUESTS = [
   { id: 'instant', text: 'Cast an instant', n: 1, coins: 30 }, { id: 'attack', text: 'Attack 3 times', n: 3, coins: 40 }, { id: 'cycle', text: 'Cycle a card', n: 1, coins: 30 },
   { id: 'lifegain', text: 'Gain life', n: 1, coins: 30 }, { id: 'draw', text: 'Draw 10 cards', n: 10, coins: 30 }, { id: 'fish', text: 'Catch 3 fish', n: 3, coins: 40 },
   { id: 'sell', text: 'Sell something to the Trader', n: 1, coins: 30 }, { id: 'buy', text: 'Buy a pack at the Card Shop', n: 1, coins: 30 },
+  { id: 'wilds', text: 'Win a fight in the Wilds', n: 1, coins: 40 },
 ];
 function townQuestsToday(t) {
   const day = townToday(); if (t.quests && t.quests.day === day && Array.isArray(t.quests.list)) return t.quests;
