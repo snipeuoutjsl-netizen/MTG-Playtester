@@ -33,6 +33,7 @@ function drawLibraryScreen(el) {
       h('span', { class: 'lib-title', text: 'Library of Alexandria' }), h('span', { class: 'lib-sub', text: 'Goldfishing archive' })),
     h('nav', { class: 'lib-nav', 'aria-label': 'Library tools' },
       (() => { const n = packsToOpen(); const b = btn('Packs', () => openPackScreen(), 'link lib-packs', n ? `You have ${n} pack${n === 1 ? '' : 's'} to open` : 'Open packs you earned by winning games and solving puzzles'); if (n) b.append(h('i', { class: 'lib-badge', text: String(n) })); return b; })(),   // v0.99.106
+      btn('Life tracker', () => openLifeTracker(), 'link lib-life', 'Life totals, dice, coin and tokens for games with real cards'),   // v0.99.122
       btn('Puzzles', () => openPuzzles(), 'link', 'Win-this-turn puzzles, and moments saved from your games'),
       btn('Hand lab', () => openHandLab(libSel || cur), 'link', 'Draw thousands of opening hands for a deck'),
       btn('Wishlist', () => openWishlist(), 'link', 'Cards you want, with the art you want'),
