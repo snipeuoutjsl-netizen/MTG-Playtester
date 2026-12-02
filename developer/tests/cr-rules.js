@@ -2743,6 +2743,30 @@ const { setup } = require('./common.js');
       out.mishra = d.parseTriggers(d.newCard('Mishra, Claimed by Gix')).map(t => t.ev).join(',');
       return out;`);
     return { ok: r.forms === 'ok,ok,ok,ok,ok,no,none' && r.two === 'false,true' && r.flying === 'false,true' && r.mishra === 'attack-any', why: JSON.stringify(r) }; });
+  // v0.99.125 Alexandria Town (src/93-town.js)
+  await T('UI town', 'Alexandria Town: a first visit gives 100 coins plus 25 for the day (day 1); the arrow keys walk you a tile at a time and trees, water and walls stop you; tapping "The Card Shop" walks you to its door and opens the shop; buying a pack costs 100 coins and adds one to your packs to open, and with 25 coins left you can\'t buy another; a won game pays 50 coins (as well as its pack); the Library door opens the Library; a key press (D) doesn\'t draw in the game behind; Escape closes the shop, then the town', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), R = () => window.__live('townRun'), out = {};
+      localStorage.removeItem('mtgpt.town'); const bank0 = d.packsToOpen(); d.openTown(); await W(200);
+      const t0 = d.townState(); out.start = t0.coins + '/' + t0.days;
+      const key = async k => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); await W(40); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true })); await W(220); };
+      const p0 = R().x + ',' + R().y; await key('ArrowRight'); await key('ArrowRight'); out.walk = p0 + ' -> ' + R().x + ',' + R().y;
+      R().x = 1; R().y = 1; R().fx = 1; R().fy = 1; await key('ArrowUp'); out.blocked = R().x + ',' + R().y;
+      document.querySelector('.town-lab[data-place="shop"]').click(); for (let k = 0; k < 40 && !document.querySelector('#townRoot .town-dlg'); k++) await W(150);
+      out.shop = (document.querySelector('#townRoot .town-dlg b') || {}).textContent + ' at ' + R().x + ',' + R().y;
+      [...document.querySelectorAll('#townRoot .town-dlg button')].find(b => /^Buy a pack/.test(b.textContent)).click(); await W(120);
+      out.bought = d.townState().coins + ' coins, packs +' + (d.packsToOpen() - bank0);
+      const buy = [...document.querySelectorAll('#townRoot .town-dlg button')].find(b => /^Buy a pack/.test(b.textContent)); out.cantBuy = !!buy && buy.disabled && d.townBuyPack() === false;
+      const h0 = d.state ? d.state.hand.length : 0; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true })); await W(50); out.drew = (d.state ? d.state.hand.length : 0) - h0;
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(80); out.escShop = !document.querySelector('#townRoot .town-dlg') && !!document.getElementById('townRoot');
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(80); out.escTown = !document.getElementById('townRoot');
+      const c0 = d.townState().coins, ng = window.__noGameEnd; window.__noGameEnd = false; d.showGameEnd('opp', 'Your opponent is at 0 life', ''); window.__noGameEnd = ng; await W(100); const ge = document.getElementById('gameEndBox'); if (ge) (ge.closest('.backdrop') || ge).remove();
+      out.win = d.townState().coins - c0;
+      d.openTown(); await W(150); R().path = []; d.townEnter(d.TOWN_PLACES.find(p => p.id === 'library')); await W(80); [...document.querySelectorAll('#townRoot .town-dlg button')].find(b => /^Go in$/.test(b.textContent)).click(); await W(300);
+      out.library = !document.getElementById('townRoot') && (typeof d.hallOpen === 'function' ? d.hallOpen() : !!document.querySelector('#hall'));
+      try { d.closeHall && d.closeHall(true); } catch (e) {}
+      return out;
+    });
+    return { ok: r.start === '125/1' && r.walk.split(' -> ')[0] !== r.walk.split(' -> ')[1] && r.blocked === '1,1' && /^The Card Shop at 20,5$/.test(r.shop) && r.bought === '25 coins, packs +1' && r.cantBuy === true && r.drew === 0 && r.escShop && r.escTown && r.win === 50 && r.library === true, why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

@@ -74,5 +74,14 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   const h0 = await p.evaluate(()=>__d.state.hand.length); await p.keyboard.press('d'); await p.waitForTimeout(200); const h1 = await p.evaluate(()=>__d.state.hand.length);
   await p.evaluate(()=>__d.closeLifeTracker()); await p.waitForTimeout(150); await p.evaluate(()=>__d.openLifeTracker()); await p.waitForTimeout(300); const l3 = await life(); await p.evaluate(()=>__d.closeLifeTracker());
   ok('upright phone: the life tracker setup fits and starts flat on the table; four seats fit with no sideways scrolling, the far two turned to face the far seats; tap + adds 1, holding adds 10; a key press does not reach the game; leaving keeps the totals', su.fits && su.flatOn && su.go && lay.n === 4 && lay.fit && lay.rots === '180,180,0,0' && lay.sw <= lay.w && lay.hidden === 'hidden' && l1 === l0 + 1 && l2 === l1 + 10 && h1 === h0 && l3 === l2, JSON.stringify({ su, lay, l0, l1, l2, l3, h0, h1 })); }
+// v0.99.125 Alexandria Town on an upright phone: the town fills the screen's height and the view follows you, the touch pad shows, and holding the
+// pad's right arrow walks you right
+{ await p.evaluate(()=>{ localStorage.removeItem('mtgpt.town'); document.getElementById('modalRoot').innerHTML=''; __d.openTown(); }); await p.waitForTimeout(700);
+  const tv = await p.evaluate(()=>{ const v=document.querySelector('.town-view'), st=document.querySelector('.town-stage'), pad=document.querySelector('.town-pad'), r=window.__live('townRun'); const sr=st.getBoundingClientRect(); return { follow: !!(r && r.follow), wide: st.offsetWidth > v.clientWidth, tall: sr.height > innerHeight * 0.5, pad: !!pad && getComputedStyle(pad).display !== 'none', sw: document.documentElement.scrollWidth, w: innerWidth, x: r ? r.x : null }; });
+  const pb = await p.evaluate(()=>{ const b=document.querySelector('.town-pb.right').getBoundingClientRect(); return { x: b.left + b.width/2, y: b.top + b.height/2 }; });
+  await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:pb.x,y:pb.y}] }); await p.waitForTimeout(500); await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await p.waitForTimeout(300);
+  const x2 = await p.evaluate(()=>{ const r=window.__live('townRun'); return r ? r.x : null; });
+  await p.evaluate(()=>__d.closeTown());
+  ok('upright phone: Alexandria Town fills the screen\'s height with the view following you, the touch pad shows, holding its right arrow walks right, no sideways page scrolling', tv.follow && tv.wide && tv.tall && tv.pad && tv.sw <= tv.w && x2 > tv.x, JSON.stringify({ tv, x2 })); }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();
