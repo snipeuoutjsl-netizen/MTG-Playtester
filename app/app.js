@@ -1433,7 +1433,8 @@ function subtypeFilterOk(f, card, t) {
 }
 function fireTrigger(ev, ctx = {}) {
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
-  if (state && ev === 'step' && ctx.id === 'upkeep') { openingRevealTriggers(); runDelayed('upkeep'); suspendUpkeep(); reboundUpkeep(); }
+  if (state && ev === 'step' && ctx.id === 'upkeep') { openingRevealTriggers('first-upkeep'); openingRevealTriggers('your-upkeep'); runDelayed('upkeep'); suspendUpkeep(); reboundUpkeep(); }   // v0.99.123 each revealed card's delayed trigger at its own time (src/54)
+  if (state && ev === 'step' && ctx.id === 'main1') openingRevealTriggers('main1');
   if (!state) return;   // v0.99.69 triggered abilities are rules, not a teaching aid: they always trigger (the prompt setting only skips the ordering window)
   if ((ev === 'etb' || ev === 'enters') && ctx.card && torporOrbOn(ctx.card)) { log(`Creatures entering don't cause abilities to trigger: ${ctx.card.name}'s enter-the-battlefield abilities are skipped`); return; }
   const inGy = x => state.graveyard.some(g => g.id === x.id);
@@ -4531,7 +4532,7 @@ function finishMulligan() {
   state.pregameDone = false;
   log(`Kept ${state.hand.length} cards${state.mulls ? ` (mulligan ×${state.mulls})` : ''}`);
   // v0.99.69 the screen can be turned off, but a card in the opening hand that acts now (Leyline: begin the game on the battlefield; reveal it for a first-upkeep effect) still gets its chance (CR 103.6)
-  if (!teach('preGame') && !state.hand.some(c => { try { return beginsOnBattlefield(c) || !!openingReveal(c); } catch (e) { return false; } })) { state.pregameDone = true; state.phase = 'play'; log('Pre-game actions screen skipped (turned off in Settings)'); startTurn(); return; }
+  if (!teach('preGame') && !state.hand.some(c => { try { return beginsOnBattlefield(c) || !!openingReveal(c); } catch (e) { return false; } })) { state.pregameDone = true; state.phase = 'play'; log('Pre-game actions screen skipped (turned off in Settings)'); startFirstTurn(); return; }
   render();
 }
 
@@ -4572,7 +4573,7 @@ function pregameAction(id,action) {
   else {state.exile.push(c);log(`Pre-game: ${c.name} exiled`);}
   render();
 }
-function finishPregame(){if(!state||state.phase!=='pregame')return;snap();state.pregameDone=true;state.phase='play';log('Pre-game actions complete');startTurn();}
+function finishPregame(){if(!state||state.phase!=='pregame')return;snap();state.pregameDone=true;state.phase='play';log('Pre-game actions complete');startFirstTurn();}   // v0.99.123 on the draw, the game's first upkeep is your opponent's (src/54)
 // ---- turn structure
 const STEPS = [
   { id: 'untap', g: 'Beginning', label: 'Untap', tip: 'Untap your permanents. No player receives priority during untap.' },
@@ -4658,9 +4659,13 @@ function startTurn() {
   state.combat = { attackers: [], blockers: {}, declared: false, dealt: false };
   state.step = 0; state.phasePause = false;
   enterStep(0, true);
-  if (state.turn === 1) {   // v0.81 the game's first turn skips the beginning phase and starts in Main 1 (the draw still happens on the draw)
-    enterStep(1, true); enterStep(2, true); enterStep(MAIN1, true);
-    toast('Turn 1', !state.onPlay ? 'Beginning phase done (you drew). Main phase 1.' : 'Beginning phase skipped. Main phase 1.');
+  if (state.turn === 1) {   // v0.81 the game's first turn runs straight on to Main 1 (the draw still happens on the draw)
+    // v0.99.123 CR 503.1 + 117.3: unless something triggers in the upkeep or draw step (a card revealed from the opening hand): it is put on the stack and
+    // resolves in that step, and the turn carries on afterwards (autoResumeTurn), as on every other turn. Before, turn 1 ran on to Main 1 first.
+    const busy = () => state.pendingTriggers.length || state.stack.length || state.discarding;
+    enterStep(1, true);
+    if (busy()) { state.autoRun = state.turn; toast('Turn 1', 'Upkeep: a triggered ability needs you first. The turn carries on to your draw and Main 1 once it has resolved.'); }
+    else { enterStep(2, true); if (busy()) { state.autoRun = state.turn; toast('Turn 1', 'Draw step: a triggered ability needs you first.'); } else { enterStep(MAIN1, true); toast('Turn 1', !state.onPlay ? 'Beginning phase done (you drew). Main phase 1.' : 'Beginning phase skipped. Main phase 1.'); } }
   } else if (teach('phasePauses')) {
     state.phasePause = true;
     toast(`Turn ${state.turn}`, 'Untap complete. Continue to the next step when ready.');
@@ -4915,6 +4920,11 @@ function consumePoolR() {
 // Every upkeep is checked: enterStep(1) fires the 'step' event each turn, so every "At the beginning of your upkeep" ability triggers again.
 let autoRunBusy = false;
 function autoResumeTurn() {
+  if (state && state.phase === 'play' && state.preTurn && !autoRunBusy) {   // v0.99.123 your opponent's first upkeep (on the draw) is over: your first turn begins
+    const busyP = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || document.querySelector('#modalRoot .backdrop:not(.dock)');
+    if (busyP()) return;
+    autoRunBusy = true; setTimeout(() => { autoRunBusy = false; if (!state || !state.preTurn || busyP()) return; state.preTurn = false; state.oppUpkeepNow = 0; state.turn = 1; startTurn(); }, 300); return;
+  }
   if (state && state.phase === 'play' && state.oppResume === state.turn && !autoRunBusy) {   // v0.99.120 the opponent's upkeep triggers have resolved: your turn begins
     const busyO = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || document.querySelector('#modalRoot .backdrop:not(.dock)');
     if (busyO()) return;
@@ -7441,8 +7451,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.122';
+const APP_VERSION = '0.99.123';
 const CHANGELOG = [
+  { v: '0.99.123', title: 'Cards revealed from your opening hand', notes: ['FIX: cards you reveal from your opening hand now act at the time they name. Chancellor of the Dross ("at the beginning of the first upkeep") drains 3; before, only "at the beginning of your first upkeep" was read, so it did nothing. The same goes for Chancellor of the Forge, Chancellor of the Spires and Providence (the first upkeep), Chancellor of the Tangle (your first main phase: add {G}) and Sphinx of Foresight ("scry 3 at the beginning of your first upkeep").', 'FIX: on the draw, "the first upkeep" is your opponent\'s, so it now happens before your first turn (the log shows your opponent\'s first upkeep). On the play it is your own.', 'FIX: turn 1 now stops in its upkeep when something triggers there and resolves it before you draw (rule 503.1), as every other turn does; before, it ran on to Main 1 first.', 'FIX: "Each opponent loses 3 life, then you gain life equal to the life lost this way" now gains the life (", then" was missed). "Your life total becomes 26" is read: you gain or lose the difference (rule 119.5). "Each opponent mills seven cards" is noted in the log, since the opponent\'s library is not tracked.', 'Chancellor of the Annex counters the first spell your opponent casts; a goldfish opponent casts none, so here it never triggers, and the card\'s reading says so.', 'TESTS: 355 rules checks.'] },
   { v: '0.99.122', title: 'Life tracker for games with real cards', notes: ['NEW: Life tracker. Open it from "Life tracker" in the top bar or the Library, then set your phone or laptop on the table. Choose 60-card (20 life) or Commander (40 life), 2 to 4 players, the starting life, names, and whether the device lies flat on the table (the far side faces the far players) or stands upright (everything faces you).', 'Each player has a panel: tap the right half for +1 and the left half for −1, or hold for 10 at a time; on a laptop the scroll wheel works too. The change shows for a moment ("−3") so everyone sees it.', 'Counters in each panel (the ⋯ button): poison, commander damage from each opponent (it also costs that much life), commander tax, energy and experience, the monarch and the initiative. A player at 0 life, ten poison or 21 damage from one commander is greyed out but stays on the table.', 'Tokens: add a token someone forgot, from the app\'s token list with the same pictures as the game (yours, the official one or the drawn one), with how many, +1/+1 and −1/−1 counters and how many are tapped.', 'The center button: who goes first, flip a coin, roll dice (d4 to d100, several at once), undo, day and night, history, reset, new game and exit. "Arrange seats" turns any seat a quarter at a time or swaps two seats, for whatever table you sit at.', 'Touch screens (phones, tablets, touch-screen laptops), mouse, pen and keyboard all work. The screen stays awake while it is open, totals are kept when you close it, and your goldfish game is left exactly as it was.', 'TESTS: 354 rules checks and 10 phone checks.'] },
   { v: '0.99.121', title: 'Typecycling, cycling triggers, pitch cards and escalate', notes: ['FIX: typecycling works. Islandcycling, Mountaincycling, basic landcycling, Wizardcycling, Slivercycling and every other "[type]cycling" are now in the card\'s right-click menu in your hand. They pay the cost, discard the card and search your library for a card of that type (Ice Flan finds an Island, Watery Grave included); before, only plain "Cycling" was read. A card with two (Jhessian Zombies: Islandcycling and Swampcycling) lists both.', 'FIX: "When you cycle this card" abilities trigger (Krosan Tusker, Shark Typhoon, Decree of Justice, the Gempalms, the Sojourners and the rest). They go on the stack above the cycling ability, so they happen before you draw. Shark Typhoon asks for X and makes an X/X Shark. Before, these triggered only while the card was on the battlefield, when another card was cycled.', 'FIX: Warped Tusker ("When you cast or cycle") no longer triggers on every spell you cast; it triggers when you cast it or cycle it.', 'NEW: everything that cares about cycling includes typecycling (rule 702.29f): "whenever you cycle", Stabilizer ("Players can\'t cycle cards"), Fluctuator\'s {2} discount, Gavi and New Perspectives ("pay {0} rather than"), Tectonic Reformation and Homing Sliver giving cards in hand cycling, Hollow One, Vile Manifestation, Zenith Flare, Valiant Rescuer ("for the first time each turn") and Spellpyre Phoenix (from your graveyard).', 'FIX: Soul Spike can target your opponent. "deals 4 damage to any target and you gain 4 life" was read as the target "any target and you", which offered only a permanent; "any target" is now always a creature, player, planeswalker or battle.', 'FIX: pitch cards and other "rather than pay this spell\'s mana cost" costs check their condition. Force of Negation, Force of Despair, Force of Vigor and Force of Rage can be cast for free only when it\'s not your turn (your opponent\'s upkeep); Snuff Out needs a Swamp. Mindbreak Trap\'s "pay {0}", Foil\'s "discard an Island card and another card", Invigorate\'s "have an opponent gain 3 life" and Mogg Salvage\'s "cast this spell without paying its mana cost" are read too. A condition the app can\'t check says so in the menu.', 'FIX: an X spell cast for its alternative cost from the hand menu is cast that way. Sickening Shoal exiling Bloodghast has X = 2; before, nothing happened.', 'FIX: escalate costs that aren\'t mana are paid. Collective Brutality ("Escalate—Discard a card") discards a card for each mode beyond the first, and Collective Effort taps a creature; before, the extra modes were free.', 'FIX: searching your library highlights subtypes ("an Island card", "a Wizard card") and "or" ("an artifact or creature card", "a Plains, Island, Swamp, or Mountain card").', 'TESTS: 352 rules checks.'] },
   { v: '0.99.120', title: 'Transform on both faces, werewolves, flicker, and every way to cast from the hand menu', notes: ['FIX: Sagas that end by returning transformed work. Okiba Reckoner Raid\'s last chapter ("Exile this Saga, then return it to the battlefield transformed") brings it back as Nezumi Road Captain; before, the chapter was left to you and the Saga was sacrificed. The same goes for Fable of the Mirror-Breaker and the other 26 such Sagas, and for Sheoldred, Vorinclex, Tamiyo and the like.', 'FIX: a card that leaves the battlefield and comes back is a new permanent (rule 400.7). Ephemerate on an evoked Solitude now returns it: its enters ability triggers again, and the evoke "sacrifice it" trigger no longer finds the old Solitude, so it stays. Before, Ephemerate left Solitude in exile. All "exile ..., then return it to the battlefield" cards work: Cloudshift, Soulherder, Restoration Angel, Ephemerate and the rest, including "tapped" and "with a +1/+1 counter".', 'NEW: right-clicking a card in your hand lists every way to cast it: "Cast with Evoke — Exile a white card from your hand" on Solitude, and dash, blitz, cleave, overload, prototype, warp, offering and the like. A way you can\'t use right now says why.', 'NEW: werewolves. Your opponent\'s upkeep now happens between your turns, so "at the beginning of each upkeep" abilities trigger there too. Huntmaster of the Fells transforms after a turn in which no spells were cast, and back after a turn in which a player cast two or more. "Each opponent\'s upkeep" abilities trigger there as well, and "that player" means your opponent.', 'FIX: a transformed back face has its front face\'s mana value and the colour of its colour indicator. Insectile Aberration is blue with mana value 1; before, it was colourless with mana value 0. A card with no mana cost but a colour indicator (Ancestral Vision, Living End) has that colour too.', 'NEW: "Whenever this creature transforms into ..." triggers (Ravager of the Fells, Huntmaster of the Fells). A permanent that has already transformed since its ability was put on the stack doesn\'t transform again (rule 701.27g).', 'FIX: "Transform this creature." works; only "transform" followed by the card\'s name did before. "Then if there are three or more landmark counters on it, ..." (Treasure Map) is checked after the earlier steps, so it transforms only on the third counter; before, it transformed at once.', 'FIX: a keyword line such as "Rebound" is no longer reported as something to do by hand.', 'TESTS: 347 rules checks.'] },
@@ -10669,7 +10680,9 @@ function compileCardOne(c) {
     { const rl = rulingFor(norml); if (rl) { push(text, 'other', 'part', rl); continue; } }
     if (/^You may cast (?:~|this card|this creature|[A-Z][\w' ,-]*?) from your graveyard (?:as long as|using its)\b/i.test(stripped.replace(nameRe, '~'))) { push(text, 'static', 'ok', 'Cast from your graveyard: the card shows a Cast option in your graveyard while its condition holds (or for its alternative cost).'); continue; }
     if (globalStaticLine(stripped.replace(nameRe, '~'))) { push(text, 'static', 'ok', 'Static rule read from its words: the app applies it automatically while this is on the battlefield (attack limits, enter-trigger suppression, zone locks, cost and mana effects). Evasion against blockers is not needed in a goldfish game.'); continue; }
-    if (OPEN_REVEAL_RE.test(selfTxt({ name: info.name, tx: info.tx }).split('\n').find(l => /opening hand/i.test(l)) || '') && /opening hand/i.test(stripped)) { push(text, 'other', 'ok', 'Opening-hand reveal: the pre-game screen offers a Reveal button; the effect goes on the stack at your first upkeep.'); continue; }
+    if (OPEN_REVEAL_RE.test(selfTxt({ name: info.name, tx: info.tx }).split('\n').find(l => /opening hand/i.test(l)) || '') && /opening hand/i.test(stripped)) {   // v0.99.123 the delayed trigger's own timing (src/54)
+      const orv = openingReveal({ name: info.name }), eff = orv ? recognizedEffects(orv.text) : [];
+      push(text, 'other', orv && orv.when && orv.when !== 'opp-first-spell' ? (eff.length ? 'ok' : 'part') : 'part', orv ? `Opening-hand reveal: the pre-game screen offers a Reveal button; ${orv.timing}${orv.when === 'first-upkeep' ? ' (your opponent’s when you are on the draw, before your first turn)' : ''} the effect goes on the stack${orv.when === 'opp-first-spell' ? ', but a goldfish opponent casts no spells, so here it never triggers' : ''}.${eff.length ? ' The app applies: ' + eff.join('; ') + '.' : ' Apply the effect by hand.'}` : 'Opening-hand reveal.'); continue; }
     if (oppOnlyStatic(stripped.replace(nameRe, '~'))) { push(text, 'static', 'info', 'Static ability that only affects your opponent (their attackers or their graveyard): a goldfish game has no opposing creatures or graveyard, so nothing is needed here.'); continue; }
     if (tokenReplLine(stripped)) { push(text, 'static', 'ok', 'Replacement effect (rule 614): every time an effect creates tokens for you, the app changes the number as it creates them and logs it.'); continue; }
     { const sb = sbParseLine(stripped.replace(nameRe, '~')); if (sb) { push(text, 'static', 'ok', sb.becomes ? `Static ability: ${sb.cond ? 'as long as ' + sb.cond + ', ' : ''}it is a ${sb.pt || ''} ${sb.subs.join(' ')} creature${sb.kws.length ? ' with ' + sb.kws.join(', ') : ''}; the app applies the type, P/T and keywords while the condition holds.` : sb.cantBlock ? `Static ability: it can't block${sb.cond ? ' as long as ' + sb.cond : ''}; the app keeps it out of the blocker list.` : `Static ability: it has ${sb.kws.join(', ')}${sb.cond ? ' as long as ' + sb.cond : ''}; the app checks the condition each time it reads the card.`); continue; } }
@@ -12078,22 +12091,66 @@ function adjustTokenCount(n, d, src) {
   if (teach('replaceNotes')) log(`Replacement effect${effects.length > 1 ? 's' : ''} (rule 614): ${n} ${(d && d.name) || ''} token${n === 1 ? '' : 's'} would be created${src ? ' by ' + src : ''}; ${r.order.map(e => `${e.src.name}: ${e.label}`).join(', then ')} → ${r.value}`);
   return r.value;
 }
-// ---------------------------------------------------------------- v0.96.26 opening-hand reveal (CR 103.6 / Chancellor-style cards), read from the rules text
-// CR 103.6: "...a player may take any special actions that let a card begin the game ... before the first turn."  The wording is:
-//   "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, <effect>."   (Chancellor of the Annex, Devourer of Destiny, ...)
-// The pre-game screen offers a Reveal button for every such card; at your first upkeep the effect is put on the stack.
-const OPEN_REVEAL_RE = /^You may reveal ~ from your opening hand\. If you do, (?:at the beginning of your first upkeep, )?(.+)$/i;
-function openingReveal(c) { if (!c || c.token) return null; for (const ln of selfTxt(c).split('\n')) { const m = ln.trim().match(OPEN_REVEAL_RE); if (m) return { text: m[1].replace(/\s+$/, ''), upkeep: /at the beginning of your first upkeep/i.test(ln) }; } return null; }
-function pregameReveal(id) {
-  if (!state || state.phase !== 'pregame') return; const f = findCard(id); if (!f || f.zone !== 'hand' || !openingReveal(f.card) || f.card.revealedOpening) return;
-  snap(); f.card.revealedOpening = true; log(`Pre-game: revealed ${f.card.name} from your opening hand; its effect happens at the beginning of your first upkeep`); render();
-}
-function openingRevealTriggers() {
-  if (!state) return;
-  for (const c of state.hand) if (c.revealedOpening) {
-    const r = openingReveal(c); delete c.revealedOpening; if (!r) continue;
-    state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, special: 'openingReveal', text: `Opening-hand reveal — At the beginning of your first upkeep, ${r.text}`, effect: r.text, why: `You revealed ${c.name} from your opening hand.` });
+// ---------------------------------------------------------------- v0.96.26 opening-hand reveal (Chancellor-style cards), read from the rules text
+// "You may reveal this card from your opening hand. If you do, <a delayed triggered ability>." The pre-game screen offers a Reveal button for each such
+// card (taken before the first turn, CR 103.6), and revealing it creates the delayed triggered ability (603.7), which triggers once, at its time.
+// v0.99.123 every timing real cards print (before, only "at the beginning of your first upkeep" was read, so Chancellor of the Dross did nothing):
+//   at the beginning of the first upkeep, X     the first upkeep of the game: your opponent's when you are on the draw, before your first turn
+//                                               (Chancellor of the Dross, the Forge, the Spires; Providence)
+//   at the beginning of your first upkeep, X    your own first upkeep (Devourer of Destiny); also written "X at the beginning of your first upkeep"
+//                                               (Sphinx of Foresight)
+//   at the beginning of your first main phase of the game, X    (Chancellor of the Tangle)
+//   when each opponent casts their first spell of the game, X  (Chancellor of the Annex): a goldfish opponent casts no spells, so it never triggers
+const OPEN_REVEAL_RE = /^You may reveal ~ from your opening hand\. If you do, (.+)$/i;
+const OPEN_WHEN = {
+  'first-upkeep': 'at the beginning of the first upkeep',
+  'your-upkeep': 'at the beginning of your first upkeep',
+  main1: 'at the beginning of your first main phase of the game',
+  'opp-first-spell': 'when each opponent casts their first spell of the game',
+  '': 'at a time the app does not read',
+};
+function openingReveal(c) {
+  if (!c || c.token) return null;
+  for (const ln of selfTxt(c).split('\n')) {
+    const m = ln.trim().match(OPEN_REVEAL_RE); if (!m) continue;
+    const body = m[1].trim(); let when = '', text = body, k;
+    if ((k = /^at the beginning of (your|the) first upkeep(?: of the game)?, (.+)$/i.exec(body))) { when = k[1].toLowerCase() === 'your' ? 'your-upkeep' : 'first-upkeep'; text = k[2]; }
+    else if ((k = /^(.+?),? at the beginning of (your|the) first upkeep(?: of the game)?\.?$/i.exec(body))) { when = k[2].toLowerCase() === 'your' ? 'your-upkeep' : 'first-upkeep'; text = k[1] + '.'; }
+    else if ((k = /^at the beginning of your first (?:precombat )?main phase(?: of the game)?, (.+)$/i.exec(body))) { when = 'main1'; text = k[1]; }
+    else if ((k = /^when each opponent casts their first spell of the game, (.+)$/i.exec(body))) { when = 'opp-first-spell'; text = k[1]; }
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+    return { text, when, timing: OPEN_WHEN[when] || OPEN_WHEN[''], upkeep: when === 'your-upkeep' || when === 'first-upkeep' };
   }
+  return null;
+}
+function pregameReveal(id) {
+  if (!state || state.phase !== 'pregame') return; const f = findCard(id); if (!f || f.zone !== 'hand') return;
+  const r = openingReveal(f.card); if (!r || f.card.revealedOpening) return;
+  snap(); f.card.revealedOpening = true;
+  const note = r.when === 'opp-first-spell' ? ' A goldfish opponent casts no spells, so here it never triggers; at a real table it does.' : r.when === 'first-upkeep' && !state.onPlay ? ' You are on the draw, so that is your opponent\'s first upkeep, before your first turn.' : r.when === '' ? ' The app does not read when this happens: do it by hand.' : '';
+  log(`Pre-game: revealed ${f.card.name} from your opening hand; ${r.timing}: ${r.text}${note}`); render();
+}
+// The revealed cards whose delayed trigger happens now. kind: 'first-upkeep' (the game's first upkeep, whoever's it is), 'your-upkeep', 'main1'.
+// Each triggers once (603.7c): the mark is removed as it triggers. A card that has left your hand still triggers: it was revealed.
+function openingRevealDue(kind) { return !!state && [...state.hand, ...state.battlefield, ...state.graveyard, ...state.exile, ...state.library].some(c => c.revealedOpening && (openingReveal(c) || {}).when === kind); }
+function openingRevealTriggers(kind, oppUpkeep) {
+  if (!state) return;
+  for (const c of [...state.hand, ...state.battlefield, ...state.graveyard, ...state.exile, ...state.library]) {
+    if (!c.revealedOpening) continue; const r = openingReveal(c); if (!r || r.when !== kind) continue;
+    delete c.revealedOpening;
+    state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, special: 'openingReveal', text: `Opening-hand reveal — ${r.timing.charAt(0).toUpperCase() + r.timing.slice(1)}, ${r.text.charAt(0).toLowerCase() + r.text.slice(1)}`, effect: r.text,
+      why: `You revealed ${c.name} from your opening hand${oppUpkeep ? '; you are on the draw, so the first upkeep of the game is your opponent\'s, before your first turn' : ''}.` });
+  }
+}
+// The first upkeep of the game: yours on the play; on the draw it is your opponent's, before your first turn begins. The app plays that upkeep
+// (turn 0) only when something triggers in it, then starts your turn 1 (autoResumeTurn, src/12).
+function startFirstTurn() {
+  if (state && !state.onPlay && openingRevealDue('first-upkeep')) {
+    state.turn = 0; state.oppUpkeepNow = 1; state.preTurn = true;
+    log("Your opponent's first upkeep (you are on the draw): your revealed cards trigger");
+    openingRevealTriggers('first-upkeep', true); render(); flushTriggers(); return;
+  }
+  startTurn();
 }
 // "Look at the top four cards of your library. You may put one of those cards back on top of your library. Exile the rest."
 function openingRevealEffect(obj, done) {
@@ -15407,13 +15464,20 @@ function batch2Options(txs, obj) {
   }
   // 2. "Each opponent loses N life. You gain life equal to the life lost this way." / "Target player loses N life and you gain life equal to the life lost this way." (CR 119.3)
   // v0.99.113 also "loses two times X life" (Debt to the Deathless)
-  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x|(?:two|three|\d+) times (?:x|\d+)|twice (?:x|\d+)) life(?:\.\s*| and )you gain life equal to the life lost this way\.?/i.exec(t))) {
+  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x|(?:two|three|\d+) times (?:x|\d+)|twice (?:x|\d+)) life(?:\.\s*|,? and |,? then )you gain life equal to the life lost this way\.?/i.exec(t))) {   // v0.99.123 also ", then you gain" (Chancellor of the Dross)
     const raw = m[2].toLowerCase(), xv = +(obj.xValue || 0), mul = /^(?:two|twice)\b/.test(raw) ? 2 : /^three\b/.test(raw) ? 3 : +((/^(\d+) times/.exec(raw) || [0, 1])[1]), base = (/(\d+|x)$/.exec(raw) || [0, 'x'])[1], n = /times|twice/.test(raw) ? mul * (base === 'x' ? xv : +base) : (raw === 'x' ? xv : +raw), who = m[1].toLowerCase(), self = who === 'target player' && obj.target === 'you', each = who === 'each player';
     out.push({ full: m[0].length >= t.length - 1, covers: m[0].split(/(?<=\.)\s+/), label: self ? `You lose ${n} life and gain ${n} life` : `Opponent loses ${n} life; you gain ${n} life${each ? ' (and you lose ' + n + ')' : ''}`, fn: () => {
       if (self) { changeLife(-n, true); changeLife(n, true); } else { changeOppLife(-n); if (each) changeLife(-n, true); changeLife(each ? 2 * n : n, true); }
       log(`${src}: ${self ? 'you' : 'the opponent'} lost ${n} life${each ? ' (you too)' : ''}; you gained life equal to the life lost (${each ? 2 * n : n})`); render(); } });
     drop.push(new RegExp('^(?:opponent|each opponent) loses ' + n + ' life$', 'i'));
   }
+  // v0.99.123 CR 119.5: "Your life total becomes N." You gain or lose the difference, so life-gain and life-loss abilities see it (Providence).
+  { const lt = sents.map(x => /^your life total becomes (\d+)\.?$/i.exec(x)).find(Boolean);
+    if (lt) { const v = +lt[1]; out.push({ full: sents.length === 1, covers: [lt[0]], label: `Your life total becomes ${v} (now ${state.life})`, fn: () => { const d = v - state.life; if (d) changeLife(d, true); log(`${src}: your life total becomes ${v} (${d >= 0 ? 'gained' : 'lost'} ${Math.abs(d)}, rule 119.5)`); render(); } }); } }
+  // v0.99.123 "Each opponent mills N cards." The opponent's library is not tracked in a goldfish game: the log says so (Chancellor of the Spires)
+  { const om = sents.map(x => /^(?:each opponent|target opponent) mills (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards?\.?$/i.exec(x)).find(Boolean);
+    if (om) { const n = /^\d+$/.test(om[1]) ? +om[1] : (({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[om[1].toLowerCase()] || 1);
+      out.push({ full: sents.length === 1, covers: [om[0]], label: `Your opponent mills ${n} card${n === 1 ? '' : 's'} (their library is not tracked in a goldfish game)`, fn: () => log(`${src}: your opponent mills ${n} card${n === 1 ? '' : 's'} (their library is not tracked in a goldfish game: do it at the table)`) }); } }
   // 3. "~ deals N damage to that creature's / permanent's / land's / artifact's controller." The controller of the chosen target (CR 109.4)
   if ((m = /(?<![\w])(?:~|it) deals (\d+) damage to that (creature|permanent|land|artifact|enchantment|planeswalker)'s controller\.?/i.exec(t))) {
     const n = +m[1], tgt = (obj.targets || []).find(x => x.kind === 'perm'), f = tgt && findCard(tgt.id), mine = !!(f && !f.card.opp);

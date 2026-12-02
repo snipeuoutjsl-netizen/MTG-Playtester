@@ -22,13 +22,20 @@ function batch2Options(txs, obj) {
   }
   // 2. "Each opponent loses N life. You gain life equal to the life lost this way." / "Target player loses N life and you gain life equal to the life lost this way." (CR 119.3)
   // v0.99.113 also "loses two times X life" (Debt to the Deathless)
-  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x|(?:two|three|\d+) times (?:x|\d+)|twice (?:x|\d+)) life(?:\.\s*| and )you gain life equal to the life lost this way\.?/i.exec(t))) {
+  if ((m = /\b(each opponent|target opponent|an opponent|target player|each player) loses (\d+|x|(?:two|three|\d+) times (?:x|\d+)|twice (?:x|\d+)) life(?:\.\s*|,? and |,? then )you gain life equal to the life lost this way\.?/i.exec(t))) {   // v0.99.123 also ", then you gain" (Chancellor of the Dross)
     const raw = m[2].toLowerCase(), xv = +(obj.xValue || 0), mul = /^(?:two|twice)\b/.test(raw) ? 2 : /^three\b/.test(raw) ? 3 : +((/^(\d+) times/.exec(raw) || [0, 1])[1]), base = (/(\d+|x)$/.exec(raw) || [0, 'x'])[1], n = /times|twice/.test(raw) ? mul * (base === 'x' ? xv : +base) : (raw === 'x' ? xv : +raw), who = m[1].toLowerCase(), self = who === 'target player' && obj.target === 'you', each = who === 'each player';
     out.push({ full: m[0].length >= t.length - 1, covers: m[0].split(/(?<=\.)\s+/), label: self ? `You lose ${n} life and gain ${n} life` : `Opponent loses ${n} life; you gain ${n} life${each ? ' (and you lose ' + n + ')' : ''}`, fn: () => {
       if (self) { changeLife(-n, true); changeLife(n, true); } else { changeOppLife(-n); if (each) changeLife(-n, true); changeLife(each ? 2 * n : n, true); }
       log(`${src}: ${self ? 'you' : 'the opponent'} lost ${n} life${each ? ' (you too)' : ''}; you gained life equal to the life lost (${each ? 2 * n : n})`); render(); } });
     drop.push(new RegExp('^(?:opponent|each opponent) loses ' + n + ' life$', 'i'));
   }
+  // v0.99.123 CR 119.5: "Your life total becomes N." You gain or lose the difference, so life-gain and life-loss abilities see it (Providence).
+  { const lt = sents.map(x => /^your life total becomes (\d+)\.?$/i.exec(x)).find(Boolean);
+    if (lt) { const v = +lt[1]; out.push({ full: sents.length === 1, covers: [lt[0]], label: `Your life total becomes ${v} (now ${state.life})`, fn: () => { const d = v - state.life; if (d) changeLife(d, true); log(`${src}: your life total becomes ${v} (${d >= 0 ? 'gained' : 'lost'} ${Math.abs(d)}, rule 119.5)`); render(); } }); } }
+  // v0.99.123 "Each opponent mills N cards." The opponent's library is not tracked in a goldfish game: the log says so (Chancellor of the Spires)
+  { const om = sents.map(x => /^(?:each opponent|target opponent) mills (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) cards?\.?$/i.exec(x)).find(Boolean);
+    if (om) { const n = /^\d+$/.test(om[1]) ? +om[1] : (({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[om[1].toLowerCase()] || 1);
+      out.push({ full: sents.length === 1, covers: [om[0]], label: `Your opponent mills ${n} card${n === 1 ? '' : 's'} (their library is not tracked in a goldfish game)`, fn: () => log(`${src}: your opponent mills ${n} card${n === 1 ? '' : 's'} (their library is not tracked in a goldfish game: do it at the table)`) }); } }
   // 3. "~ deals N damage to that creature's / permanent's / land's / artifact's controller." The controller of the chosen target (CR 109.4)
   if ((m = /(?<![\w])(?:~|it) deals (\d+) damage to that (creature|permanent|land|artifact|enchantment|planeswalker)'s controller\.?/i.exec(t))) {
     const n = +m[1], tgt = (obj.targets || []).find(x => x.kind === 'perm'), f = tgt && findCard(tgt.id), mine = !!(f && !f.card.opp);
