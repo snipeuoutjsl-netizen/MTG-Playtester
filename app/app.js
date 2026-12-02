@@ -7456,8 +7456,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.124';
+const APP_VERSION = '0.99.125';
 const CHANGELOG = [
+  { v: '0.99.125', title: 'Alexandria Town', notes: ['NEW: Alexandria Town, a little 8-bit town you can walk around. Open it from "Town" in the Library or "Alexandria Town" in the game tools menu. Walk with the arrow keys or WASD and press Enter at a door; on a phone, tap where to go or use the pad, and the view follows you.', 'Coins: 100 to start, 25 for your first visit each day, 50 for every game you win and 100 for each puzzle you solve for the first time. You still get the packs those earn as well.', 'The Card Shop sells packs for 100 coins. A bought pack joins your other packs to open, and its cards go to your collection.', 'The Library door takes you to your decks and the Tavern to the puzzles. Your Home, the Trader and the pier (fishing) open in the next updates.', 'Everything in the town is drawn by the app itself.', 'TESTS: 358 rules checks and 11 phone checks.'] },
   { v: '0.99.124', title: 'Meld, and "whenever you attack"', notes: ['NEW: Meld. The seven meld pairs meld when their card says so: Gisela and Bruna into Brisela, Graf Rats and Midnight Scavengers into Chittering Host, Hanweir Garrison and Hanweir Battlements into Hanweir, the Writhing Township, Mishra and Phyrexian Dragon Engine into Mishra, Lost to Phyrexia, Urza and The Mightstone and Weakstone into Urza, Planeswalker, Titania and Argoth into Titania, Gaea Incarnate, and Fang and Vanille into Ragnarok. Both cards are exiled and come back as ONE permanent with the combined face; its mana value is the sum of the two (Brisela: 11).', 'On the table a melded permanent is drawn with the second card layered behind it and a "Melded" badge; hover the badge to see both cards.', 'When a melded permanent leaves the battlefield, both cards go together: it dies and both are in your graveyard, it is bounced and both are in your hand, it is flickered and both come back on their own. Its "dies" abilities see the melded permanent (Ragnarok).', 'NEW: "Whenever you attack" abilities trigger (Mishra, Claimed by Gix and 150 more), including "with two or more creatures", "with one or more Elves", "with one or more other creatures with flying" and "with creatures with total power 6 or greater". A few one-off wordings (your commander, enchanted player) are still left to you.', 'FIX: a creature that leaves the battlefield during combat is no longer counted as attacking (rule 506.4). "Where X is the number of attacking creatures" is counted.', 'TESTS: 357 rules checks.'] },
   { v: '0.99.123', title: 'Cards revealed from your opening hand', notes: ['FIX: cards you reveal from your opening hand now act at the time they name. Chancellor of the Dross ("at the beginning of the first upkeep") drains 3; before, only "at the beginning of your first upkeep" was read, so it did nothing. The same goes for Chancellor of the Forge, Chancellor of the Spires and Providence (the first upkeep), Chancellor of the Tangle (your first main phase: add {G}) and Sphinx of Foresight ("scry 3 at the beginning of your first upkeep").', 'FIX: on the draw, "the first upkeep" is your opponent\'s, so it now happens before your first turn (the log shows your opponent\'s first upkeep). On the play it is your own.', 'FIX: turn 1 now stops in its upkeep when something triggers there and resolves it before you draw (rule 503.1), as every other turn does; before, it ran on to Main 1 first.', 'FIX: "Each opponent loses 3 life, then you gain life equal to the life lost this way" now gains the life (", then" was missed). "Your life total becomes 26" is read: you gain or lose the difference (rule 119.5). "Each opponent mills seven cards" is noted in the log, since the opponent\'s library is not tracked.', 'Chancellor of the Annex counters the first spell your opponent casts; a goldfish opponent casts none, so here it never triggers, and the card\'s reading says so.', 'TESTS: 355 rules checks.'] },
   { v: '0.99.122', title: 'Life tracker for games with real cards', notes: ['NEW: Life tracker. Open it from "Life tracker" in the top bar or the Library, then set your phone or laptop on the table. Choose 60-card (20 life) or Commander (40 life), 2 to 4 players, the starting life, names, and whether the device lies flat on the table (the far side faces the far players) or stands upright (everything faces you).', 'Each player has a panel: tap the right half for +1 and the left half for −1, or hold for 10 at a time; on a laptop the scroll wheel works too. The change shows for a moment ("−3") so everyone sees it.', 'Counters in each panel (the ⋯ button): poison, commander damage from each opponent (it also costs that much life), commander tax, energy and experience, the monarch and the initiative. A player at 0 life, ten poison or 21 damage from one commander is greyed out but stays on the table.', 'Tokens: add a token someone forgot, from the app\'s token list with the same pictures as the game (yours, the official one or the drawn one), with how many, +1/+1 and −1/−1 counters and how many are tapped.', 'The center button: who goes first, flip a coin, roll dice (d4 to d100, several at once), undo, day and night, history, reset, new game and exit. "Arrange seats" turns any seat a quarter at a time or swaps two seats, for whatever table you sit at.', 'Touch screens (phones, tablets, touch-screen laptops), mouse, pen and keyboard all work. The screen stays awake while it is open, totals are kept when you close it, and your goldfish game is left exactly as it was.', 'TESTS: 354 rules checks and 10 phone checks.'] },
@@ -11936,6 +11937,7 @@ function showGameEnd(which, title, sub) {
   clearPromptsForGameEnd();
   const won = which !== 'you'; won ? matchRecord.w++ : matchRecord.l++;
   if (won) earnPack(`you won a game with ${currentDeckName() || 'your deck'}`);   // v0.99.106 a win earns a pack
+  if (won) { try { townEarn(50, `you won a game with ${currentDeckName() || 'your deck'}`); } catch (e) { /* no town */ } }   // v0.99.125 and 50 coins in Alexandria Town
   const name = currentDeckName(); let rc = null; try { rc = recapFinish(won, title || ''); } catch (e) { rc = null; }   // v0.99.89 the game's recap page
   const m = modal(won ? 'You won the game' : 'You lost the game', { width: 560, sticky: true });
   m.el.id = 'gameEndBox'; m.el.classList.add(won ? 'ge-win' : 'ge-loss');
@@ -16538,6 +16540,241 @@ document.addEventListener('keydown', e => {
   if (ltArrange) { ltArrange = false; ltSwapSel = -1; ltDrawTable(); e.preventDefault(); }
 }, true);
 { const b = document.getElementById('btnLife'); if (b) b.addEventListener('click', () => openLifeTracker()); }
+// ---- v0.99.125 Alexandria Town: an original 8-bit town you walk around, a side game inside the app. Release 1: the town, coins and the Card Shop.
+//  - Coins are play money: 100 to start, 25 for your first visit each day, 50 for each game you win, 100 for each puzzle you solve for the first
+//    time. The Card Shop sells packs for 100 coins; a bought pack goes into the same pack bank as earned ones (src/99-packs.js) and opens on the
+//    pack screen, its cards going to your collection.
+//  - Places: the Library (your decks), the Card Shop, the Tavern (puzzles and the practice opponent); your Home, the Trader's stall and the Pier
+//    open in later releases.
+//  - Everything is drawn here from pixel maps (no outside art). Arrow keys or WASD walk, Enter or Space uses a door; on touch screens tap where to
+//    walk (or use the pad) and tap a door to go in. While the town is open no key reaches the game behind it.
+const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100;
+const TOWN_W = 26, TOWN_H = 18, TS = 16;
+function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [] }; }
+function townSave(t) { lsSet(TOWN_KEY, t); }
+// Coins for things done anywhere in the app (a won game, a first puzzle solve). Shown in the town's log.
+function townEarn(n, why) { const t = townState(); t.coins += n; t.log.unshift({ at: Date.now(), text: `+${n} coins: ${why}` }); townSave(t); try { log(`Alexandria Town: +${n} coins (${why})`); } catch (e) { /* no game log */ } townHud(); return t.coins; }
+// ---- the map. Tiles: T tree, . grass, , flowers, = path, ~ water, P pier, F fountain; buildings sit on top as rectangles with one door each.
+const TOWN_PLACES = [
+  { id: 'library', name: 'The Library', x: 2, y: 2, w: 7, h: 4, door: [5, 5], wall: '#c9b08a', roof: '#6b3b2a', trim: '#e3c27a', icon: 'book' },
+  { id: 'tavern', name: 'The Tavern', x: 10, y: 2, w: 6, h: 4, door: [13, 5], wall: '#b98a5a', roof: '#3f5f8a', trim: '#f0d080', icon: 'mug' },
+  { id: 'shop', name: 'The Card Shop', x: 18, y: 2, w: 6, h: 4, door: [20, 5], wall: '#e7dcc4', roof: '#a83a3a', trim: '#ffd447', icon: 'card' },
+  { id: 'home', name: 'Your Home', x: 2, y: 11, w: 5, h: 3, door: [4, 13], wall: '#d8c2a0', roof: '#4f7a3a', trim: '#e3c27a', icon: 'heart', soon: 'Your Home opens in a later update: your binder, playmats and sleeves.' },
+  { id: 'trader', name: "The Trader's stall", x: 10, y: 12, w: 3, h: 2, door: [11, 12], wall: '#a57a4c', roof: '#d9a62e', trim: '#f4e3b0', icon: 'coin', stall: true, soon: 'The Trader is away. Back in a later update to buy your spare cards for coins.' },
+];
+const TOWN_PIER_SIGN = 'The pier: fishing opens in the next update.';
+function townMap() {
+  const g = Array.from({ length: TOWN_H }, (_, y) => Array.from({ length: TOWN_W }, (_, x) => (x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1) ? 'T' : '.'));
+  const set = (x, y, c) => { if (x > 0 && y > 0 && x < TOWN_W - 1 && y < TOWN_H - 1) g[y][x] = c; };
+  for (let x = 1; x < TOWN_W - 1; x++) set(x, 7, '=');
+  for (const p of TOWN_PLACES) if (p.door[1] < 7) set(p.door[0], 6, '=');
+  for (let y = 8; y <= 11; y++) set(11, y, '=');
+  for (let y = 8; y <= 14; y++) set(8, y, '=');
+  for (let x = 4; x <= 8; x++) set(x, 14, '=');
+  for (let x = 16; x <= 24; x++) for (let y = 11; y <= 16; y++) set(x, y, (x + y) % 7 === 0 && y === 11 ? '.' : '~');
+  for (let y = 8; y <= 10; y++) set(19, y, '=');
+  for (let y = 11; y <= 14; y++) set(19, y, 'P');
+  set(13, 9, 'F'); set(14, 9, 'F'); set(13, 10, 'F'); set(14, 10, 'F');
+  for (const [x, y] of [[1, 9], [2, 8], [9, 9], [15, 14], [8, 16], [3, 16], [22, 8], [24, 9], [10, 9]]) set(x, y, ',');
+  for (const [x, y] of [[1, 15], [2, 16], [6, 16], [12, 16], [14, 15], [24, 1], [1, 1], [17, 1], [9, 1]]) set(x, y, 'T');
+  return g;
+}
+const TOWN_GRID = townMap();
+function townPlaceAt(x, y) { return TOWN_PLACES.find(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null; }
+function townDoorAt(x, y) { return TOWN_PLACES.find(p => p.door[0] === x && p.door[1] === y) || (x === 19 && y === 14 ? { id: 'pier', name: 'The pier', soon: TOWN_PIER_SIGN } : null); }
+function townSolid(x, y) {
+  if (x < 0 || y < 0 || x >= TOWN_W || y >= TOWN_H) return true;
+  const t = TOWN_GRID[y][x]; if (t === 'T' || t === '~' || t === 'F') return true;
+  const p = townPlaceAt(x, y); return !!p && !(p.door[0] === x && p.door[1] === y);
+}
+// ---- pixel art: sprites are rows of palette letters
+const TOWN_HERO = {
+  down: [['....hhhh....', '...hhhhhh...', '..hhffffhh..', '..hffkffkh..', '...ffffff...', '....fmmf....', '..rrrRRrrr..', '.rrrrRRrrrr.', '.frrrRRrrrf.', '..rrrRRrrr..', '..rrr..rrr..', '..bb....bb..'], ['....hhhh....', '...hhhhhh...', '..hhffffhh..', '..hffkffkh..', '...ffffff...', '....fmmf....', '..rrrRRrrr..', '.rrrrRRrrrr.', '.frrrRRrrrf.', '..rrrRRrrr..', '..rrr..rrr..', '...bb..bb...']],
+  up: [['....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhhhhhh..', '...hhhhhh...', '....ffff....', '..rrrrrrrr..', '.rrrrrrrrrr.', '.frrrrrrrrf.', '..rrrrrrrr..', '..rrr..rrr..', '..bb....bb..'], ['....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhhhhhh..', '...hhhhhh...', '....ffff....', '..rrrrrrrr..', '.rrrrrrrrrr.', '.frrrrrrrrf.', '..rrrrrrrr..', '..rrr..rrr..', '...bb..bb...']],
+  side: [['....hhhh....', '...hhhhhh...', '...hhffffh..', '...hhfkffk..', '....ffffff..', '.....ffmf...', '...rrRRrr...', '..rrrRRrrr..', '..rfrRRrrr..', '...rrRRrr...', '...rr..rr...', '...bb..bb...'], ['....hhhh....', '...hhhhhh...', '...hhffffh..', '...hhfkffk..', '....ffffff..', '.....ffmf...', '...rrRRrr...', '..rrrRRrrr..', '..rfrRRrrr..', '...rrRRrr...', '....rrrr....', '....bbbb....']],
+};
+const TOWN_HERO_PAL = { h: '#5a3a24', f: '#f1c9a0', k: '#1a1424', m: '#b5615a', r: '#3d5ea8', R: '#e3b95c', b: '#4a2f1b' };
+const TOWN_KEEPER = ['.....wwwww......', '....wwwwwww.....', '...wwffffffw....', '...wffkffkffw...', '...wffffffffw...', '....ffmmmmff....', '.....ffffff.....', '...aaaaaaaaaa...', '..aaaaYYaaaaaa..', '..aaaaYYaaaaaa..', '..ffaaaaaaaaff..', '..ffaaaaaaaaff..', '...aaaaaaaaaa...'];
+const TOWN_KEEPER_PAL = { w: '#d8d8e0', f: '#e8b88a', k: '#1a1424', m: '#9a4f4a', a: '#2f7a5a', Y: '#ffd447' };
+const TOWN_ICONS = {
+  book: ['.bbbbbb.', 'bwwwwwwb', 'bwbbbbwb', 'bwwwwwwb', 'bwbbbbwb', 'bwwwwwwb', '.bbbbbb.'],
+  mug: ['.wwwww..', '.yyyyyw.', '.yyyyy.w', '.yyyyy.w', '.yyyyyw.', '.yyyyy..', '..yyy...'],
+  card: ['.kkkkk..', 'kyyyyyk.', 'kyrrryk.', 'kyrrryk.', 'kyyyyyk.', 'kyyyyyk.', '.kkkkk..'],
+  heart: ['.rr.rr..', 'rrrrrrr.', 'rrrrrrr.', '.rrrrr..', '..rrr...', '...r....', '........'],
+  coin: ['..yyy...', '.yyyyy..', 'yyykyyy.', 'yykkkyy.', 'yyykyyy.', '.yyyyy..', '..yyy...'],
+};
+const TOWN_ICON_PAL = { b: '#3a2a1a', w: '#fff4d6', y: '#ffd447', r: '#d23a3a', k: '#5a3a10' };
+function townSprite(ctx, rows, pal, x, y, s, flip) {
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = pal[row.charAt(i)]; if (!c) continue; ctx.fillStyle = c; ctx.fillRect(x + (flip ? row.length - 1 - i : i) * s, y + j * s, s, s); } });
+}
+let townRand = 1;
+const townR = () => { townRand = (townRand * 16807) % 2147483647; return townRand / 2147483647; };
+function townTile(ctx, t, x, y) {
+  const px = x * TS, py = y * TS;
+  const grass = () => { ctx.fillStyle = '#5fa548'; ctx.fillRect(px, py, TS, TS); for (let k = 0; k < 6; k++) { ctx.fillStyle = townR() < 0.5 ? '#4f9a3c' : '#77bb5a'; ctx.fillRect(px + Math.floor(townR() * 15), py + Math.floor(townR() * 15), 1, 2); } };
+  if (t === '.' || t === ',') { grass(); if (t === ',') for (let k = 0; k < 4; k++) { ctx.fillStyle = ['#ffd447', '#ff7fa8', '#ffffff', '#b58cff'][k]; ctx.fillRect(px + 2 + Math.floor(townR() * 11), py + 2 + Math.floor(townR() * 11), 2, 2); } }
+  else if (t === '=') { ctx.fillStyle = '#d9b779'; ctx.fillRect(px, py, TS, TS); for (let k = 0; k < 4; k++) { ctx.fillStyle = '#c4a062'; ctx.fillRect(px + Math.floor(townR() * 14), py + Math.floor(townR() * 14), 2, 1); } }
+  else if (t === 'T') { grass(); ctx.fillStyle = '#6b4423'; ctx.fillRect(px + 6, py + 10, 4, 6); ctx.fillStyle = '#2f6b2a'; ctx.fillRect(px + 2, py + 2, 12, 9); ctx.fillRect(px + 4, py, 8, 12); ctx.fillStyle = '#3f8a35'; ctx.fillRect(px + 4, py + 2, 5, 4); }
+  else if (t === '~') { ctx.fillStyle = '#2f6fb5'; ctx.fillRect(px, py, TS, TS); }
+  else if (t === 'P') { ctx.fillStyle = '#2f6fb5'; ctx.fillRect(px, py, TS, TS); ctx.fillStyle = '#a0703c'; ctx.fillRect(px + 1, py, 14, TS); ctx.fillStyle = '#7a5228'; for (let k = 0; k < 4; k++) ctx.fillRect(px + 1, py + k * 4 + 3, 14, 1); }
+  else if (t === 'F') { ctx.fillStyle = '#d9b779'; ctx.fillRect(px, py, TS, TS); }
+}
+function townDrawBuilding(ctx, p) {
+  const x = p.x * TS, y = p.y * TS, w = p.w * TS, h = p.h * TS;
+  if (p.stall) {
+    ctx.fillStyle = p.wall; ctx.fillRect(x + 2, y + 10, w - 4, h - 10);
+    for (let i = 0; i < w; i += 8) { ctx.fillStyle = (i / 8) % 2 ? p.roof : p.trim; ctx.fillRect(x + i, y + 2, 8, 9); }
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + 2, y + 10, 2, h - 10); ctx.fillRect(x + w - 4, y + 10, 2, h - 10);
+  } else {
+    ctx.fillStyle = '#00000040'; ctx.fillRect(x + 3, y + h - 2, w, 3);
+    ctx.fillStyle = p.wall; ctx.fillRect(x, y + Math.round(h * 0.4), w, h - Math.round(h * 0.4));
+    ctx.fillStyle = p.roof; for (let k = 0; k < Math.round(h * 0.45); k++) ctx.fillRect(x - 2 + Math.max(0, 6 - k), y + k, w + 4 - 2 * Math.max(0, 6 - k), 1);
+    ctx.fillStyle = '#00000030'; for (let k = 2; k < Math.round(h * 0.45); k += 3) ctx.fillRect(x, y + k, w, 1);
+    ctx.fillStyle = p.trim; ctx.fillRect(x, y + Math.round(h * 0.4), w, 2);
+    for (let wx = x + 6; wx < x + w - 10; wx += 22) { if (Math.abs(wx + 4 - (p.door[0] * TS + 8)) < 14) continue; ctx.fillStyle = '#3a2a1a'; ctx.fillRect(wx, y + h - 26, 10, 10); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(wx + 1, y + h - 25, 8, 8); ctx.fillStyle = '#ffffff90'; ctx.fillRect(wx + 2, y + h - 24, 3, 3); }
+  }
+  const dx = p.door[0] * TS, dy = p.door[1] * TS;
+  if (!p.stall) { ctx.fillStyle = '#4a2c14'; ctx.fillRect(dx + 3, dy + 2, 10, 14); ctx.fillStyle = '#6b4423'; ctx.fillRect(dx + 4, dy + 3, 8, 13); ctx.fillStyle = '#ffd447'; ctx.fillRect(dx + 10, dy + 9, 1, 2); }
+  const ic = TOWN_ICONS[p.icon]; if (ic) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(dx - 1, dy - 13, 18, 11); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(dx, dy - 12, 16, 9); townSprite(ctx, ic, TOWN_ICON_PAL, dx + 4, dy - 12, 1); }
+}
+let townBg = null;
+function townBackground() {
+  if (townBg) return townBg;
+  const c = document.createElement('canvas'); c.width = TOWN_W * TS; c.height = TOWN_H * TS; const ctx = c.getContext('2d'); townRand = 7;
+  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) townTile(ctx, TOWN_GRID[y][x], x, y);
+  ctx.fillStyle = '#9a9aa8'; ctx.fillRect(13 * TS + 2, 9 * TS + 2, 2 * TS - 4, 2 * TS - 4); ctx.fillStyle = '#6fa8e8'; ctx.fillRect(13 * TS + 5, 9 * TS + 5, 2 * TS - 10, 2 * TS - 10); ctx.fillStyle = '#b8b8c4'; ctx.fillRect(13 * TS + 14, 9 * TS + 8, 4, 16);
+  for (const p of TOWN_PLACES) townDrawBuilding(ctx, p);
+  ctx.fillStyle = '#7a5228'; ctx.fillRect(19 * TS + 2, 10 * TS - 6, 12, 8); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(19 * TS + 3, 10 * TS - 5, 10, 6);
+  return (townBg = c);
+}
+// ---- the screen
+let townRun = null;
+function openTown() {
+  if (document.getElementById('townRoot')) return;
+  try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
+  const t = townState(), today = new Date().toISOString().slice(0, 10);
+  if (t.lastDay !== today) { t.lastDay = today; t.days++; t.coins += 25; t.log.unshift({ at: Date.now(), text: `+25 coins: your visit on day ${t.days}` }); }
+  if (townSolid(t.x, t.y)) { t.x = 13; t.y = 7; }
+  townSave(t);
+  const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS, height: TOWN_H * TS, 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
+  const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
+    h('button', { class: 'town-lab soon', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
+  const stage = h('div', { class: 'town-stage' }, cv, labels);
+  const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); townHold(b, d); return b; }),
+    h('button', { class: 'town-pb act', 'aria-label': 'Go in', text: 'A', onclick: () => townUse() }));
+  const root = h('div', { id: 'townRoot', class: 'town', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Alexandria Town' },
+    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: 'Alexandria Town' }), h('span', { class: 'town-coins', id: 'townCoins' }), h('span', { class: 'town-day', id: 'townDay' }),
+      h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
+    h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
+  document.body.append(root); document.body.classList.add('town-on');
+  townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false };
+  townLayout(); window.addEventListener('resize', townLayout);
+  cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
+  townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
+  const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
+  townRun.raf = requestAnimationFrame(loop);
+}
+function closeTown() {
+  if (townRun) { cancelAnimationFrame(townRun.raf); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
+  townRun = null; window.removeEventListener('resize', townLayout); const r = document.getElementById('townRoot'); if (r) r.remove(); document.body.classList.remove('town-on');
+}
+// An upright phone: the town fills the screen's height and the view follows you, as phone games do; elsewhere the whole town fits.
+function townLayout() {
+  const r = townRun; if (!r) return; const vw = r.view.clientWidth, vh = r.view.clientHeight;
+  r.follow = vw < vh && vw < 760;
+  if (r.follow) { r.stage.style.width = Math.round(vh * TOWN_W / TOWN_H) + 'px'; r.stage.style.height = vh + 'px'; } else { r.stage.style.width = ''; r.stage.style.height = ''; }
+}
+function townHud() { const t = townState(), c = document.getElementById('townCoins'), d = document.getElementById('townDay'); if (c) c.textContent = `● ${t.coins} coins`; if (d) d.textContent = `Day ${t.days}`; }
+function townSay(text) { const s = document.getElementById('townSay'); if (s) { s.textContent = text; s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 4200); } }
+// ---- moving: one tile at a time, 150 ms each; a held key or pad button keeps walking
+const TOWN_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+function townTry(dir) {
+  const r = townRun; if (!r || r.moving || document.querySelector('#townRoot .town-dlg')) return false;
+  r.dir = dir; const [ax, ay] = TOWN_DIRS[dir], nx = r.x + ax, ny = r.y + ay;
+  if (townSolid(nx, ny)) return false;
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; r.x = nx; r.y = ny; return true;
+}
+function townStep(ts) {
+  const r = townRun; if (!r) return;
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / 150); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
+    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; const door = townDoorAt(r.x, r.y); if (door && !r.path.length) { townEnter(door); return; } } }
+  if (!r.moving) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!townTry(dir)) r.path = []; } else if (r.held) townTry(r.held); }
+}
+function townDraw(ts) {
+  const r = townRun; if (!r) return; const ctx = r.cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(townBackground(), 0, 0);
+  const wave = Math.floor(ts / 450) % 4;
+  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) if (TOWN_GRID[y][x] === '~' && (x + y + wave) % 4 === 0) { ctx.fillStyle = '#5a9ae0'; ctx.fillRect(x * TS + 3, y * TS + 6, 6, 1); ctx.fillRect(x * TS + 9, y * TS + 11, 4, 1); }
+  ctx.fillStyle = (Math.floor(ts / 300) % 2) ? '#9fd3ff' : '#cfe9ff'; ctx.fillRect(13 * TS + 15, 9 * TS + 6 - (Math.floor(ts / 300) % 2), 2, 3);
+  const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0];
+  ctx.fillStyle = '#00000040'; ctx.fillRect(Math.round(r.fx * TS) + 3, Math.round(r.fy * TS) + 13, 10, 3);
+  townSprite(ctx, fr, TOWN_HERO_PAL, Math.round(r.fx * TS) + 2, Math.round(r.fy * TS) + 2, 1, r.dir === 'left');
+  if (r.follow) { const sw = r.stage.offsetWidth; r.view.scrollLeft = Math.max(0, Math.min(sw - r.view.clientWidth, (r.fx + 0.5) / TOWN_W * sw - r.view.clientWidth / 2)); }
+}
+function townHold(btn, dir) {
+  const start = e => { e.preventDefault(); if (!townRun) return; townRun.path = []; townRun.held = dir; townTry(dir); };
+  const stop = () => { if (townRun && townRun.held === dir) townRun.held = null; };
+  btn.addEventListener('pointerdown', start); btn.addEventListener('pointerup', stop); btn.addEventListener('pointercancel', stop); btn.addEventListener('pointerleave', stop);
+}
+// Walk to a tile along the shortest path (breadth-first over walkable tiles); a door at the end is used on arrival.
+function townWalkTo(tx, ty, door) {
+  const r = townRun; if (!r) return; const key = (x, y) => y * TOWN_W + x, prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]];
+  while (q.length) { const [x, y] = q.shift(); if (x === tx && y === ty) break; for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (prev.has(k) || townSolid(nx, ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+  if (!prev.has(key(tx, ty))) { townSay('You can’t walk there.'); return; }
+  const path = []; let cur = [tx, ty]; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
+  r.path = path; r.held = null;
+  if (!path.length && door) { const d = townDoorAt(r.x, r.y); if (d) townEnter(d); }
+}
+function townUse() { const r = townRun; if (!r) return; const d = townDoorAt(r.x, r.y); if (d) { townEnter(d); return; } const [ax, ay] = TOWN_DIRS[r.dir], f = townDoorAt(r.x + ax, r.y + ay); if (f) townWalkTo(r.x + ax, r.y + ay, true); else townSay('Walk up to a door and press A (or Enter) to go in.'); }
+// ---- inside the places
+function townDialog(title, art, lines, buttons) {
+  const root = document.getElementById('townRoot'); if (!root) return null;
+  const old = root.querySelector('.town-dlg'); if (old) old.remove();
+  const close = () => dlg.remove();
+  const dlg = h('div', { class: 'town-dlg', role: 'dialog', 'aria-label': title }, h('div', { class: 'town-box' },
+    h('div', { class: 'town-box-head' }, art || null, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))),
+    h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), h('button', { class: 'town-btn', text: 'Leave', onclick: close }))));
+  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
+  return dlg;
+}
+function townKeeperArt() { const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.className = 'town-keeper'; const ctx = c.getContext('2d'); townSprite(ctx, TOWN_KEEPER, TOWN_KEEPER_PAL, 0, 0, 4); return c; }
+function townEnter(place) {
+  if (!place) return;
+  if (place.soon) { townSay(place.soon); townDialog(place.name, null, [place.soon], []); return; }
+  if (place.id === 'library') { townDialog('The Library', null, ['Your decks are kept here. Go in to pick a deck and goldfish it.'], [{ text: 'Go in', primary: true, fn: () => { closeTown(); try { openHall(); } catch (e) { /* no Library screen */ } } }]); return; }
+  if (place.id === 'tavern') { townDialog('The Tavern', null, ['Players gather here for puzzles and practice games. A puzzle you solve for the first time pays 100 coins; a game you win pays 50.'], [{ text: 'Puzzles', primary: true, fn: () => { closeTown(); try { openPuzzles(); } catch (e) { /* no puzzles */ } } }]); return; }
+  if (place.id === 'shop') { townShop(); return; }
+}
+function townShop() {
+  const t = townState(), bank = (() => { try { return packsToOpen(); } catch (e) { return 0; } })();
+  const can = t.coins >= TOWN_PACK_PRICE;
+  townDialog('The Card Shop', townKeeperArt(), [`"Welcome in! Packs are ${TOWN_PACK_PRICE} coins each. Every one is 15 cards from a real set."`, `You have ${t.coins} coins${bank ? ` and ${bank} pack${bank === 1 ? '' : 's'} to open` : ''}.`],
+    [{ text: `Buy a pack (${TOWN_PACK_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_PACK_PRICE - t.coins} more coins`, close: false, fn: townBuyPack },
+      { text: bank ? `Open my packs (${bank})` : 'Open my packs', disabled: !bank, fn: () => { closeTown(); try { openPackScreen(); } catch (e) { /* no pack screen */ } } }]);
+}
+function townBuyPack() {
+  const t = townState(); if (t.coins < TOWN_PACK_PRICE) { townSay(`You need ${TOWN_PACK_PRICE - t.coins} more coins.`); return false; }
+  t.coins -= TOWN_PACK_PRICE; t.log.unshift({ at: Date.now(), text: `-${TOWN_PACK_PRICE} coins: bought a pack` }); townSave(t);
+  try { earnPack('bought at the Card Shop in Alexandria Town'); } catch (e) { /* no packs */ }
+  townHud(); townSay(`"Thanks! Your pack is with your others." You have ${t.coins} coins left.`); townShop(); return true;
+}
+function townPlaces() {
+  townDialog('Places', null, ['Where to? You walk there yourself.'], TOWN_PLACES.concat([{ id: 'pier', name: 'The pier', door: [19, 14] }]).map(p => ({ text: p.name, fn: () => townWalkTo(p.door[0], p.door[1], true) })));
+}
+// While the town is open, its keys move you and no key reaches the game's shortcuts (D draws, U untaps ...). Default actions are kept, so a
+// focused button still presses with Enter or Space.
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('townRoot') || !townRun) return;
+  e.stopPropagation();
+  const dlg = document.querySelector('#townRoot .town-dlg');
+  if (e.key === 'Escape') { e.preventDefault(); if (dlg) dlg.remove(); else closeTown(); return; }
+  if (dlg) return;
+  const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+  if (map[e.key]) { e.preventDefault(); townRun.path = []; townRun.held = map[e.key]; townTry(map[e.key]); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); townUse(); }
+}, true);
+document.addEventListener('keyup', e => { if (!townRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && townRun.held === map[e.key]) townRun.held = null; }, true);
+{ const b = document.getElementById('btnTown'); if (b) b.addEventListener('click', () => { try { toggleUtilityMenu(false); } catch (e) { /* no menus */ } openTown(); }); }
 // ---- v0.99.88 Opening-hand lab: thousands of opening hands drawn from a deck, so a land count or a curve can be judged in seconds.
 // Pure simulation (no game state): London mulligan (CR 103.5) with a simple keep rule you set, then the draws of each turn.
 // A card counts as castable on a turn when it is in hand and the lands played so far (one a turn) can pay its mana cost,
@@ -16775,7 +17012,7 @@ function startPuzzle0(p) {
 function puzzleResult(won, why) {
   const pz = state && state.puzzle; if (!pz || pz.over) return; pz.over = true;
   let packNow = false;
-  if (won) { const s = pzSolved(); packNow = !s[pz.id] && !pz.saved; s[pz.id] = Date.now(); lsSet(PZ_SOLVED, s); if (packNow) earnPack(`you solved the puzzle "${pz.title}"`, pz.id); }   // v0.99.106 the first solve of each puzzle earns a pack
+  if (won) { const s = pzSolved(); packNow = !s[pz.id] && !pz.saved; s[pz.id] = Date.now(); lsSet(PZ_SOLVED, s); if (packNow) { earnPack(`you solved the puzzle "${pz.title}"`, pz.id); try { townEarn(100, `you solved the puzzle "${pz.title}"`); } catch (e) { /* no town */ } } }   // v0.99.106 the first solve of each puzzle earns a pack
   const m = modal(won ? 'Puzzle solved' : 'Not this time', { width: 460, sticky: true }); m.el.classList.add(won ? 'ge-win' : 'ge-loss');
   m.body.append(h('div', { class: 'ge-big', text: won ? 'Solved!' : 'Try again' }), h('div', { class: 'ge-sub', text: won ? `${pz.title}: your opponent is at ${state.oppLife} life.` : (why || `${pz.title}: your opponent survived the turn.`) }));
   if (packNow) m.body.append(h('button', { class: 'ge-pack', title: 'Tear open the pack this puzzle earned (it is kept if you open it later)', onclick: () => { m.close(); openPackScreen(); } }, h('span', { class: 'ge-pack-i', 'aria-hidden': 'true' }), h('b', { text: 'First solve: you earned a pack' }), h('span', { text: 'Tear it open' })));
@@ -17622,6 +17859,7 @@ function drawLibraryScreen(el) {
       h('span', { class: 'lib-title', text: 'Library of Alexandria' }), h('span', { class: 'lib-sub', text: 'Goldfishing archive' })),
     h('nav', { class: 'lib-nav', 'aria-label': 'Library tools' },
       (() => { const n = packsToOpen(); const b = btn('Packs', () => openPackScreen(), 'link lib-packs', n ? `You have ${n} pack${n === 1 ? '' : 's'} to open` : 'Open packs you earned by winning games and solving puzzles'); if (n) b.append(h('i', { class: 'lib-badge', text: String(n) })); return b; })(),   // v0.99.106
+      btn('Town', () => openTown(), 'link lib-town', 'Alexandria Town: walk to the Card Shop, spend the coins you earn on packs'),   // v0.99.125
       btn('Life tracker', () => openLifeTracker(), 'link lib-life', 'Life totals, dice, coin and tokens for games with real cards'),   // v0.99.122
       btn('Puzzles', () => openPuzzles(), 'link', 'Win-this-turn puzzles, and moments saved from your games'),
       btn('Hand lab', () => openHandLab(libSel || cur), 'link', 'Draw thousands of opening hands for a deck'),
