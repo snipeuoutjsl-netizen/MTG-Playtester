@@ -2649,6 +2649,42 @@ const { setup } = require('./common.js');
       out.after = 'opp ' + s.oppLife + ' | life ' + s.life + ' | hand ' + s.hand.map(x => x.name).join(',');
       return out;`);
     return { ok: r.c1 === 0 && r.c3 === 'discard2' && r.effort === 'tapOther1' && r.defiance === '{1}{1}' && r.can3 === false && r.asked === true && r.cast === 'Collective Brutality | gy Island' && r.after === 'opp 18 | life 22 | hand Bloodghast', why: JSON.stringify(r) }; });
+  // v0.99.122 the life tracker (src/93): a table tool for games with real cards
+  await T('704.5a + 704.5c + 903.10a + 120.3a', 'Life tracker, the ways to lose: in a 4-player Commander game, 21 commander damage from Sam (added in Jo\'s panel) also costs Jo 21 life (it is damage, 120.3a) and puts Jo out ("21 commander damage from Sam", 903.10a) though Jo still has 19 life; ten poison counters put a player out (704.5c) and so does 0 life (704.5a); a player who is out stays on the table, greyed; a 60-card game has no commander damage', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), L = () => window.__live('LT');
+      localStorage.removeItem('mtgpt.lifeTracker'); d.openLifeTracker(); d.ltNewGame({ fmt: 'cmdr', n: 4, layout: 'upright', names: ['Sam', 'Alex', 'You', 'Jo'] }); d.ltDrawTable(); await W(100);
+      d.ltEditPlayer(3); await W(100); const row = [...document.querySelectorAll('.lt-sheet .lt-row')].find(x => /from Sam/.test(x.textContent)); const plus = [...row.querySelectorAll('button')].find(b => b.textContent === '+');
+      for (let k = 0; k < 21; k++) plus.click(); await W(50); document.querySelector('.lt-sheet .lt-x').click(); await W(50);
+      const jo = { life: L().players[3].life, cmd: L().players[3].cmd[0], out: d.ltOut(3), grey: document.querySelector('.lt-cell[data-p="3"]').classList.contains('out'), badge: (document.querySelector('.lt-cell[data-p="3"] .lt-outb') || {}).textContent };
+      L().players[1].poison = 10; L().players[2].life = 0; const o = [d.ltOut(0), d.ltOut(1), d.ltOut(2)];
+      d.ltNewGame({ fmt: '60', n: 2, layout: 'upright' }); d.ltDrawTable(); d.ltEditPlayer(0); await W(80); const cmdRows = [...document.querySelectorAll('.lt-sheet .lt-row')].filter(x => /from /.test(x.textContent)).length;
+      d.closeLifeTracker(); return { jo, o, cmdRows, start60: L().start };
+    });
+    return { ok: r.jo.life === 19 && r.jo.cmd === 21 && r.jo.out === '21 commander damage from Sam' && r.jo.grey && r.jo.badge === 'Out: 21 commander damage from Sam' && r.o[0] === '' && r.o[1] === '10 poison counters' && r.o[2] === '0 life' && r.cmdRows === 0 && r.start60 === 20, why: JSON.stringify(r) }; });
+  await T('UI life tracker', 'Life tracker controls: a tap on a panel\'s + half adds 1 and on its − half takes 1 (mouse here; touch on phones), quick changes are one step shown as "+2" and one history line; Undo takes the step back; flat on the table the far row is turned 180° and "Arrange seats" turns a seat a quarter and swaps two seats; the monarch moves from one player to another; a Treasure token is added from the game\'s token list (twice = ×2) and gets a +1/+1 counter; "Who goes first" names one of the players; a key press (D) doesn\'t draw in the game behind; closing and opening keeps everything', async () => {
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), L = () => window.__live('LT'), out = {};
+      localStorage.removeItem('mtgpt.lifeTracker'); d.openLifeTracker(); d.ltNewGame({ fmt: 'cmdr', n: 4, layout: 'flat', names: ['Sam', 'Alex', 'You', 'Jo'] }); d.ltDrawTable(); await W(100);
+      out.rots = [...document.querySelectorAll('.lt-cell')].map(c => c.dataset.rot).join(',');
+      const tap = (k, cls) => { const b = document.querySelector(`.lt-cell[data-k="${k}"] .${cls}`); const o = { bubbles: true, pointerId: 1, button: 0, pointerType: 'mouse' }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); };
+      const you = L().seats[2]; tap(2, 'lt-plus'); tap(2, 'lt-plus'); await W(80);
+      out.delta = document.querySelector('.lt-cell[data-k="2"] .lt-delta').textContent; out.life1 = L().players[you].life; await W(1800);
+      out.hist = L().log[0].text; tap(2, 'lt-minus'); await W(1800); out.life2 = L().players[you].life; d.ltUndoLast(); out.undo = L().players[you].life;
+      d.ltHubMenu(); await W(50); [...document.querySelectorAll('.lt-sheet button')].find(b => /Arrange seats/.test(b.textContent)).click(); await W(50);
+      document.querySelector('.lt-cell[data-k="2"] .lt-arrb').click(); await W(30); out.turned = L().rots[2];
+      [...document.querySelectorAll('.lt-cell[data-k="0"] .lt-arrb')].find(b => /Move/.test(b.textContent)).click(); await W(30); [...document.querySelectorAll('.lt-cell[data-k="3"] .lt-arrb')].find(b => /Swap here/.test(b.textContent)).click(); await W(30);
+      out.seats = L().seats.join(','); document.querySelector('.lt-hub').click(); await W(30);
+      d.ltEditPlayer(0); await W(50); const tog = () => [...document.querySelectorAll('.lt-sheet .lt-tog')].find(b => /Monarch/.test(b.textContent)); tog().click(); document.querySelector('.lt-sheet .lt-x').click();
+      d.ltEditPlayer(1); await W(50); tog().click(); document.querySelector('.lt-sheet .lt-x').click(); out.monarch = L().monarch;
+      for (let k = 0; k < 2; k++) { d.ltPickToken(0); await W(120); const tb = [...document.querySelectorAll('.lt-sheet .lt-tokpick')].find(b => /^Treasure$/.test(b.textContent.trim())); if (tb) tb.click(); await W(60); }
+      const t0 = L().players[0].tokens[0]; out.tok = t0 ? t0.name + ' x' + t0.n : 'none';
+      d.ltTokenView(0, 0); await W(60); const pr = [...document.querySelectorAll('.lt-sheet .lt-row')].find(x => /\+1\/\+1/.test(x.textContent)); [...pr.querySelectorAll('button')].find(b => b.textContent === '+').click(); await W(30); document.querySelector('.lt-sheet .lt-x').click();
+      out.tokPlus = L().players[0].tokens[0].plus; out.thumb = (document.querySelector('.lt-cell[data-p="0"] .lt-tok-b') || {}).textContent;
+      d.ltFirstPlayer(); for (let k = 0; k < 50 && !/goes first$/.test(L().log[0].text); k++) await W(100); out.first = L().log[0].text;
+      const h0 = d.state ? d.state.hand.length : 0; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true })); await W(50); out.drew = (d.state ? d.state.hand.length : 0) - h0;
+      const snap = JSON.stringify(L().players.map(p => p.life + '/' + p.tokens.length)); d.closeLifeTracker(); d.openLifeTracker(); await W(80); out.kept = JSON.stringify(window.__live('LT').players.map(p => p.life + '/' + p.tokens.length)) === snap && !!document.querySelector('.lt-grid'); d.closeLifeTracker();
+      return out;
+    });
+    return { ok: r.rots === '180,180,0,0' && r.delta === '+2' && r.life1 === 42 && r.hist === 'You: 40 → 42 life' && r.life2 === 41 && r.undo === 42 && r.turned === 90 && r.seats === '3,1,2,0' && r.monarch === 1 && r.tok === 'Treasure x2' && r.tokPlus === 1 && /^×2 \+1$/.test(r.thumb || '') && /^(Sam|Alex|You|Jo) goes first$/.test(r.first) && r.drew === 0 && r.kept === true, why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

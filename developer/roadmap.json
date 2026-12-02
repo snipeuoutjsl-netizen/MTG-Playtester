@@ -10,21 +10,70 @@
       "gate": "Done when every rules-table keyword has a real-card test",
       "measure": "keywords",
       "reported": [
-        { "name": "Transform on both faces (Okiba Reckoner Raid // Nezumi Road Captain)", "done": true },
-        { "name": "Ephemerate with an evoked Solitude, and evoke in the hand menu", "done": true },
-        { "name": "Typecycling (Islandcycling, Mountaincycling and the rest)", "done": true },
-        { "name": "Pitch cards (Soul Spike, Force of Negation) and casting them from the hand menu", "done": true },
-        { "name": "Escalate costs that aren't mana (Collective Brutality's discard)", "done": true },
-        { "name": "Meld, the pair shown together on the table", "done": false }
+        {
+          "name": "Transform on both faces (Okiba Reckoner Raid // Nezumi Road Captain)",
+          "done": true
+        },
+        {
+          "name": "Ephemerate with an evoked Solitude, and evoke in the hand menu",
+          "done": true
+        },
+        {
+          "name": "Typecycling (Islandcycling, Mountaincycling and the rest)",
+          "done": true
+        },
+        {
+          "name": "Pitch cards (Soul Spike, Force of Negation) and casting them from the hand menu",
+          "done": true
+        },
+        {
+          "name": "Escalate costs that aren't mana (Collective Brutality's discard)",
+          "done": true
+        },
+        {
+          "name": "Meld, the pair shown together on the table",
+          "done": false
+        }
       ]
     },
-    { "id": "reader", "name": "Read card wording by the rules", "started": false, "gate": "Done when every real card's text is read or reported", "reported": [] },
-    { "id": "timing", "name": "Timing audit", "started": false, "gate": "Done when the timing matrix passes", "reported": [] },
-    { "id": "pvp", "name": "Opponent and PvP", "started": false, "gate": "Done when a full 1v1 game plays out", "reported": [] },
-    { "id": "commander", "name": "Commander for up to 4 players", "started": false, "gate": "Done when a 4-player game plays out", "reported": [] }
+    {
+      "id": "reader",
+      "name": "Read card wording by the rules",
+      "started": false,
+      "gate": "Done when every real card's text is read or reported",
+      "reported": []
+    },
+    {
+      "id": "timing",
+      "name": "Timing audit",
+      "started": false,
+      "gate": "Done when the timing matrix passes",
+      "reported": []
+    },
+    {
+      "id": "pvp",
+      "name": "Opponent and PvP",
+      "started": false,
+      "gate": "Done when a full 1v1 game plays out",
+      "reported": []
+    },
+    {
+      "id": "commander",
+      "name": "Commander for up to 4 players",
+      "started": false,
+      "gate": "Done when a 4-player game plays out",
+      "reported": []
+    }
   ],
   "alongside": {
     "name": "Try before you buy, alongside every phase",
-    "items": ["Goldfish a deck", "Buy the deck", "Your collection (the Archive)", "Open packs", "Make the app your own"]
+    "items": [
+      "Goldfish a deck",
+      "Life tracker for games with real cards",
+      "Buy the deck",
+      "Your collection (the Archive)",
+      "Open packs",
+      "Make the app your own"
+    ]
   }
 }

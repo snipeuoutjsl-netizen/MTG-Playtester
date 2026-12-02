@@ -41,7 +41,7 @@ function dieEl(sides, value, quick) {
   }
   return wrap;
 }
-function rollDiceUI(sides, count, done) {
+function rollDiceUI(sides, count, done, quiet) {   // v0.99.122 quiet: not written to the game log (the life tracker keeps its own history)
   sides = Math.max(2, Math.min(1000, Math.floor(sides) || 6)); count = Math.max(1, Math.min(20, Math.floor(count) || 1));
   const results = Array.from({ length: count }, () => rngInt(sides)), total = results.reduce((a, b) => a + b, 0);
   const label = `${count > 1 ? count : 'a '}d${sides}`;
@@ -49,14 +49,14 @@ function rollDiceUI(sides, count, done) {
   const st = rngStage(), row = h('div', { class: 'dicerow' }), lab = h('div', { class: 'rnglabel', text: 'Rolling…' });
   const els = results.slice(0, shown).map(v => dieEl(sides, v, quick)); row.append(...els); st.append(row, lab);
   const finish = () => { els.forEach(e => e._set()); lab.textContent = count === 1 ? String(results[0]) : `${results.join(' + ')}${count > shown ? ' …' : ''} = ${total}`; lab.classList.add('show');
-    log(`Rolled ${label}: ${count === 1 ? results[0] : results.join(', ') + ' (total ' + total + ')'}`); if (done) done(results, total);
+    if (!quiet) log(`Rolled ${label}: ${count === 1 ? results[0] : results.join(', ') + ' (total ' + total + ')'}`); if (done) done(results, total);
     setTimeout(() => { if (st.isConnected) st.classList.add('out'); setTimeout(() => st.remove(), 400); }, 1800); };
   if (quick) { finish(); return results; }
   const T = 1800; let last = null; els.forEach((e, i) => { last = e._spin(T + i * 150); }); (last || { }).onfinish = finish; setTimeout(() => { if (st.isConnected && !lab.classList.contains('show')) finish(); }, T + 1200);
   return results;
 }
 // "Flip a coin" for card effects: the result is chosen first (heads = you win the flip), the coin lands on it, then the effect continues.
-function flipCoinUI(done) { const heads = rngInt(2) === 1; coinAnim(heads, () => { try { log(`Coin flip: ${heads ? 'heads' : 'tails'}`); } catch (e) {} done && done(heads); }); return heads; }
+function flipCoinUI(done, quiet) { const heads = rngInt(2) === 1; coinAnim(heads, () => { try { if (!quiet) log(`Coin flip: ${heads ? 'heads' : 'tails'}`); } catch (e) {} done && done(heads); }); return heads; }
 const DIE_WORDS = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20, hundred: 100 };
 // "Roll a d20", "roll two six-sided dice", "roll a d6": the app rolls and shows the result; the card's table is for you to apply.
 function rollOptionsFor(tx, src) {
