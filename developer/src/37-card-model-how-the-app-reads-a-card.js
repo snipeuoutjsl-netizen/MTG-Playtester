@@ -185,7 +185,13 @@ function compileCardOne(c) {
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
       const t = trig[trigIx++];
-      if (t && t.ev) { const eff = recognizedEffects(t.effect); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
+      if (t && t.gram) {   // v0.99.127 read by the trigger grammar (src/04-trigger-grammar.js)
+        const eff = recognizedEffects(t.effect), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
+        if (t.handled) push(text, 'triggered', eff.length ? 'ok' : 'part', `${t.handled}.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
+        else if (t.gNote) push(text, 'triggered', 'part', `Triggered ability: the app reads when it triggers (${cnd}), but ${t.gNote}, so it does not fire on its own. Put it on the stack by hand when it happens.`, { ev: t.ev });
+        else push(text, 'triggered', eff.length && !t.gPart ? 'ok' : 'part', `Triggered ability: the app reads when it triggers (${cnd}) and puts it on the stack when that happens${t.stateTest ? ' (a state trigger, rule 603.8: it triggers whenever that is true and it is not already waiting to resolve)' : ''}.` + (t.gPart ? ` Note: ${t.gPart}.` : '') + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
+      }
+      else if (t && t.ev) { const eff = recognizedEffects(t.effect); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
       else if (/^(?:when|whenever) ~ has no [a-z+\/-]+ counters on it/i.test(norml)) push(text, 'triggered', 'ok', 'State trigger (rule 603.8): the app watches the counters and puts this on the stack once, each time the last one is removed.');
       else if (/^At the beginning of (?:your|the) next\b/i.test(text) && /\b(?:Instant|Sorcery)\b/.test(frontType(c) || '')) push(text, 'triggered', 'ok', 'Delayed triggered ability (CR 603.7): the spell sets it up as it resolves, and it triggers at that time.');
       else { const rl = rulingFor(norml) || triggerRuling(norml); if (rl) push(text, 'triggered', 'part', rl); else push(text, 'triggered', 'unk', 'Triggered ability, but the app does not recognise when it triggers, so it will not fire automatically.'); }

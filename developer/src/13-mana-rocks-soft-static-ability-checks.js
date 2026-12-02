@@ -181,7 +181,7 @@ function isSacManaSource(c) { const r = !isLandName(c.name) && rockInfo(c); retu
 function manaVerb(r) { return r.sac ? (r.tap ? 'tapped and sacrificed' : 'sacrificed') : 'tapped'; }
 function manaSacrifice(c, r) {   // CR 602.2b / 601.2h: the sacrifice is part of the cost, so it happens as the mana is made; "dies"/"leaves" abilities trigger normally
   if (!r || !r.sac) return; const f = findCard(c.id); if (!f || f.zone !== 'battlefield') return;
-  log(`${c.name}: sacrificed as part of a mana ability's cost (rule 605.3b: it does not use the stack)`); leaveBattlefield(f.card, 'graveyard');
+  log(`${c.name}: sacrificed as part of a mana ability's cost (rule 605.3b: it does not use the stack)`); asSacrifice(f.card.id, () => leaveBattlefield(f.card, 'graveyard'));
 }
 function softWarn(title, msg, proceed) {
   const m = modal(title, { width: 480, sticky: true });
@@ -298,7 +298,9 @@ function addCounter(id,d,type='plus',manual) {
   if(!manual && d>0 && state.battlefield.some(x=>x.id===id)) d=adjustCounterAdd(f.card,type,d,true);
   if(typeof f.card.counters==='number')f.card.counters={plus:f.card.counters,minus:0};
   f.card.counters=f.card.counters||{plus:0,minus:0};
-  f.card.counters[type]=Math.max(0,(f.card.counters[type]||0)+d); checkNoCounterTriggers(); render(); flushTriggers();
+  const before=f.card.counters[type]||0; f.card.counters[type]=Math.max(0,before+d);
+  if(!manual && d>0 && state.battlefield.some(x=>x.id===id)) fireTrigger('counters',{card:f.card,type,n:d,before});   // v0.99.127 "whenever one or more +1/+1 counters are put on ..." (src/04-trigger-match.js)
+  checkNoCounterTriggers(); render(); flushTriggers();
 }
 
 function changeLife(d, real) {   // real = life gained or lost by a card effect (manual +/- buttons do not trigger anything)

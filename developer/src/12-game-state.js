@@ -326,6 +326,8 @@ function enterStep(i, quiet) {
   } else if (id === 'end') {
     runDelayed('end');
     if (state.gs && state.gs.monarch) queueTrigger({ kind: 'ability', cardId: 0, cardName: 'The monarch', text: 'At the beginning of your end step, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: 'You are the monarch (rule 726.2).' });
+  } else if (id === 'block') {
+    try { practiceDeclareBlock(); } catch (e) { /* practice opponent only */ }   // v0.99.127 CR 509.1: blocks are declared in this step, so "becomes blocked" triggers here
   } else if (id === 'damage') {
     dealCombatDamage();
   } else if (id === 'cleanup') {

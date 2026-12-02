@@ -116,7 +116,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     if(ab.mill){ millCards(ab.mill); log(`${c.name}: milled ${ab.mill} as a cost`); }
     if(ab.removeN){ addCounter(c.id,-ab.removeN,ab.removeKind); log(`${c.name}: removed ${ab.removeN} counter${ab.removeN===1?'':'s'} as a cost`); }
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
-    if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); leaveBattlefield(c,'graveyard'); }
+    if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); asSacrifice(c.id, () => leaveBattlefield(c,'graveyard')); }
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
     const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.

@@ -43,9 +43,14 @@
     {
       "id": "reader",
       "name": "Read card wording by the rules",
-      "started": false,
+      "started": true,
       "gate": "Done when every real card's text is read or reported",
-      "reported": []
+      "reported": [
+        {
+          "name": "Trigger reader: When / Whenever / At conditions read by their grammar",
+          "done": true
+        }
+      ]
     },
     {
       "id": "timing",

@@ -121,7 +121,7 @@ function fetchLand(fetchId, targetId, opts) {
   const fi = fetchInfo(f.card);
   snap();
   const fc = f.card;
-  leaveBattlefield(fc, 'graveyard');
+  asSacrifice(fc.id, () => leaveBattlefield(fc, 'graveyard'));
   let msg = `${fc.name}: sacrificed`;
   if (fi && fi.life) { state.life--; msg += ', paid 1 life'; }
   if (targetId) {

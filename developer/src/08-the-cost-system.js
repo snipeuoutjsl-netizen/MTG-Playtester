@@ -413,7 +413,7 @@ function applyPicks(src, picks) {
     const f = findCard(id); if (!f) continue;
     const nm = f.card.name;
     switch (p.comp.k) {
-      case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); moveCard(id, 'graveyard'); break;
+      case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); asSacrifice(id, () => moveCard(id, 'graveyard')); break;
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
       case 'exile': log(`${src.name}: exiled ${nm} from your ${p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;

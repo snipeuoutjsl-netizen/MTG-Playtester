@@ -42,10 +42,16 @@ function enterBattlefield(c, o = {}) {
   permanentEntered(c);
   return c;
 }
+// v0.99.127 CR 701.21a: to sacrifice a permanent is to move it from the battlefield to its owner's graveyard (a replacement effect may send it elsewhere; it was
+// still sacrificed). Every place the app sacrifices something runs the move inside asSacrifice, so "whenever you sacrifice ..." triggers (src/04-trigger-match.js).
+const sacIds = new Set();
+function asSacrifice(id, fn) { if (id === null || id === undefined) return fn(); sacIds.add(id); try { return fn(); } finally { sacIds.delete(id); } }
 function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   if (!state || !c) return null;
+  if (sacIds.delete(c.id) && state.battlefield.some(x => x.id === c.id)) fireTrigger('sacrificed', { card: c });   // as it is sacrificed, while it still has its characteristics on the battlefield (CR 603.10a)
   const i = state.battlefield.findIndex(x => x.id === c.id);
   if (i >= 0) state.battlefield.splice(i, 1);
+  c._wasAttacking = !!(state.combat && Array.isArray(state.combat.attackers) && state.combat.attackers.some(a => (a && a.id !== undefined ? a.id : a) === c.id)); delete c._tw;   // v0.99.127 "whenever an attacking creature dies" looks back (CR 603.10a)
   if (state.combat && Array.isArray(state.combat.attackers)) state.combat.attackers = state.combat.attackers.filter(a => (a && a.id !== undefined ? a.id : a) !== c.id);   // v0.99.124 CR 506.4: a permanent that leaves the battlefield is removed from combat
   memNote('left', c);
   if (c.pairedWith) unpairCard(c);

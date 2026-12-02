@@ -94,6 +94,7 @@ function creatureDamage(src, tgt, n) {
   if (hasKw(src, 'wither') || hasKw(src, 'infect')) { addCounter(tgt.id, n, 'minus'); log(`${faceNm(src.name)}: ${n} damage to ${faceNm(tgt.name)} as -1/-1 counters (${hasKw(src, 'infect') ? 'infect, rule 702.90c' : 'wither, rule 702.80a'})`); }
   else { tgt.dmg = (tgt.dmg || 0) + n; if (!tgt.dmgBy || tgt.dmgBy.turn !== state.turn) tgt.dmgBy = { turn: state.turn, srcs: [] }; tgt.dmgBy.srcs.push(src.name); log(`${faceNm(src.name)}: ${n} damage to ${faceNm(tgt.name)} (${tgt.dmg} marked this turn)`); }
   if (hasKw(src, 'deathtouch')) tgt.dtHit = true;   // destroyed by the next state-based action check (704.5h)
+  fireTrigger('damaged', { card: tgt, amount: n, src: src.name, combat: false });   // v0.99.127 "whenever ~ is dealt damage"
   if (hasKw(src, 'lifelink')) changeLife(n, true);
   return n;
 }

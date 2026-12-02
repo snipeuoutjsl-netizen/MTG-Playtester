@@ -12,7 +12,7 @@ function pcSingle(s, src, obj) {
     const mine = who === 'each player', oppOnly = /opponent/.test(who);
     const doYou = () => { const cands = state.battlefield.filter(c => pcPermIs(c, kind)); const k = Math.min(n, cands.length);
       if (!k) { log(`${src}: you have no ${word} to sacrifice`); render(); return; }
-      openPickCards({ title: `${src}: sacrifice ${k} ${word}${k === 1 ? '' : 's'}`, note: `Choose ${k} ${word}${k === 1 ? '' : 's'} you control to sacrifice.`, cards: cands, max: k, min: k, done: picked => { snap(); for (const c of picked) { log(`${src}: you sacrificed ${c.name}`); leaveBattlefield(c, 'graveyard'); } render(); } }); };
+      openPickCards({ title: `${src}: sacrifice ${k} ${word}${k === 1 ? '' : 's'}`, note: `Choose ${k} ${word}${k === 1 ? '' : 's'} you control to sacrifice.`, cards: cands, max: k, min: k, done: picked => { snap(); for (const c of picked) { log(`${src}: you sacrificed ${c.name}`); asSacrifice(c.id, () => leaveBattlefield(c, 'graveyard')); } render(); } }); };
     const oppNote = () => log(`${src}: your opponent sacrifices ${n === 1 ? 'a' : n} ${word}${n === 1 ? '' : 's'} (their board is not tracked in a goldfish game)`);
     const full = true;
     if (mine) return [{ full, label: `Each player sacrifices ${n === 1 ? 'a' : n} ${word} — you choose and sacrifice yours; the opponent's is noted in the log`, fn: () => { oppNote(); doYou(); } }];

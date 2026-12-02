@@ -67,6 +67,7 @@ function playLand(id, fi) {
   snap(); const [c]=state.hand.splice(f.idx,1); try { recapNote('land', c.name); } catch (e) { /* recap only */ } state.landsPlayed=(state.landsPlayed||0)+1; state.landPlayedThisTurn=state.landsPlayed>=landDropsAllowed();
   const front=c.name; if(fi) setFace(c,fi);
   enterBattlefield(c,{from:'hand',logMsg:fi?`Played land: ${c.name} (the back face of ${front})`:`Played land: ${c.name}`});
+  fireTrigger('playland',{card:c});   // v0.99.127 "whenever you play a land" (CR 305.1: playing a land is its own event, apart from it entering)
   render();
   if(state.pendingTriggers.length) resolvePendingTrigger();
 }

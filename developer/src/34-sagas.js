@@ -34,6 +34,6 @@ function sagaSacrifice(id) {
   const last = Math.max(...sagaChapters(f.card).flatMap(x => x.nums));
   if ((f.card.counters.lore || 0) < last) return;
   log(`${f.card.name}: final chapter resolved, sacrificed (rule 715.4)`); toast('Saga sacrificed', `${f.card.name} has as many lore counters as its final chapter and its last chapter ability has resolved, so it is sacrificed.`);
-  moveCard(f.card.id, 'graveyard'); render();
+  asSacrifice(f.card.id, () => moveCard(f.card.id, 'graveyard')); render();
 }
 
