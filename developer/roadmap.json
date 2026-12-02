@@ -12,7 +12,9 @@
       "reported": [
         { "name": "Transform on both faces (Okiba Reckoner Raid // Nezumi Road Captain)", "done": true },
         { "name": "Ephemerate with an evoked Solitude, and evoke in the hand menu", "done": true },
-        { "name": "Typecycling (Islandcycling, Mountaincycling and the rest)", "done": false },
+        { "name": "Typecycling (Islandcycling, Mountaincycling and the rest)", "done": true },
+        { "name": "Pitch cards (Soul Spike, Force of Negation) and casting them from the hand menu", "done": true },
+        { "name": "Escalate costs that aren't mana (Collective Brutality's discard)", "done": true },
         { "name": "Meld, the pair shown together on the table", "done": false }
       ]
     },

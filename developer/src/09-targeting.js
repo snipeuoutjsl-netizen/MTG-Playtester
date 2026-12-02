@@ -6,7 +6,7 @@ const TYPE_WORDS = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker
 function parseTargetSpecs(text) {
   const t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'");
   const specs = [], re = /\btarget\b/gi; let m;
-  const STOP = /\s+(?:to|from|in|gets?|deals?|deal|loses?|lose|draws?|discards?|gains?|gain|can't|cannot|can|doesn't|untaps?|taps?|becomes?|if|unless|until|then|attacks?|blocks?|fights?|exiles?|destroys?|puts?|returns?|sacrifices?|mills?|reveals?|each|has|have|is|are|was|were|chooses?|shuffles?|creates?|with)\b|\s+and(?=\s+target)|\s+or(?=\s+target)|[.,;:]|$/i;
+  const STOP = /\s+(?:to|from|in|gets?|deals?|deal|loses?|lose|draws?|discards?|gains?|gain|can't|cannot|can|doesn't|untaps?|taps?|becomes?|if|unless|until|then|attacks?|blocks?|fights?|exiles?|destroys?|puts?|returns?|sacrifices?|mills?|reveals?|each|has|have|is|are|was|were|chooses?|shuffles?|creates?|with)\b|\s+and(?=\s+target)|\s+and(?=\s+(?:you|its|that|each|their|they|~)\b)|\s+or(?=\s+target)|[.,;:]|$/i;   // v0.99.121 "any target and you gain 4 life" (Soul Spike): "and you ..." starts a new clause
   while ((m = re.exec(t))) {
     const before = t.slice(0, m.index);
     const isAny = /\bany\s*$/i.test(before);
@@ -22,7 +22,7 @@ function parseTargetSpecs(text) {
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
     const p = phrase.toLowerCase();
-    if (isAny && !p) { sp.kind = 'any'; sp.types = ['creature', 'planeswalker', 'battle']; sp.player = true; sp.label = 'any target'; }
+    if (isAny) { sp.kind = 'any'; sp.types = ['creature', 'planeswalker', 'battle']; sp.player = true; sp.label = 'any target'; }   // v0.99.121 CR 115.4: "any target" is the whole phrase (a creature, player, planeswalker or battle); nothing after it narrows it
     else if (/\bcards?\b/.test(p) && (/^\s+(?:in|from) (?:your|a|any|an opponent's|target player's|their) graveyard/i.test(after) || /graveyard/.test(p))) {
       sp.kind = 'gy'; sp.words = p.split(/\bcards?\b/)[0].trim().split(/\s+/).filter(Boolean);
       sp.ctrl = /opponent's/.test(after + p) ? 'opp' : /\ba graveyard|any graveyard/i.test(after + p) ? 'any' : 'you';

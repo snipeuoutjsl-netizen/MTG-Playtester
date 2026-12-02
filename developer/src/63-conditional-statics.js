@@ -9,6 +9,7 @@ const cardTy = c => { if (c.token) return permTypeLine(c); const i = cardInfo(c.
 const CS_TYPE_WORDS = ['land', 'creature', 'artifact', 'enchantment', 'planeswalker', 'instant', 'sorcery', 'battle'];
 // "land cards", "creature and land cards", "instant or sorcery cards", "cards", "permanent cards" in a zone array
 function csCountZone(arr, thing) {
+  const cyRe = /\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/i; if (cyRe.test(thing)) { arr = arr.filter(hasCycling); thing = String(thing).replace(cyRe, ''); }   // v0.99.121 "for each card with cycling in your graveyard": typecycling counts (702.29f)
   const t = String(thing).toLowerCase().replace(/\bcards?\b/g, '').replace(/\band\/or\b|\band\b|\bor\b|,/g, ' ').trim();
   const words = t.split(/\s+/).filter(Boolean); if (!words.length) return arr.length;
   const ty = words.filter(w => CS_TYPE_WORDS.includes(singularWord(w))).map(singularWord);
@@ -59,8 +60,9 @@ function evalCond(text, g) {
   if (/^you don't have the city's blessing$/.test(t)) return !ascendCheck();
   { const ik = IND_COND_KEY(t); if (ik) { const g = gameStates().find(x => x.key === ik); return g ? !!g.on : null; } }   // the top-bar game-state checks are the one source of truth (Metalcraft, Threshold, Delirium, Revolt, Morbid ...)
   if (/^(?:~|it|this (?:permanent|creature|card)) is a creature$/.test(t)) { if (!g || g.id < 0) return true; try { return permTypeInfo(g).types.has('creature'); } catch (e) { return null; } }   // v0.99.71 Triton Wavebreaker: "As long as this permanent is a creature, it has prowess" (off while bestowed)
-  if (/^it(?:'s| is) your turn$/.test(t)) return true;                       // a goldfish game is only ever your turn (the opponent's turn is not played out)
-  if (/^it(?:'s| is) not your turn$|^it(?:'s| is) an opponent's turn$/.test(t)) return false;
+  if (/^it(?:'s| is) your turn$/.test(t)) return !state.oppUpkeepNow;       // v0.99.121 your turn, except during your opponent's upkeep (src/12; the rest of their turn is not played out)
+  if (/^it(?:'s| is) not your turn$|^it(?:'s| is) an opponent's turn$/.test(t)) return !!state.oppUpkeepNow;
+  if ((m = t.match(/^an opponent cast (\w+) or more spells this turn$/))) { const k = CS_NUM(m[1]); return isNaN(k) ? null : k <= 0; }   // v0.99.121 a goldfish opponent casts no spells (Mindbreak Trap)
   if ((m = t.match(/^(?:there are )?(\w+) or more (.+?) (?:are )?in your graveyard$/)) && !/^there are/.test(t)) { const k = CS_NUM(m[1]), n = csCountZone(state.graveyard, m[2]); return isNaN(k) || n === null ? null : n >= k; }   // "seven or more cards are in your graveyard" (threshold)
   if ((m = t.match(/^there are (\w+) or more (.+?) in your graveyard$/))) { const k = CS_NUM(m[1]), n = csCountZone(state.graveyard, m[2]); return isNaN(k) || n === null ? null : n >= k; }
   if ((m = t.match(/^there are (\w+) or fewer (.+?) in your graveyard$/))) { const k = CS_NUM(m[1]), n = csCountZone(state.graveyard, m[2]); return isNaN(k) || n === null ? null : n <= k; }

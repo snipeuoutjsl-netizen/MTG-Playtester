@@ -2574,6 +2574,81 @@ const { setup } = require('./common.js');
         out.final = ['bf ' + names(s.battlefield), 'exile ' + names(s.exile), 'life ' + s.life].join(' | '); const L = logFrom(); out.byHand = /do by hand/.test(L); out.newObj = /Solitude was exiled and returned to the battlefield \\(a new object/.test(L); }
       return out;`);
     return { ok: r.menu === 'Cast with Evoke — Exile a white card from your hand' && r.triggers === 2 && r.final === 'bf Solitude | exile Ephemerate,Grizzly Bears,Swords to Plowshares | life 22' && r.byHand === false && r.newObj === true, why: JSON.stringify(r) }; });
+  // v0.99.121 cycling and typecycling (702.29), pitch cards and other alternative costs (118.9), escalate (702.120)
+  await T('702.29 + 702.29e + 702.29f', 'Typecycling with real cards: "Islandcycling {2}" (Ice Flan), "Islandcycling {2}, swampcycling {2}" (Jhessian Zombies: two abilities), "Basic landcycling {1}{B}" (Absorb Vis), "Artifact landcycling {2}" (Sojourner\'s Companion) and "Halflingcycling {4}" (Hobbit Hole) are read as cycling abilities and listed in the hand menu; Ice Flan\'s Islandcycling pays {2}, discards it and puts "Search your library for an Island card" on the stack, which finds Watery Grave (an Island) but not Swamp; Drannith Healer ("Whenever you cycle another card") triggers on it; Stabilizer ("Players can\'t cycle cards") stops typecycling too', async () => {
+    const r = await kb3(kbUI + `const out = {}; const nm = a => a.map(x => x.name).join(',');
+      reset({ C: 2 }); s.mem = null;
+      out.read = ['Ice Flan', 'Jhessian Zombies', 'Absorb Vis', "Sojourner's Companion", 'Hobbit Hole'].map(n => d.cyclingAbilities(mk(n)).map(a => a.label).join(' + ')).join(' ; ');
+      out.menu = d.cycleMenuItems(s.hand.find(x => x.name === 'Jhessian Zombies')).map(i => i.label).join(' ; ');
+      out.match = [d.descMatchesCard('an Island card', 'Watery Grave'), d.descMatchesCard('an Island card', 'Swamp'), d.descMatchesCard('a Wizard card', 'Vedalken Aethermage'), d.descMatchesCard('a Wizard card', 'Ice Flan'), d.descMatchesCard('an artifact or creature card', 'Fluctuator'), d.descMatchesCard('a Plains, Island, Swamp, or Mountain card', 'Forest')].join(',');
+      reset({ C: 2 }); s.mem = null; enter('Drannith Healer'); s.library = []; for (const n of ['Swamp', 'Forest', 'Island', 'Plains', 'Mountain', 'Watery Grave']) mk(n, s.library);
+      const ice = mk('Ice Flan'); d.cycleCard(ice.id, 0); await W(200);
+      out.stack = s.stack.map(x => x.name + ': ' + x.text.slice(0, 45)).join(' / ');
+      await drive(/Watery Grave/);
+      out.after = 'hand ' + nm(s.hand) + ' | gy ' + nm(s.graveyard) + ' | life ' + s.life + ' | library ' + s.library.length + ' | pool C' + s.manaPool.C;
+      reset({ C: 2 }); enter('Stabilizer'); const jz = mk('Jhessian Zombies');
+      out.stab = d.cycleMenuItems(jz).map(i => / not now$/.test(i.label)).join(','); d.cycleCard(jz.id, 1); await W(100); out.stabHand = nm(s.hand);
+      return out;`);
+    return { ok: r.read === 'Islandcycling {2} ; Islandcycling {2} + Swampcycling {2} ; Basic landcycling {1}{B} ; Artifact landcycling {2} ; Halflingcycling {4}' && r.menu === 'Islandcycling ({2}) — find an Island card ; Swampcycling ({2}) — find a Swamp card' && r.match === 'true,false,true,false,true,false'
+      && /^Ice Flan — Islandcycling: Search your library for an Island card/.test(r.stack) && /Drannith Healer/.test(r.stack) && r.after === 'hand Watery Grave | gy Ice Flan | life 21 | library 5 | pool C0' && r.stab === 'true,true' && r.stabHand === 'Jhessian Zombies', why: JSON.stringify(r) }; });
+  await T('702.29c + 702.29d + 113.6k + 107.3e', 'Cycling triggers with real cards: "When you cycle this card" works from the graveyard and goes on the stack above the cycling ability (Krosan Tusker\'s search resolves before the draw); Shark Typhoon\'s cycling cost {X}{1}{U} asks for X, Fluctuator ("Cycling abilities you activate cost {2} less") takes {2} off, and its trigger makes an X/X Shark (3/3); "When you cast or cycle" (Warped Tusker) triggers on cycling and no longer on every spell you cast; "When you cycle this card and when this creature dies" (Esper Sojourners) is both; "Whenever you cycle another card for the first time each turn" (Valiant Rescuer) triggers once', async () => {
+    const r = await kb3(kbUI + `const out = {};
+      reset({ G: 3 }); s.library = []; for (const n of ['Island', 'Forest', 'Swamp']) mk(n, s.library);
+      d.cycleCard(mk('Krosan Tusker').id, 0); await W(200); out.krosan = s.stack.map(x => x.name).join(' / '); s.stack.length = 0; s.pendingTriggers.length = 0;
+      reset({ U: 2, C: 3 }); enter('Fluctuator'); s.library = []; for (const n of ['Island', 'Island']) mk(n, s.library);
+      d.cycleCard(mk('Shark Typhoon').id, 0); await W(150); { const bd = top(); const inp = bd.querySelector('input[type=number]'); out.maxX = inp.max; inp.value = '3'; inp.dispatchEvent(new Event('input')); } await clickBtn(/^Cycle$/); await W(200);
+      out.pool = 'U' + s.manaPool.U + ' C' + s.manaPool.C; await drive(); out.shark = s.battlefield.filter(x => x.token).map(x => x.name + ' ' + pt(x)).join(',');
+      reset({ G: 3 }); s.library = []; for (const n of ['Island', 'Forest']) mk(n, s.library); d.cycleCard(mk('Warped Tusker').id, 0); await W(150); await drive(); out.tusker = s.battlefield.map(x => x.name).join(',');
+      reset({}); enter('Warped Tusker'); d.fireTrigger('cast', { card: mk('Hollow One') }); out.tuskerOnCast = s.pendingTriggers.length; s.pendingTriggers.length = 0;
+      out.sojourners = d.parseTriggers(mk('Esper Sojourners')).map(t => t.ev).join(',');
+      reset({ C: 10 }); s.mem = null; enter('Valiant Rescuer'); s.library = []; for (const n of ['Island', 'Forest', 'Swamp', 'Plains']) mk(n, s.library);
+      const cnt = () => s.stack.filter(x => /Valiant/.test(x.name)).length + s.pendingTriggers.filter(t => /Valiant/.test(t.cardName)).length;
+      d.cycleCard(mk('Hollow One').id, 0); await W(150); out.v1 = cnt(); await drive(); d.cycleCard(mk('Hollow One').id, 0); await W(150); out.v2 = cnt(); await drive();
+      return out;`);
+    return { ok: r.krosan === 'Krosan Tusker — cycling / Krosan Tusker — trigger' && r.maxX === '5' && r.pool === 'U0 C2' && r.shark === 'Shark 3/3' && r.tusker === 'Eldrazi Spawn' && r.tuskerOnCast === 0 && r.sojourners === 'cycle-self,dies-self' && r.v1 === 1 && r.v2 === 0, why: JSON.stringify(r) }; });
+  await T('702.29f + 601.2f + 118.9 + 113.6m', 'What counts as cycling (real cards): Gavi, Nest Warden ("You may pay {0} rather than pay the cycling cost of the first card you cycle each turn") offers {0} for Absorb Vis\'s basic landcycling; Tectonic Reformation ("Each land card in your hand has cycling {R}") gives a Mountain in hand cycling; after two cycles Hollow One ("costs {2} less to cast for each card you\'ve cycled or discarded this turn") costs {1}; Vile Manifestation ("+1/+0 for each card with cycling in your graveyard") counts Ice Flan\'s Islandcycling and Street Wraith but not Island, and so does Zenith Flare\'s "cards with a cycling ability in your graveyard"; Spellpyre Phoenix ("At the beginning of each end step, if you cycled two or more cards this turn, return this card from your graveyard to your hand") works from the graveyard and only after two cycles', async () => {
+    const r = await kb3(kbUI + `const out = {};
+      reset({}); s.mem = null; enter('Gavi, Nest Warden'); s.library = []; for (const n of ['Island', 'Swamp']) mk(n, s.library);
+      d.cycleCard(mk('Absorb Vis').id, 0); await W(150); out.gavi = [...top().querySelectorAll('button')].map(x => x.textContent.trim()).filter(x => /^Pay/.test(x)).join(' ; ');
+      await clickBtn(/^Pay \\{0\\}/); await W(200); out.gaviStack = s.stack.map(x => x.name).join(','); out.gaviGy = s.graveyard.map(x => x.name).join(','); s.stack.length = 0; s.pendingTriggers.length = 0;
+      reset({}); enter('Tectonic Reformation'); out.tect = d.cyclingAbilities(mk('Mountain')).map(a => a.label + ' (' + a.granted + ')').join(',');
+      reset({}); s.mem = null; d.memCur().cycled = 2; d.memCur().discarded = 2; out.hollow = d.effectiveCost(mk('Hollow One')).cost;
+      reset({}); const vm = enter('Vile Manifestation'); for (const n of ['Ice Flan', 'Street Wraith', 'Island']) mk(n, s.graveyard); out.vile = pt(vm); out.flare = d.countForEach('cards with a cycling ability in your graveyard');
+      reset({}); s.mem = null; mk('Spellpyre Phoenix', s.graveyard); d.fireTrigger('step', { id: 'end' }); out.phoenix0 = s.pendingTriggers.length; s.pendingTriggers.length = 0;
+      d.memCur().cycled = 2; d.fireTrigger('step', { id: 'end' }); out.phoenix2 = s.pendingTriggers.map(t => t.cardName).join(','); s.pendingTriggers.length = 0;
+      return out;`);
+    return { ok: r.gavi === 'Pay {1}{B} ; Pay {0} (Gavi, Nest Warden)' && r.gaviStack === 'Absorb Vis — Basic landcycling' && r.gaviGy === 'Absorb Vis' && r.tect === 'Cycling {R} (Tectonic Reformation)' && r.hollow === '{1}' && r.vile === '2/4' && r.flare === 2 && r.phoenix0 === 0 && r.phoenix2 === 'Spellpyre Phoenix', why: JSON.stringify(r) }; });
+  await T('118.9 + 601.2b + 115.4 + 107.3c', 'Pitch cards and other alternative costs (real cards): Soul Spike ("You may exile two black cards from your hand rather than pay this spell\'s mana cost") is offered in the hand menu and, cast that way, can target the opponent ("any target", not "any target and you"): 4 damage and 4 life, Bloodghast and Dark Ritual exiled; Force of Negation ("If it\'s not your turn …") can\'t use its pitch cost on your turn but can during your opponent\'s upkeep; Snuff Out needs a Swamp; Mindbreak Trap\'s "pay {0}" needs an opponent who cast three spells; Foil discards an Island card and another card; Invigorate ("If you control a Forest, rather than pay this spell\'s mana cost, you may have an opponent gain 3 life") and Mogg Salvage ("you may cast this spell without paying its mana cost") are read; Sickening Shoal exiling Bloodghast has X = 2', async () => {
+    const r = await kb3(kbUI + `const out = {}; const way = n => d.castWayItems(mk(n)).map(i => i.label).join(' ; ');
+      out.spec = d.parseTargetSpecs('Soul Spike deals 4 damage to any target and you gain 4 life.').map(x => x.kind).join(',');
+      reset({}); mk('Island'); mk('Bloodghast');
+      out.fon = way('Force of Negation'); s.oppUpkeepNow = s.turn; out.fonOpp = way('Force of Negation'); s.oppUpkeepNow = 0;
+      out.snuff = way('Snuff Out'); enter('Swamp'); out.snuffSwamp = way('Snuff Out'); out.trap = way('Mindbreak Trap'); out.invig = way('Invigorate'); out.mogg = way('Mogg Salvage');
+      out.foil = d.castRoutes(mk('Foil')).filter(r => r.alt).map(r => r.comps.map(k => k.k + k.n).join('+')).join(',');
+      reset({}); mk('Bloodghast'); mk('Dark Ritual'); mk('Island'); const ss = mk('Soul Spike');
+      d.castWayItems(ss).find(i => /exile two black/i.test(i.label)).fn(); await driveTo(/choose a target/); await clickRow(/^Opponent/); await clickBtn(/^Confirm targets$/); await W(250); await drive();
+      out.soul = 'opp ' + s.oppLife + ' | life ' + s.life + ' | exile ' + s.exile.map(x => x.name).sort().join(',') + ' | hand ' + s.hand.map(x => x.name).join(',');
+      reset({}); mk('Bloodghast'); const sh = mk('Sickening Shoal'); mk('Grizzly Bears', s.battlefield);
+      d.castWayItems(sh).find(i => /exile a black/i.test(i.label)).fn(); await driveTo(/choose a target/); await clickRow(/Grizzly Bears/); await clickBtn(/^Confirm targets$/); await W(250);
+      out.shoal = s.stack.map(x => x.name + ' X=' + x.xValue).join(',') + ' | exile ' + s.exile.map(x => x.name).join(',');
+      return out;`);
+    return { ok: r.spec === 'any' && r.fon === "Cast with Exile a blue card from your hand — can't now: only if it's not your turn" && r.fonOpp === 'Cast with Exile a blue card from your hand'
+      && r.snuff === "Cast with Pay 4 life — can't now: only if you control a Swamp" && r.snuffSwamp === 'Cast with Pay 4 life' && /^Cast with Pay \{0\} — can't now: only if an opponent cast three or more spells this turn$/.test(r.trap)
+      && r.invig === "Cast with Have an opponent gain 3 life — can't now: only if you control a Forest" && /^Cast with Without paying its mana cost — only if an opponent controls an Island and you control a Mountain \(the app can't check this\)$/.test(r.mogg)
+      && r.foil === 'discard1+discard1' && r.soul === 'opp 16 | life 24 | exile Bloodghast,Dark Ritual | hand Island' && r.shoal === 'Sickening Shoal X=2 | exile Bloodghast', why: JSON.stringify(r) }; });
+  await T('702.120', 'Escalate with real cards: "Escalate—Discard a card" (Collective Brutality) is paid once for each mode beyond the first: one mode costs nothing more, three modes discard two cards, and three modes with one other card in hand can\'t be paid; "Escalate—Tap an untapped creature you control" (Collective Effort) taps one per extra mode; "Escalate {1}" (Collective Defiance) still adds {1} per extra mode. Cast with two modes (target opponent reveals… / loses 2 life), the discard is chosen in your hand (Island), and the opponent loses 2 and you gain 2', async () => {
+    const r = await kb3(kbUI + `const out = {}; const md = d.spellModal(d.newCard('Collective Brutality'));
+      out.c1 = d.modalCostComps(md, [2]).length; out.c3 = d.modalCostComps(md, [0, 1, 2]).map(k => k.k + k.n).join(',');
+      out.effort = d.modalCostComps(d.spellModal(d.newCard('Collective Effort')), [0, 1]).map(k => k.k + k.n).join(','); out.defiance = d.modalCost(d.spellModal(d.newCard('Collective Defiance')), [0, 1, 2]);
+      reset({ B: 2, C: 1 }); mk('Island'); out.can3 = d.castRoutes(mk('Collective Brutality'), '', d.modalCostComps(md, [0, 1, 2])).some(r => r.ok);
+      reset({ B: 2, C: 1 }); mk('Island'); mk('Bloodghast'); const c = mk('Collective Brutality');
+      d.castSpell(c.id); await driveTo(/choose one or more/); { const bd = top(); const bx = [...bd.querySelectorAll('input[type=checkbox]')]; bx[0].click(); bx[2].click(); } await clickBtn(/^Choose$/);
+      await driveTo(/choose targets/); { const bd = top(); for (const b of [...bd.querySelectorAll('.tg-row, .row')].filter(x => /^Opponent/.test(x.textContent.trim())).map(x => x.querySelector('button'))) { b.click(); await W(60); } } await clickBtn(/^Confirm targets$/); await W(300);
+      out.asked = !!s.discarding; const isl = s.hand.find(x => x.name === 'Island'); d.bottomSel.add(isl.id); d.confirmDiscard(); await W(250);
+      out.cast = s.stack.map(x => x.name).join(',') + ' | gy ' + s.graveyard.map(x => x.name).join(','); await drive();
+      out.after = 'opp ' + s.oppLife + ' | life ' + s.life + ' | hand ' + s.hand.map(x => x.name).join(',');
+      return out;`);
+    return { ok: r.c1 === 0 && r.c3 === 'discard2' && r.effort === 'tapOther1' && r.defiance === '{1}{1}' && r.can3 === false && r.asked === true && r.cast === 'Collective Brutality | gy Island' && r.after === 'opp 18 | life 22 | hand Bloodghast', why: JSON.stringify(r) }; });
   // v0.99.117 the 6 November 2026 Comprehensive Rules: mana abilities (605.1a), creature types (205.3m), ability words (207.2c)
   await T('605.1a + 701.17b', 'Mana abilities under the 6 November 2026 rules: Skycloud Egg ("Add {W}{U}. Draw a card.") and Millikin ("{T}, Mill a card: Add {C}.") move a card to or from a library, so they are no mana abilities: neither pays for spells by itself, both go on the stack (Millikin mills as its cost) and add their mana as they resolve (the Egg also draws); Millikin can\'t be activated with an empty library; Barbed Sextant ("Draw a card at the beginning of the next turn\'s upkeep") is still a mana ability, its draw being a delayed trigger', async () => {
     const r = await kb3(`const out = {}, lib5 = () => { s.library = []; for (let k = 0; k < 5; k++) mk('Island', s.library); };

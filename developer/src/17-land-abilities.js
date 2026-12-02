@@ -238,7 +238,7 @@ function handAbilityReady(c){
   if(state.step===0 || state.step===CLEANUP || (typeof splitSecondOn==='function' && splitSecondOn())) return '';
   try{
     { const nj=ninjutsuFor(c); if(nj && !ninjutsuWhy(c) && manaFeasible(c,nj.cost)) return `Ninjutsu (${nj.cost}) can be activated now`; }
-    { const cy=cyclingFor(c); if(cy){ const mana=cy.comps.filter(k=>k.k==='mana').map(k=>k.mana).join(''), rest=cy.comps.filter(k=>k.k!=='mana'); if((!mana || manaFeasible(c,mana)) && !compsFeasible(rest.filter(k=>k.k!=='other'),c.id)) return `${cy.label} can be activated now`; } }
+    if(!cycleBlocked()) for(const cy of cyclingAbilities(c)){ const mana=cycleZeroSource()?'':cyclingCostNow(cy,0), rest=cy.comps.filter(k=>k.k!=='mana'); if((!mana || manaFeasible(c,mana)) && !compsFeasible(rest.filter(k=>k.k!=='other'),c.id)) return `${cy.label} can be activated now`; }   // v0.99.121 typecycling too, with cycling cost changes (CR 702.29f)
     { const rf=reinforceFor(c); if(rf && state.battlefield.some(x=>permZone(x)==='creatures') && manaFeasible(c,rf.cost)) return `Reinforce ${rf.n} (${rf.cost}) can be activated now`; }
   }catch(e){ return ''; }
   return '';

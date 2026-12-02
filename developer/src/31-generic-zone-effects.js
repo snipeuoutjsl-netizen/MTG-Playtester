@@ -4,12 +4,38 @@ function mvOf(info) { if (!info) return 0; const mc = info.mc || ''; return mc &
 // Tutors, "return cards from your graveyard", coin flips and similar effects that used to be done by hand.
 // Hidden-zone rule 701.19b: you may search for a card with qualities, but you are never forced to find one, so every card is shown
 // and the ones that match the description are highlighted.
+// v0.99.121 The words before "card" in a description ("a basic land card", "an Island card", "a Wizard card", "an artifact or creature card",
+// "a Plains, Island, Swamp, or Mountain card"): card types (205.2a), supertypes (205.4a), subtypes (205.3, which Oracle capitalises), "permanent"
+// (110.4b) and "historic" (700.6). Words joined by "or" are alternatives; the other words must all hold. Returns null when none of the words is one
+// of these (the other checks in descMatchesCard decide), else true / false.
+function descHeadOk(head, info) {
+  const t = String(info.t || '').split(' // ')[0], [left, right] = t.split('—').map(x => (x || '').trim()), subs = new Set(String(right || '').toLowerCase().split(/\s+/).filter(Boolean));
+  const chg = /^Changeling\b/im.test(String(info.tx || ''));   // 702.73a every creature type
+  const word = raw => {
+    const w = raw.toLowerCase().replace(/[^a-z'-]/g, ''); if (!w || /^non-?/.test(w)) return null;
+    if (/^(?:artifact|battle|creature|enchantment|instant|kindred|tribal|land|planeswalker|sorcery|basic|legendary|ongoing|snow|world)$/.test(w)) return new RegExp('\\b' + (w === 'tribal' ? '(?:Tribal|Kindred)' : w === 'kindred' ? '(?:Kindred|Tribal)' : w) + '\\b', 'i').test(left);
+    if (w === 'permanent') return /\b(?:Artifact|Battle|Creature|Enchantment|Land|Planeswalker)\b/.test(left);
+    if (w === 'historic') return /\b(?:Artifact|Legendary)\b/.test(left) || subs.has('saga');
+    if (/^[A-Z]/.test(raw)) { const sw = singularWord(w); if (isKnownSubtype(w) || isKnownSubtype(sw)) return subs.has(w) || subs.has(sw) || (chg && /\bCreature\b|\bKindred\b|\bTribal\b/.test(left) && CREATURE_TYPES.some(x => x.toLowerCase() === sw)); }
+    return null;
+  };
+  let s = String(head || '').trim(); if (/\bor\b/i.test(s)) s = s.replace(/,\s*(?:or\s+)?/g, ' or ');
+  const toks = s.split(/\s+/).filter(x => x && !/^(?:an?|one|two|three|up|to|any|number|of|each)$/i.test(x)), groups = [];
+  toks.forEach((x, i) => { if (/^or$/i.test(x)) return; if (i > 0 && /^or$/i.test(toks[i - 1]) && groups.length) groups[groups.length - 1].push(x); else groups.push([x]); });
+  let seen = false;
+  for (const g of groups) { const v = g.map(word).filter(x => x !== null); if (!v.length) continue; seen = true; if (!v.some(Boolean)) return false; }
+  return seen ? true : null;
+}
 function descMatchesCard(desc, name) {
   const info = cardInfo(name); if (!info) return false;
   const t = (info.t || '').split(' // ')[0], d = String(desc || '').toLowerCase();
+  const hm = /^(.*?)\bcards?\b(.*)$/is.exec(String(desc || '')), head = descHeadOk(hm ? hm[1] : String(desc || ''), info);
+  if (head === false) return false;
+  const pos = head === null ? d : (hm ? hm[2] : '').toLowerCase();   // the words before "card" were decided by descHeadOk
+  if (/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/.test(d) && !hasCycling({ name })) return false;   // 702.29f: a card with typecycling has cycling
   const words = { land: /\bLand\b/, creature: /\bCreature\b/, artifact: /\bArtifact\b/, enchantment: /\bEnchantment\b/, instant: /\bInstant\b/, sorcery: /\bSorcery\b/, planeswalker: /\bPlaneswalker\b/, equipment: /\bEquipment\b/, aura: /\bAura\b/, saga: /\bSaga\b/, basic: /\bBasic\b/, legendary: /\bLegendary\b/ };
-  let any = false;
-  for (const [w, re] of Object.entries(words)) { const neg = new RegExp('\\bnon-?' + w + '\\b').test(d); if (neg) { any = true; if (re.test(t)) return false; } else if (new RegExp('\\b' + w + '\\b').test(d)) { any = true; if (!re.test(t)) return false; } }
+  let any = head === true || /\bwith (?:a )?cycling\b/.test(d);
+  for (const [w, re] of Object.entries(words)) { const neg = new RegExp('\\bnon-?' + w + '\\b').test(d); if (neg) { any = true; if (re.test(t)) return false; } else if (new RegExp('\\b' + w + '\\b').test(pos)) { any = true; if (!re.test(t)) return false; } }
   let m;
   if (/mana cost \{0\} or \{1\}/.test(d)) { if (mvOf(info) > 1) return false; any = true; }
   if ((m = d.match(/mana value (\d+) or less/))) { if (mvOf(info) > +m[1]) return false; any = true; }
