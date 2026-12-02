@@ -19,7 +19,7 @@ function cumulativeCost(arg) {
 }
 // Every way to pay N copies of the choices: multisets of size N (CR 702.24a example: {W} or {U} with two counters).
 function multisets(alts, n) { if (alts.length === 1) return [Array(n).fill(alts[0])]; const out = []; const rec = (i, left, cur) => { if (i === alts.length - 1) { out.push(cur.concat(Array(left).fill(alts[i]))); return; } for (let k = left; k >= 0; k--) rec(i + 1, left - k, cur.concat(Array(k).fill(alts[i]))); }; rec(0, n, []); return out; }
-const sacrificeIt = (obj, why) => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (${why})`); moveCard(f.card.id, 'graveyard'); } else toast('Already gone', `${obj.sourceName} is no longer on the battlefield.`); };
+const sacrificeIt = (obj, why) => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (${why})`); asSacrifice(f.card.id, () => moveCard(f.card.id, 'graveyard')); } else toast('Already gone', `${obj.sourceName} is no longer on the battlefield.`); };
 KW_EFFECTS['cumulative upkeep'] = obj => {
   const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield') return [];
   const cc = cumulativeCost(obj.arg), name = obj.sourceName; let aged = false;

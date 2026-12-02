@@ -18,12 +18,15 @@ function practiceOppTurn() {
   const clock = { aggro: [0, 0, 2, 3, 5, 6, 7], midrange: [0, 0, 0, 2, 3, 4, 5], control: [0, 0, 0, 0, 0, 2, 3] }[P.style] || [];
   const dmg = Math.round((clock[Math.min(k, clock.length - 1)] || 0) * mult);
   state.pOpp = { counters: P.style === 'control' && k >= 2 ? (P.level === 3 ? 2 : 1) : 0, blocks: (P.style === 'aggro' || P.style === 'midrange') && k >= 2 ? 1 : 0 };
-  if (dmg > 0) { const d = preventDamage('you', dmg, 'Opponent'); if (d > 0) { changeLife(-d, true); done.push(`attacks you for ${d}`); } else done.push(`attacks you, but the damage is prevented`); }
+  state.oppTurnNow = 1;   // v0.99.127 "during an opponent's turn" (src/04-trigger-match.js)
+  try {
+  if (dmg > 0) { const d = preventDamage('you', dmg, 'Opponent'); if (d > 0) { changeLife(-d, true); fireTrigger('damaged', { player: 'you', amount: d, combat: true }); done.push(`attacks you for ${d}`); } else done.push(`attacks you, but the damage is prevented`); }
   const every = { midrange: P.level === 3 ? 2 : 2, control: P.level === 3 ? 2 : 3, aggro: P.level === 3 ? 4 : 0 }[P.style] || 0, from = P.style === 'control' ? 3 : 3;
   if (every && k >= from && (k - from) % every === 0) {
     const tgt = state.battlefield.filter(c => permZone(c) === 'creatures' && !c.opp && !hasKw(c, 'hexproof') && !hasKw(c, 'shroud') && !hasKw(c, 'indestructible')).sort((a, b) => ptCalc(b).p - ptCalc(a).p || ((cardInfo(b.name) || {}).cmc || 0) - ((cardInfo(a.name) || {}).cmc || 0))[0];
     if (tgt) { try { destroyPerm(tgt, 'Opponent\u2019s removal'); } catch (e) { moveCard(tgt.id, 'graveyard'); } done.push(`destroys your ${tgt.name}`); }
   }
+  } finally { state.oppTurnNow = 0; }
   const msg = done.length ? `Opponent's turn ${k}: it ${done.join(' and ')}.` : `Opponent's turn ${k}: it does nothing you can see.`;
   log(msg); toast(`Opponent (${PRACTICE_STYLES.find(s => s[0] === P.style)[1]})`, msg.replace(/^Opponent's turn \d+: it /, '').replace(/^./, c => c.toUpperCase()));
 }
@@ -52,6 +55,17 @@ function practiceBlock(attackers) {
   const chance = (P.style === 'midrange' ? .6 : .4) + (P.level - 2) * .2; if (pRand() > chance) return null;
   const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !hasKw(c, 'flying') && !hasKw(c, 'menace') && !hasKw(c, "can't be blocked") && !hasKw(c, 'shadow') && !hasKw(c, 'horsemanship') && !hasKw(c, 'fear') && !hasKw(c, 'intimidate'))   /* v0.99.113 its 1/1 blocker has no horsemanship and is not an artifact or black (fear, intimidate) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
   if (!cands.length) return null; po.blocks--; state.pOpp = po; return cands[0].id;
+}
+// v0.99.127 the block is declared in the declare blockers step (CR 509.1), so "whenever ~ becomes blocked" triggers there and resolves before damage.
+// The blocker is a 1/1 creature token with no colour or abilities (TG_PRACTICE_BLOCKER, src/04-trigger-match.js).
+function practiceDeclareBlock() {
+  const cb = state && state.combat; if (!cb || cb.pBlock !== undefined || !Array.isArray(cb.attackers) || !cb.attackers.length) return;
+  const ids = cb.attackers.map(a => (a && a.id !== undefined ? a.id : a));
+  let blk = null; try { blk = practiceBlock(ids); } catch (e) { blk = null; }
+  cb.pBlock = blk; if (!blk) return;
+  const f = findCard(blk); if (!f) return;
+  log(`Practice opponent: blocks ${f.card.name} with a 1/1 creature`);
+  fireTrigger('blocked', { card: f.card, by: TG_PRACTICE_BLOCKER });
 }
 function openPractice() {
   const m = modal('Practice opponent', { width: 560 }); const box = h('div', { class: 'pr-grid' });

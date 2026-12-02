@@ -416,7 +416,7 @@ function renderManaPool() {
 // (2) the layout steps that force the browser to re-measure the page (fit cards to zones, spread the hand, place the strip) run ONCE per frame instead of once per redraw.
 let renderCache = null, layoutQueued = false;
 function renderMemo(key, fn) { if (!renderCache) return fn(); if (renderCache.has(key)) return renderCache.get(key); const v = fn(); renderCache.set(key, v); return v; }
-function render() { try { newGameCue(); libraryNotesTick(); } catch (e) {} try { if (state && state.phase === 'play') ascendCheck(); } catch (e) { /* v0.99.118 ascend is a static ability (702.131b): checked whenever the table changes */ } const prev = renderCache; renderCache = new Map(); try { renderInner(); } finally { renderCache = prev; } try { mpQueueSnap(); } catch (e) { /* multiplayer sync only */ } try { autoResumeTurn(); } catch (e) { /* turn flow only */ } try { drawPuzzleBar(); } catch (e) { /* puzzle bar only */ } try { practiceHud(); } catch (e) { /* label only */ } }
+function render() { try { newGameCue(); libraryNotesTick(); } catch (e) {} try { if (state && state.phase === 'play') ascendCheck(); } catch (e) { /* v0.99.118 ascend is a static ability (702.131b): checked whenever the table changes */ } let gw = false; try { gw = gramWatch(); } catch (e) { /* v0.99.127 "becomes tapped/untapped" and state triggers (src/04-trigger-match.js) */ } if (gw) setTimeout(() => { if (state && !document.querySelector('#modalRoot .modal')) flushTriggers(); }, 0); const prev = renderCache; renderCache = new Map(); try { renderInner(); } finally { renderCache = prev; } try { mpQueueSnap(); } catch (e) { /* multiplayer sync only */ } try { autoResumeTurn(); } catch (e) { /* turn flow only */ } try { drawPuzzleBar(); } catch (e) { /* puzzle bar only */ } try { practiceHud(); } catch (e) { /* label only */ } }
 function layoutPass() {
   layoutQueued = false;
   try { const sb = $('#stackBox'); stackBoxShown = !!(sb && sb.offsetParent); } catch (e) { /* layout only */ }
@@ -612,7 +612,8 @@ function openCombatHelper(){
 // Goldfish combat damage: the opponent has no blockers, so every attacker connects.
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
-  let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; }   // v0.99.91 a practice opponent may chump-block
+  let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; if(cb.pBlock!==undefined) blk=cb.pBlock; else { try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; } if(blk){ const bf0=findCard(blk); if(bf0) log(`Practice opponent: chump-blocks ${bf0.card.name} with a 1/1`); } }   // v0.99.91 a practice opponent may chump-block (v0.99.127 declared in the declare blockers step: practiceDeclareBlock)
+  const blkHit=[], blkDealt=[];
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
     if(id===blk){ const p=Math.max(0,powerOf(f.card).n), ds=hasKw(f.card,'double strike'), tr=hasKw(f.card,'trample');
@@ -620,7 +621,9 @@ function dealCombatDamage(){
       const over=tr?Math.max(0,p-1)+(ds?p:0):0, dealt=p*(ds?2:1);
       if(hasKw(f.card,'infect')){ poisonAdd+=over; } else total+=over;
       if(dealt>0 && hasKw(f.card,'lifelink')){ blkLife=dealt; blkLifeName=f.card.name; }   // lifelink counts the damage dealt to the blocker too (CR 702.15b)
-      parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`); log(`Practice opponent: chump-blocks ${f.card.name} with a 1/1`); continue; }
+      parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`);
+      if(!(hasKw(f.card,'first strike')||ds)) blkHit.push(f.card);   // CR 510.1: the 1/1 deals its damage to the attacker at the same time, unless a first-strike step killed it first (702.7b)
+      if(dealt>0) blkDealt.push([f.card,dealt-over,over]); continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
     // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
@@ -647,6 +650,15 @@ function dealCombatDamage(){
   if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); fireTrigger('lifegain',{amount:lifeGain}); }
   noteCombatDealers(dealers); commanderDamage(dealers);
   for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:powerOf(d).n});
+  // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back
+  if(!(state.fx||[]).some(e=>e.kind==='fog')){
+    for(const [c,toC,over] of blkDealt){ if(toC>0) fireTrigger('combatdmg',{card:c, amount:toC, to:'creature'}); if(over>0) fireTrigger('combatdmg',{card:c, amount:over}); }
+    const bs='Opponent’s 1/1 blocker';
+    for(const a of blkHit){ if(!state.battlefield.includes(a)) continue; const n=preventDamage(a.id,1,bs); if(!(n>0)) continue;
+      a.dmg=(a.dmg||0)+n; if(!a.dmgBy||a.dmgBy.turn!==state.turn) a.dmgBy={turn:state.turn,srcs:[]}; a.dmgBy.srcs.push(bs);
+      log(`${bs} deals ${n} damage to ${a.name} (${a.dmg} marked this turn)`); fireTrigger('damaged',{card:a, amount:n, src:bs, combat:true}); }
+    if(blkHit.length) runToughnessSBA();
+  }
 }
 function changeOppLife(d){ if(!state) return; try { if (d < 0) recapNote('opp', d); } catch (e) { /* recap only */ } if(d>0 && typeof oppGainBlocked==='function' && oppGainBlocked()){ log(`Opponent life gain prevented: ${oppGainBlocked().g.name}`); toast('No life gained',`${oppGainBlocked().g.name}: your opponent can't gain life this turn.`); return; } snap(); if(d<0) state.wayLost=(state.wayLost||0)-d; state.oppLife=(state.oppLife??20)+d; mpOppLife(d); if(d<0) state.oppLifeLostTurn=state.turn; log(`Opponent life ${d>0?'+':''}${d} → ${state.oppLife}`); render(); }
 function promptSkipAttack(){

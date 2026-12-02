@@ -95,6 +95,8 @@ function parseTriggers(c) {
       else if ((q = cond.match(/^(?:when|whenever) you tap (?:~|this \w+) for mana/))) ev = 'tap-self';
       else if ((q = cond.match(/^(?:when|whenever) you lose life/))) ev = 'lifeloss';
     }
+    // v0.99.127 a condition none of the phrases above knows is read by its grammar (src/04-trigger-grammar.js, src/04-trigger-match.js)
+    const gr = !ev && !cyT ? tgReadCond(cm[1], cm[2], c.token ? null : { name: info.name }) : null, gram = gr ? gramTriggers(gr.g, c) : null;
     // v0.94.4 intervening-if on casts: "if it's the second creature spell you cast this turn, you may return ~ ..." (Vengevine) is checked when the spell is cast (CR 603.4) and then dropped from the effect text
     let nth = null;
     if (ev === 'cast') { const n2 = /^(?:when|whenever) (?:you cast your|(?:a|any) player casts their) (first|second|third|fourth|fifth) (?:(noncreature|creature|instant|sorcery|artifact|enchantment|land|instant or sorcery) )?spell (?:each|this) turn$/i.exec(cm[1]); if (n2) { nth = { n: ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(n2[1].toLowerCase()) + 1, type: (n2[2] || '').toLowerCase() }; filter = n2[2] ? n2[2].toLowerCase() + ' spell' : ''; } }   // CR 603.4-style ordinal cast triggers: flurry, "your second spell each turn"; v0.99.118 also "Whenever a player casts their second spell each turn" (Ledger Shredder): only you cast spells in a goldfish game
@@ -104,6 +106,7 @@ function parseTriggers(c) {
     if (/^if (?:~|this \w+) is in your graveyard\b/i.test(cm[2]) || (ev === 'gy-self')) zone = 'graveyard';
     if (ev !== 'gy-self' && /\breturn (?:~|this \w+|it) from your graveyard to the battlefield/i.test(cm[2])) zone = 'graveyard';   // v0.94.1 Bloodghast: Landfall \u2014 you may return ~ from your graveyard to the battlefield
     if (ev !== 'gy-self' && ev !== 'cycle-self' && /\breturn (?:~|this (?:card|creature|permanent)) from your graveyard to your hand/i.test(cm[2])) zone = 'graveyard';   // v0.99.121 CR 113.6m: an effect that moves the object out of your graveyard works only there (Spellpyre Phoenix)
+    if (gram && gram.length) { for (const gt of gram) out.push(Object.assign(gt, { cond: gr.cond, effect: gr.effect, line: body, filter: '', optional: /\byou may\b/i.test(gr.effect), special: null, zone })); continue; }
     out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: /\byou may\b/i.test(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]), test: yaTest || undefined, firstEach: ev === 'discard' && /\bfor the first time each turn$/.test(cond) });
     if (cyT) for (const x of cyT.extra || []) out.push({ ev: x.ev, cond: cm[1], effect: cm[2], line: body, filter: '', optional: /\byou may\b/i.test(cm[2]), special: null, cyc: !!x.cyc, another: !!x.another, extra: true });   // the other trigger condition of the same ability (113.6k)
     if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: /\byou may\b/i.test(cm[2]), special: null, extra: true });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
@@ -178,10 +181,11 @@ function fireTrigger(ev, ctx = {}) {
   const inGy = x => state.graveyard.some(g => g.id === x.id);
   // CR 603.2d style "triggers an additional time" (Roaming Throne): another permanent you control says a triggered ability of a creature of the chosen type triggers an additional time
   const extraTimes = src => { let n = 0; if (!src || !state || !/\bCreature\b/.test(permTypeLine(src))) return 0; for (const g of state.battlefield) { if (g.id === src.id || !g.chosen) continue; if (!/If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time/i.test(cardText(g) || '')) continue; if (permTypeInfo(src).subs.has(String(g.chosen).toLowerCase()) || permTypeInfo(src).changeling) n++; } return n; };
-  const add0 = (src, t, why) => { if (t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ state.pendingTriggers.push({ kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
-  const add = (src, t, why) => { { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
-    const n0 = state.pendingTriggers.length; add0(src, t, why); if (state.pendingTriggers.length > n0) { const x = extraTimes(src); for (let k = 0; k < x; k++) { const q = Object.assign({}, state.pendingTriggers[state.pendingTriggers.length - 1]); q.why = (q.why || '') + ' It triggers an additional time (' + 'a permanent you control says so).'; state.pendingTriggers.push(q); } } };
+  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ state.pendingTriggers.push({ kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add = (src, t, why, lb) => { { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
+    const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) { const x = extraTimes(src); for (let k = 0; k < x; k++) { const q = Object.assign({}, state.pendingTriggers[state.pendingTriggers.length - 1]); q.why = (q.why || '') + ' It triggers an additional time (' + 'a permanent you control says so).'; state.pendingTriggers.push(q); } } };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
+  gramFire(ev, ctx, bf, add);   // v0.99.127 triggers read by their grammar (src/04-trigger-match.js), before the cases below tidy up the event (_hostOf)
   if (ev === 'step') {
     const label = STEPS.find(x => x.id === ctx.id)?.label || ctx.id;
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'step:' + ctx.id && (!t.test || t.test(c))) add(c, t, `It is the ${label.toLowerCase()} of your turn, so this "at the beginning of…" ability triggers now.`);
@@ -267,11 +271,15 @@ function fireTrigger(ev, ctx = {}) {
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
   } else if (ev === 'lifeloss') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'lifeloss') add(c, t, `You lost ${ctx.amount || ''} life.`);
-  } else if (ev === 'combatdmg') {
+  } else if (ev === 'combatdmg' && ctx.to !== 'creature') {   // v0.99.127 combat damage to the practice opponent's blocker is read by the grammar only (src/04-trigger-match.js)
     const a = ctx.card;
     for (const t of parseTriggers(a)) if (t.ev === 'combat-damage-self' && (!t.test || t.test(a))) add(a, t, `${a.name} dealt combat damage to the opponent.`);
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'combat-damage-any') add(c, t, `${a.name} (a creature you control) dealt combat damage to the opponent.`);
     for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-combat-damage') add(x, t, `${a.name} (equipped or enchanted by ${x.name}) dealt combat damage to the opponent.`);
+  } else if (ev === 'combatdmg') {   // to a creature: only the abilities whose wording includes a creature ("deals combat damage", "to a creature or player")
+    const a = ctx.card;
+    for (const t of parseTriggers(a)) if (t.ev === 'combat-damage-self' && / to a creature or player/.test(t.cond) && (!t.test || t.test(a))) add(a, t, `${a.name} dealt combat damage to a creature.`);
+    for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-combat-damage' && !/ to /.test(t.cond)) add(x, t, `${a.name} (equipped or enchanted by ${x.name}) dealt combat damage to a creature.`);
   }
 }
 function flushTriggers() { if (state && state.pendingTriggers.length && !state.phasePause && !state.discarding && !costHold && !(state.trigHold > 0)) resolvePendingTrigger(); }
@@ -287,7 +295,9 @@ function permanentEntered(c) {
     log(`${c.name} entered with ${c.loyalty} loyalty counters`);
   }
   const dup = legendDuplicates(c);
+  c._tw = !!c.tapped; delete c._wasAttacking;   // v0.99.127 entering tapped is not "becoming tapped" (gramWatch)
   fireTrigger('etb', { card: c });   // triggers still happen even if the new permanent is about to be put into the graveyard
+  if (c.counters && typeof c.counters === 'object') for (const [k, n] of Object.entries(c.counters)) if (n > 0) fireTrigger('counters', { card: c, type: k, n, before: 0 });   // CR 122.6: entering with counters is having them put on it
   if (dup.length) openLegendRule(c, dup);
 }
 // ---- legend rule (state-based action): two or more legendary permanents with the same name -> keep one, the rest go to the graveyard
@@ -596,7 +606,7 @@ defCard('Foul-Tongue Invocation', { lines: [{
       if (!mine) { log('Foul-Tongue Invocation: the target player sacrifices a creature of their choice (apply at the table)'); render(); return; }
       const cands = state.battlefield.filter(c => permTypeInfo(c).types.has('creature'));
       if (!cands.length) { log('Foul-Tongue Invocation: you control no creature to sacrifice'); return; }
-      pickCardsModal('Foul-Tongue Invocation', 'Choose a creature you control to sacrifice.', cands, 1, ids => { log('Foul-Tongue Invocation: you sacrificed a creature'); moveCard(ids[0], 'graveyard'); });
+      pickCardsModal('Foul-Tongue Invocation', 'Choose a creature you control to sacrifice.', cands, 1, ids => { log('Foul-Tongue Invocation: you sacrificed a creature'); asSacrifice(ids[0], () => moveCard(ids[0], 'graveyard')); });
     } });
     const dr = state.battlefield.some(c => permTypeInfo(c).subs.has('dragon'));
     out.push({ label: `Gain 4 life (you revealed a Dragon card or controlled a Dragon as you cast it${dr ? ': you control one now' : ''})`, fn: () => changeLife(4, true) });
@@ -825,7 +835,7 @@ function effectOptionsBase(tx, obj) {
         src.card.imprint = { name: c.name, cols }; log(`${srcN}: imprinted ${c.name}${cols.length ? ' (' + cols.join('') + ')' : ' (colourless: no mana)'}`); render(); } });
     } });
   } }
-  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); moveCard(f.card.id, 'graveyard'); } else { log(`${obj.sourceName}: the permanent its evoke trigger refers to is no longer on the battlefield, so nothing is sacrificed (if it left and came back, it is a new object, rule 400.7)`); toast('Nothing to sacrifice', `${obj.sourceName}: the permanent this trigger refers to left the battlefield. If it came back, it is a new object and stays (rule 400.7).`); } } });
+  if (obj.special === 'sacSelf' && obj.sourceId) opts.push({ label: `Sacrifice ${obj.sourceName}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${obj.sourceName}: sacrificed (evoke)`); asSacrifice(f.card.id, () => moveCard(f.card.id, 'graveyard')); } else { log(`${obj.sourceName}: the permanent its evoke trigger refers to is no longer on the battlefield, so nothing is sacrificed (if it left and came back, it is a new object, rule 400.7)`); toast('Nothing to sacrifice', `${obj.sourceName}: the permanent this trigger refers to left the battlefield. If it came back, it is a new object and stays (rule 400.7).`); } } });
   const delayed = /\bat the beginning of (?:the )?next (?:turn's )?upkeep\b/i.test(tx);
   if (/look at the top card of target player'?s library/i.test(tx)) opts.push({ special: 'lookTop', summary: 'look at the top card' });
   // v0.82 look at the top N cards and distribute them
@@ -953,7 +963,7 @@ function effectOptionsBase(tx, obj) {
     if (/flip a coin/i.test(tx)) { const lm = tx.match(/if you lose the flip,[^.]*?deals? (\d+) damage to you/i); opts.push({ label: lm ? `Flip a coin (lose: take ${lm[1]} damage)` : 'Flip a coin', fn: () => { flipCoinUI(win => { log(`${src}: coin flip - you ${win ? 'win' : 'lose'} the flip`); toast('Coin flip', win ? 'You won the flip.' : 'You lost the flip.' + (lm ? ` ${src} deals ${lm[1]} damage to you.` : '')); if (!win && lm) changeLife(-+lm[1], true); }); } }); }
     else if ((mm = txs.match(/\b(?:~|it) deals? (\d+) damage to you\b/i))) { const v = +mm[1], cond = /if ~ is tapped/i.test(txs); opts.push({ label: `${cond ? 'If tapped: ' : ''}take ${v} damage`, fn: () => { if (cond) { const f = obj.sourceId && findCard(obj.sourceId); if (f && !f.card.tapped) { toast('Not tapped', `${src} is untapped, so it deals no damage.`); return; } } changeLife(-preventDamage('you', v, src), true); } }); }
     if (obj.sourceId && /\buntap (?:~|this \w+)\b/i.test(txs)) opts.push({ label: `Untap ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield' && f.card.tapped) untapByEffect(f.card.id); } });
-    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); moveCard(f.card.id, 'graveyard'); } else log(`${String(src).split(' // ')[0]}: the permanent this ability refers to is no longer on the battlefield, so nothing is sacrificed (a card that left and came back is a new object, rule 400.7)`); } });
+    if (obj.sourceId && /^(?:then )?(?:you may )?sacrifice (?:~|it|this \w+)(?: unless it escaped)?\.?$/i.test(txs.trim().replace(/^.*\.\s+(?=then sacrifice)/i, ''))) opts.push({ label: `Sacrifice ${src}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed`); asSacrifice(f.card.id, () => moveCard(f.card.id, 'graveyard')); } else log(`${String(src).split(' // ')[0]}: the permanent this ability refers to is no longer on the battlefield, so nothing is sacrificed (a card that left and came back is a new object, rule 400.7)`); } });
     if (obj.sourceId && (mm = txs.match(/return ~ from your graveyard to (your hand|the battlefield)/i))) { const dest = mm[1].toLowerCase(); opts.push({ label: `Return ${src} from the graveyard to ${dest}`, fn: () => { const f = findCard(obj.sourceId); if (f && f.zone === 'graveyard') moveCard(f.card.id, /hand/i.test(dest) ? 'hand' : 'battlefield'); else toast('Not in graveyard', `${src} is no longer in your graveyard.`); } }); }   // v0.94.4 mm was reassigned by later matches, so the click threw (Vengevine/Bloodghast)
     if (obj.sourceId && (mm = txs.match(/put (a|an|one|two|three|\d+) ([a-z]+) counters? on (?:~|this \w+)/i)) && !/\+1\/\+1/.test(mm[0]) && mm[2].toLowerCase() !== 'a') { const v = wnum(mm[1]), kd = mm[2].toLowerCase(); opts.push({ label: `Put ${v === 1 ? 'a' : v} ${kd} counter${v === 1 ? '' : 's'} on ${src}`, fn: () => addCounter(obj.sourceId, v, kd) }); }
   }

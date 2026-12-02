@@ -27,7 +27,7 @@ function scapeshiftOptions(sents, obj) {
   return [{ full: true, label: `Sacrifice any number of ${desc}, then search for that many land cards`, fn: () => {
     const cands = state.battlefield.filter(c => !c.opp && pcMatches(desc, c));
     openPickCards({ title: `${src}: sacrifice any number of ${desc}`, note: 'Then you search your library for up to that many land cards.', cards: cands, max: cands.length, nothing: 'Sacrifice none', done: picked => {
-      snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed ${f.card.name}`); leaveBattlefield(f.card, 'graveyard'); } } });
+      snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (f && f.zone === 'battlefield') { log(`${src}: sacrificed ${f.card.name}`); asSacrifice(f.card.id, () => leaveBattlefield(f.card, 'graveyard')); } } });
       const n = picked.length; render(); if (!n) { log(`${src}: no lands sacrificed, so it searches for none`); shuffleLib && shuffleLib(); return; }
       const se = searchEffect(rest.replace(/up to that many/i, `up to ${n}`), src, obj); if (se && se.fn) se.fn(); else toast('Search', `Search your library for up to ${n} land cards by hand.`); } });
   } }];
@@ -86,7 +86,7 @@ function permChoiceOne(tx, obj) {
       const cands = state.battlefield.filter(c => !c.opp && pcMatches(desc, c));
       if (!cands.length) { log(`${src}: you control no ${desc}, so nothing is ${back ? 'returned' : 'sacrificed'}`); return; }
       const need = Math.min(n, cands.length);
-      const act = picked => { if (!picked.length) return; snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (!f || f.zone !== 'battlefield') continue; log(`${src}: ${back ? 'returned' : 'sacrificed'} ${f.card.name}${back ? ' to your hand' : ''}`); leaveBattlefield(f.card, back ? 'hand' : 'graveyard'); } });
+      const act = picked => { if (!picked.length) return; snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (!f || f.zone !== 'battlefield') continue; log(`${src}: ${back ? 'returned' : 'sacrificed'} ${f.card.name}${back ? ' to your hand' : ''}`); asSacrifice(back ? null : f.card.id, () => leaveBattlefield(f.card, back ? 'hand' : 'graveyard')); } });
         render(); if (state.pendingTriggers.length) flushTriggers(); };
       if (cands.length <= need && new Set(cands.map(c => c.name)).size <= 1 && cands.length === need) { act(cands); return; }   // no real choice
       openPickCards({ title: `${src}: ${back ? 'return' : 'sacrifice'} ${need === 1 ? `a ${desc.replace(/s$/, '')}` : `${need} ${desc}`}`, cards: cands, min: need, max: need,

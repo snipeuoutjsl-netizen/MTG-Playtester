@@ -37,7 +37,7 @@ function sacUnlessOptions(tx, obj) {
   const sents = MASS_SENTS(tx).map(s => s.replace(/\.$/, '').replace(selfNameRe(src), '~')); if (sents.length !== 1) return null;
   const m = /^sacrifice (?:~|it|this [a-z]+) unless you (.+)$/i.exec(sents[0]); if (!m) return null;
   const cost = m[1].trim(); if (obj.sourceId === -1) return [{ full: true, label: `sacrifice it unless you ${cost}` }];
-  const sac = () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: not paid, so it is sacrificed`); moveCard(f.card.id, 'graveyard'); } else log(`${src}: already gone`); };
+  const sac = () => { const f = findCard(obj.sourceId); if (f && f.zone === 'battlefield') { log(`${src}: not paid, so it is sacrificed`); asSacrifice(f.card.id, () => moveCard(f.card.id, 'graveyard')); } else log(`${src}: already gone`); };
   const no = { full: true, label: `Don't: sacrifice ${src}`, fn: sac };
   const pickPerm = (title, intro, n, filt, then) => { const cands = state.battlefield.filter(c => c.id !== obj.sourceId && filt(c)); if (cands.length < n) { toast('Cannot', `You do not control enough ${title.toLowerCase()} for this.`); return; } pickCardsModal(`${src}: ${title}`, intro, cands, n, then); };
   let q, yes = null;
@@ -51,7 +51,7 @@ function sacUnlessOptions(tx, obj) {
   } else if ((q = /^pay (\d+) life$/i.exec(cost))) {
     yes = { full: true, label: `Pay ${q[1]} life: keep ${src}`, fn: () => { if (state.life < +q[1]) { toast('Not enough life', `You cannot pay ${q[1]} life.`); return; } changeLife(-q[1], true); log(`${src}: paid ${q[1]} life, so it stays`); } };
   } else if ((q = /^sacrifice (an?|one|two|\d+) (?:other |another )?([a-z ]+)$/i.exec(cost)) && SU_TYPES.test(q[2])) {
-    const n = SU_NUM(q[1]); yes = { full: true, label: `Sacrifice ${n === 1 ? 'a' : n} ${q[2]}: keep ${src}`, fn: () => pickPerm(q[2], `Choose ${n} ${q[2]} to sacrifice. ${src} is sacrificed if you don't.`, n, c => pcPermIsCard(c, q[2].split(' ').pop()), ids => { for (const id of ids) moveCard(id, 'graveyard'); log(`${src}: sacrificed ${ids.length} permanent${ids.length === 1 ? '' : 's'}, so it stays`); render(); }) };
+    const n = SU_NUM(q[1]); yes = { full: true, label: `Sacrifice ${n === 1 ? 'a' : n} ${q[2]}: keep ${src}`, fn: () => pickPerm(q[2], `Choose ${n} ${q[2]} to sacrifice. ${src} is sacrificed if you don't.`, n, c => pcPermIsCard(c, q[2].split(' ').pop()), ids => { for (const id of ids) asSacrifice(id, () => moveCard(id, 'graveyard')); log(`${src}: sacrificed ${ids.length} permanent${ids.length === 1 ? '' : 's'}, so it stays`); render(); }) };
   } else if ((q = /^tap (an?|one|two|\d+) untapped ([a-z ]+?)(?: you control)?$/i.exec(cost)) && SU_TYPES.test(q[2])) {
     const n = SU_NUM(q[1]); yes = { full: true, label: `Tap ${n === 1 ? 'an' : n} untapped ${q[2]}: keep ${src}`, fn: () => pickPerm(q[2], `Choose ${n} untapped ${q[2]} you control to tap. ${src} is sacrificed if you don't.`, n, c => !c.tapped && pcPermIsCard(c, q[2].split(' ').pop()), ids => { for (const id of ids) toggleTap(id); log(`${src}: tapped ${ids.length}, so it stays`); render(); }) };
   }

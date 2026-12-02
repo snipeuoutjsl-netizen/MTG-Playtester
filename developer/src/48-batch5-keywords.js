@@ -19,7 +19,7 @@ function kwEnlistCandidates(c, atk) {
   const ids = new Set((atk || state.combat.attackers || []).map(a => a.id ?? a));
   return state.battlefield.filter(x => x.id !== c.id && kwIsCreature(x) && !x.tapped && !ids.has(x.id) && !isSick(x));
 }
-function kwSacrifice(card, why) { const f = findCard(card.id); if (!f || f.zone !== 'battlefield') return false; log(`${why}: sacrificed ${card.name}`); leaveBattlefield(f.card, 'graveyard'); return true; }
+function kwSacrifice(card, why) { const f = findCard(card.id); if (!f || f.zone !== 'battlefield') return false; log(`${why}: sacrificed ${card.name}`); asSacrifice(f.card.id, () => leaveBattlefield(f.card, 'graveyard')); return true; }
 KW_EFFECTS['exploit'] = obj => {
   const src = findCard(obj.sourceId), name = obj.sourceName || 'It';
   const linked = (() => { const tx = src ? cardText(src.card) : ''; const m = String(tx).replace(/\([^)]*\)/g, ' ').match(/When (?:~|this creature|[^,.]*?) exploits a creature,\s*([^\n]*)/i); return m ? m[1].trim() : ''; })();

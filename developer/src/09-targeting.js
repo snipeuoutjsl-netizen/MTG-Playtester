@@ -187,6 +187,7 @@ function dealDamageTo(c, n, src) {
   n = preventDamage(c.id, n, src); if (!(n > 0)) { render(); return; }   // v0.99.80 CR 615 prevention shields
   if (isPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); log(`${src}: ${n} damage to ${c.name} (loyalty ${c.loyalty})`); checkLoyalty(c); }
   else { c.dmg = (c.dmg || 0) + n; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${n} damage to ${c.name} (${c.dmg} marked this turn)`); }
+  fireTrigger('damaged', { card: c, amount: n, src, combat: false });   // v0.99.127 "whenever ~ is dealt damage" (fired before the state-based check: it looks back if the creature dies, CR 603.10a)
   runToughnessSBA(); render(); flushTriggers();
 }
 // v0.99.62 CR 701.19 regenerate: "the next time this permanent would be destroyed this turn, instead tap it, remove all damage from it,
@@ -304,8 +305,8 @@ function castOppSpell(name, type) {
   if(!state||!name) return; snap();
   const isAb=type==='Ability';
   if (!isAb) noteCast({ name }); state.stack.push({ id: state.nextId++, name, opp: true, oppType: isAb?'':(type || ''), ...(isAb?{ability:true,sourceName:name}:{}) }); state.priority={active:true,passed:false};
-  if(!isAb) spotlight({name,opp:true},'cast',null);
-  log(isAb?`Opponent's ability ${name} goes on the stack`:`Opponent casts ${name}${type?' ('+type+')':''} — it is on the stack`); render();
+  if(!isAb) { spotlight({name,opp:true},'cast',null); fireTrigger('oppcast',{name,type:type||''}); }   // v0.99.127 "whenever an opponent casts a spell"
+  log(isAb?`Opponent's ability ${name} goes on the stack`:`Opponent casts ${name}${type?' ('+type+')':''} — it is on the stack`); render(); flushTriggers();
 }
 function finishAbilityResolving() {
   if (!state || !state.resolvingAb) return;
