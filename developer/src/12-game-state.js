@@ -218,7 +218,7 @@ function finishMulligan() {
   state.pregameDone = false;
   log(`Kept ${state.hand.length} cards${state.mulls ? ` (mulligan ×${state.mulls})` : ''}`);
   // v0.99.69 the screen can be turned off, but a card in the opening hand that acts now (Leyline: begin the game on the battlefield; reveal it for a first-upkeep effect) still gets its chance (CR 103.6)
-  if (!teach('preGame') && !state.hand.some(c => { try { return beginsOnBattlefield(c) || !!openingReveal(c); } catch (e) { return false; } })) { state.pregameDone = true; state.phase = 'play'; log('Pre-game actions screen skipped (turned off in Settings)'); startTurn(); return; }
+  if (!teach('preGame') && !state.hand.some(c => { try { return beginsOnBattlefield(c) || !!openingReveal(c); } catch (e) { return false; } })) { state.pregameDone = true; state.phase = 'play'; log('Pre-game actions screen skipped (turned off in Settings)'); startFirstTurn(); return; }
   render();
 }
 
@@ -259,7 +259,7 @@ function pregameAction(id,action) {
   else {state.exile.push(c);log(`Pre-game: ${c.name} exiled`);}
   render();
 }
-function finishPregame(){if(!state||state.phase!=='pregame')return;snap();state.pregameDone=true;state.phase='play';log('Pre-game actions complete');startTurn();}
+function finishPregame(){if(!state||state.phase!=='pregame')return;snap();state.pregameDone=true;state.phase='play';log('Pre-game actions complete');startFirstTurn();}   // v0.99.123 on the draw, the game's first upkeep is your opponent's (src/54)
 // ---- turn structure
 const STEPS = [
   { id: 'untap', g: 'Beginning', label: 'Untap', tip: 'Untap your permanents. No player receives priority during untap.' },
@@ -345,9 +345,13 @@ function startTurn() {
   state.combat = { attackers: [], blockers: {}, declared: false, dealt: false };
   state.step = 0; state.phasePause = false;
   enterStep(0, true);
-  if (state.turn === 1) {   // v0.81 the game's first turn skips the beginning phase and starts in Main 1 (the draw still happens on the draw)
-    enterStep(1, true); enterStep(2, true); enterStep(MAIN1, true);
-    toast('Turn 1', !state.onPlay ? 'Beginning phase done (you drew). Main phase 1.' : 'Beginning phase skipped. Main phase 1.');
+  if (state.turn === 1) {   // v0.81 the game's first turn runs straight on to Main 1 (the draw still happens on the draw)
+    // v0.99.123 CR 503.1 + 117.3: unless something triggers in the upkeep or draw step (a card revealed from the opening hand): it is put on the stack and
+    // resolves in that step, and the turn carries on afterwards (autoResumeTurn), as on every other turn. Before, turn 1 ran on to Main 1 first.
+    const busy = () => state.pendingTriggers.length || state.stack.length || state.discarding;
+    enterStep(1, true);
+    if (busy()) { state.autoRun = state.turn; toast('Turn 1', 'Upkeep: a triggered ability needs you first. The turn carries on to your draw and Main 1 once it has resolved.'); }
+    else { enterStep(2, true); if (busy()) { state.autoRun = state.turn; toast('Turn 1', 'Draw step: a triggered ability needs you first.'); } else { enterStep(MAIN1, true); toast('Turn 1', !state.onPlay ? 'Beginning phase done (you drew). Main phase 1.' : 'Beginning phase skipped. Main phase 1.'); } }
   } else if (teach('phasePauses')) {
     state.phasePause = true;
     toast(`Turn ${state.turn}`, 'Untap complete. Continue to the next step when ready.');
@@ -602,6 +606,11 @@ function consumePoolR() {
 // Every upkeep is checked: enterStep(1) fires the 'step' event each turn, so every "At the beginning of your upkeep" ability triggers again.
 let autoRunBusy = false;
 function autoResumeTurn() {
+  if (state && state.phase === 'play' && state.preTurn && !autoRunBusy) {   // v0.99.123 your opponent's first upkeep (on the draw) is over: your first turn begins
+    const busyP = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || document.querySelector('#modalRoot .backdrop:not(.dock)');
+    if (busyP()) return;
+    autoRunBusy = true; setTimeout(() => { autoRunBusy = false; if (!state || !state.preTurn || busyP()) return; state.preTurn = false; state.oppUpkeepNow = 0; state.turn = 1; startTurn(); }, 300); return;
+  }
   if (state && state.phase === 'play' && state.oppResume === state.turn && !autoRunBusy) {   // v0.99.120 the opponent's upkeep triggers have resolved: your turn begins
     const busyO = () => state.pendingTriggers.length || state.stack.length || state.discarding || state.resolving || state.resolvingAb || document.querySelector('#modalRoot .backdrop:not(.dock)');
     if (busyO()) return;
