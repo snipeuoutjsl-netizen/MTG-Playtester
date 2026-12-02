@@ -2,13 +2,13 @@
 //  - Coins are play money: 100 to start, 25 for your first visit each day, 50 for each game you win, 100 for each puzzle you solve for the first
 //    time. The Card Shop sells packs for 100 coins; a bought pack goes into the same pack bank as earned ones (src/99-packs.js) and opens on the
 //    pack screen, its cards going to your collection.
-//  - Places: the Library (your decks), the Card Shop, the Tavern (puzzles and the practice opponent); your Home, the Trader's stall and the Pier
-//    open in later releases.
+//  - Places: the Library (your decks), the Card Shop, the Tavern (puzzles and the practice opponent), and since v0.99.126 the pier (fishing), the
+//    Trader's stall (buys fish and spare cards) and the quest board (three quests a day). Your Home opens in a later release.
 //  - Everything is drawn here from pixel maps (no outside art). Arrow keys or WASD walk, Enter or Space uses a door; on touch screens tap where to
 //    walk (or use the pad) and tap a door to go in. While the town is open no key reaches the game behind it.
-const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100;
+const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100, TOWN_BAIT = 8;
 const TOWN_W = 26, TOWN_H = 18, TS = 16;
-function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [] }; }
+function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [], bait: Number.isFinite(+v.bait) ? +v.bait : TOWN_BAIT, baitDay: v.baitDay || '', basket: v.basket && typeof v.basket === 'object' ? v.basket : {}, fish: v.fish && typeof v.fish === 'object' ? v.fish : {}, quests: v.quests && typeof v.quests === 'object' ? v.quests : null }; }
 function townSave(t) { lsSet(TOWN_KEY, t); }
 // Coins for things done anywhere in the app (a won game, a first puzzle solve). Shown in the town's log.
 function townEarn(n, why) { const t = townState(); t.coins += n; t.log.unshift({ at: Date.now(), text: `+${n} coins: ${why}` }); townSave(t); try { log(`Alexandria Town: +${n} coins (${why})`); } catch (e) { /* no game log */ } townHud(); return t.coins; }
@@ -18,9 +18,9 @@ const TOWN_PLACES = [
   { id: 'tavern', name: 'The Tavern', x: 10, y: 2, w: 6, h: 4, door: [13, 5], wall: '#b98a5a', roof: '#3f5f8a', trim: '#f0d080', icon: 'mug' },
   { id: 'shop', name: 'The Card Shop', x: 18, y: 2, w: 6, h: 4, door: [20, 5], wall: '#e7dcc4', roof: '#a83a3a', trim: '#ffd447', icon: 'card' },
   { id: 'home', name: 'Your Home', x: 2, y: 11, w: 5, h: 3, door: [4, 13], wall: '#d8c2a0', roof: '#4f7a3a', trim: '#e3c27a', icon: 'heart', soon: 'Your Home opens in a later update: your binder, playmats and sleeves.' },
-  { id: 'trader', name: "The Trader's stall", x: 10, y: 12, w: 3, h: 2, door: [11, 12], wall: '#a57a4c', roof: '#d9a62e', trim: '#f4e3b0', icon: 'coin', stall: true, soon: 'The Trader is away. Back in a later update to buy your spare cards for coins.' },
+  { id: 'trader', name: "The Trader's stall", x: 10, y: 12, w: 3, h: 2, door: [11, 12], wall: '#a57a4c', roof: '#d9a62e', trim: '#f4e3b0', icon: 'coin', stall: true },
+  { id: 'board', name: 'Quest board', x: 16, y: 8, w: 1, h: 1, door: [16, 8], wall: '#7a5228', roof: '#7a5228', trim: '#f4e3b0', board: true },
 ];
-const TOWN_PIER_SIGN = 'The pier: fishing opens in the next update.';
 function townMap() {
   const g = Array.from({ length: TOWN_H }, (_, y) => Array.from({ length: TOWN_W }, (_, x) => (x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1) ? 'T' : '.'));
   const set = (x, y, c) => { if (x > 0 && y > 0 && x < TOWN_W - 1 && y < TOWN_H - 1) g[y][x] = c; };
@@ -39,7 +39,7 @@ function townMap() {
 }
 const TOWN_GRID = townMap();
 function townPlaceAt(x, y) { return TOWN_PLACES.find(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null; }
-function townDoorAt(x, y) { return TOWN_PLACES.find(p => p.door[0] === x && p.door[1] === y) || (x === 19 && y === 14 ? { id: 'pier', name: 'The pier', soon: TOWN_PIER_SIGN } : null); }
+function townDoorAt(x, y) { return TOWN_PLACES.find(p => p.door[0] === x && p.door[1] === y) || (x === 19 && y === 14 ? { id: 'pier', name: 'The pier' } : null); }
 function townSolid(x, y) {
   if (x < 0 || y < 0 || x >= TOWN_W || y >= TOWN_H) return true;
   const t = TOWN_GRID[y][x]; if (t === 'T' || t === '~' || t === 'F') return true;
@@ -79,6 +79,9 @@ function townTile(ctx, t, x, y) {
 }
 function townDrawBuilding(ctx, p) {
   const x = p.x * TS, y = p.y * TS, w = p.w * TS, h = p.h * TS;
+  if (p.board) {   // a notice board on two posts, with papers pinned to it
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + 3, y + 6, 2, 10); ctx.fillRect(x + 11, y + 6, 2, 10); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x + 1, y + 1, 14, 9); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(x + 3, y + 3, 4, 5); ctx.fillRect(x + 9, y + 2, 4, 4); ctx.fillStyle = '#ffd447'; ctx.fillRect(x + 10, y + 7, 3, 2); return;
+  }
   if (p.stall) {
     ctx.fillStyle = p.wall; ctx.fillRect(x + 2, y + 10, w - 4, h - 10);
     for (let i = 0; i < w; i += 8) { ctx.fillStyle = (i / 8) % 2 ? p.roof : p.trim; ctx.fillRect(x + i, y + 2, 8, 9); }
@@ -116,7 +119,7 @@ function openTown() {
   townSave(t);
   const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS, height: TOWN_H * TS, 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
   const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
-    h('button', { class: 'town-lab soon', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
+    h('button', { class: 'town-lab', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
   const stage = h('div', { class: 'town-stage' }, cv, labels);
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); townHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Go in', text: 'A', onclick: () => townUse() }));
@@ -202,6 +205,9 @@ function townEnter(place) {
   if (place.id === 'library') { townDialog('The Library', null, ['Your decks are kept here. Go in to pick a deck and goldfish it.'], [{ text: 'Go in', primary: true, fn: () => { closeTown(); try { openHall(); } catch (e) { /* no Library screen */ } } }]); return; }
   if (place.id === 'tavern') { townDialog('The Tavern', null, ['Players gather here for puzzles and practice games. A puzzle you solve for the first time pays 100 coins; a game you win pays 50.'], [{ text: 'Puzzles', primary: true, fn: () => { closeTown(); try { openPuzzles(); } catch (e) { /* no puzzles */ } } }]); return; }
   if (place.id === 'shop') { townShop(); return; }
+  if (place.id === 'pier') { townFish(); return; }
+  if (place.id === 'trader') { townTrader(); return; }
+  if (place.id === 'board') { townBoard(); return; }
 }
 function townShop() {
   const t = townState(), bank = (() => { try { return packsToOpen(); } catch (e) { return 0; } })();
@@ -214,6 +220,7 @@ function townBuyPack() {
   const t = townState(); if (t.coins < TOWN_PACK_PRICE) { townSay(`You need ${TOWN_PACK_PRICE - t.coins} more coins.`); return false; }
   t.coins -= TOWN_PACK_PRICE; t.log.unshift({ at: Date.now(), text: `-${TOWN_PACK_PRICE} coins: bought a pack` }); townSave(t);
   try { earnPack('bought at the Card Shop in Alexandria Town'); } catch (e) { /* no packs */ }
+  townQuest('buy');
   townHud(); townSay(`"Thanks! Your pack is with your others." You have ${t.coins} coins left.`); townShop(); return true;
 }
 function townPlaces() {
@@ -233,3 +240,149 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('keyup', e => { if (!townRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && townRun.held === map[e.key]) townRun.held = null; }, true);
 { const b = document.getElementById('btnTown'); if (b) b.addEventListener('click', () => { try { toggleUtilityMenu(false); } catch (e) { /* no menus */ } openTown(); }); }
+// ---- v0.99.126 town release 2: fishing at the pier, the Trader, the quest board
+const townToday = () => new Date().toISOString().slice(0, 10);
+const TOWN_FISH = [
+  { id: 'sunfish', name: 'Plains Sunfish', r: 'common', v: 6, col: '#f4e3b0', w: 12 }, { id: 'bluegill', name: 'Island Bluegill', r: 'common', v: 6, col: '#5a9ae0', w: 12 },
+  { id: 'catfish', name: 'Swamp Catfish', r: 'common', v: 7, col: '#7a6a8a', w: 12 }, { id: 'trout', name: 'Mountain Trout', r: 'common', v: 7, col: '#d9774a', w: 12 },
+  { id: 'pike', name: 'Forest Pike', r: 'common', v: 7, col: '#5aa04a', w: 12 }, { id: 'perch', name: 'Moonlit Perch', r: 'uncommon', v: 16, col: '#c9d6ff', w: 13 },
+  { id: 'carp', name: 'Glimmer Carp', r: 'uncommon', v: 18, col: '#ffb347', w: 12 }, { id: 'eel', name: 'Storm Eel', r: 'rare', v: 40, col: '#7df0ff', w: 5 },
+  { id: 'koi', name: 'Silver Koi', r: 'rare', v: 45, col: '#e8e8f0', w: 5 }, { id: 'leviathan', name: 'Golden Leviathan', r: 'mythic', v: 120, col: '#ffd447', w: 2 },
+  { id: 'chest', name: 'a sealed pack', r: 'treasure', v: 0, col: '#a0703c', w: 3 },
+];
+const TOWN_REEL = { common: { speed: 0.8, zone: 0.26 }, uncommon: { speed: 1.1, zone: 0.2 }, rare: { speed: 1.5, zone: 0.15 }, mythic: { speed: 2, zone: 0.11 }, treasure: { speed: 0.9, zone: 0.22 } };
+const TOWN_FISH_ART = ['.....ff.....', 't...bbbbb...', 'tt.bbbbbbwb.', '.ttbbbbbbbkb', 'tt.bbllllbb.', 't...bbbbb...', '......f.....'];
+const TOWN_CHEST_ART = ['.kkkkkkkk.', 'kyyyyyyyyk', 'kbbbbbbbbk', 'kbbbyybbbk', 'kbbbbbbbbk', 'kkkkkkkkkk'];
+// A fish in its own colour: darker fins and tail, a lighter belly, an eye near the nose. The chest is the sealed-pack catch.
+function townShade(hex, k) { const n = parseInt(hex.slice(1), 16), m = v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => m(v).toString(16).padStart(2, '0')).join(''); }
+function townFishArt(f, s) {
+  const c = document.createElement('canvas'); c.width = 12 * s; c.height = 7 * s; c.className = 'town-fishart'; const ctx = c.getContext('2d');
+  if (f.id === 'chest') townSprite(ctx, TOWN_CHEST_ART, { k: '#3a2410', y: '#ffd447', b: '#a0703c' }, s, s / 2, s);
+  else townSprite(ctx, TOWN_FISH_ART, { b: f.col, l: townShade(f.col, 0.45), t: townShade(f.col, -0.35), f: townShade(f.col, -0.35), w: '#ffffff', k: '#101018' }, 0, 0, s);
+  return c;
+}
+function townRollFish() { let r = Math.random() * TOWN_FISH.reduce((a, f) => a + f.w, 0); for (const f of TOWN_FISH) { r -= f.w; if (r <= 0) return f; } return TOWN_FISH[0]; }
+function townBaitToday(t) { if (t.baitDay !== townToday()) { t.baitDay = townToday(); t.bait = TOWN_BAIT; } return t; }
+// Fishing: cast, wait for the bite and hook it while the bobber is under, then press while the needle is in the green zone: three hits before two
+// misses lands it. Rarer fish swim faster and leave a smaller zone. Eight bait a day; the catch goes in your basket for the Trader.
+let townFishRun = null;
+function townFish() {
+  const t = townBaitToday(townState()); townSave(t);
+  const cv = h('canvas', { class: 'town-fishcv', width: 192, height: 96 }), status = h('p', { class: 'town-fishmsg' }), act = h('button', { class: 'town-btn primary town-fishact' });
+  const caught = Object.values(t.fish).reduce((a, b) => a + b, 0), kinds = Object.keys(t.fish).length;
+  const dlg = townDialog('The pier', null, [`Cast your line, wait for a bite and hook it, then reel it in with good timing. ${caught ? `Caught so far: ${caught} (${kinds} kind${kinds === 1 ? '' : 's'}).` : ''}`], []);
+  if (!dlg) return;
+  dlg.querySelector('.town-box-head').after(h('div', { class: 'town-fishbox' }, cv, status));
+  const btns = dlg.querySelector('.town-box-btns'); btns.prepend(act);
+  const F = townFishRun = { phase: 'idle', cv, status, act, t0: 0, bite: 0, fish: null, zone: 0.5, hits: 0, miss: 0, raf: 0, dlg };
+  const setIdle = msg => { const s = townBaitToday(townState()); F.phase = 'idle'; F.fish = null; act.textContent = s.bait ? `Cast your line (${s.bait} bait left)` : 'Out of bait until tomorrow'; act.disabled = !s.bait; status.textContent = msg || (s.bait ? 'The water is calm.' : 'Come back tomorrow for more bait.'); };
+  act.addEventListener('click', () => {
+    const now = performance.now();
+    if (F.phase === 'idle') { const s = townBaitToday(townState()); if (!s.bait) return; s.bait--; townSave(s); F.phase = 'wait'; F.t0 = now; F.bite = now + 1200 + Math.random() * 3300; act.textContent = 'Hook it!'; status.textContent = 'Waiting for a bite\u2026'; return; }
+    if (F.phase === 'wait') { setIdle('Too soon: the fish swam off.'); return; }
+    if (F.phase === 'bite') { F.phase = 'reel'; F.fish = townRollFish(); F.t0 = now; F.hits = 0; F.miss = 0; F.zone = 0.2 + Math.random() * 0.6; act.textContent = 'Reel!'; status.textContent = 'Hooked! Press Reel when the needle is in the green.'; return; }
+    if (F.phase === 'reel') {
+      const rr = TOWN_REEL[F.fish.r], pos = townNeedle(F, now);
+      if (Math.abs(pos - F.zone) <= rr.zone / 2) { F.hits++; F.zone = 0.15 + Math.random() * 0.7; status.textContent = `Got it! ${3 - F.hits} more.`; } else { F.miss++; status.textContent = F.miss >= 2 ? '' : 'Missed! One more miss and it gets away.'; }
+      if (F.hits >= 3) townLand(F, setIdle); else if (F.miss >= 2) setIdle('It got away.');
+    }
+  });
+  setIdle();
+  const loop = now => { if (!townFishRun || townFishRun !== F || !F.dlg.isConnected) { townFishRun = null; return; }
+    if (F.phase === 'wait' && now >= F.bite) { F.phase = 'bite'; F.t0 = now; status.textContent = 'A bite! Hook it now!'; }
+    if (F.phase === 'bite' && now - F.t0 > 900) setIdle('Too slow: it got away.');
+    townFishDraw(F, now); F.raf = requestAnimationFrame(loop); };
+  F.raf = requestAnimationFrame(loop);
+  setTimeout(() => act.focus(), 40);
+}
+function townNeedle(F, now) { const sp = TOWN_REEL[F.fish.r].speed, x = ((now - F.t0) / 1000 * sp) % 2; return x < 1 ? x : 2 - x; }
+function townLand(F, setIdle) {
+  const s = townState(), f = F.fish;
+  if (f.id === 'chest') { try { earnPack('fished up at the pier in Alexandria Town'); } catch (e) { /* no packs */ } s.log.unshift({ at: Date.now(), text: 'Fished up a sealed pack' }); townSave(s); townQuest('fish'); setIdle('You fished up a sealed pack! It is with your other packs.'); townSay('A sealed pack, from the bottom of the lake!'); return; }
+  s.basket[f.id] = (s.basket[f.id] || 0) + 1; s.fish[f.id] = (s.fish[f.id] || 0) + 1; townSave(s); townQuest('fish');
+  setIdle(`You caught a ${f.name}! (${f.r}, the Trader pays ${f.v} coins)`);
+  const art = townFishArt(f, 4); F.status.prepend(art);
+}
+function townFishDraw(F, now) {
+  const ctx = F.cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#2f6fb5'; ctx.fillRect(0, 0, 192, 96); ctx.fillStyle = '#5a9ae0'; for (let k = 0; k < 9; k++) ctx.fillRect((k * 37 + Math.floor(now / 60)) % 200 - 8, 10 + (k * 23) % 60, 8, 1);
+  ctx.fillStyle = '#a0703c'; ctx.fillRect(0, 70, 40, 26); ctx.fillStyle = '#7a5228'; for (let k = 0; k < 4; k++) ctx.fillRect(0, 74 + k * 6, 40, 1);
+  const dip = F.phase === 'bite' ? 4 : 0, bob = Math.round(Math.sin(now / 300) * 1.5), bx = 120, by = 40 + bob + dip;
+  ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(30, 62); ctx.lineTo(bx, by); ctx.stroke();
+  if (F.phase !== 'idle') { ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - 2, by - 4, 4, 3); ctx.fillStyle = '#d23a3a'; ctx.fillRect(bx - 2, by - 1, 4, 3); }
+  if (F.phase === 'bite') { ctx.fillStyle = '#ffd447'; ctx.fillRect(bx + 6, by - 14, 2, 7); ctx.fillRect(bx + 6, by - 5, 2, 2); }
+  if (F.phase === 'reel' && F.fish) {
+    const sz = { common: 1, uncommon: 1.3, rare: 1.6, mythic: 2, treasure: 1.4 }[F.fish.r] || 1; ctx.fillStyle = '#10204080'; ctx.fillRect(bx - 8 * sz + Math.round(Math.sin(now / 180) * 6), by + 10, 16 * sz, 5 * sz);
+    const rr = TOWN_REEL[F.fish.r], X = 16, Wd = 160, Y = 82; ctx.fillStyle = '#0a0a18'; ctx.fillRect(X - 2, Y - 2, Wd + 4, 12); ctx.fillStyle = '#3a2140'; ctx.fillRect(X, Y, Wd, 8);
+    ctx.fillStyle = '#3fd47a'; ctx.fillRect(X + Math.round((F.zone - rr.zone / 2) * Wd), Y, Math.round(rr.zone * Wd), 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(X + Math.round(townNeedle(F, now) * Wd) - 1, Y - 2, 3, 12);
+    for (let k = 0; k < 3; k++) { ctx.fillStyle = k < F.hits ? '#ffd447' : '#3a3f4c'; ctx.fillRect(150 + k * 12, 6, 8, 8); }
+  }
+}
+// The Trader buys the fish in your basket and spare cards: copies beyond four of a card in your collection (src/99-packs.js), the least valuable
+// copies first, so your foils stay. Selling cards asks first and lists exactly what goes.
+const TOWN_CARD_PRICE = { common: 2, uncommon: 5, rare: 15, mythic: 30, special: 15, bonus: 15, land: 1 };
+const townCardPrice = (r, foil) => (TOWN_CARD_PRICE[r] || 2) * (foil ? 3 : 1);
+function townSpares() {
+  let coll = { cards: {} }; try { coll = collState(); } catch (e) { /* no collection */ }
+  const byName = new Map(); for (const [k, e] of Object.entries(coll.cards || {})) { if (!byName.has(e.n)) byName.set(e.n, []); byName.get(e.n).push([k, e]); }
+  const out = [];
+  for (const [n, list] of byName) {
+    const copies = []; for (const [k, e] of list) { for (let i = 0; i < (e.c || 0); i++) copies.push({ k, foil: false, r: e.r }); for (let i = 0; i < (e.f || 0); i++) copies.push({ k, foil: true, r: e.r }); }
+    const extra = copies.length - 4; if (extra <= 0) continue;
+    copies.sort((a, b) => townCardPrice(a.r, a.foil) - townCardPrice(b.r, b.foil));
+    for (const cp of copies.slice(0, extra)) out.push({ k: cp.k, foil: cp.foil, name: n, price: townCardPrice(cp.r, cp.foil) });
+  }
+  return out;
+}
+function townTrader() {
+  const t = townState(), fishList = Object.entries(t.basket).filter(([, n]) => n > 0).map(([id, n]) => ({ f: TOWN_FISH.find(x => x.id === id), n })).filter(x => x.f);
+  const fishCoins = fishList.reduce((a, x) => a + x.f.v * x.n, 0), spares = townSpares(), spareCoins = spares.reduce((a, x) => a + x.price, 0);
+  townDialog("The Trader's stall", null, ['"Fresh fish and spare cards, I buy both. I only take cards you have more than four of."',
+    fishList.length ? `Your basket: ${fishList.map(x => `${x.f.name} \u00d7${x.n}`).join(', ')} (${fishCoins} coins).` : 'Your basket is empty: fish at the pier.',
+    spares.length ? `Spare cards: ${spares.length} cop${spares.length === 1 ? 'y' : 'ies'} beyond four of a card (${spareCoins} coins).` : 'No spare cards: you have four or fewer of every card.'],
+    [{ text: `Sell my fish (+${fishCoins})`, primary: !!fishList.length, disabled: !fishList.length, close: false, fn: () => { const s = townState(); s.coins += fishCoins; s.basket = {}; s.log.unshift({ at: Date.now(), text: `+${fishCoins} coins: sold fish to the Trader` }); townSave(s); townQuest('sell'); townHud(); townSay(`"Fine fish!" +${fishCoins} coins.`); townTrader(); } },
+      { text: `Sell spare cards (+${spareCoins})\u2026`, disabled: !spares.length, fn: () => townSellSpares(spares, spareCoins) }]);
+}
+function townSellSpares(spares, coins) {
+  const groups = new Map(); for (const x of spares) groups.set(x.name + (x.foil ? ' (foil)' : ''), (groups.get(x.name + (x.foil ? ' (foil)' : '')) || 0) + 1);
+  const list = [...groups].map(([n, c]) => `${n} \u00d7${c}`);
+  townDialog('Sell spare cards?', null, [`These ${spares.length} cards leave your collection for ${coins} coins. You keep four of each card.`, list.slice(0, 12).join(', ') + (list.length > 12 ? `, and ${list.length - 12} more` : '')],
+    [{ text: `Sell for ${coins} coins`, primary: true, fn: () => {
+      const coll = collState(); for (const x of spares) { const e = coll.cards[x.k]; if (!e) continue; if (x.foil) e.f = Math.max(0, (e.f || 0) - 1); else e.c = Math.max(0, (e.c || 0) - 1); if (!e.c && !e.f) delete coll.cards[x.k]; }
+      lsSet(COLL_KEY, coll); const s = townState(); s.coins += coins; s.log.unshift({ at: Date.now(), text: `+${coins} coins: sold ${spares.length} spare cards` }); townSave(s); townQuest('sell'); townHud(); townSay(`"Pleasure doing business." +${coins} coins.`); townTrader(); } }]);
+}
+// Three quests a day, the same for everyone on that date, filled by playing anywhere in the app; claim the coins at the quest board.
+const TOWN_QUESTS = [
+  { id: 'win', text: 'Win a game', n: 1, coins: 60 }, { id: 'puzzle', text: 'Solve a puzzle', n: 1, coins: 50 }, { id: 'cast', text: 'Cast 5 spells', n: 5, coins: 40 },
+  { id: 'instant', text: 'Cast an instant', n: 1, coins: 30 }, { id: 'attack', text: 'Attack 3 times', n: 3, coins: 40 }, { id: 'cycle', text: 'Cycle a card', n: 1, coins: 30 },
+  { id: 'lifegain', text: 'Gain life', n: 1, coins: 30 }, { id: 'draw', text: 'Draw 10 cards', n: 10, coins: 30 }, { id: 'fish', text: 'Catch 3 fish', n: 3, coins: 40 },
+  { id: 'sell', text: 'Sell something to the Trader', n: 1, coins: 30 }, { id: 'buy', text: 'Buy a pack at the Card Shop', n: 1, coins: 30 },
+];
+function townQuestsToday(t) {
+  const day = townToday(); if (t.quests && t.quests.day === day && Array.isArray(t.quests.list)) return t.quests;
+  let seed = 0; for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const pool = TOWN_QUESTS.map(q => q.id), pick = [];
+  while (pick.length < 3 && pool.length) { seed = (seed * 16807 + 11) % 2147483647; pick.push(pool.splice(seed % pool.length, 1)[0]); }
+  t.quests = { day, list: pick.map(id => ({ id, p: 0, claimed: false })) }; return t.quests;
+}
+function townQuest(id, n) {
+  if (!TOWN_QUESTS.some(q => q.id === id)) return; const t = townState(), fresh = !(t.quests && t.quests.day === townToday()), qs = townQuestsToday(t);
+  let done = null, moved = false; for (const q of qs.list) { const def = TOWN_QUESTS.find(x => x.id === q.id); if (q.id !== id || q.claimed || q.p >= def.n) continue; q.p = Math.min(def.n, q.p + (n || 1)); moved = true; if (q.p >= def.n) done = def; }
+  if (moved || fresh) townSave(t);   // most game events match none of today's three quests: no write then
+  if (done) { try { log(`Alexandria Town: quest done, "${done.text}" (claim ${done.coins} coins at the quest board)`); } catch (e) { /* no game log */ } townSay(`Quest done: ${done.text}! Claim it at the quest board.`); }
+}
+// Events from the game (src/88 memOnEvent) that count toward quests
+function townQuestEvent(ev, ctx) {
+  try {
+    if (ev === 'cast') { townQuest('cast'); const c = ctx && ctx.card; if (c && !c.token && /\bInstant\b/.test(String((cardInfo(c.name) || {}).t || '').split(' // ')[0])) townQuest('instant'); }
+    else if (ev === 'cycle') townQuest('cycle'); else if (ev === 'attack' && ctx && ctx.cards && ctx.cards.length) townQuest('attack'); else if (ev === 'lifegain') townQuest('lifegain'); else if (ev === 'draw') townQuest('draw');
+  } catch (e) { /* quests only */ }
+}
+function townBoard() {
+  const t = townState(), qs = townQuestsToday(t); townSave(t);
+  const rows = qs.list.map(q => { const def = TOWN_QUESTS.find(x => x.id === q.id); return { q, def }; });
+  const dlg = townDialog('Quest board', null, ['Three new quests every day. Play anywhere in the app to fill them, then claim the coins here.'], rows.filter(({ q, def }) => !q.claimed && q.p >= def.n).map(({ q, def }) => ({ text: `Claim ${def.coins}: ${def.text}`, primary: true, close: false, fn: () => { const s = townState(), sq = townQuestsToday(s).list.find(x => x.id === q.id); if (!sq || sq.claimed) return; sq.claimed = true; s.coins += def.coins; s.log.unshift({ at: Date.now(), text: `+${def.coins} coins: quest "${def.text}"` }); townSave(s); townHud(); townSay(`Quest reward: +${def.coins} coins.`); townBoard(); } })));
+  if (!dlg) return;
+  dlg.querySelector('.town-box-head').after(h('div', { class: 'town-quests' }, ...rows.map(({ q, def }) => h('div', { class: 'town-quest' + (q.claimed ? ' claimed' : q.p >= def.n ? ' done' : '') },
+    h('span', { class: 'town-qtext', text: (q.claimed ? '\u2713 ' : '') + def.text }), h('span', { class: 'town-qbar' }, h('i', { style: `width:${Math.round(q.p / def.n * 100)}%` })), h('span', { class: 'town-qn', text: q.claimed ? 'claimed' : `${q.p}/${def.n} \u00b7 ${def.coins} coins` })))));
+}
