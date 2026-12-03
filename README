@@ -17,6 +17,9 @@ It is built for learning: when something can't be done (a second land, a spell a
 ### Option 2: the portable app (no install)
 Download **`MTG-Playtester-Portable-<version>.exe`** from the same Assets list and double-click it. Nothing is installed. Keep it wherever you like (a USB stick, your Documents folder).
 
+### Option 3: phone, tablet or Android handheld (no download)
+Open **https://snipeuoutjsl-netizen.github.io/MTG-Playtester/** in Chrome or Safari and add it to your home screen (Chrome: ⋮ menu → **Add to Home screen**; Safari: Share → **Add to Home Screen**). It opens full screen, updates itself and works offline after the first visit. The source zip doesn't work on these devices: they can't run the launchers, and Android won't load the extracted `index.html` from a file manager.
+
 ### First launch
 The first time it opens, the app needs **card data** so it can read card text:
 1. Open the **⚙ Tools & Settings** menu at the top and choose **Card data…**.
