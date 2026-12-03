@@ -229,7 +229,7 @@ const RULES_TABLE = [
   ['702.156', 'Ravenous', 'ability', 'tested'],
   ['702.157', 'Squad', 'ability', 'tested'],
   ['702.158', 'Space Sculptor', 'ability', 'none'],
-  ['702.159', 'Visit', 'ability', 'named'],
+  ['702.159', 'Visit', 'ability', 'none'],
   ['702.160', 'Prototype', 'ability', 'tested'],
   ['702.161', 'Living Metal', 'ability', 'none'],
   ['702.162', 'More Than Meets the Eye', 'ability', 'none'],

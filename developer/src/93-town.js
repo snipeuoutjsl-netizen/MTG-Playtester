@@ -9,7 +9,8 @@
 //    walk (or use the pad) and tap a door to go in. While the town is open no key reaches the game behind it.
 const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100, TOWN_BAIT = 8;
 const TOWN_W = 26, TOWN_H = 18, TS = 16;
-function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [], bait: Number.isFinite(+v.bait) ? +v.bait : TOWN_BAIT, baitDay: v.baitDay || '', basket: v.basket && typeof v.basket === 'object' ? v.basket : {}, fish: v.fish && typeof v.fish === 'object' ? v.fish : {}, quests: v.quests && typeof v.quests === 'object' ? v.quests : null }; }
+function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [], bait: Number.isFinite(+v.bait) ? +v.bait : TOWN_BAIT, baitDay: v.baitDay || '', basket: v.basket && typeof v.basket === 'object' ? v.basket : {}, fish: v.fish && typeof v.fish === 'object' ? v.fish : {}, quests: v.quests && typeof v.quests === 'object' ? v.quests : null,
+  outfits: ['traveler'].concat(Array.isArray(v.outfits) ? v.outfits.filter(id => id !== 'traveler' && TOWN_OUTFITS.some(o => o.id === id)) : []), outfit: TOWN_OUTFITS.some(o => o.id === v.outfit) && (v.outfit === 'traveler' || (Array.isArray(v.outfits) && v.outfits.includes(v.outfit))) ? v.outfit : 'traveler' }; }
 function townSave(t) { lsSet(TOWN_KEY, t); }
 // Coins for things done anywhere in the app (a won game, a first puzzle solve). Shown in the town's log.
 function townEarn(n, why) { const t = townState(); t.coins += n; t.log.unshift({ at: Date.now(), text: `+${n} coins: ${why}` }); townSave(t); try { log(`Alexandria Town: +${n} coins (${why})`); } catch (e) { /* no game log */ } townHud(); return t.coins; }
@@ -55,6 +56,21 @@ const TOWN_HERO = {
   side: [['....hhhh....', '...hhhhhh...', '...hhffffh..', '...hhfkffk..', '....ffffff..', '.....ffmf...', '...rrRRrr...', '..rrrRRrrr..', '..rfrRRrrr..', '...rrRRrr...', '...rr..rr...', '...bb..bb...'], ['....hhhh....', '...hhhhhh...', '...hhffffh..', '...hhfkffk..', '....ffffff..', '.....ffmf...', '...rrRRrr...', '..rrrRRrrr..', '..rfrRRrrr..', '...rrRRrr...', '....rrrr....', '....bbbb....']],
 };
 const TOWN_HERO_PAL = { h: '#5a3a24', f: '#f1c9a0', k: '#1a1424', m: '#b5615a', r: '#3d5ea8', R: '#e3b95c', b: '#4a2f1b' };
+// v0.99.129 outfits, sold at the Card Shop and worn in town, on the Wilds trail and in its battles. Each recolours the hero's hair or hood (h), clothes
+// (r), trim (R) and boots (b), never the skin. The planeswalker ones are our own pixel takes on their colours, credited "Inspired by".
+const TOWN_OUTFITS = [
+  { id: 'traveler', name: "Traveller's tunic", by: '', price: 0, pal: {} },
+  { id: 'mind', name: "Mind mage's cloak", by: 'Jace Beleren', price: 150, pal: { h: '#2a4a8a', r: '#1f3f7a', R: '#c8d4e8', b: '#2a2a3a' } },
+  { id: 'pyro', name: "Pyromancer's coat", by: 'Chandra Nalaar', price: 150, pal: { h: '#e0562a', r: '#a82a1e', R: '#ffb43a', b: '#3a2418' } },
+  { id: 'necro', name: "Necromancer's gown", by: 'Liliana Vess', price: 150, pal: { h: '#1a1424', r: '#3a2a4a', R: '#8a7aaa', b: '#141018' } },
+  { id: 'beast', name: "Beast caller's furs", by: 'Garruk Wildspeaker', price: 150, pal: { h: '#2a1a10', r: '#4a5a2a', R: '#8a6a3a', b: '#3a2a1a' } },
+  { id: 'animist', name: "Animist's leaf cloak", by: 'Nissa Revane', price: 150, pal: { h: '#3a8a4a', r: '#2f6b3a', R: '#a8d46a', b: '#4a3a2a' } },
+  { id: 'mane', name: 'Golden mane mantle', by: 'Ajani Goldmane', price: 150, pal: { h: '#f0d8a0', r: '#e8dcb8', R: '#c8963a', b: '#6a4a2a' } },
+  { id: 'sun', name: "Sun knight's armour", by: 'Gideon Jura', price: 250, pal: { h: '#3a2a1a', r: '#c8c8d4', R: '#ffd447', b: '#6a6a7a' } },
+  { id: 'time', name: "Timeweaver's robe", by: 'Teferi', price: 250, pal: { h: '#e8e0c8', r: '#f4ecd8', R: '#4a88d0', b: '#8a6a3a' } },
+  { id: 'vamp', name: "Vampire lord's coat", by: 'Sorin Markov', price: 250, pal: { h: '#e8e8f0', r: '#5a1a2a', R: '#c8c8d4', b: '#1a1418' } },
+];
+function townHeroPal(id) { const o = TOWN_OUTFITS.find(x => x.id === (id || townState().outfit)) || TOWN_OUTFITS[0]; return Object.assign({}, TOWN_HERO_PAL, o.pal); }
 const TOWN_KEEPER = ['.....wwwww......', '....wwwwwww.....', '...wwffffffw....', '...wffkffkffw...', '...wffffffffw...', '....ffmmmmff....', '.....ffffff.....', '...aaaaaaaaaa...', '..aaaaYYaaaaaa..', '..aaaaYYaaaaaa..', '..ffaaaaaaaaff..', '..ffaaaaaaaaff..', '...aaaaaaaaaa...'];
 const TOWN_KEEPER_PAL = { w: '#d8d8e0', f: '#e8b88a', k: '#1a1424', m: '#9a4f4a', a: '#2f7a5a', Y: '#ffd447' };
 const TOWN_ICONS = {
@@ -135,7 +151,7 @@ function openTown() {
       h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
-  townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false };
+  townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };
   townLayout(); window.addEventListener('resize', townLayout);
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
@@ -176,7 +192,7 @@ function townDraw(ts) {
   ctx.fillStyle = (Math.floor(ts / 300) % 2) ? '#9fd3ff' : '#cfe9ff'; ctx.fillRect(13 * TS + 15, 9 * TS + 6 - (Math.floor(ts / 300) % 2), 2, 3);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0];
   ctx.fillStyle = '#00000040'; ctx.fillRect(Math.round(r.fx * TS) + 3, Math.round(r.fy * TS) + 13, 10, 3);
-  townSprite(ctx, fr, TOWN_HERO_PAL, Math.round(r.fx * TS) + 2, Math.round(r.fy * TS) + 2, 1, r.dir === 'left');
+  townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, Math.round(r.fx * TS) + 2, Math.round(r.fy * TS) + 2, 1, r.dir === 'left');
   if (r.follow) { const sw = r.stage.offsetWidth; r.view.scrollLeft = Math.max(0, Math.min(sw - r.view.clientWidth, (r.fx + 0.5) / TOWN_W * sw - r.view.clientWidth / 2)); }
 }
 function townHold(btn, dir) {
@@ -195,12 +211,13 @@ function townWalkTo(tx, ty, door) {
 }
 function townUse() { const r = townRun; if (!r) return; const d = townDoorAt(r.x, r.y); if (d) { townEnter(d); return; } const [ax, ay] = TOWN_DIRS[r.dir], f = townDoorAt(r.x + ax, r.y + ay); if (f) townWalkTo(r.x + ax, r.y + ay, true); else townSay('Walk up to a door and press A (or Enter) to go in.'); }
 // ---- inside the places
-function townDialog(title, art, lines, buttons) {
+// extra (v0.99.129): more content under the text, such as a list to choose from; the box then scrolls when it is taller than the screen
+function townDialog(title, art, lines, buttons, extra) {
   const root = document.getElementById('townRoot'); if (!root) return null;
   const old = root.querySelector('.town-dlg'); if (old) old.remove();
   const close = () => dlg.remove();
-  const dlg = h('div', { class: 'town-dlg', role: 'dialog', 'aria-label': title }, h('div', { class: 'town-box' },
-    h('div', { class: 'town-box-head' }, art || null, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))),
+  const dlg = h('div', { class: 'town-dlg' + (extra ? ' town-dlg-big' : ''), role: 'dialog', 'aria-label': title }, h('div', { class: 'town-box' },
+    h('div', { class: 'town-box-head' }, art || null, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))), extra || null,
     h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), h('button', { class: 'town-btn', text: 'Leave', onclick: close }))));
   root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
   return dlg;
@@ -220,9 +237,30 @@ function townEnter(place) {
 function townShop() {
   const t = townState(), bank = (() => { try { return packsToOpen(); } catch (e) { return 0; } })();
   const can = t.coins >= TOWN_PACK_PRICE;
-  townDialog('The Card Shop', townKeeperArt(), [`"Welcome in! Packs are ${TOWN_PACK_PRICE} coins each. Every one is 15 cards from a real set."`, `You have ${t.coins} coins${bank ? ` and ${bank} pack${bank === 1 ? '' : 's'} to open` : ''}.`],
+  townDialog('The Card Shop', townKeeperArt(), [`"Welcome in! Packs are ${TOWN_PACK_PRICE} coins each. Every one is 15 cards from a real set. I also have cards for the Wilds, and outfits."`, `You have ${t.coins} coins${bank ? ` and ${bank} pack${bank === 1 ? '' : 's'} to open` : ''}.`],
     [{ text: `Buy a pack (${TOWN_PACK_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_PACK_PRICE - t.coins} more coins`, close: false, fn: townBuyPack },
-      { text: bank ? `Open my packs (${bank})` : 'Open my packs', disabled: !bank, fn: () => { closeTown(); try { openPackScreen(); } catch (e) { /* no pack screen */ } } }]);
+      { text: bank ? `Open my packs (${bank})` : 'Open my packs', disabled: !bank, fn: () => { closeTown(); try { openPackScreen(); } catch (e) { /* no pack screen */ } } },
+      { text: 'Wilds cards', close: false, fn: () => wildsShopDlg() }, { text: 'Outfits', close: false, fn: townOutfits }]);
+}
+// ---- the outfit rack at the Card Shop: buy an outfit once, then wear any outfit you have
+function townOutfitArt(o) { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.className = 'wo-art'; townSprite(c.getContext('2d'), TOWN_HERO.down[0], townHeroPal(o.id), 0, 0, 1); return c; }
+function townBuyOutfit(id) {
+  const o = TOWN_OUTFITS.find(x => x.id === id), t = townState(); if (!o) return 'there is no such outfit';
+  if (t.outfits.includes(id)) return `you have the ${o.name} already`;
+  if (t.coins < o.price) return `you need ${o.price - t.coins} more coins`;
+  t.coins -= o.price; t.outfits.push(id); t.outfit = id; t.log.unshift({ at: Date.now(), text: `-${o.price} coins: bought the ${o.name}` }); townSave(t);
+  if (townRun) townRun.pal = townHeroPal(id); townHud(); return '';
+}
+function townWear(id) { const t = townState(); if (!t.outfits.includes(id)) return false; t.outfit = id; townSave(t); if (townRun) townRun.pal = townHeroPal(id); return true; }
+function townOutfits() {
+  const coinsP = h('p', { class: 'ws-coins' }), grid = h('div', { class: 'wo-grid' });
+  const item = o => { const t = townState(), have = t.outfits.includes(o.id), on = t.outfit === o.id, poor = t.coins < o.price;
+    return h('div', { class: 'wo-item' + (on ? ' on' : ''), 'data-outfit': o.id }, townOutfitArt(o), h('b', { text: o.name }), h('span', { class: 'wo-by', text: o.by ? `Inspired by ${o.by}` : 'Your first outfit' }),
+      h('button', { class: 'town-btn' + (have && !on ? ' primary' : ''), text: on ? 'Wearing' : have ? 'Wear' : `Buy ${o.price}`, disabled: on || (!have && poor), title: !have && poor ? `You need ${o.price - t.coins} more coins` : '', onclick: () => pick(o) })); };
+  const fill = () => { grid.replaceChildren(...TOWN_OUTFITS.map(item)); coinsP.textContent = `You have ${townState().coins} coins. An outfit is yours for good once bought; wear it in town and in the Wilds.`; };
+  const pick = o => { const t = townState(); if (t.outfits.includes(o.id)) { townWear(o.id); townSay(`You put on the ${o.name}.`); } else { const why = townBuyOutfit(o.id); townSay(why ? why.charAt(0).toUpperCase() + why.slice(1) + '.' : `"It suits you!" You bought and put on the ${o.name}.`); } fill(); const b = grid.querySelector(`.wo-item[data-outfit="${o.id}"] button`); (b && !b.disabled ? b : grid.querySelector('button:not([disabled])') || grid).focus(); };
+  fill();
+  townDialog('Outfits', townKeeperArt(), ['"Dress the part! Some of these are cut after famous planeswalkers\' colours."'], [{ text: 'Back to the counter', close: false, fn: townShop }], h('div', { class: 'ws-body' }, coinsP, grid));
 }
 function townBuyPack() {
   const t = townState(); if (t.coins < TOWN_PACK_PRICE) { townSay(`You need ${TOWN_PACK_PRICE - t.coins} more coins.`); return false; }
