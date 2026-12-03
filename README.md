@@ -30,7 +30,8 @@ You need nothing for the browser version, and Node.js only if you build the desk
 |---|---|
 | **Windows installer or portable .exe** | Download from the [Releases page](https://github.com/snipeuoutjsl-netizen/MTG-Playtester/releases). Not code-signed, so Windows SmartScreen may warn: choose *More info*, then *Run anyway*. |
 | **Linux / Steam Deck AppImage** | Download from Releases, make it executable, run it. On Steam Deck use Desktop Mode, then add it as a non-Steam game for Game Mode. |
-| **Just try it in a browser** | Download the source zip, then double-click `In-Browser/Play-in-Browser.bat` (Windows) or run `In-Browser/Play-in-Browser.sh` (Linux). Or open `app/index.html` in Edge, Chrome or Firefox. |
+| **Phone, tablet or Android handheld** (iPhone, iPad, Android, Retroid and the like) | Open the web app at **<https://snipeuoutjsl-netizen.github.io/MTG-Playtester/>** in Chrome or Safari, then add it to your home screen (Chrome: ⋮ menu → *Add to Home screen* or *Install app*; Safari: Share → *Add to Home Screen*). It opens full screen, updates itself and works offline after the first visit. Don't use the source zip on these: they can't run the `.bat`/`.sh` launchers, and Android won't load `app/index.html` from a file manager. |
+| **Just try it in a browser** | Open the web app address above in any browser. Or download the source zip, then double-click `In-Browser/Play-in-Browser.bat` (Windows) or run `In-Browser/Play-in-Browser.sh` (Linux), or open `app/index.html` in Edge, Chrome or Firefox. |
 | **Desktop window from source** | Install [Node.js LTS](https://nodejs.org), then run `Windows/Play.bat` or `SteamDeck-and-Linux/Play.sh`. |
 | **Build it yourself** | `Windows/Build-Installer.bat` or `SteamDeck-and-Linux/Build-AppImage.sh`; or use the GitHub Actions workflows *Build Windows app* and *Build Linux app*. |
 

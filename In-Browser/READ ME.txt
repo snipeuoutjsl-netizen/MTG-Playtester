@@ -1,3 +1,10 @@
 In a browser
 
 Play-in-Browser.bat / Play-in-Browser.sh opens app/index.html in your browser. Nothing to install. Decks and settings stay in that browser.
+
+Phone, tablet or Android handheld (Retroid and the like): these files don't work there. Android can't run .bat or .sh files, and Chrome won't
+load app/index.html from a file manager. Open the web app in Chrome instead:
+
+  https://snipeuoutjsl-netizen.github.io/MTG-Playtester/
+
+then use the ⋮ menu → "Add to Home screen" (or "Install app"). It opens full screen, updates itself, and works offline after the first visit.
