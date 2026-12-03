@@ -44,7 +44,7 @@ function animCapture() {
   const cards = new Map(), nodes = new Map(); let n = 0;
   for (const el of document.querySelectorAll(CARD_SEL)) {
     const r = el.getBoundingClientRect(); if (!r.width) continue;
-    cards.set(el.dataset.id, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, h: el.offsetHeight, t: getComputedStyle(el).transform, stage: !!el.closest('#stackStage'), hand: !!el.closest('#row-hand') });
+    cards.set(el.dataset.id, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, h: el.offsetHeight, t: getComputedStyle(el).transform, stage: !!el.closest('#stackStage'), abil: el.classList.contains('abil'), hand: !!el.closest('#row-hand') });
     if (n++ < 70) nodes.set(el.dataset.id, el.cloneNode(true));
   }
   animPrev = { cards, nodes };
@@ -99,7 +99,7 @@ function animApply() {
   }
   for (const id of gone) {
     const p = prev.cards.get(id), node = prev.nodes.get(id); if (!node) continue;
-    if (p.stage && !newGame) { flightCounter.delete(+id); continue; }   // v0.99.94 the stack pile dissolves its own top card
+    if (p.stage && (!newGame || p.abil)) { flightCounter.delete(+id); continue; }   // v0.99.94 the stack pile dissolves its own top card; v0.99.131 at a new game an ability on the stack (a Hangarback Walker trigger) is not a card (CR 113.1), so it fades with the pile instead of flying into the library
     const f = findCard(+id); let dest = null;
     if (newGame || (mullReset && p.hand)) dest = centerOf('#libstack'); else if (f) dest = f.zone === 'graveyard' ? centerOf('#pile-graveyard .stack') : f.zone === 'exile' ? centerOf('#pile-exile .stack') : f.zone === 'library' ? centerOf('#libstack') : (f.zone === 'hand' ? null : null);
     if (!dest && state.stack.some(s => s.id === +id)) dest = centerOf('#stackBox');

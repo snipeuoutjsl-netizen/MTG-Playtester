@@ -57,7 +57,7 @@ function b5Read(t, sents, obj, src, out, drop) {
       const n = m[1] === 'X' ? (obj.xValue != null ? +obj.xValue : 0) : +m[1];
       out.push({ covers: [s], label: `Destroy each creature with mana value ${m[1] === 'X' && obj.xValue == null ? 'X' : n} or less (yours here; your opponent's at the real table)`, fn: () => { snap();
         const hit = state.battlefield.filter(c => permZone(c) === 'creatures' && mvOf(cardInfo(c.name)) <= n); for (const c of hit) destroyPerm(c, src);
-        log(`${src}: destroyed ${hit.length ? hit.map(c => c.name).join(', ') : 'none of your creatures'}`); render(); } });
+        const gone = hit.filter(c => !state.battlefield.includes(c)); log(`${src}: destroyed ${gone.length ? gone.map(c => c.name).join(', ') : 'none of your creatures'}`); render(); } });
       remDrop(s); continue;
     }
     // 3. Culling Ritual

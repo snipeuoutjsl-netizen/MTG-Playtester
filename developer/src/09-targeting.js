@@ -10,7 +10,7 @@ function parseTargetSpecs(text) {
   while ((m = re.exec(t))) {
     const before = t.slice(0, m.index);
     const isAny = /\bany\s*$/i.test(before);
-    if (!isAny && /\b(?:the|that|a|an|each|of)\s*$/i.test(before)) continue;      // "the target of", "becomes the target" - not a choice
+    if (!isAny && /\b(?:the|that|a|an|each)\s*$/i.test(before)) continue;   // v0.99.131 "of target" is a target (CR 115.1): "double the power of target creature", "gain control of target creature", "the top card of target player's library"      // "the target of", "becomes the target" - not a choice
     const rest = t.slice(m.index + m[0].length), sm = rest.match(STOP);
     const phrase = rest.slice(0, sm.index).trim(), after = rest.slice(sm.index);
     const sp = { min: 1, max: 1, types: [], mods: [], ctrl: 'any', pctrl: 'any', player: false, qual: '', label: '' };
@@ -45,7 +45,7 @@ function parseTargetSpecs(text) {
       sp.mods = (p.match(/\b(?:non)?legendary|nonland|noncreature|nonartifact|nonbasic|basic|nontoken|token|tapped|untapped|attacking|blocking|other\b/g) || []);
       if (/\b(?:an)?other\s*$/i.test(before) && !sp.mods.includes('other')) sp.mods.push('other');   // v0.99.116 "another target creature" / "one other target creature": never the source itself (Reconfigure, Backup's wording on other cards)
       if (/\byou control\b/.test(p)) sp.ctrl = 'you'; else if (/\b(?:an opponent controls|you don't control|your opponents? controls?|opponents? control)\b/.test(p)) sp.ctrl = 'opp';
-      sp.label = 'target ' + p;
+      sp.label = 'target ' + (sp.kind === 'player' ? p.replace(/(?:'s?|s')\s.*$/, '') : p);   // v0.99.131 "the top card of target player's library" (Mishra's Bauble): the target is the player (CR 115.1), so the window says "Target player"
     }
     if (sp.qual) sp.label += ' ' + sp.qual;
     sp.label = sp.label.replace(/\s+/g, ' ').trim();
@@ -196,9 +196,10 @@ function regenShields(c) { return c && c.regenTurn === (state && state.turn) ? (
 function addRegenShield(c, src) { if (!c || !state) return; c.regen = regenShields(c) + 1; c.regenTurn = state.turn; log(`${src}: ${c.name} gets a regeneration shield (${c.regen} this turn)`); }
 function tryRegenerate(c, why) {
   if (!c || !state || !regenShields(c)) return false;
+  { const nr = noRegenWhy(c); if (nr) { log(`${c.name} has a regeneration shield, but ${nr}: it is destroyed (rule 701.19c)`); return false; } }   // v0.99.131
   c.regen--; c.tapped = true; c.dmg = 0;
   if (state.combat) for (const k of ['attackers', 'blockers']) if (Array.isArray(state.combat[k])) state.combat[k] = state.combat[k].filter(a => (a && a.id !== undefined ? a.id : a) !== c.id);
-  log(`${c.name} regenerates instead of being destroyed${why ? ' (' + why + ')' : ''}: tapped, damage removed, removed from combat (CR 701.19)`);
+  log(`${c.name} regenerates instead of being destroyed${why ? ' (' + why + ')' : ''}: tapped, all damage on it healed, removed from combat (rules 701.19a, 701.69a)`);
   toast('Regenerated', `${c.name} was tapped and removed from combat instead of being destroyed.`); return true;
 }
 function destroyPerm(c, src, noRegen) {
@@ -228,7 +229,7 @@ function targetedOptions(tx, obj) {
     let eqN = null; if (!/\bdeals? \d+ damage/i.test(s) && (mm = s.match(/\bdeals? damage to [^.]*?\bequal to (?:the number of )?([^.]+?)\.?$/i))) { try { eqN = eachQty(mm[1], obj); } catch (e) { eqN = null; } }   // v0.99.113 Corrupt: "deals damage to any target equal to the number of Swamps you control"
     if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', n, src)); else { changeOppLife(-n); state.wayDamage = (state.wayDamage || 0) + n; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
     else if (/\battach\b/i.test(s) && obj.sourceId) each((t, c) => { if (c) attachTo(obj.sourceId, c.id, src); }, t => `Attach ${src} to ${t.name}`);
-    else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
+    else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); const noRegen = /\bcan'?t be regenerated\b/i.test(s) || NOREGEN_RIDER.test(String(SENTS[sIdx + 1] || '').trim());   /* v0.99.131 CR 701.19c: "It can't be regenerated." (Terror) */ each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src, noRegen); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
     else if (/\bexile\b/i.test(s) && !/\bexile it\b/i.test(s)) { const srcTx = (obj.sourceId > 0 && (findCard(obj.sourceId) || {}).card) ? String(cardText(findCard(obj.sourceId).card) || '') : ''; const until = !!obj.sourceId && (/\buntil\b[^.]*\bleaves the battlefield/i.test(s) || /leaves the battlefield, return the exiled cards? to the battlefield/i.test(srcTx));
       const rest = SENTS.slice(sIdx + 1), lifeR = rest.map(x => /^Its controller gains life equal to its (power|toughness|mana value)\.?$/i.exec(x)).find(Boolean), srchR = rest.map(x => /^Its controller may search their library for (.+?)\.?$/i.exec(x)).find(Boolean);
       each((t, c) => { if (c) { const lifeN = lifeR ? (/power/i.test(lifeR[1]) ? ptCalc(c).p : /toughness/i.test(lifeR[1]) ? ptCalc(c).t : (c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0))) : 0; moveCard(c.id, 'exile'); if (lifeN) { changeLife(lifeN, true); log(`${src}: you gain ${lifeN} life (its controller gains life equal to its ${lifeR[1]})`); } if (srchR) { const so = effectOptionsBase('Search your library for ' + srchR[1] + '.', { sourceName: src, sourceId: null }).filter(o => typeof o.fn === 'function'); if (so[0]) afterSettled(() => so[0].fn()); } if (until) addFx({ kind: 'exileUntil', cardId: c.id, cardName: c.name, srcId: obj.sourceId, srcName: src }); } }, t => `Exile ${t.name}${until ? ' until ' + src + ' leaves the battlefield' : ''}`, until ? (t => addFx({ kind: 'note', until: 'srcLeaves', text: `${t.name} is exiled (your opponent's): it comes back when ${src} leaves the battlefield`, srcId: obj.sourceId, srcName: src })) : null); }

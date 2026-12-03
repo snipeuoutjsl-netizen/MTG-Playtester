@@ -2322,8 +2322,8 @@ defCard('Mossborn Hydra', { lines: [{
   options(obj) { const c = srcCard(obj); if (!c) return []; const cur = (c.counters && c.counters.plus) || 0; return [{ label: `Double its +1/+1 counters (${cur} → ${cur * 2})`, fn: () => { if (cur) addCounter(c.id, cur, 'plus'); else log('Mossborn Hydra: no +1/+1 counters to double'); } }]; } }] });
 defCard('Kappa Cannoneer', { lines: [{
   re: /^put a \+1\/\+1 counter on ~\. It can't be blocked this turn\.?$/i,
-  note: 'puts a +1/+1 counter on it; "can\'t be blocked" has no effect in a goldfish game (there are no blockers).',
-  options(obj) { const c = srcCard(obj); if (!c) return []; return [{ label: 'Put a +1/+1 counter on it (it can\'t be blocked this turn)', fn: () => { addCounter(c.id, 1, 'plus'); log('Kappa Cannoneer: it can\'t be blocked this turn'); } }]; } }] });
+  note: 'puts a +1/+1 counter on it, and it can\'t be blocked this turn (the practice opponent\'s blocker obeys that).',
+  options(obj) { const c = srcCard(obj); if (!c) return []; return [{ label: 'Put a +1/+1 counter on it (it can\'t be blocked this turn)', fn: () => { addCounter(c.id, 1, 'plus'); addKwFx(c.id, "can't be blocked", { srcName: 'Kappa Cannoneer' }); } }]; } }] });
 defCard('Search for Azcanta', { lines: [{
   re: /^surveil 1\. Then if you have seven or more cards in your graveyard, you may transform ~\.?$/i,
   note: 'surveil 1, then checks your graveyard (seven cards) and offers to transform it.',
@@ -2909,7 +2909,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   fxOnLeave(c);
   c._hostOf = state.battlefield.filter(x => x.att === c.id).map(x => x.id);   // what was attached to it, for "whenever equipped creature dies"
   detachFrom(c);
-  for (const k of ['becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid']) delete c[k];
+  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid']) delete c[k];
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
@@ -4059,7 +4059,7 @@ function parseTargetSpecs(text) {
   while ((m = re.exec(t))) {
     const before = t.slice(0, m.index);
     const isAny = /\bany\s*$/i.test(before);
-    if (!isAny && /\b(?:the|that|a|an|each|of)\s*$/i.test(before)) continue;      // "the target of", "becomes the target" - not a choice
+    if (!isAny && /\b(?:the|that|a|an|each)\s*$/i.test(before)) continue;   // v0.99.131 "of target" is a target (CR 115.1): "double the power of target creature", "gain control of target creature", "the top card of target player's library"      // "the target of", "becomes the target" - not a choice
     const rest = t.slice(m.index + m[0].length), sm = rest.match(STOP);
     const phrase = rest.slice(0, sm.index).trim(), after = rest.slice(sm.index);
     const sp = { min: 1, max: 1, types: [], mods: [], ctrl: 'any', pctrl: 'any', player: false, qual: '', label: '' };
@@ -4094,7 +4094,7 @@ function parseTargetSpecs(text) {
       sp.mods = (p.match(/\b(?:non)?legendary|nonland|noncreature|nonartifact|nonbasic|basic|nontoken|token|tapped|untapped|attacking|blocking|other\b/g) || []);
       if (/\b(?:an)?other\s*$/i.test(before) && !sp.mods.includes('other')) sp.mods.push('other');   // v0.99.116 "another target creature" / "one other target creature": never the source itself (Reconfigure, Backup's wording on other cards)
       if (/\byou control\b/.test(p)) sp.ctrl = 'you'; else if (/\b(?:an opponent controls|you don't control|your opponents? controls?|opponents? control)\b/.test(p)) sp.ctrl = 'opp';
-      sp.label = 'target ' + p;
+      sp.label = 'target ' + (sp.kind === 'player' ? p.replace(/(?:'s?|s')\s.*$/, '') : p);   // v0.99.131 "the top card of target player's library" (Mishra's Bauble): the target is the player (CR 115.1), so the window says "Target player"
     }
     if (sp.qual) sp.label += ' ' + sp.qual;
     sp.label = sp.label.replace(/\s+/g, ' ').trim();
@@ -4245,9 +4245,10 @@ function regenShields(c) { return c && c.regenTurn === (state && state.turn) ? (
 function addRegenShield(c, src) { if (!c || !state) return; c.regen = regenShields(c) + 1; c.regenTurn = state.turn; log(`${src}: ${c.name} gets a regeneration shield (${c.regen} this turn)`); }
 function tryRegenerate(c, why) {
   if (!c || !state || !regenShields(c)) return false;
+  { const nr = noRegenWhy(c); if (nr) { log(`${c.name} has a regeneration shield, but ${nr}: it is destroyed (rule 701.19c)`); return false; } }   // v0.99.131
   c.regen--; c.tapped = true; c.dmg = 0;
   if (state.combat) for (const k of ['attackers', 'blockers']) if (Array.isArray(state.combat[k])) state.combat[k] = state.combat[k].filter(a => (a && a.id !== undefined ? a.id : a) !== c.id);
-  log(`${c.name} regenerates instead of being destroyed${why ? ' (' + why + ')' : ''}: tapped, damage removed, removed from combat (CR 701.19)`);
+  log(`${c.name} regenerates instead of being destroyed${why ? ' (' + why + ')' : ''}: tapped, all damage on it healed, removed from combat (rules 701.19a, 701.69a)`);
   toast('Regenerated', `${c.name} was tapped and removed from combat instead of being destroyed.`); return true;
 }
 function destroyPerm(c, src, noRegen) {
@@ -4277,7 +4278,7 @@ function targetedOptions(tx, obj) {
     let eqN = null; if (!/\bdeals? \d+ damage/i.test(s) && (mm = s.match(/\bdeals? damage to [^.]*?\bequal to (?:the number of )?([^.]+?)\.?$/i))) { try { eqN = eachQty(mm[1], obj); } catch (e) { eqN = null; } }   // v0.99.113 Corrupt: "deals damage to any target equal to the number of Swamps you control"
     if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', n, src)); else { changeOppLife(-n); state.wayDamage = (state.wayDamage || 0) + n; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
     else if (/\battach\b/i.test(s) && obj.sourceId) each((t, c) => { if (c) attachTo(obj.sourceId, c.id, src); }, t => `Attach ${src} to ${t.name}`);
-    else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
+    else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); const noRegen = /\bcan'?t be regenerated\b/i.test(s) || NOREGEN_RIDER.test(String(SENTS[sIdx + 1] || '').trim());   /* v0.99.131 CR 701.19c: "It can't be regenerated." (Terror) */ each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src, noRegen); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
     else if (/\bexile\b/i.test(s) && !/\bexile it\b/i.test(s)) { const srcTx = (obj.sourceId > 0 && (findCard(obj.sourceId) || {}).card) ? String(cardText(findCard(obj.sourceId).card) || '') : ''; const until = !!obj.sourceId && (/\buntil\b[^.]*\bleaves the battlefield/i.test(s) || /leaves the battlefield, return the exiled cards? to the battlefield/i.test(srcTx));
       const rest = SENTS.slice(sIdx + 1), lifeR = rest.map(x => /^Its controller gains life equal to its (power|toughness|mana value)\.?$/i.exec(x)).find(Boolean), srchR = rest.map(x => /^Its controller may search their library for (.+?)\.?$/i.exec(x)).find(Boolean);
       each((t, c) => { if (c) { const lifeN = lifeR ? (/power/i.test(lifeR[1]) ? ptCalc(c).p : /toughness/i.test(lifeR[1]) ? ptCalc(c).t : (c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0))) : 0; moveCard(c.id, 'exile'); if (lifeN) { changeLife(lifeN, true); log(`${src}: you gain ${lifeN} life (its controller gains life equal to its ${lifeR[1]})`); } if (srchR) { const so = effectOptionsBase('Search your library for ' + srchR[1] + '.', { sourceName: src, sourceId: null }).filter(o => typeof o.fn === 'function'); if (so[0]) afterSettled(() => so[0].fn()); } if (until) addFx({ kind: 'exileUntil', cardId: c.id, cardName: c.name, srcId: obj.sourceId, srcName: src }); } }, t => `Exile ${t.name}${until ? ' until ' + src + ' leaves the battlefield' : ''}`, until ? (t => addFx({ kind: 'note', until: 'srcLeaves', text: `${t.name} is exiled (your opponent's): it comes back when ${src} leaves the battlefield`, srcId: obj.sourceId, srcName: src })) : null); }
@@ -7928,8 +7929,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.130';
+const APP_VERSION = '0.99.131';
 const CHANGELOG = [
+  { v: '0.99.131', title: 'Double, goad, regenerate, and blocking rules', notes: ['NEW: "Double" is read on real cards. Unleash Fury doubles a creature\'s power (a negative power gets more negative, as the rules say). Exponential Growth doubles it X times. Visions of Dominance and Fractal Harness double +1/+1 counters. Beacon of Immortality doubles a life total, and Doubling Cube doubles the mana in your pool. Cards that double damage are not read yet.', 'NEW: Goad. When you goad your own creature (Jeering Homunculus, Maeve), it must attack each combat until your next turn. Goading an opponent\'s creature is noted for you to apply at the table.', 'FIX: Regeneration. "Destroy all creatures" (Day of Judgment) now lets a creature with a regeneration shield regenerate, as it should. "It can\'t be regenerated" (Terror), "They can\'t be regenerated" (Wrath of God), "It can\'t be regenerated this turn" (Engulfing Flames) and "A creature dealt damage this way can\'t be regenerated this turn" (Incinerate) now stop a shield. Before, Terror and Incinerate could not.', 'FIX: A spell or ability that says "of target" now asks for its target when you cast or activate it. Examples: "Double the power of target creature", "Gain control of target creature", and "Look at the top card of target player\'s library" (Mishra\'s Bauble asks which player).', 'FIX: The practice opponent\'s blocker follows the blocking rules. It can\'t block flying, shadow, horsemanship, fear, intimidate or menace creatures. It also can\'t block a creature that "can\'t be blocked": from its own text, an Aura or Equipment (Whispersilk Cloak), or an effect this turn (Rogue\'s Passage). Reach and landwalk don\'t stop it, because it controls no lands.', 'FIX: Starting a new game while an ability is on the stack (such as a Hangarback Walker trigger) no longer shows that ability flying into your library like a card. It fades away with the stack.', 'TESTS: 374 rules checks and 14 phone checks.'] },
   { v: '0.99.130', title: 'Partner, Companion, Melee, Dethrone, Tribute and Champion', notes: ['NEW: Companion. Put your companion in a "Companion" section of your deck list. If your starting deck meets its condition, it starts revealed in its own pile next to your library. Once per game, in your main phase with an empty stack, click it and pay {3} to put it into your hand (this does not use the stack). The app checks all ten real companions\' conditions, and tells you why when a deck doesn\'t meet one.', 'NEW: Partner. The Commander deck check reads every kind of partner ability: plain partner (Thrasios and Tymna), "Partner with" (Will and Rowan Kenrith), "Partner—Friends forever" and the other "Partner—" kinds, "Choose a Background" (Wilson and Raised by Giants) and "Doctor\'s companion" (Rose Tyler and The Tenth Doctor). It tells you when two commanders can\'t be paired, because different partner abilities can\'t be combined. When a "Partner with" card enters (Lore Weaver), you choose a player, and you may search your library for its partner and put it into your hand.', 'NEW: Champion. When Wren\'s Run Packmaster enters, you pick another Elf you control to exile, or it is sacrificed if you can\'t or don\'t. When the Packmaster leaves, the exiled card comes back. Changelings count, and "When a Faerie is championed with this creature" (Mistbind Clique) triggers.', 'NEW: Tribute. As Snake of the Golden Grove enters, you choose for the opponent whether they pay tribute. If they do, it enters with the +1/+1 counters and its "if tribute wasn\'t paid" ability doesn\'t trigger at all. The choice never uses the stack.', 'FIX: Melee and dethrone now also trigger when another card or an effect gives them (Adriana, Captain of the Guard gives melee to your other creatures; Marchesa, the Black Rose gives dethrone).','Card reader: these keywords are now shown as rules the app carries out, not reminders to apply by hand.', 'TESTS: 369 rules checks and 14 phone checks.'] },
   { v: '0.99.129', title: 'Side-view battles, Wilds cards and outfits', notes: ['NEW: Battles in the Wilds are now a side view, like old-school RPGs, drawn in our own pixel style. The enemies stand on the left, your creatures stand in front of you, and you stand on the far right. Each stop has its own backdrop: forest, camp, bog, hills, cliffs, a cave and a snowy peak at night.', 'NEW: Damage and healing show as numbers over whoever takes them. A creature steps forward to strike, the attackers advance on their turn, and fallen creatures fade away.', 'NEW: The Wilds has its own cards now, kept apart from your decks and the Archive. You start with the starter deck\'s 22 cards. The Card Shop in town sells 63 more real cards for coins, up to 4 of each, and a card you buy goes straight into your Wilds deck. The Deck button in the Wilds builds your deck from the cards you own. Your saved decks are no longer turned into Wilds decks.', 'NEW: Outfits at the Card Shop. Buy one once and wear it for good: in town, on the Wilds trail and in battle. Some are inspired by famous planeswalkers\' colours, such as Jace, Chandra, Liliana, Garruk, Nissa, Ajani, Gideon, Teferi and Sorin.', 'TESTS: 364 rules checks and 13 phone checks.'] },
   { v: '0.99.128', title: 'The Wilds', notes: ['NEW: The Wilds, a small card game past the east gate of Alexandria Town. A trail of seven stops leads into the wild, and at each stop real Magic creatures block the way, drawn as pixel sprites. Beat them in turn-based duels: you start at 20 life with 1 mana, your mana grows by 1 each turn, and you cast creatures and spells from your deck. Send your creatures to fight the enemies, then block when they attack you.', 'NEW: Flying, reach, first strike, deathtouch, menace and the other keywords work as in Magic. Damage on an enemy stays until it falls. The two bosses have 3 lives: each time one falls, it rises again with no damage.', 'NEW: Play with the starter deck or one of your own decks. Only cards whose whole text the Wilds understands go in, and lands stay home. The deck screen lists the cards it left out and why.', 'NEW: Your first win at a stop pays 30 to 90 coins, and each boss also gives a pack. Winning again pays 10 coins. The quest board has a new quest: "Win a fight in the Wilds".', 'The Wilds is a light side game with its own rules. It is separate from the rules engine and does not change how your goldfish games play.', 'TESTS: 363 rules checks and 13 phone checks.'] },
@@ -9470,7 +9472,7 @@ function animCapture() {
   const cards = new Map(), nodes = new Map(); let n = 0;
   for (const el of document.querySelectorAll(CARD_SEL)) {
     const r = el.getBoundingClientRect(); if (!r.width) continue;
-    cards.set(el.dataset.id, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, h: el.offsetHeight, t: getComputedStyle(el).transform, stage: !!el.closest('#stackStage'), hand: !!el.closest('#row-hand') });
+    cards.set(el.dataset.id, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, h: el.offsetHeight, t: getComputedStyle(el).transform, stage: !!el.closest('#stackStage'), abil: el.classList.contains('abil'), hand: !!el.closest('#row-hand') });
     if (n++ < 70) nodes.set(el.dataset.id, el.cloneNode(true));
   }
   animPrev = { cards, nodes };
@@ -9525,7 +9527,7 @@ function animApply() {
   }
   for (const id of gone) {
     const p = prev.cards.get(id), node = prev.nodes.get(id); if (!node) continue;
-    if (p.stage && !newGame) { flightCounter.delete(+id); continue; }   // v0.99.94 the stack pile dissolves its own top card
+    if (p.stage && (!newGame || p.abil)) { flightCounter.delete(+id); continue; }   // v0.99.94 the stack pile dissolves its own top card; v0.99.131 at a new game an ability on the stack (a Hangarback Walker trigger) is not a card (CR 113.1), so it fades with the pile instead of flying into the library
     const f = findCard(+id); let dest = null;
     if (newGame || (mullReset && p.hand)) dest = centerOf('#libstack'); else if (f) dest = f.zone === 'graveyard' ? centerOf('#pile-graveyard .stack') : f.zone === 'exile' ? centerOf('#pile-exile .stack') : f.zone === 'library' ? centerOf('#libstack') : (f.zone === 'hand' ? null : null);
     if (!dest && state.stack.some(s => s.id === +id)) dest = centerOf('#stackBox');
@@ -10974,7 +10976,7 @@ const EVENT_DESC = { 'etb-self': 'this enters the battlefield', 'etb-other': 'an
 // and carries the rule to follow by hand, instead of the vague "not understood". Patterns run on the text with the card's name replaced by ~.
 const RULINGS = [
   [/can block only creatures with flying/i, 'Block restriction (rule 509.1b): it can only be declared as a blocker against flyers. The app has no opposing attackers, so apply this when you block.'],
-  [/can'?t be blocked except by/i, 'Evasion (rule 509.1b): only creatures with the listed abilities can block it. The goldfish has no blockers; against a real opponent they must follow this.'],
+  [/can'?t be blocked except by/i, 'Evasion (rule 509.1b): only creatures with the listed abilities can block it. The practice opponent\'s 1/1 never qualifies, so it doesn\'t block it; against a real opponent they must follow this.'],
   [/^(?:equipped|enchanted) (?:creature|permanent) gets? /i, 'Attachment bonus (rules 301.5, 303.4): applies only while attached. The app does not track attachments, so add the bonus with a temporary effect while it is attached.'],
   [/^equip\b|^attach ~ to target creature/i, 'Equip (rule 702.6): sorcery speed, target creature you control; the Equipment stays attached until it moves. Attachments are not tracked by the app.'],
   [/^activated abilities of .* can'?t be activated/i, 'Ability lock (rule 602.5): the listed abilities cannot be activated while this is on the battlefield. The app does not block them; honour it by hand.'],
@@ -11544,16 +11546,16 @@ const RULES_TABLE = [
   ['701.7', 'Create', 'action', 'tested'],
   ['701.8', 'Destroy', 'action', 'tested'],
   ['701.9', 'Discard', 'action', 'named'],
-  ['701.10', 'Double', 'action', 'named'],
+  ['701.10', 'Double', 'action', 'tested'],
   ['701.11', 'Triple', 'action', 'none'],
   ['701.12', 'Exchange', 'action', 'none'],
   ['701.13', 'Exile', 'action', 'named'],
   ['701.14', 'Fight', 'action', 'tested'],
-  ['701.15', 'Goad', 'action', 'named'],
+  ['701.15', 'Goad', 'action', 'tested'],
   ['701.16', 'Investigate', 'action', 'tested'],
   ['701.17', 'Mill', 'action', 'tested'],
   ['701.18', 'Play', 'action', 'tested'],
-  ['701.19', 'Regenerate', 'action', 'named'],
+  ['701.19', 'Regenerate', 'action', 'tested'],
   ['701.20', 'Reveal', 'action', 'tested'],
   ['701.21', 'Sacrifice', 'action', 'tested'],
   ['701.22', 'Scry', 'action', 'tested'],
@@ -11565,7 +11567,7 @@ const RULES_TABLE = [
   ['701.28', 'Convert', 'action', 'named'],
   ['701.29', 'Fateseal', 'action', 'none'],
   ['701.30', 'Clash', 'action', 'named'],
-  ['701.31', 'Planeswalk', 'action', 'named'],
+  ['701.31', 'Planeswalk', 'action', 'none'],
   ['701.32', 'Set in Motion', 'action', 'none'],
   ['701.33', 'Abandon', 'action', 'named'],
   ['701.34', 'Proliferate', 'action', 'tested'],
@@ -11574,7 +11576,7 @@ const RULES_TABLE = [
   ['701.37', 'Monstrosity', 'action', 'tested'],
   ['701.38', 'Vote', 'action', 'none'],
   ['701.39', 'Bolster', 'action', 'tested'],
-  ['701.40', 'Manifest', 'action', 'named'],
+  ['701.40', 'Manifest', 'action', 'none'],
   ['701.41', 'Support', 'action', 'tested'],
   ['701.42', 'Meld', 'action', 'tested'],
   ['701.43', 'Exert', 'action', 'tested'],
@@ -11592,18 +11594,18 @@ const RULES_TABLE = [
   ['701.55', 'Face a Villainous Choice', 'action', 'none'],
   ['701.56', 'Time Travel', 'action', 'none'],
   ['701.57', 'Discover', 'action', 'tested'],
-  ['701.58', 'Cloak', 'action', 'none'],
+  ['701.58', 'Cloak', 'action', 'named'],
   ['701.59', 'Collect Evidence', 'action', 'none'],
   ['701.60', 'Suspect', 'action', 'none'],
   ['701.61', 'Forage', 'action', 'named'],
   ['701.62', 'Manifest Dread', 'action', 'none'],
   ['701.63', 'Endure', 'action', 'none'],
-  ['701.64', 'Harness', 'action', 'none'],
+  ['701.64', 'Harness', 'action', 'named'],
   ['701.65', 'Airbend', 'action', 'none'],
   ['701.66', 'Earthbend', 'action', 'none'],
   ['701.67', 'Waterbend', 'action', 'named'],
   ['701.68', 'Blight', 'action', 'named'],
-  ['701.69', 'Heal', 'action', 'named'],
+  ['701.69', 'Heal', 'action', 'tested'],
   ['701.70', 'Recruit', 'action', 'none'],
   ['701.71', 'Empower Jace', 'action', 'none'],
   ['701.72', 'Assimilate', 'action', 'tested'],
@@ -11618,11 +11620,11 @@ const RULES_TABLE = [
   ['702.10', 'Haste', 'ability', 'tested'],
   ['702.11', 'Hexproof', 'ability', 'tested'],
   ['702.12', 'Indestructible', 'ability', 'tested'],
-  ['702.13', 'Intimidate', 'ability', 'named'],
-  ['702.14', 'Landwalk', 'ability', 'named'],
+  ['702.13', 'Intimidate', 'ability', 'tested'],
+  ['702.14', 'Landwalk', 'ability', 'tested'],
   ['702.15', 'Lifelink', 'ability', 'tested'],
   ['702.16', 'Protection', 'ability', 'tested'],
-  ['702.17', 'Reach', 'ability', 'named'],
+  ['702.17', 'Reach', 'ability', 'tested'],
   ['702.18', 'Shroud', 'ability', 'tested'],
   ['702.19', 'Trample', 'ability', 'tested'],
   ['702.20', 'Vigilance', 'ability', 'tested'],
@@ -11633,16 +11635,16 @@ const RULES_TABLE = [
   ['702.25', 'Flanking', 'ability', 'none'],
   ['702.26', 'Phasing', 'ability', 'none'],
   ['702.27', 'Buyback', 'ability', 'tested'],
-  ['702.28', 'Shadow', 'ability', 'named'],
+  ['702.28', 'Shadow', 'ability', 'tested'],
   ['702.29', 'Cycling', 'ability', 'tested'],
   ['702.30', 'Echo', 'ability', 'tested'],
-  ['702.31', 'Horsemanship', 'ability', 'named'],
+  ['702.31', 'Horsemanship', 'ability', 'tested'],
   ['702.32', 'Fading', 'ability', 'tested'],
   ['702.33', 'Kicker', 'ability', 'tested'],
   ['702.34', 'Flashback', 'ability', 'named'],
   ['702.35', 'Madness', 'ability', 'tested'],
-  ['702.36', 'Fear', 'ability', 'named'],
-  ['702.37', 'Morph', 'ability', 'named'],
+  ['702.36', 'Fear', 'ability', 'tested'],
+  ['702.37', 'Morph', 'ability', 'none'],
   ['702.38', 'Amplify', 'ability', 'none'],
   ['702.39', 'Provoke', 'ability', 'none'],
   ['702.40', 'Storm', 'ability', 'tested'],
@@ -11737,7 +11739,7 @@ const RULES_TABLE = [
   ['702.129', 'Eternalize', 'ability', 'tested'],
   ['702.130', 'Afflict', 'ability', 'none'],
   ['702.131', 'Ascend', 'ability', 'tested'],
-  ['702.132', 'Assist', 'ability', 'named'],
+  ['702.132', 'Assist', 'ability', 'none'],
   ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
   ['702.135', 'Afterlife', 'ability', 'tested'],
@@ -13814,13 +13816,13 @@ function massEffectOptions(tx, obj) {
   if (!m) { m = /^(tap|untap) (?:all|each) (.+)$/i.exec(sents[0].replace(/\.$/, '')); if (m) { verb = m[1].toLowerCase(); set = m[2]; } }
   if (!m) return null;
   const S = parseMassSet(set, obj); if (!S) return null;
-  let i = 1; while (sents[i] && /^(?:they|it|those \w+) can'?t be regenerated\.?$/i.test(sents[i])) i++;   // CR 701.15 regeneration is not tracked as a shield here, so the rider changes nothing
+  let i = 1; while (sents[i] && NOREGEN_RIDER.test(sents[i].trim())) i++; const noRegen = i > 1;   // v0.99.131 CR 701.19c: "They can't be regenerated." (Wrath of God); without it a regeneration shield works (Day of Judgment)
   const word = { destroy: 'Destroy', exile: 'Exile', bounce: 'Return to their owners\' hands', tap: 'Tap', untap: 'Untap' }[verb];
   const full = { full: !sents[i], label: `${word} all ${set.replace(/\.$/, '')}`, fn: () => {
     snap(); const hit = S.none ? [] : state.battlefield.filter(c => massMatch(c, S, srcId)); let n = 0;
     if (S.none) log(`${src}: affects only permanents you do not control; the opponent's board is not tracked here, so apply it at the table`);
     for (const c of hit) {
-      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
+      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } if (!noRegen && tryRegenerate(c, src)) continue; log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
       else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
       else if (verb === 'tap') { if (!c.tapped) { toggleTap(c.id); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
     }
@@ -14219,6 +14221,7 @@ const MUST_ATK_SELF = /^(?:~|this creature) (?:attacks each (?:combat|turn) if a
 function mustAttackWhy(c) {   // '' unless this creature is required to attack each combat (it still must be ABLE to; see mandatoryAttackers)
   if (!state || !c || c.token && !c.tk) return '';
   if (hasKw(c, 'mustattack')) return `${c.name}'s ability: it attacks each combat if able`;
+  { const gw = goadedWhy(c); if (gw) return gw; }   // v0.99.131 CR 701.15b
   const own = String(cardText(c) || '').replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n');
   for (const ln of own) if (MUST_ATK_SELF.test(ln.trim().replace(selfNameRe(c.name), '~'))) return `${c.name}: it attacks each combat if able`;
   for (const a of state.battlefield) { if (a.att !== c.id) continue;
@@ -15435,6 +15438,172 @@ function companionRender() {
     else el.append(h('div', { class: 'mini' }, h('b', { text: c.name }))); el.onmouseenter = () => showPreview(c); }
   if (st) { const why = companionWhyNot(); st.title = `Companion: ${c.name} (outside the game). ${why || 'Click to pay {3} and put it into your hand (a special action, rule 702.139a).'}`; st.classList.toggle('comp-ready', !why); }
 }
+// ---- v0.99.131 Named keywords, part 1: double (CR 701.10), goad (701.15), regenerate (701.19) with heal (701.69), and evasion against the
+// practice opponent's blocker: reach, shadow, horsemanship, fear, intimidate and landwalk (702.17, 702.28, 702.31, 702.36, 702.13, 702.14).
+// The rules audit listed these as "named": the app mentioned them, but no rules test showed them working. Each is read from its wording on real cards.
+
+// ---- Blocking (CR 509.1b). The practice opponent blocks with one 1/1 creature token that has no colour, no creature types and no abilities
+// (TG_PRACTICE_BLOCKER), and it controls no lands on the table. practiceBlockWhyNot says why that blocker can't block an attacker ('' = it can).
+const PB_UNBLOCKABLE_SELF = /^(?:~|this creature) can't be blocked\.?$/i;
+const PB_UNBLOCKABLE_HOST = /^(?:enchanted|equipped) creature (?:[^.]*? and )?can't be blocked(?: and [^.]*)?\.?$/i;   // Cloak of Mists, Whispersilk Cloak
+const PB_EXCEPT = /^(?:~|this creature) can't be blocked except by (.+?)\.?$/i;   // "except by Walls", "except by two or more creatures"
+function practiceBlockWhyNot(c) {
+  if (!c) return 'no creature';
+  const nm = c.name;
+  if (hasKw(c, 'flying')) return `${nm} has flying: it can be blocked only by creatures with flying or reach (rules 702.9b, 702.17b), and the 1/1 has neither`;
+  if (hasKw(c, 'shadow')) return `${nm} has shadow: it can be blocked only by creatures with shadow (rule 702.28b)`;
+  if (hasKw(c, 'horsemanship')) return `${nm} has horsemanship: it can be blocked only by creatures with horsemanship (rule 702.31b)`;
+  if (hasKw(c, 'fear')) return `${nm} has fear: it can be blocked only by artifact creatures and/or black creatures (rule 702.36b); the 1/1 is colourless and not an artifact`;
+  if (hasKw(c, 'intimidate')) return `${nm} has intimidate: it can be blocked only by artifact creatures and/or creatures that share a colour with it (rule 702.13b); the 1/1 is colourless and not an artifact`;
+  if (hasKw(c, 'menace')) return `${nm} has menace: it can be blocked only by two or more creatures (rule 702.111b), and the practice opponent blocks with one`;
+  for (const q of ['creatures', 'everything', 'colorless']) if (hasKw(c, 'protection from ' + q)) return `${nm} has protection from ${q}: it can't be blocked by the 1/1 (rule 702.16b)`;
+  const why = unblockableWhy(c); if (why) return why;
+  // Landwalk (702.14c) stops a block only while the defending player controls a land of that kind; the practice opponent controls no lands. Reach (702.17)
+  // lets a creature block flyers: it changes nothing about who can block the creature that has it.
+  return '';
+}
+function unblockableWhy(c) {
+  if (!state || !c) return '';
+  if (hasKw(c, "can't be blocked")) { const fe = (state.fx || []).find(e => e.kind === 'kw' && e.targetId === c.id && e.kw === "can't be blocked"); return `${c.name} can't be blocked${fe ? ' this turn (' + (fe.srcName || 'an effect') + ')' : ''}`; }
+  const own = String(cardText(c) || '').replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n').map(l => l.trim().replace(selfNameRe(c.name), '~'));
+  if (own.some(l => PB_UNBLOCKABLE_SELF.test(l))) return `${c.name} can't be blocked`;
+  { const ex = own.map(l => PB_EXCEPT.exec(l)).find(Boolean); if (ex) return `${c.name} can't be blocked except by ${ex[1]}; the practice opponent's 1/1 (one colourless creature with no creature types or abilities) isn't that`; }
+  for (const a of state.battlefield) { if (a.att !== c.id) continue;
+    if (String(cardText(a) || '').replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n').some(l => PB_UNBLOCKABLE_HOST.test(l.trim()))) return `${a.name}: ${c.name} can't be blocked`; }
+  return '';
+}
+
+// ---- Goad (CR 701.15). "Until the next turn of the controller of that spell or ability, that creature is goaded": it attacks each combat if able,
+// and attacks a player other than the goading player if able. Your own creature goaded by you stays goaded until your next turn begins (goadedTurn).
+// A creature your opponent controls is on their side of the table, which the app doesn't track.
+function goadedWhy(c) { return state && c && c.goadedTurn === state.turn ? `${c.name} is goaded: it attacks each combat if able (rule 701.15b)` : ''; }
+function goadCard(c, src) {
+  if (!state || !c) return; const f = findCard(c.id); if (!f || f.zone !== 'battlefield') { log(`${src}: that creature is no longer on the battlefield`); return; }
+  if (f.card.goadedTurn === state.turn) { log(`${src}: ${f.card.name} is already goaded by you, so nothing more happens (rule 701.15d)`); return; }
+  snap(); f.card.goadedTurn = state.turn;
+  log(`${src}: goaded ${f.card.name}. Until your next turn it attacks each combat if able, and attacks a player other than you if able (rule 701.15)`); render();
+}
+
+// ---- Regenerate (CR 701.19) and heal (701.69). "Can't be regenerated" riders: on the destroyed object ("It can't be regenerated", "They can't be
+// regenerated", "A creature destroyed this way can't be regenerated"), on a creature for the turn ("It can't be regenerated this turn"), or on each
+// creature a source dealt damage to ("A creature dealt damage this way can't be regenerated this turn").
+const NOREGEN_RIDER = /^(?:it|they|that creature|the creature|those creatures|(?:a creature|creatures|artifacts?|an artifact) destroyed this way) can'?t be regenerated\.?$/i;
+function noRegenWhy(c) {
+  if (!state || !c) return '';
+  if (c.noRegenTurn === state.turn) return `${c.name} can't be regenerated this turn`;
+  const fe = (state.fx || []).find(e => e.kind === 'noregen' && c.dmgBy && c.dmgBy.turn === state.turn && c.dmgBy.srcs.includes(e.dealtBy));
+  return fe ? `${c.name} was dealt damage by ${fe.dealtBy} this turn, so it can't be regenerated this turn` : '';
+}
+
+// ---- Double (CR 701.10): power and/or toughness (b, c), a life total (d), counters (e) and mana (f). Doubling damage (g) is a replacement effect,
+// not read yet: such a card still says so in the card reader.
+function dblPerms(phrase, obj, ctx) {   // the permanents a doubling phrase is about
+  const p = String(phrase || '').trim().toLowerCase().replace(/’/g, "'"), live = id => { const f = findCard(id); return f && f.zone === 'battlefield' ? f.card : null; };
+  const tg = () => ctx.perms().map(t => live(t.id)).filter(Boolean), src = ctx.srcPerm(), host = src && src.att != null ? live(src.att) : null;
+  if (/^target\b/.test(p) || /^(?:each of them|those creatures|each of those creatures)$/.test(p)) return { cards: tg(), opp: ctx.oppTargets().length > 0 };
+  if (/^(?:it|its|that creature|that permanent|the creature)$/.test(p)) {
+    if (ctx.perms().length) return { cards: tg(), opp: false };
+    if (obj.otherId !== undefined) { const o = live(obj.otherId); return { cards: o ? [o] : [], opp: false }; }
+    if (src && permZone(src) !== 'creatures' && host) return { cards: [host], opp: false };   // Fractal Harness: "Whenever equipped creature attacks, double the number of +1/+1 counters on it"
+    return { cards: src ? [src] : [], opp: false }; }
+  if (/^(?:~|this creature|this enchantment|this artifact|this permanent|this land)$/.test(p)) return { cards: src ? [src] : [], opp: false };
+  if (/^(?:equipped|enchanted) creature$/.test(p)) return { cards: host ? [host] : [], opp: false };
+  let m; if ((m = /^each (.+?) you control$/.exec(p))) { const S = parseMassSet(m[1] + ' you control', obj); if (!S || S.none) return null; return { cards: state.battlefield.filter(c => !c.opp && massMatch(c, S, obj.sourceId)), opp: false }; }
+  return null;
+}
+function dblCounterKind(w) { w = String(w || '').toLowerCase(); return w === '+1/+1' ? 'plus' : w === '-1/-1' ? 'minus' : w; }
+function dblWhoName(cards, phrase) { return cards.length ? cards.map(c => c.name).join(', ') : phrase; }
+
+function batch4aOptions(t, sents, obj, src, out, drop) {
+  if (!state) return;
+  const perms = () => (obj.targets || []).filter(x => !x.gone && x.kind === 'perm');
+  const oppTargets = () => (obj.targets || []).filter(x => !x.gone && (x.kind === 'opp' || (x.kind === 'player' && x.id === 'opp')));
+  const players = () => (obj.targets || []).filter(x => !x.gone && x.kind === 'player');
+  const srcPerm = () => { const f = obj.sourceId != null ? findCard(obj.sourceId) : null; return f && f.zone === 'battlefield' ? f.card : null; };
+  const ctx = { perms, oppTargets, srcPerm };
+  const remDrop = s => drop.push(new RegExp('^Remember \\([^)]*\\):\\s*' + s.replace(/\.$/, '').slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+  const noteOut = re => { for (let i = out.length - 1; i >= 0; i--) if (re.test(out[i].label || '')) out.splice(i, 1); };
+  const clauses = []; for (const x of sents) { const parts = x.split(/,\s+then\s+(?=double\b)/i); clauses.push(...parts.map((p, i) => i < parts.length - 1 ? p + '.' : p)); }   // "Put a +1/+1 counter on target creature, then double the number of +1/+1 counters on it."
+  for (const s0 of clauses) {
+    const s = s0.replace(/’/g, "'").replace(/^then\s+/i, '').replace(selfNameRe(src), '~').replace(/^until end of turn,\s*(double\b.*?)\.?$/i, '$1 until end of turn.');
+    let m;
+    // 701.10b/c: power and/or toughness. "Double the power [and toughness] of X until end of turn", "double X's / its power [and toughness] [N times] until end of turn".
+    if ((m = /^double the (power and toughness|power|toughness) of (.+?) until end of turn\.?$/i.exec(s)) || (m = /^double (its|.+?'s?) (power and toughness|power|toughness)( x times| \w+ times)? until end of turn\.?$/i.exec(s))) {
+      const of = /^double the /i.test(s), what = (of ? m[1] : m[2]).toLowerCase(), phrase = of ? m[2] : (m[1].toLowerCase() === 'its' ? 'it' : m[1].replace(/'s?$/, '')), times = of ? '' : (m[3] || '').trim();
+      const n = !times ? 1 : /^x times$/i.test(times) ? (obj.xValue != null ? +obj.xValue : null) : (wordN(times.split(' ')[0]) || null);
+      const who = dblPerms(phrase, obj, ctx); if (!who || n == null) continue;
+      remDrop(s0);
+      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `Double the ${what} of ${phrase} (your opponent's creature: apply it at the table)`, fn: () => log(`${src}: double the ${what} of your opponent's creature (apply it at the table)`) }); continue; }
+      out.push({ covers: [s0], label: `Double the ${what} of ${dblWhoName(who.cards, phrase)}${n > 1 ? ` ${n} times` : ''} until end of turn`, fn: () => {
+        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const pt = ptCalc(f.card), k = Math.pow(2, n) - 1;
+          // 701.10b: +X/+0 where X is its power as this resolves; 701.10c: a negative value gets that much more negative (the same sum: +X with X < 0)
+          const dp = /power/.test(what) ? pt.p * k : 0, dt = /toughness/.test(what) ? pt.t * k : 0;
+          addTempPT(f.card.id, dp, dt, { srcName: src }); log(`${src}: doubled the ${what} of ${f.card.name}${n > 1 ? ` ${n} times` : ''} (it gets ${sgnN(dp)}/${sgnN(dt)} until end of turn, rule 701.10b)`); }
+        render(); } });
+      continue; }
+    // 701.10e: counters. "Double the number of +1/+1 counters on X", "double the number of each kind of counter on X", "double the number of time counters on ~".
+    if ((m = /^double the number of (each kind of counter|(\+1\/\+1|-1\/-1|[a-z]+) counters) on (.+?)\.?$/i.exec(s))) {
+      const each = /^each kind/i.test(m[1]), kind = each ? null : dblCounterKind(m[2]), phrase = m[3];
+      const who = dblPerms(phrase, obj, ctx); if (!who) continue; remDrop(s0);
+      const kname = each ? 'each kind of counter' : `${m[2]} counters`;
+      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `Double the number of ${kname} on ${phrase} (your opponent's permanent: apply it at the table)`, fn: () => log(`${src}: double the ${kname} on your opponent's permanent (apply it at the table)`) }); continue; }
+      out.push({ covers: [s0], label: `Double the number of ${kname} on ${dblWhoName(who.cards, phrase)}`, fn: () => {
+        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const c = f.card;
+          const cc = typeof c.counters === 'number' ? { plus: c.counters } : Object.assign({}, c.counters || {});
+          const kinds = each ? Object.keys(cc).filter(k => (+cc[k] || 0) > 0).concat(c.loyalty > 0 && isPlaneswalker(c) ? ['loyalty'] : []) : [kind];
+          const done = [];
+          for (const k of kinds) { const have = k === 'loyalty' && isPlaneswalker(c) ? (c.loyalty || 0) : (+cc[k] || 0); if (have > 0) { addCounter(c.id, have, k); done.push(`${have} more ${k === 'plus' ? '+1/+1' : k === 'minus' ? '-1/-1' : k}`); } }
+          log(`${src}: ${c.name}: ${done.length ? 'doubled its counters (' + done.join(', ') + ', rule 701.10e)' : 'it has no such counters, so nothing changes'}`); }
+        render(); } });
+      continue; }
+    // 701.10d: a life total. "Double your life total", "Double target player's life total", "double its controller's life total" (you control it).
+    if ((m = /^double (your|target player's|target opponent's|its controller's|enchanted creature's controller's) life total\.?$/i.exec(s))) {
+      const who = m[1].toLowerCase(); remDrop(s0);
+      const tg = /^target/.test(who) ? players()[0] : null, opp = tg ? tg.id !== 'you' : false;
+      out.push({ covers: [s0], label: opp ? "Double your opponent's life total" : 'Double your life total', fn: () => {
+        if (opp) { const L = state.oppLife ?? 20; changeOppLife(L); log(`${src}: your opponent's life total doubled (${L} → ${2 * L}, rule 701.10d)`); }
+        else { const L = state.life; if (L) changeLife(L, true); log(`${src}: your life total doubled (${L} → ${2 * L}, rule 701.10d)`); }
+        render(); } });
+      continue; }
+    // 701.10f: mana. "Double the amount of each type of unspent mana you have." (Doubling Cube)
+    if (/^double the amount of each type of (?:unspent )?mana you have\.?$/i.test(s)) { remDrop(s0);
+      out.push({ covers: [s0], label: 'Double the amount of each type of mana in your mana pool', fn: () => { snap(); const P = state.manaPool || {}, done = [];
+        for (const k of ['W', 'U', 'B', 'R', 'G', 'C']) if ((P[k] || 0) > 0) { done.push(`${P[k]} {${k}}`); P[k] *= 2; }
+        log(`${src}: ${done.length ? 'doubled the mana in your pool (added ' + done.join(', ') + ', rule 701.10f)' : 'your mana pool is empty, so nothing is added'}`); render(); } });
+      continue; }
+    // 701.15 goad: "Goad target creature", "you may goad target creature", "goad target creature an opponent controls".
+    if ((m = /^(you may )?goad (target creature(?: an opponent controls| that player controls)?|it|that creature)\.?$/i.exec(s))) {
+      const may = !!m[1]; remDrop(s0);
+      const mine = /target/i.test(m[2]) ? perms() : (obj.otherId !== undefined ? [{ id: obj.otherId, name: ((findCard(obj.otherId) || {}).card || {}).name || 'that creature' }] : []);
+      if (!mine.length) { out.push({ covers: [s0], full: true, label: "Goad your opponent's creature (it's on their side of the table: apply it there)", fn: () => log(`${src}: goad your opponent's creature (apply it at the table): until your next turn it attacks each combat if able, and attacks a player other than you if able`) });
+        if (may) out.push({ covers: [s0], full: true, label: "Don't goad (you may)", fn: () => log(`${src}: you chose not to goad`) }); continue; }
+      out.push({ covers: [s0], full: true, label: `Goad ${mine.map(x => x.name).join(', ')}`, fn: () => { for (const x of mine) { const f = findCard(x.id); if (f) goadCard(f.card, src); } } });
+      if (may) out.push({ covers: [s0], full: true, label: "Don't goad (you may)", fn: () => log(`${src}: you chose not to goad`) });
+      continue; }
+    // 701.19: "It can't be regenerated this turn" / "Target creature can't be regenerated this turn" / Disintegrate's "If it's a creature, it can't be
+    // regenerated this turn, and if it would die this turn, exile it instead". Applied first (early), before the damage the same spell deals.
+    if ((m = /^(?:if it's a creature, )?(it|that creature|target creature|this creature|~) can'?t be regenerated this turn(?:,? and if it would die this turn, exile it instead)?\.?$/i.exec(s))) {
+      const self = /^(?:this creature|~)$/i.test(m[1]), dieEx = /exile it instead/i.test(s), who = self ? (srcPerm() ? [{ id: srcPerm().id, name: srcPerm().name }] : []) : perms();
+      if (!who.length) continue; remDrop(s0);
+      out.push({ covers: [s0], early: true, label: `${who.map(x => x.name).join(', ')} can't be regenerated this turn${dieEx ? ', and if it would die this turn, it is exiled instead' : ''}`, fn: () => {
+        for (const x of who) { const f = findCard(x.id); if (!f || f.zone !== 'battlefield') continue; f.card.noRegenTurn = state.turn; if (dieEx && permZone(f.card) === 'creatures') f.card.dieExileTurn = state.turn; }
+        log(`${src}: ${who.map(x => x.name).join(', ')} can't be regenerated this turn${dieEx ? '; if it would die this turn, it is exiled instead' : ''} (rule 701.19c)`); render(); } });
+      continue; }
+    if (/^(?:a creature|creatures) dealt damage this way can'?t be regenerated this turn\.?$/i.test(s)) { remDrop(s0);
+      out.push({ covers: [s0], early: true, label: `A creature ${src} deals damage to can't be regenerated this turn`, fn: () => { addFx({ kind: 'noregen', until: 'eot', dealtBy: src, srcName: src, text: `A creature dealt damage by ${src} this turn can't be regenerated this turn` }); log(`${src}: a creature it deals damage to can't be regenerated this turn (rule 701.19c)`); } });
+      continue; }
+    // 509.1b: "Target creature can't be blocked this turn" (Rogue's Passage), "~ can't be blocked this turn": the practice opponent's blocker obeys it.
+    if ((m = /^(target creature|it|that creature|~|this creature)(?: gets ([+-]\d+)\/([+-]\d+) until end of turn and)? can'?t be blocked this turn\.?$/i.exec(s))) {
+      const self = /^(?:~|this creature)$/i.test(m[1]) || (/^(?:it|that creature)$/i.test(m[1]) && !perms().length && obj.otherId === undefined);
+      const who = self ? (srcPerm() ? [{ id: srcPerm().id, name: srcPerm().name }] : []) : /^target/i.test(m[1]) ? perms() : obj.otherId !== undefined ? [{ id: obj.otherId, name: ((findCard(obj.otherId) || {}).card || {}).name || 'that creature' }] : perms();
+      if (!who.length) continue; remDrop(s0); noteOut(/blocking is up to your opponent/i);
+      const p = m[2] ? +m[2] : 0, tt = m[3] ? +m[3] : 0;
+      out.push({ covers: [s0], label: `${who.map(x => x.name).join(', ')}${m[2] ? ` gets ${sgnN(p)}/${sgnN(tt)} until end of turn and` : ''} can't be blocked this turn`, fn: () => {
+        for (const x of who) { const f = findCard(x.id); if (!f || f.zone !== 'battlefield') continue; if (m[2]) addTempPT(f.card.id, p, tt, { srcName: src }); addKwFx(f.card.id, "can't be blocked", { srcName: src }); }
+        render(); } });
+      continue; }
+  }
+}
 // ---- v0.99.121 Cycling and typecycling (702.29), as the Comprehensive Rules (6 November 2026) define them:
 //  - "Cycling [cost]" means "[Cost], Discard this card: Draw a card." It works only while the card is in your hand, any time you have priority (702.29a).
 //  - "[Type]cycling [cost]" means "[Cost], Discard this card: Search your library for a [type] card, reveal it, and put it into your hand. Then shuffle
@@ -16480,6 +16649,7 @@ function batch2Options(txs, obj) {
     if (gs2) { const kws = gs2[1][1].toLowerCase().split(/\s*(?:,\s*(?:and\s+)?|\band\b)\s*/).map(x => x.trim()).filter(Boolean);
       if (kws.length && kws.every(k => GRANTABLE.includes(k))) out.push({ covers: [gs2[0]], label: `${src} gains ${kws.join(' and ')} until end of turn`, fn: () => { const f = obj.sourceId != null ? findCard(obj.sourceId) : null; if (!f || f.zone !== 'battlefield') { toast('Not on the battlefield', `${src} is no longer on the battlefield.`); return; } for (const k of kws) addKwFx(f.card.id, k, { srcName: src }); render(); } }); } }
   batch3Options(t, sents, obj, src, out, drop);   // v0.99.80 src/87
+  batch4aOptions(t, sents, obj, src, out, drop);   // v0.99.131 src/79-batch4a-named.js: double, goad, can't be regenerated, can't be blocked this turn
   return { out, drop };
 }
 // ---- v0.99.80 rules batch 3: sentences the Remember audit still found without an effect behind them
@@ -18814,7 +18984,7 @@ function practiceResolve(c) {
 function practiceBlock(attackers) {
   if (!practiceOn()) return null; const P = practice(), po = state.pOpp || {}; if (!(po.blocks > 0)) return null;
   const chance = (P.style === 'midrange' ? .6 : .4) + (P.level - 2) * .2; if (pRand() > chance) return null;
-  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !hasKw(c, 'flying') && !hasKw(c, 'menace') && !hasKw(c, "can't be blocked") && !hasKw(c, 'shadow') && !hasKw(c, 'horsemanship') && !hasKw(c, 'fear') && !hasKw(c, 'intimidate'))   /* v0.99.113 its 1/1 blocker has no horsemanship and is not an artifact or black (fear, intimidate) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
+  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !practiceBlockWhyNot(c))   /* v0.99.131 the blocking rules (src/79-batch4a-named.js) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
   if (!cands.length) return null; po.blocks--; state.pOpp = po; return cands[0].id;
 }
 // v0.99.127 the block is declared in the declare blockers step (CR 509.1), so "whenever ~ becomes blocked" triggers there and resolves before damage.
@@ -18941,7 +19111,7 @@ function b5Read(t, sents, obj, src, out, drop) {
       const n = m[1] === 'X' ? (obj.xValue != null ? +obj.xValue : 0) : +m[1];
       out.push({ covers: [s], label: `Destroy each creature with mana value ${m[1] === 'X' && obj.xValue == null ? 'X' : n} or less (yours here; your opponent's at the real table)`, fn: () => { snap();
         const hit = state.battlefield.filter(c => permZone(c) === 'creatures' && mvOf(cardInfo(c.name)) <= n); for (const c of hit) destroyPerm(c, src);
-        log(`${src}: destroyed ${hit.length ? hit.map(c => c.name).join(', ') : 'none of your creatures'}`); render(); } });
+        const gone = hit.filter(c => !state.battlefield.includes(c)); log(`${src}: destroyed ${gone.length ? gone.map(c => c.name).join(', ') : 'none of your creatures'}`); render(); } });
       remDrop(s); continue;
     }
     // 3. Culling Ritual
@@ -19393,7 +19563,6 @@ function dungeonOptions(t, sents, obj, src, out, drop) {
           done(); }); } });
     }
     else if (/^discard a card and sacrifice a creature, an artifact, and a land$/i.test(x)) out.push({ covers: [s], label: 'Discard a card and sacrifice a creature, an artifact, and a land', fn: () => { for (const one of ['Discard a card.', 'Sacrifice a creature.', 'Sacrifice an artifact.', 'Sacrifice a land.']) b4RunSentence(one, obj, src); } });
-    else if (/^goad target creature$/i.test(x)) out.push({ covers: [s], label: 'Goad target creature', fn: () => { log(`${src}: goad target creature (rule 701.38): it attacks each combat if able and attacks a player other than you if able — your opponent's creature, at the real table`); render(); } });
     else if (/^reveal the top ten cards of your library$/i.test(x) && /^put a creature card from among them onto the battlefield with three \+1\/\+1 counters on it/i.test(sents[sents.indexOf(s) + 1] || '')) {
       const rest = sents.slice(sents.indexOf(s) + 1); out.push({ covers: [s, ...rest], label: 'Reveal the top ten: a creature card onto the battlefield with three +1/+1 counters, hexproof until your next turn; then shuffle', then: done => {
         const top = state.library.slice(0, 10), cre = top.filter(c => { const i = cardInfo(c.name); return /\bCreature\b/.test(String((i && i.t) || '').split(' // ')[0]); });

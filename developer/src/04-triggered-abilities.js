@@ -635,8 +635,8 @@ defCard('Mossborn Hydra', { lines: [{
   options(obj) { const c = srcCard(obj); if (!c) return []; const cur = (c.counters && c.counters.plus) || 0; return [{ label: `Double its +1/+1 counters (${cur} → ${cur * 2})`, fn: () => { if (cur) addCounter(c.id, cur, 'plus'); else log('Mossborn Hydra: no +1/+1 counters to double'); } }]; } }] });
 defCard('Kappa Cannoneer', { lines: [{
   re: /^put a \+1\/\+1 counter on ~\. It can't be blocked this turn\.?$/i,
-  note: 'puts a +1/+1 counter on it; "can\'t be blocked" has no effect in a goldfish game (there are no blockers).',
-  options(obj) { const c = srcCard(obj); if (!c) return []; return [{ label: 'Put a +1/+1 counter on it (it can\'t be blocked this turn)', fn: () => { addCounter(c.id, 1, 'plus'); log('Kappa Cannoneer: it can\'t be blocked this turn'); } }]; } }] });
+  note: 'puts a +1/+1 counter on it, and it can\'t be blocked this turn (the practice opponent\'s blocker obeys that).',
+  options(obj) { const c = srcCard(obj); if (!c) return []; return [{ label: 'Put a +1/+1 counter on it (it can\'t be blocked this turn)', fn: () => { addCounter(c.id, 1, 'plus'); addKwFx(c.id, "can't be blocked", { srcName: 'Kappa Cannoneer' }); } }]; } }] });
 defCard('Search for Azcanta', { lines: [{
   re: /^surveil 1\. Then if you have seven or more cards in your graveyard, you may transform ~\.?$/i,
   note: 'surveil 1, then checks your graveyard (seven cards) and offers to transform it.',
