@@ -1641,6 +1641,11 @@ body.a11y-focus :focus-visible { outline: 3px solid #ffd84d !important; outline-
 
 /* Commander mode: four piles share the rail, top to bottom Deck, Commander, Graveyard, Exile */
 #piles:has(#pile-command:not([hidden])) { grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 3px; }
+/* v0.99.130 a revealed companion (outside the game) takes a pile of its own; with a commander too, five piles */
+#piles:has(#pile-companion:not([hidden])) { grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 3px; }
+#piles:has(#pile-companion:not([hidden])):has(#pile-command:not([hidden])) { grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 2px; }
+#compStack { cursor: pointer; }
+#compStack.comp-ready .stacktop { box-shadow: 0 0 0 2px var(--gold, #e3b95c), 0 0 12px rgba(227,185,92,.45); }
 
 /* v0.99.31 hand Key: always at the far right of the hand bar, opens an opaque window */
 #handWrap .zlabel { display: flex; align-items: center; gap: 8px; }#handLegend { display: none !important; position: absolute; right: 8px; left: auto; bottom: calc(100% + 8px); width: min(460px, 92vw); max-width: none; flex-direction: column; flex-wrap: nowrap; gap: 10px; padding: 14px 16px; border-radius: 14px; background: #0c1220 !important; border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.7); pointer-events: auto; font-size: 13px; line-height: 1.4; color: var(--text); z-index: 80; text-align: left; letter-spacing: 0; text-transform: none; }

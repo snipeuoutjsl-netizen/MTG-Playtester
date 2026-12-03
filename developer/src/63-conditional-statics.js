@@ -57,6 +57,8 @@ function evalCond(text, g) {
   if (/^(?:it|~|this \w+) escaped$/.test(t)) return g && g.id >= 0 ? !!g.escaped : null;   // v0.99.119 CR 702.138b (Uro: "sacrifice it unless it escaped")
   if (/^the gift was promised$|^its gift cost was paid$/.test(t)) return g && g.id >= 0 ? !!g.giftPromised : null;   // v0.99.119 CR 702.174
   if (/^the gift wasn't promised$/.test(t)) return g && g.id >= 0 ? !g.giftPromised : null;
+  if (/^tribute (?:wasn't|was not) paid$/.test(t)) return g && g.id >= 0 && g.tributePaid !== undefined ? !g.tributePaid : null;   // v0.99.130 CR 702.104b (unknown until the opponent's choice is made as it enters)
+  if (/^tribute was paid$/.test(t)) return g && g.id >= 0 && g.tributePaid !== undefined ? !!g.tributePaid : null;
   if (/^you have the city's blessing$/.test(t)) return ascendCheck();   // v0.99.118 CR 702.131 (the static ability is checked first, as it applies at all times)
   if (/^you don't have the city's blessing$/.test(t)) return !ascendCheck();
   { const ik = IND_COND_KEY(t); if (ik) { const g = gameStates().find(x => x.key === ik); return g ? !!g.on : null; } }   // the top-bar game-state checks are the one source of truth (Metalcraft, Threshold, Delirium, Revolt, Morbid ...)

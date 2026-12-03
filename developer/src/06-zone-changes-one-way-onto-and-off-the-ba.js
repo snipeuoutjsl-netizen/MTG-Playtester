@@ -31,6 +31,8 @@ function enterBattlefield(c, o = {}) {
   etbCounters(c);
   if (isSaga(c)) { try { sagaAdvance(c, true); } catch (e) { console.error(e); } }
   { const nr = riotCount(c); for (let k = 0; k < nr; k++) queueTrigger({ kind: 'riot', cardId: c.id }); }   // v0.99.116 CR 702.136a-b riot: a choice made as it enters for each instance, not a trigger (living weapon is a trigger now: src/79)
+  for (const n of tributeNs(c)) queueTrigger({ kind: 'tribute', cardId: c.id, n });   // v0.99.130 CR 702.104a tribute: the opponent's choice as it enters, made before its "when this enters" abilities are checked (src/79-batch3d)
+  championForget(c);   // v0.99.130 a new object: no card is exiled with it yet (400.7, 607.2k)
   if (isAuraCard(c) && !c.att && o.from !== 'effect') queueTrigger({ kind: 'attach', cardId: c.id });
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
     if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
@@ -58,7 +60,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   fxOnLeave(c);
   c._hostOf = state.battlefield.filter(x => x.att === c.id).map(x => x.id);   // what was attached to it, for "whenever equipped creature dies"
   detachFrom(c);
-  for (const k of ['becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith']) delete c[k];
+  for (const k of ['becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid']) delete c[k];
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;

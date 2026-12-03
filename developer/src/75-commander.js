@@ -32,8 +32,8 @@ function commanderDeckCheck() {
   for (const [nm, k] of seen) if (k > 1) dup.push(`${nm} ×${k}`);
   if (dup.length) out.push(`Not singleton: ${dup.slice(0, 6).join(', ')}${dup.length > 6 ? '…' : ''}.`);
   if (off.length) out.push(`Outside the commander's colour identity: ${[...new Set(off)].slice(0, 6).join(', ')}${new Set(off).size > 6 ? '…' : ''}.`);
-  for (const c of cmds) { const i = cardInfo(c.name); if (i && !/\bLegendary\b/.test(i.t || '') && !/can be your commander/i.test(i.tx || '')) out.push(`${c.name} is not a legal commander (it must be a legendary creature or say it can be your commander).`); }
-  if (cmds.length === 2 && !cmds.every(c => /\bPartner\b|Choose a Background|Friends forever|Doctor's companion/i.test((cardInfo(c.name) || {}).tx || '') || /\bBackground\b/.test((cardInfo(c.name) || {}).t || ''))) out.push('Two commanders need Partner (or Background / Friends forever).');
+  for (const c of cmds) { const other = cmds.length === 2 ? cmds.find(x => x !== c) : null, why = commanderLegalWhy(c.name, other && other.name); if (why) out.push(why); }   // v0.99.130 CR 903.3, 702.124k
+  if (cmds.length === 2) { const p = commanderPair(cmds[0].name, cmds[1].name); if (p.ok === false || p.ok === null) out.push(p.why); }   // v0.99.130 CR 702.124: the two must share one partner ability's requirement
   return out;
 }
 // ---- casting from the command zone (CR 903.8): the card is lifted into the hand for the normal cast flow; the tax is added by costAdjustments

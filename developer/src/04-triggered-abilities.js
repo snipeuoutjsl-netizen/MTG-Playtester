@@ -84,6 +84,7 @@ function parseTriggers(c) {
     else if (!ev && (q0 = cond.match(/^(?:when|whenever) (?:~|this \w+) transforms into (.+)$/))) { ev = 'transforms-into'; filter = q0[1]; }   // v0.99.120 CR 701.27f
     else if (!ev && /^(?:when|whenever) (?:~|this \w+) transforms$/.test(cond)) ev = 'transforms';
     if (!ev && /^(?:when|whenever) (?:~|this \w+) becomes monstrous/.test(cond)) ev = 'monstrous';   // CR 701.37
+    if (!ev && (q0 = cond.match(/^(?:when|whenever) (?:an?|another) (.+?) is championed with (?:~|this \w+)$/))) { ev = 'championed'; filter = q0[1]; }   // v0.99.130 CR 702.72c (Mistbind Clique)
     if (!ev && /^(?:when|whenever) (?:~|this \w+) enters(?: the battlefield)? or attacks/.test(cond)) ev = 'etb-self';
     let ko = null; if (!ev && (ko = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) enters/))) ev = 'etb-self';   // v0.86
     if (!ev) {   // v0.64: graveyard, discard/cycle, mana, life loss
@@ -205,6 +206,8 @@ function fireTrigger(ev, ctx = {}) {
   } else if (ev === 'attack') {
     const atk = ctx.cards || [];
     for (const a of atk) for (const t of parseTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker.`);
+    for (const a of atk) for (const t of kwGrantedTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker, and it has ${t.kw} (${t.from}).`);   // v0.99.130 a triggered keyword another permanent or an effect gave it (Adriana: "Other creatures you control have melee")
+    if (atk.length) for (const c of state.battlefield) for (const t of kwGrantedTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, `You declared attackers, and ${c.name} has ${t.kw} (${t.from}).`);
     for (const a of atk) for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-attacks') add(x, t, `${a.name} (equipped or enchanted by ${x.name}) attacked.`);
     if (atk.length) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, 'You declared attackers.');
   } else if (ev === 'class-level') {   // CR 717.2a + 603.2 "When this Class becomes level N" (its level becomes N as the level ability resolves)
@@ -246,6 +249,8 @@ function fireTrigger(ev, ctx = {}) {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'opp-draw') add(c, t, 'Your opponent drew a card (not the first one of their draw step), so this ability triggers.');
   } else if (ev === 'monstrous') {
     const d = ctx.card; for (const t of parseTriggers(d)) if (t.ev === 'monstrous') add(d, t, `${d.name} became monstrous.`);
+  } else if (ev === 'championed') {   // v0.99.130 CR 702.72c: a card exiled by a champion ability is "championed" by that permanent
+    const ch = ctx.champ, x = ctx.card; if (ch && x) for (const t of parseTriggers(ch)) if (t.ev === 'championed' && champObject(t.filter).test(x)) add(ch, t, `${x.name} was championed with ${ch.name}.`);
   } else if (ev === 'leaves') {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'leaves-self') add(d, t, `${d.name} left the battlefield.`);
@@ -541,7 +546,7 @@ function openTriggerBatch(batch) {
   if (remaining.length === 1) { put(remaining[0]); return; }   // one ability: straight onto the stack (asking only for its modes / targets)
   if (remaining.length) draw();
 }
-const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };   // v0.99.130 to fifty (Yorion: "at least twenty cards more")
 const numOf = w => NUMW[String(w).toLowerCase()] || parseInt(w, 10) || 1;
 // ---- the one list of effects the app can apply for a piece of rules text (used by the game AND by the card reader)
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };

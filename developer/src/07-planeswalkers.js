@@ -68,7 +68,7 @@ function openLoyalty(c) {
 
 function resolvePendingTrigger(){
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.pendingTriggers.length||legendOpen)return;
+  if(!state||!state.pendingTriggers.length||legendOpen||tributeOpen)return;   // v0.99.130 nothing goes on the stack while the tribute choice (part of entering) is open
   if(state.pendingTriggers[0].kind==='ability'){
     const batch=[]; while(state.pendingTriggers.length && state.pendingTriggers[0].kind==='ability') batch.push(state.pendingTriggers.shift());
     openTriggerBatch(batch); return;
@@ -81,6 +81,7 @@ function resolvePendingTrigger(){
   else if(t.kind==='discardInstead') openDiscardInstead(t.cardId,t.what);
   else if(t.kind==='choose') openChoose(t.cardId,t.what);
   else if(t.kind==='riot') openRiotChoice(t.cardId);   // v0.99.116 CR 702.136a
+  else if(t.kind==='tribute') openTributeChoice(t.cardId,t.n);   // v0.99.130 CR 702.104a
   else if(t.kind==='sagaSac') { state.sagaWait = (state.sagaWait || []).concat([t.cardId]); sagaCheck(); }
 }
 // v0.94.5 How much life the "you may pay N life; if you don't, it enters tapped" question costs (shocklands pay 2; the modal double-faced lands such as Soporific Springs pay 3). 0 = no such question.

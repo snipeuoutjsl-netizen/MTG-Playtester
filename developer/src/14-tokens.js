@@ -14,7 +14,7 @@ const TOKEN_PRE = {
   'eldrazi spawn': { pt: '0/1', types: ['Creature'], tx: 'Sacrifice this creature: Add {C}.' },
   'eldrazi scion': { pt: '1/1', types: ['Creature'], tx: 'Sacrifice this creature: Add {C}.' }
 };
-const TOKEN_NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const TOKEN_NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
 const TOKEN_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // Quoted rules text ("When this token leaves the battlefield, it deals 2 damage to any target.") is an ability of the thing being created or granted, NOT of the card that says it.
 // The card's own readers must not see inside the quotes; the token reader gets them back. (CR 111.4 / 113.3: an ability belongs to the object that has it.)
