@@ -201,9 +201,17 @@ for (const land of [false, true]) {
   const hole = await p3.evaluate(()=>{ const hub=document.querySelector('.lt-hub').getBoundingClientRect(), cx=hub.left+hub.width/2, cy=hub.top+hub.height/2, R=hub.width/2+4, cells=[...document.querySelectorAll('.lt-cell')], rs=cells.map(c=>c.getBoundingClientRect()), under=[];
     cells.forEach(c => c.querySelectorAll('.lt-more, .lt-head > *, .lt-chip').forEach(e => { const r=e.getBoundingClientRect(); if (!r.width) return; const nx=Math.max(r.left,Math.min(cx,r.right)), ny=Math.max(r.top,Math.min(cy,r.bottom)); if (Math.hypot(nx-cx,ny-cy) < R) under.push(c.dataset.k+':'+e.className); }));
     return { holed: document.querySelectorAll('.lt-cell.holed').length, centred: Math.abs(cx-(rs[0].right+rs[1].left)/2) <= 1.5 && Math.abs(cy-(rs[0].bottom+rs[2].top)/2) <= 1.5, under }; });
+  // the accessibility Interface size zooms the page: at 105 % the button sat below and right of where the panels meet and the holes missed it
+  const zoomed = await p3.evaluate(async ()=>{ const s=window.__live('settings'), was=s.a11y, out=[]; s.a11y=Object.assign({}, was, { scale: 105 }); window.__live('applyA11y')();
+    for (const n of [4, 2]) { __d.ltNewGame({ n, fmt: 'cmdr', layout: 'flat' }); __d.ltDrawTable(); await new Promise(r=>setTimeout(r,100));
+      const root=document.querySelector('.lt'), z=root.getBoundingClientRect().width/parseFloat(getComputedStyle(root).width), hub=document.querySelector('.lt-hub').getBoundingClientRect(), cx=hub.left+hub.width/2, cy=hub.top+hub.height/2;
+      const cells=[...document.querySelectorAll('.lt-cell')], rs=cells.map(c=>c.getBoundingClientRect()), mx=(Math.min(...rs.map(r=>r.left))+Math.max(...rs.map(r=>r.right)))/2, my=(Math.min(...rs.map(r=>r.top))+Math.max(...rs.map(r=>r.bottom)))/2;
+      const holes=cells.filter((c,k)=>c.classList.contains('holed') && Math.hypot(rs[k].left+parseFloat(c.style.getPropertyValue('--hx'))*z-cx, rs[k].top+parseFloat(c.style.getPropertyValue('--hy'))*z-cy) <= 1.5).length;
+      out.push({ n, z: +z.toFixed(3), centred: Math.abs(cx-mx) <= 1.5 && Math.abs(cy-my) <= 1.5, holes }); }
+    s.a11y=was; window.__live('applyA11y')(); return out; });
   await p3.evaluate(()=>__d.closeLifeTracker()); await c3.close();
-  ok(`${land ? 'sideways' : 'upright'} phone, solid status bar: the town map keeps its shape and ${land ? 'fits whole' : 'fills the height, and the view follows you to both ends of the town'}; the life tracker's tools button sits where the four panels meet, in a hole cut out of them, with no … button, name or counter under it`,
-    ends.every(e => e.seen && e.sized && e.fitsV && e.fitsW && e.big && Math.abs(e.shape - 26/18) <= 0.02 && e.follow === !land) && hole.holed === 4 && hole.centred && !hole.under.length, JSON.stringify({ ends, hole }));
+  ok(`${land ? 'sideways' : 'upright'} phone, solid status bar: the town map keeps its shape and ${land ? 'fits whole' : 'fills the height, and the view follows you to both ends of the town'}; the life tracker's tools button sits where the four panels meet, in a hole cut out of them, with no … button, name or counter under it; with the Interface size at 105 % the button still sits where 4 or 2 panels meet, with every panel's hole round it`,
+    ends.every(e => e.seen && e.sized && e.fitsV && e.fitsW && e.big && Math.abs(e.shape - 26/18) <= 0.02 && e.follow === !land) && hole.holed === 4 && hole.centred && !hole.under.length && zoomed.every(x => x.z === 1.05 && x.centred && x.holes === x.n), JSON.stringify({ ends, hole, zoomed }));
 }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();

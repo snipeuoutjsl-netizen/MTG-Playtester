@@ -17258,11 +17258,16 @@ function ltDrawTable() {
 function ltPlaceHub() {
   const root = ltRoot(), grid = root && root.querySelector('.lt-grid'), hub = root && root.querySelector('.lt-hub'); if (!grid || !hub || !LT) return;
   const cells = [...grid.querySelectorAll('.lt-cell')]; if (!cells.length) return;
-  const rr = root.getBoundingClientRect(), rs = cells.map(c => c.getBoundingClientRect());
+  // Everything is measured in the table's own pixels, from its top left corner. The accessibility "Interface size" zooms the whole page
+  // (src/74-accessibility.js), and the browser then gives on-screen sizes larger than the pixels left, top and the hole are set in: at 105 %
+  // the button sat 5 % of the way further from the corner than where the panels meet, below and right of it, and the holes missed it.
+  const rr = root.getBoundingClientRect(), z = rr.width / (parseFloat(getComputedStyle(root).width) || rr.width) || 1;
+  const rs = cells.map(c => { const b = c.getBoundingClientRect(), left = (b.left - rr.left) / z - root.clientLeft, top = (b.top - rr.top) / z - root.clientTop;
+    return { left, top, width: b.width / z, height: b.height / z, right: left + b.width / z, bottom: top + b.height / z }; });
   let x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2;
   if (LT.layout === 'upright' && LT.n === 3 && rs.length > 1) { if (rs[1].left >= rs[0].right - 1) x = (rs[0].right + rs[1].left) / 2; else y = (rs[0].bottom + rs[1].top) / 2; }   // between the first two panels
-  hub.style.left = (x - rr.left - root.clientLeft) + 'px'; hub.style.top = (y - rr.top - root.clientTop) + 'px';
-  const hb = hub.getBoundingClientRect(), R = ltArrange ? 0 : Math.max(hb.width, hb.height) / 2 + 6;   // the hole: the button and a gap round it as wide as the gap between panels
+  hub.style.left = x + 'px'; hub.style.top = y + 'px';
+  const R = ltArrange ? 0 : Math.max(hub.offsetWidth, hub.offsetHeight) / 2 + 6;   // the hole: the button and a gap round it as wide as the gap between panels
   cells.forEach((cell, k) => ltHole(cell, rs[k], x, y, R));
 }
 function ltHole(cell, cr, x, y, R) {
