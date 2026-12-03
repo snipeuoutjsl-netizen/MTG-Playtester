@@ -54,7 +54,7 @@ const EVENT_DESC = { 'etb-self': 'this enters the battlefield', 'etb-other': 'an
 // and carries the rule to follow by hand, instead of the vague "not understood". Patterns run on the text with the card's name replaced by ~.
 const RULINGS = [
   [/can block only creatures with flying/i, 'Block restriction (rule 509.1b): it can only be declared as a blocker against flyers. The app has no opposing attackers, so apply this when you block.'],
-  [/can'?t be blocked except by/i, 'Evasion (rule 509.1b): only creatures with the listed abilities can block it. The goldfish has no blockers; against a real opponent they must follow this.'],
+  [/can'?t be blocked except by/i, 'Evasion (rule 509.1b): only creatures with the listed abilities can block it. The practice opponent\'s 1/1 never qualifies, so it doesn\'t block it; against a real opponent they must follow this.'],
   [/^(?:equipped|enchanted) (?:creature|permanent) gets? /i, 'Attachment bonus (rules 301.5, 303.4): applies only while attached. The app does not track attachments, so add the bonus with a temporary effect while it is attached.'],
   [/^equip\b|^attach ~ to target creature/i, 'Equip (rule 702.6): sorcery speed, target creature you control; the Equipment stays attached until it moves. Attachments are not tracked by the app.'],
   [/^activated abilities of .* can'?t be activated/i, 'Ability lock (rule 602.5): the listed abilities cannot be activated while this is on the battlefield. The app does not block them; honour it by hand.'],

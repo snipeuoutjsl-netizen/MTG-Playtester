@@ -119,6 +119,7 @@ const MUST_ATK_SELF = /^(?:~|this creature) (?:attacks each (?:combat|turn) if a
 function mustAttackWhy(c) {   // '' unless this creature is required to attack each combat (it still must be ABLE to; see mandatoryAttackers)
   if (!state || !c || c.token && !c.tk) return '';
   if (hasKw(c, 'mustattack')) return `${c.name}'s ability: it attacks each combat if able`;
+  { const gw = goadedWhy(c); if (gw) return gw; }   // v0.99.131 CR 701.15b
   const own = String(cardText(c) || '').replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n');
   for (const ln of own) if (MUST_ATK_SELF.test(ln.trim().replace(selfNameRe(c.name), '~'))) return `${c.name}: it attacks each combat if able`;
   for (const a of state.battlefield) { if (a.att !== c.id) continue;

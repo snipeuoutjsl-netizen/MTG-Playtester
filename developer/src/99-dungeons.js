@@ -110,7 +110,6 @@ function dungeonOptions(t, sents, obj, src, out, drop) {
           done(); }); } });
     }
     else if (/^discard a card and sacrifice a creature, an artifact, and a land$/i.test(x)) out.push({ covers: [s], label: 'Discard a card and sacrifice a creature, an artifact, and a land', fn: () => { for (const one of ['Discard a card.', 'Sacrifice a creature.', 'Sacrifice an artifact.', 'Sacrifice a land.']) b4RunSentence(one, obj, src); } });
-    else if (/^goad target creature$/i.test(x)) out.push({ covers: [s], label: 'Goad target creature', fn: () => { log(`${src}: goad target creature (rule 701.38): it attacks each combat if able and attacks a player other than you if able — your opponent's creature, at the real table`); render(); } });
     else if (/^reveal the top ten cards of your library$/i.test(x) && /^put a creature card from among them onto the battlefield with three \+1\/\+1 counters on it/i.test(sents[sents.indexOf(s) + 1] || '')) {
       const rest = sents.slice(sents.indexOf(s) + 1); out.push({ covers: [s, ...rest], label: 'Reveal the top ten: a creature card onto the battlefield with three +1/+1 counters, hexproof until your next turn; then shuffle', then: done => {
         const top = state.library.slice(0, 10), cre = top.filter(c => { const i = cardInfo(c.name); return /\bCreature\b/.test(String((i && i.t) || '').split(' // ')[0]); });

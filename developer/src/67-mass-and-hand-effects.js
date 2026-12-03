@@ -80,13 +80,13 @@ function massEffectOptions(tx, obj) {
   if (!m) { m = /^(tap|untap) (?:all|each) (.+)$/i.exec(sents[0].replace(/\.$/, '')); if (m) { verb = m[1].toLowerCase(); set = m[2]; } }
   if (!m) return null;
   const S = parseMassSet(set, obj); if (!S) return null;
-  let i = 1; while (sents[i] && /^(?:they|it|those \w+) can'?t be regenerated\.?$/i.test(sents[i])) i++;   // CR 701.15 regeneration is not tracked as a shield here, so the rider changes nothing
+  let i = 1; while (sents[i] && NOREGEN_RIDER.test(sents[i].trim())) i++; const noRegen = i > 1;   // v0.99.131 CR 701.19c: "They can't be regenerated." (Wrath of God); without it a regeneration shield works (Day of Judgment)
   const word = { destroy: 'Destroy', exile: 'Exile', bounce: 'Return to their owners\' hands', tap: 'Tap', untap: 'Untap' }[verb];
   const full = { full: !sents[i], label: `${word} all ${set.replace(/\.$/, '')}`, fn: () => {
     snap(); const hit = S.none ? [] : state.battlefield.filter(c => massMatch(c, S, srcId)); let n = 0;
     if (S.none) log(`${src}: affects only permanents you do not control; the opponent's board is not tracked here, so apply it at the table`);
     for (const c of hit) {
-      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
+      if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } if (!noRegen && tryRegenerate(c, src)) continue; log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
       else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
       else if (verb === 'tap') { if (!c.tapped) { toggleTap(c.id); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
     }

@@ -53,7 +53,7 @@ function practiceResolve(c) {
 function practiceBlock(attackers) {
   if (!practiceOn()) return null; const P = practice(), po = state.pOpp || {}; if (!(po.blocks > 0)) return null;
   const chance = (P.style === 'midrange' ? .6 : .4) + (P.level - 2) * .2; if (pRand() > chance) return null;
-  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !hasKw(c, 'flying') && !hasKw(c, 'menace') && !hasKw(c, "can't be blocked") && !hasKw(c, 'shadow') && !hasKw(c, 'horsemanship') && !hasKw(c, 'fear') && !hasKw(c, 'intimidate'))   /* v0.99.113 its 1/1 blocker has no horsemanship and is not an artifact or black (fear, intimidate) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
+  const cands = attackers.map(id => (findCard(id) || {}).card).filter(c => c && !practiceBlockWhyNot(c))   /* v0.99.131 the blocking rules (src/79-batch4a-named.js) */ .sort((a, b) => ptCalc(b).p - ptCalc(a).p);
   if (!cands.length) return null; po.blocks--; state.pOpp = po; return cands[0].id;
 }
 // v0.99.127 the block is declared in the declare blockers step (CR 509.1), so "whenever ~ becomes blocked" triggers there and resolves before damage.

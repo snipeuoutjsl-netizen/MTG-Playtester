@@ -137,5 +137,6 @@ function batch2Options(txs, obj) {
     if (gs2) { const kws = gs2[1][1].toLowerCase().split(/\s*(?:,\s*(?:and\s+)?|\band\b)\s*/).map(x => x.trim()).filter(Boolean);
       if (kws.length && kws.every(k => GRANTABLE.includes(k))) out.push({ covers: [gs2[0]], label: `${src} gains ${kws.join(' and ')} until end of turn`, fn: () => { const f = obj.sourceId != null ? findCard(obj.sourceId) : null; if (!f || f.zone !== 'battlefield') { toast('Not on the battlefield', `${src} is no longer on the battlefield.`); return; } for (const k of kws) addKwFx(f.card.id, k, { srcName: src }); render(); } }); } }
   batch3Options(t, sents, obj, src, out, drop);   // v0.99.80 src/87
+  batch4aOptions(t, sents, obj, src, out, drop);   // v0.99.131 src/79-batch4a-named.js: double, goad, can't be regenerated, can't be blocked this turn
   return { out, drop };
 }
