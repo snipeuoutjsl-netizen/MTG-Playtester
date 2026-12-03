@@ -2920,6 +2920,8 @@ body.lt-on #modalRoot .backdrop { z-index: 8500; }
 .lt-arrb.on { border-color: var(--accent); }
 .lt-hub { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); width: 60px; height: 60px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; background: #1a1f26; font-size: 26px; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 @media (max-width: 520px), (max-height: 520px) { .lt-hub { width: 50px; height: 50px; font-size: 22px; } }
+/* phone fix after v0.99.131: ltPlaceHub() cuts a round hole round the tools button out of the panels it sits on (--hx/--hy: its centre in the cell, --hr: its radius) */
+.lt-cell.holed { -webkit-mask-image: radial-gradient(circle at var(--hx) var(--hy), transparent var(--hr), #000 calc(var(--hr) + 1px)); mask-image: radial-gradient(circle at var(--hx) var(--hy), transparent var(--hr), #000 calc(var(--hr) + 1px)); }
 .lt-hub.done { width: auto; height: 48px; padding: 0 22px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: 16px; font-weight: 700; }
 .lt-sheet { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
 .lt-card { --w: min(94vw, 470px); --hh: 90vh; width: var(--w); max-height: var(--hh); display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 18px; background: #161a20; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
@@ -3003,8 +3005,10 @@ body.town-on #modalRoot .backdrop { z-index: 8500; }
 .town-btn:active:not([disabled]) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
 .town-btn.primary { background: #a83a3a; border-color: #ffd447; color: #fff4d6; }
 .town-btn[disabled] { opacity: .45; cursor: not-allowed; }
-.town-view { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; padding: 4px 8px 10px; }
-.town-stage { position: relative; aspect-ratio: 26 / 18; width: min(100%, calc((100vh - 150px) * 26 / 18), 1180px); max-height: 100%; flex: none; border: 4px solid #f4ecd8; box-shadow: 0 0 0 4px #000, 6px 6px 0 4px #000; }
+.town-view { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; padding: 4px 8px 10px; }
+/* phone fix after v0.99.131: townLayout() sizes the stage from the view (100vh is wrong in an iOS 26 home-screen app); a following view starts at the town's left edge */
+.town-view.follow { justify-content: flex-start; padding-left: 0; padding-right: 0; }
+.town-stage { position: relative; aspect-ratio: 26 / 18; width: min(100%, 1180px); flex: none; border: 4px solid #f4ecd8; box-shadow: 0 0 0 4px #000, 6px 6px 0 4px #000; }
 .town-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; touch-action: none; }
 .town-labels { position: absolute; inset: 0; pointer-events: none; }
 .town-lab { position: absolute; transform: translate(-50%, -100%); padding: 2px 6px; border: 2px solid #000; border-radius: 0; background: #f4e3b0; color: #3a2a1a; font-size: clamp(9px, 1.15vw, 14px); font-weight: bold; white-space: nowrap; pointer-events: auto; cursor: pointer; box-shadow: 2px 2px 0 #000; }

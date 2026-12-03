@@ -17163,7 +17163,7 @@ const LT_SVG = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
 };
 const ltIcon = (k, cls) => { const s = h('span', { class: 'lt-ic ' + (cls || ''), 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LT_SVG[k]}</svg>`; return s; };
-let LT = null, ltUndo = [], ltArrange = false, ltSwapSel = -1, ltWake = null, ltPrevFocus = null;
+let LT = null, ltUndo = [], ltArrange = false, ltSwapSel = -1, ltWake = null, ltPrevFocus = null, ltRO = null;
 const ltBurst = {};
 function ltLoad() { const g = lsGet(LT_KEY, null); return g && g.v === 1 && Array.isArray(g.players) && g.players.length >= 2 ? g : null; }
 function ltSave() { if (LT) lsSet(LT_KEY, LT); }
@@ -17204,6 +17204,7 @@ function openLifeTracker() {
   try { toggleUtilityMenu(false); } catch (e) { /* no top-bar menus */ }
   const root = h('div', { id: 'ltRoot', class: 'lt', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Life tracker' });
   document.body.append(root); document.body.classList.add('lt-on');
+  if (window.ResizeObserver) { ltRO = new ResizeObserver(() => ltPlaceHub()); ltRO.observe(root); }   // iOS can settle on a new size after its resize event
   LT = LT || ltLoad(); ltArrange = false; ltSwapSel = -1;
   if (LT) ltDrawTable(); else ltDrawSetup();
   ltWakeOn();
@@ -17211,6 +17212,7 @@ function openLifeTracker() {
 function closeLifeTracker() {
   for (const k of Object.keys(ltBurst)) ltFlush(+k);
   ltSave(); ltWakeOff();
+  if (ltRO) { ltRO.disconnect(); ltRO = null; }
   const r = document.getElementById('ltRoot'); if (r) r.remove(); document.body.classList.remove('lt-on');
   try { if (ltPrevFocus && ltPrevFocus.focus) ltPrevFocus.focus(); } catch (e) { /* the element is gone */ }
 }
@@ -17248,10 +17250,47 @@ function ltDrawTable() {
   LT.seats.forEach((pi, k) => { const cell = ltPanel(pi, k); if (span && k === 0) cell.style.gridColumn = '1 / -1'; grid.append(cell); });
   const hubPos = LT.layout === 'upright' && LT.n === 3 ? (wide ? 'left:33.333%' : 'top:33.333%') : '';   // three in a row: the button sits between the first two panels, not on the middle one's life
   const hub = h('button', { class: 'lt-hub' + (ltArrange ? ' done' : ''), style: hubPos, 'aria-label': ltArrange ? 'Done arranging seats' : 'Tools: dice, coin, who goes first, undo, seats', onclick: () => { if (ltArrange) { ltArrange = false; ltSwapSel = -1; ltDrawTable(); } else ltHubMenu(); } }, ltArrange ? h('span', { class: 'lt-hubtxt', text: 'Done' }) : ltIcon(LT.day === 'night' ? 'moon' : LT.day === 'day' ? 'sun' : 'dice'));
-  root.replaceChildren(grid, hub);
+  root.replaceChildren(grid, hub); ltPlaceHub();
+}
+// Phone fix after v0.99.131: the tools button sits where the panels meet, in a round hole cut out of them, and whatever of a panel's would be under
+// it (the … button, the name, the counters) moves out of the hole: across a 2×2 table it hid a player's … button. The button was
+// also centred on the whole screen, safe areas included, so on a phone it sat low of where the panels meet.
+function ltPlaceHub() {
+  const root = ltRoot(), grid = root && root.querySelector('.lt-grid'), hub = root && root.querySelector('.lt-hub'); if (!grid || !hub || !LT) return;
+  const cells = [...grid.querySelectorAll('.lt-cell')]; if (!cells.length) return;
+  const rr = root.getBoundingClientRect(), rs = cells.map(c => c.getBoundingClientRect());
+  let x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2;
+  if (LT.layout === 'upright' && LT.n === 3 && rs.length > 1) { if (rs[1].left >= rs[0].right - 1) x = (rs[0].right + rs[1].left) / 2; else y = (rs[0].bottom + rs[1].top) / 2; }   // between the first two panels
+  hub.style.left = (x - rr.left - root.clientLeft) + 'px'; hub.style.top = (y - rr.top - root.clientTop) + 'px';
+  const hb = hub.getBoundingClientRect(), R = ltArrange ? 0 : Math.max(hb.width, hb.height) / 2 + 6;   // the hole: the button and a gap round it as wide as the gap between panels
+  cells.forEach((cell, k) => ltHole(cell, rs[k], x, y, R));
+}
+function ltHole(cell, cr, x, y, R) {
+  const face = cell.querySelector('.lt-face'), more = face && face.querySelector('.lt-more'), head = face && face.querySelector('.lt-head'), foot = face && face.querySelector('.lt-foot');
+  for (const e of [more, head, foot]) if (e) { e.style.transform = ''; e.style.left = ''; e.style.right = ''; }
+  const cx = x - cr.left, cy = y - cr.top, hit = R > 0 && cx > -R && cx < cr.width + R && cy > -R && cy < cr.height + R;
+  cell.classList.toggle('holed', hit); if (!hit) return;
+  cell.style.setProperty('--hx', cx.toFixed(1) + 'px'); cell.style.setProperty('--hy', cy.toFixed(1) + 'px'); cell.style.setProperty('--hr', R.toFixed(1) + 'px');
+  if (!face) return;
+  // the hole's centre on the panel's face, which is turned (data-rot) inside the cell
+  const a = (+cell.dataset.rot || 0) * Math.PI / 180, fw = face.offsetWidth, fh = face.offsetHeight, dx = cx - cr.width / 2, dy = cy - cr.height / 2;
+  const hx = fw / 2 + dx * Math.cos(a) + dy * Math.sin(a), hy = fh / 2 - dx * Math.sin(a) + dy * Math.cos(a), Rc = R + 4;
+  const reach = (t, b) => { const d = hy < t ? t - hy : hy > b ? hy - b : 0; return d >= Rc ? -1 : Math.sqrt(Rc * Rc - d * d); };   // the hole's half-width across a band of the face
+  if (more) { const l = more.offsetLeft, t = more.offsetTop, w = more.offsetWidth, ht = more.offsetHeight, ex = hx < l ? l - hx : hx > l + w ? hx - l - w : 0;
+    if (ex < Rc && reach(t, t + ht) >= 0) { const k = Math.sqrt(Rc * Rc - ex * ex); more.style.transform = `translateY(${Math.round(hy <= t + ht / 2 ? hy + k - t : hy - k - t - ht)}px)`; } }
+  for (const band of [head, foot]) if (band) for (let pass = 0; pass < 2; pass++) {   // twice: counters that wrap make the band taller
+    const t = band.offsetTop, b = t + band.offsetHeight, k = reach(t, b); if (k < 0) break;
+    const kids = [...band.children].filter(e => e.offsetWidth); if (!kids.length) break;
+    const l0 = band.offsetLeft + Math.min(...kids.map(e => e.offsetLeft)), r0 = band.offsetLeft + Math.max(...kids.map(e => e.offsetLeft + e.offsetWidth));
+    if (hx + k <= l0 || hx - k >= r0) break;
+    if (hx < fw / 4) band.style.left = Math.round(hx + k + 4) + 'px';             // a hole at a corner: the row starts past it, or ends before it
+    else if (hx > fw * 3 / 4) band.style.right = Math.round(fw - hx + k + 4) + 'px';
+    else { const ex = hx < l0 ? l0 - hx : hx > r0 ? hx - r0 : 0, ky = Math.sqrt(Math.max(0, Rc * Rc - ex * ex));   // in the middle of an edge: the row moves off that edge
+      band.style.transform = `translateY(${Math.round(hy <= (t + b) / 2 ? hy + ky - t : hy - ky - b)}px)`; break; }
+  }
 }
 function ltRefresh() { if (ltRoot() && LT) ltDrawTable(); }
-window.addEventListener('resize', () => { if (ltRoot() && LT && !ltRoot().querySelector('.lt-sheet') && ltRoot().querySelector('.lt-grid')) ltDrawTable(); });
+window.addEventListener('resize', () => { if (ltRoot() && LT && ltRoot().querySelector('.lt-grid')) { if (ltRoot().querySelector('.lt-sheet')) ltPlaceHub(); else ltDrawTable(); } });
 function ltPanel(i, k) {
   const p = LT.players[i], rot = LT.rots[k] || 0, out = ltOut(i);
   const cell = h('div', { class: 'lt-cell' + (out ? ' out' : '') + (ltSwapSel === k ? ' sel' : ''), 'data-rot': String(rot), 'data-p': String(i), 'data-k': String(k), style: `--pc:${p.color}` });
@@ -17618,22 +17657,34 @@ function openTown() {
   document.body.append(root); document.body.classList.add('town-on');
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };
   townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
+  if (window.ResizeObserver) { townRun.ro = new ResizeObserver(() => townLayout()); townRun.ro.observe(townRun.view, { box: 'border-box' }); }
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
   const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
   townRun.raf = requestAnimationFrame(loop);
 }
 function closeTown() {
-  if (townRun) { cancelAnimationFrame(townRun.raf); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
+  if (townRun) { cancelAnimationFrame(townRun.raf); if (townRun.ro) townRun.ro.disconnect(); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
   townRun = null; window.removeEventListener('resize', townSettle); document.removeEventListener('visibilitychange', townSettle); clearTimeout(townSettle.t); const r = document.getElementById('townRoot'); if (r) r.remove(); document.body.classList.remove('town-on');
 }
 // An upright phone: the town fills the screen's height and the view follows you, as phone games do; elsewhere the whole town fits.
 // The upright layout (html.portrait-ui) always follows: iOS can report a size mid-change (coming back to the app, rotating) that looks
 // wider than tall, and the town then stayed small with an empty screen under it.
+// Phone fix after v0.99.131: the town is sized here from the room its view really has, not from 100vh in the stylesheet: an iPhone home-screen app
+// with the solid status bar reports 100vh wrongly, and the sideways town came out squashed or missing. A following view starts the
+// town at its left edge (a centred town that is wider than the screen cannot be scrolled to its left part, so you walked off screen).
 function townLayout() {
-  const r = townRun; if (!r) return; const vw = r.view.clientWidth, vh = r.view.clientHeight;
-  r.follow = (vw < vh || document.documentElement.classList.contains('portrait-ui')) && vw < 760 && vh > 60;
-  if (r.follow) { r.stage.style.width = Math.round(vh * TOWN_W / TOWN_H) + 'px'; r.stage.style.height = vh + 'px'; } else { r.stage.style.width = ''; r.stage.style.height = ''; }
+  const r = townRun; if (!r) return; const v = r.view, st = r.stage, vw = v.clientWidth, vh = v.clientHeight;
+  const bd = (parseFloat(getComputedStyle(st).borderLeftWidth) || 0) * 2;
+  const room = () => { const cs = getComputedStyle(v); return [vw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), vh - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; };
+  const upright = (vw < vh || document.documentElement.classList.contains('portrait-ui')) && vw < 760 && vh > 60;
+  v.classList.toggle('follow', upright); let [cw, ch] = room();
+  const tall = Math.max(0, ch - bd) * TOWN_W / TOWN_H + bd;   // the town's width when it fills the view's height
+  r.follow = upright && tall > cw + 1;
+  if (upright && !r.follow) { v.classList.remove('follow'); [cw, ch] = room(); }
+  const width = Math.max(bd, Math.floor(r.follow ? tall : Math.min(cw, tall, 1180)));
+  st.style.width = width + 'px'; st.style.height = Math.floor((width - bd) * TOWN_H / TOWN_W + bd) + 'px';
+  if (!r.follow) v.scrollLeft = 0;
 }
 // a resize or a return to the app: lay out now, and again once iOS has settled on the new size
 function townSettle() { townLayout(); clearTimeout(townSettle.t); townSettle.t = setTimeout(townLayout, 350); }
