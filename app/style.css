@@ -2870,7 +2870,7 @@ body.a11y-contrast #libMenu .lm-go, body.a11y-contrast #libMenu .lm-x { border-c
 html.portrait-ui .lifebtn b { display: none; }
 body.lt-on > :not(#ltRoot):not(#modalRoot):not(.rngstage) { visibility: hidden !important; }
 body.lt-on #modalRoot .backdrop { z-index: 8500; }
-.lt { position: fixed; inset: 0; z-index: 8000; display: flex; background: #0b0d10; color: #eef0f3; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.lt { position: fixed; inset: 0; z-index: 8000; display: flex; background: #0b0d10; color: #eef0f3; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; padding: calc(env(safe-area-inset-top) * var(--vpk, 1)) calc(env(safe-area-inset-right) * var(--vpk, 1)) calc(env(safe-area-inset-bottom) * var(--vpk, 1)) calc(env(safe-area-inset-left) * var(--vpk, 1)); }
 :where(.lt) button { font: inherit; color: inherit; }
 :where(.lt) input, :where(.lt) select { font: inherit; }
 .lt-ic { display: inline-flex; width: 1em; height: 1em; flex: none; }
@@ -2991,7 +2991,7 @@ body.lt-on #modalRoot .backdrop { z-index: 8500; }
 /* ------------------------------------------------------------ v0.99.125 Alexandria Town (src/93-town.js): an 8-bit town drawn in code */
 body.town-on > :not(#townRoot):not(#modalRoot):not(.rngstage) { visibility: hidden !important; }
 body.town-on #modalRoot .backdrop { z-index: 8500; }
-.town { position: fixed; inset: 0; z-index: 8000; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); background: #10131c; color: #f4ecd8; font-family: 'Courier New', Consolas, monospace; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.town { position: fixed; inset: 0; z-index: 8000; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: max(8px, calc(env(safe-area-inset-top) * var(--vpk, 1))) max(8px, calc(env(safe-area-inset-right) * var(--vpk, 1))) max(8px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))) max(8px, calc(env(safe-area-inset-left) * var(--vpk, 1))); background: #10131c; color: #f4ecd8; font-family: 'Courier New', Consolas, monospace; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 :where(.town) button { font: inherit; color: inherit; }
 .town-hud { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; width: min(100%, 980px); }
 .town-title { font-size: 18px; color: #ffd447; text-shadow: 2px 2px 0 #5a2c00; letter-spacing: 1px; margin-right: auto; }
@@ -3012,12 +3012,12 @@ body.town-on #modalRoot .backdrop { z-index: 8500; }
 .town-say.on { opacity: 1; }
 .town-pad { display: none; }
 @media (pointer: coarse) {
-  .town-pad { display: grid; position: fixed; left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); grid-template: repeat(3, 52px) / repeat(3, 52px); gap: 2px; z-index: 3; }
+  .town-pad { display: grid; position: fixed; left: 12px; bottom: max(14px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))); grid-template: repeat(3, 52px) / repeat(3, 52px); gap: 2px; z-index: 3; }
   .town-pb { border: 2px solid #f4ecd8; background: #2a2440d9; box-shadow: 2px 2px 0 #000; font-size: 20px; touch-action: none; }
   .town-pb.up { grid-area: 1 / 2; } .town-pb.left { grid-area: 2 / 1; } .town-pb.right { grid-area: 2 / 3; } .town-pb.down { grid-area: 3 / 2; }
-  .town-pb.act { position: fixed; right: 16px; bottom: max(30px, env(safe-area-inset-bottom)); width: 64px; height: 64px; border-radius: 50%; background: #a83a3ae6; border-color: #ffd447; font-weight: bold; }
+  .town-pb.act { position: fixed; right: 16px; bottom: max(30px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))); width: 64px; height: 64px; border-radius: 50%; background: #a83a3ae6; border-color: #ffd447; font-weight: bold; }
 }
-.town-dlg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: #00000066; }
+.town-dlg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding: max(16px, calc(env(safe-area-inset-top) * var(--vpk, 1) + 8px)) 16px max(16px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))); background: #00000066; }
 .town-box { width: min(640px, 100%); margin-bottom: 4vh; padding: 14px 16px; border: 4px solid #f4ecd8; background: #1c1830; box-shadow: 0 0 0 4px #000, 6px 6px 0 4px #000; }
 .town-box-head { display: flex; gap: 14px; align-items: flex-start; }
 .town-box-head b { display: block; font-size: 17px; color: #ffd447; margin-bottom: 4px; }
@@ -3059,7 +3059,7 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wm-foes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .wm-foe { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 6px; border: 2px solid #f4ecd8; background: #2a2440; font-size: 12px; text-align: center; }
 .wm-foe canvas { width: 48px; height: 48px; image-rendering: pixelated; }
-.wm-dlg .town-box { max-height: 88vh; overflow-y: auto; }
+.wm-dlg .town-box { max-height: min(88vh, calc(100% - 4vh)); overflow-y: auto; }
 .wm-left { max-height: 32vh; overflow-y: auto; margin: 8px 0 0; padding-left: 20px; font-size: 12px; color: #c9c2e0; }
 .wd { flex: 1 1 auto; min-height: 0; width: min(100%, 900px); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-x: hidden; padding: 0 4px 4px; }
 /* v0.99.129 the battle scene, a side view: wildsStage places everyone in pixels (enemies left, your creatures in front of you, you on the right) */
@@ -3136,7 +3136,7 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
   .wd-ghost { opacity: .3; } .wd-pop { transform: translate(-50%, -12px); }
 }
 /* v0.99.129 your Wilds cards: the deck builder, the Wilds counter at the Card Shop, and the outfit rack */
-.town-dlg-big .town-box { max-height: 90vh; overflow-y: auto; }
+.town-dlg-big .town-box { max-height: min(90vh, calc(100% - 4vh)); overflow-y: auto; }
 .wm-count { margin: 8px 0 6px; font-weight: bold; color: #9fd3ff; }
 .wm-coll { display: flex; flex-direction: column; gap: 6px; }
 .wm-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 2px solid #4a4466; border-left-width: 6px; background: #241f3a; }
@@ -3157,3 +3157,13 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wo-item .town-btn { min-width: 96px; min-height: 40px; }
 .wo-item b { font-size: 13px; color: #fff4d6; } .wo-by { min-height: 1.3em; font-size: 11px; color: #9fd3ff; }
 .wo-art { width: 48px; height: 48px; border: 2px solid #000; background: #5fa548; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* Upright phones: the town, the Wilds and the life tracker keep clear of the status bar and the home bar (their safe-area insets are scaled by --vpk,
+   like the table's and the Library's), and the Wilds fills the screen: the stop list stretches into the space under the trail map, one stop a row,
+   and the battle scene takes whatever height the log, the hand and End turn leave (wildsStage lays it out in the size it gets). The hand wraps into
+   rows of four instead of running off the right edge, so drawing extra cards shrinks the scene rather than hiding cards; a very big hand scrolls in
+   its own box, so End turn stays on screen. */
+html.portrait-ui .wm-stops { flex: 1 0 auto; grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+html.portrait-ui .wm-stop { justify-content: center; }
+html.portrait-ui .wd-stage { flex: 1 1 0; height: auto; min-height: 220px; }
+html.portrait-ui .wd-hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); grid-auto-rows: max-content; max-height: 36vh; overflow-x: hidden; overflow-y: auto; }
+html.portrait-ui .wd-card { width: auto; min-width: 0; min-height: 72px; }
