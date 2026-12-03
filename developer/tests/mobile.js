@@ -209,9 +209,15 @@ for (const land of [false, true]) {
       const holes=cells.filter((c,k)=>c.classList.contains('holed') && Math.hypot(rs[k].left+parseFloat(c.style.getPropertyValue('--hx'))*z-cx, rs[k].top+parseFloat(c.style.getPropertyValue('--hy'))*z-cy) <= 1.5).length;
       out.push({ n, z: +z.toFixed(3), centred: Math.abs(cx-mx) <= 1.5 && Math.abs(cy-my) <= 1.5, holes }); }
     s.a11y=was; window.__live('applyA11y')(); return out; });
-  await p3.evaluate(()=>__d.closeLifeTracker()); await c3.close();
-  ok(`${land ? 'sideways' : 'upright'} phone, solid status bar: the town map keeps its shape and ${land ? 'fits whole' : 'fills the height, and the view follows you to both ends of the town'}; the life tracker's tools button sits where the four panels meet, in a hole cut out of them, with no … button, name or counter under it; with the Interface size at 105 % the button still sits where 4 or 2 panels meet, with every panel's hole round it`,
-    ends.every(e => e.seen && e.sized && e.fitsV && e.fitsW && e.big && Math.abs(e.shape - 26/18) <= 0.02 && e.follow === !land) && hole.holed === 4 && hole.centred && !hole.under.length && zoomed.every(x => x.z === 1.05 && x.centred && x.holes === x.n), JSON.stringify({ ends, hole, zoomed }));
+  await p3.evaluate(()=>__d.closeLifeTracker());
+  // the puzzle bar is a strip under the turn and life row: as a bubble fixed at the top of the screen it covered the top bar's buttons
+  const pz = await p3.evaluate(async ()=>{ window.__live('startPuzzle0')(window.__live('PUZZLES').find(x => x.id === 'p-double')); await new Promise(r=>setTimeout(r,300)); document.getElementById('modalRoot').innerHTML='';
+    const bar=document.getElementById('puzzleBar'); if (!bar) return { bar: false }; const br=bar.getBoundingClientRect(), gb=document.getElementById('gamebar').getBoundingClientRect();
+    const under=[...document.querySelectorAll('button, input')].filter(e => !bar.contains(e) && e.offsetWidth && (r => r.right > br.left && r.left < br.right && r.bottom > br.top && r.top < br.bottom)(e.getBoundingClientRect())).map(e => e.id || e.textContent.trim().slice(0, 12));
+    return { bar: true, below: br.top >= gb.bottom - 1, fits: br.left >= -1 && br.right <= innerWidth + 1, buttons: bar.querySelectorAll('button').length, under }; });
+  await c3.close();
+  ok(`${land ? 'sideways' : 'upright'} phone, solid status bar: the town map keeps its shape and ${land ? 'fits whole' : 'fills the height, and the view follows you to both ends of the town'}; the life tracker's tools button sits where the four panels meet, in a hole cut out of them, with no … button, name or counter under it; with the Interface size at 105 % the button still sits where 4 or 2 panels meet, with every panel's hole round it; a puzzle's bar sits under the turn and life row with no button under it`,
+    ends.every(e => e.seen && e.sized && e.fitsV && e.fitsW && e.big && Math.abs(e.shape - 26/18) <= 0.02 && e.follow === !land) && hole.holed === 4 && hole.centred && !hole.under.length && zoomed.every(x => x.z === 1.05 && x.centred && x.holes === x.n) && pz.bar && pz.below && pz.fits && pz.buttons === 3 && !pz.under.length, JSON.stringify({ ends, hole, zoomed, pz }));
 }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();

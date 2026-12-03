@@ -107,10 +107,13 @@ function drawPuzzleBar() {
   // the puzzle ends the moment a life total reaches 0, however it got there (spells, combat, triggers)
   if (pz && !pz.over && !pz.ending && state.phase === 'play' && (state.oppLife <= 0 || state.life <= 0)) { pz.ending = true; const won = state.oppLife <= 0; setTimeout(() => { if (state && state.puzzle === pz && !pz.over) puzzleResult(won); }, 1200); }
   if (!pz || pz.over || state.phase !== 'play') { if (bar) bar.remove(); return; }   // v0.99.105 a finished puzzle (solved or not) has no bar
-  if (!bar) { bar = h('div', { id: 'puzzleBar' }); document.body.append(bar); }
+  // Phone fix after v0.99.131: the bar is a strip in the page under the turn and life row (#gamebar), not a bubble fixed at the top of the screen,
+  // which covered the top bar's buttons (Return to the Library, New game, Draw, Untap all ...) on a phone, upright or sideways, and on a desktop.
+  if (!bar) bar = h('div', { id: 'puzzleBar' });
+  const gb = document.getElementById('gamebar'); if (gb && bar.previousElementSibling !== gb) gb.after(bar); else if (!gb && !bar.isConnected) document.body.append(bar);
   const p = pzFind(pz.id);
-  bar.replaceChildren(h('b', { text: `Puzzle: ${pz.title}` }), h('span', { text: `Win this turn — opponent at ${state.oppLife}` }),
-    pz.hint ? h('button', { text: 'Hint', onclick: () => toast('Hint', pz.hint) }) : null, p ? h('button', { text: 'Restart', onclick: () => startPuzzle(p) }) : null, h('button', { text: 'Puzzles', onclick: () => openPuzzles() }));
+  bar.replaceChildren(h('span', { class: 'pz-what' }, h('b', { text: `Puzzle: ${pz.title}` }), h('span', { text: `Win this turn — opponent at ${state.oppLife}` })),
+    h('span', { class: 'pz-btns' }, pz.hint ? h('button', { text: 'Hint', onclick: () => toast('Hint', pz.hint) }) : null, p ? h('button', { text: 'Restart', onclick: () => startPuzzle(p) }) : null, h('button', { text: 'Puzzles', onclick: () => openPuzzles() })));
 }
 
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#btnSavePuzzle, #btnPuzzles'); if (!b) return; try { document.getElementById('gameMenu').hidden = true; } catch (er) {} if (b.id === 'btnSavePuzzle') savePuzzleFromGame(); else openPuzzles(); });
