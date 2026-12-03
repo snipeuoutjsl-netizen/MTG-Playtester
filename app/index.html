@@ -9,8 +9,18 @@
 (function () {
   if (/Electron/.test(navigator.userAgent)) return;
   var MIN_W = 1180, MIN_H = 680, PORTRAIT_W = 520;
+  /* Which way the device is held. The orientation media query compares the page's width and height, and an iPhone home-screen app can
+     read the page wrongly for a moment at launch: held upright, it started in the sideways layout until turned and turned back. The
+     device's own orientation (screen.orientation, or window.orientation on older iOS) does not depend on the page. */
+  function isLandscape() {
+    var o = screen.orientation && screen.orientation.type;
+    if (o) return o.indexOf('landscape') === 0;
+    if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90;
+    return !!(window.matchMedia && matchMedia('(orientation: landscape)').matches);
+  }
+  function setVp(m, c) { if (m.getAttribute('content') !== c) m.setAttribute('content', c); }
   function fit() {
-    var a = screen.width, b = screen.height, land = (window.matchMedia && matchMedia('(orientation: landscape)').matches);
+    var a = screen.width, b = screen.height, land = isLandscape();
     var dw = land ? Math.max(a, b) : Math.min(a, b), dh = land ? Math.min(a, b) : Math.max(a, b);
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     var m = document.getElementById('vpMeta'); if (!m) return;
@@ -20,14 +30,19 @@
     /* v0.99.67 a widened layout is shrunk to fit the screen, and the browser shrinks the status-bar / home-bar insets (env(safe-area-inset-*))
        with it, so the top bar slid under the iPhone status bar. --vpk is the factor that scales them back to the real size. */
     var st = document.documentElement.style;
-    if (upright) { var pw = dw < PORTRAIT_W; st.setProperty('--vpk', pw ? String(PORTRAIT_W / dw) : '1'); m.setAttribute('content', pw ? 'width=' + PORTRAIT_W + ', viewport-fit=cover' : 'width=device-width, initial-scale=1, viewport-fit=cover'); return; }
-    if (dw >= MIN_W && dh >= MIN_H) { st.setProperty('--vpk', '1'); m.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover'); return; }
+    if (upright) { var pw = dw < PORTRAIT_W; st.setProperty('--vpk', pw ? String(PORTRAIT_W / dw) : '1'); setVp(m, pw ? 'width=' + PORTRAIT_W + ', viewport-fit=cover' : 'width=device-width, initial-scale=1, viewport-fit=cover'); return; }
+    if (dw >= MIN_W && dh >= MIN_H) { st.setProperty('--vpk', '1'); setVp(m, 'width=device-width, initial-scale=1, viewport-fit=cover'); return; }
     var w = Math.max(MIN_W, Math.ceil(MIN_H * dw / dh));
     st.setProperty('--vpk', String(w / dw));
-    m.setAttribute('content', 'width=' + w + ', viewport-fit=cover');
+    setVp(m, 'width=' + w + ', viewport-fit=cover');
   }
   window.__fitViewport = fit;
   fit(); window.addEventListener('orientationchange', function () { setTimeout(fit, 150); }); window.addEventListener('resize', fit);
+  /* check again once the app has loaded and whenever it comes back to the screen (the size iOS reports can settle late) */
+  var later = function () { fit(); setTimeout(fit, 400); };
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', function () { setTimeout(fit, 150); });
+  window.addEventListener('load', later); window.addEventListener('pageshow', later);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) later(); });
 })();
 </script>
 <script>
@@ -43,7 +58,10 @@
 <meta name="theme-color" content="#1b130d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- A solid status bar: on iOS 26 a see-through one (black-translucent) left the home-screen app 47 pt short of the bottom of the screen
+     (fixed content is not drawn there) and blurred the top ~90 pt of the page. iOS reads this when the app is added to the Home Screen,
+     so an app added before this change keeps the old bar until it is removed and added again. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Library">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">

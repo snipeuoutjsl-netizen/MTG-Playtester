@@ -2830,10 +2830,11 @@ body.a11y-contrast .pk-load-why { color: #e6e6ee; } body.a11y-calm .pk-load-fill
 
 /* v0.99.109 upright iPhone (home-screen app): the Library top bar kept clear of the notch / status bar, and the page filling the whole
    screen. iOS can leave html at 100% short of the real screen in a standalone app, which showed as an empty strip at the bottom; the
-   body is pinned to the screen edges instead, and the scrolling page keeps room for the home bar. */
+   body is pinned to the screen edges instead, and the scrolling page keeps room for the home bar. The body no longer has a 100lvh
+   min-height: with the solid status bar (index.html) iOS 26 can report 100vh / 100lvh taller than the page, which would push the bottom
+   of the Library and the table off the screen; pinned to the edges, the body is exactly the page. */
 html.portrait-ui, html.portrait-ui body { background: #151525; }
 html.portrait-ui body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto; width: auto; }
-@supports (height: 100lvh) { html.portrait-ui body { min-height: 100lvh; } }
 @media (max-width: 760px) {
   #hall.lib2 .lib-main { padding-bottom: calc(28px + env(safe-area-inset-bottom) * var(--vpk, 1)); }
   #hall.lib2 .lib-body { padding-bottom: 0; }

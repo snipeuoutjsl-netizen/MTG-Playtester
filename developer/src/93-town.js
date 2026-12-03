@@ -152,7 +152,7 @@ function openTown() {
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };
-  townLayout(); window.addEventListener('resize', townLayout);
+  townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
   const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
@@ -160,14 +160,18 @@ function openTown() {
 }
 function closeTown() {
   if (townRun) { cancelAnimationFrame(townRun.raf); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
-  townRun = null; window.removeEventListener('resize', townLayout); const r = document.getElementById('townRoot'); if (r) r.remove(); document.body.classList.remove('town-on');
+  townRun = null; window.removeEventListener('resize', townSettle); document.removeEventListener('visibilitychange', townSettle); clearTimeout(townSettle.t); const r = document.getElementById('townRoot'); if (r) r.remove(); document.body.classList.remove('town-on');
 }
 // An upright phone: the town fills the screen's height and the view follows you, as phone games do; elsewhere the whole town fits.
+// The upright layout (html.portrait-ui) always follows: iOS can report a size mid-change (coming back to the app, rotating) that looks
+// wider than tall, and the town then stayed small with an empty screen under it.
 function townLayout() {
   const r = townRun; if (!r) return; const vw = r.view.clientWidth, vh = r.view.clientHeight;
-  r.follow = vw < vh && vw < 760;
+  r.follow = (vw < vh || document.documentElement.classList.contains('portrait-ui')) && vw < 760 && vh > 60;
   if (r.follow) { r.stage.style.width = Math.round(vh * TOWN_W / TOWN_H) + 'px'; r.stage.style.height = vh + 'px'; } else { r.stage.style.width = ''; r.stage.style.height = ''; }
 }
+// a resize or a return to the app: lay out now, and again once iOS has settled on the new size
+function townSettle() { townLayout(); clearTimeout(townSettle.t); townSettle.t = setTimeout(townLayout, 350); }
 function townHud() { const t = townState(), c = document.getElementById('townCoins'), d = document.getElementById('townDay'); if (c) c.textContent = `● ${t.coins} coins`; if (d) d.textContent = `Day ${t.days}`; }
 function townSay(text) { const s = document.getElementById('townSay'); if (s) { s.textContent = text; s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 4200); } }
 // ---- moving: one tile at a time, 150 ms each; a held key or pad button keeps walking
