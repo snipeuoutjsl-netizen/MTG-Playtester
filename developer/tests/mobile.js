@@ -148,14 +148,17 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
     await p.evaluate(()=>{ document.querySelector('#wildsRoot .town-dlg').remove(); __d.wildsStopDlg(0); }); await p.waitForTimeout(200);
     await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForTimeout(300);
     const duel = await p.evaluate(k => { const hud=document.querySelector('#wildsRoot .town-hud').getBoundingClientRect(), end=document.getElementById('wdEnd').getBoundingClientRect(), box=document.getElementById('wdBox'); return { hudTop: Math.round(hud.top*k), endGap: Math.round((innerHeight-end.bottom)*k), noScroll: box.scrollHeight <= box.clientHeight + 1 }; }, pt);
+    // drawing extra cards: the hand wraps into rows instead of running off the right edge, and the scene gives up height so End turn stays on screen
+    await p.evaluate(()=>{ const D=window.__live('wildsDuel'), pool=['Lightning Bolt','Savannah Lions','Grizzly Bears','Shock','Giant Growth']; D.hand=Array.from({ length: 12 }, (_, i) => pool[i % pool.length]); __d.wildsRender(); }); await p.waitForTimeout(200);
+    const big = await p.evaluate(k => { const box=document.getElementById('wdBox'), cards=[...box.querySelectorAll('.wd-card')], end=document.getElementById('wdEnd').getBoundingClientRect(); return { n: cards.length, allIn: cards.every(c => { const r=c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= end.top; }), textFits: cards.every(c => c.scrollHeight <= c.clientHeight + 1), endGap: Math.round((innerHeight-end.bottom)*k), noScroll: box.scrollHeight <= box.clientHeight + 1, stageH: Math.round(box.querySelector('.wd-stage').getBoundingClientRect().height) }; }, pt);
     await p.evaluate(()=>{ __d.closeWilds(false); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town'); __d.openTown(); }); await p.waitForTimeout(300);
     const town = Math.round(await top('#townRoot .town-hud') * pt);
     await p.evaluate(()=>{ __d.closeTown(); localStorage.removeItem('mtgpt.town'); __d.openLifeTracker(); }); await p.waitForTimeout(300);
     const lt = await p.evaluate(k => { const s=getComputedStyle(document.querySelector('.lt')); return { top: Math.round(parseFloat(s.paddingTop)*k), bottom: Math.round(parseFloat(s.paddingBottom)*k) }; }, pt);
     await p.evaluate(()=>__d.closeLifeTracker());
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-    ok('upright phone safe areas: the Wilds (trail map, deck box, duel), the town and the life tracker start below a 47 pt status bar and end above a 34 pt home bar; the Wilds stop list reaches down the screen, and End turn sits at the bottom with nothing to scroll',
-      map.hudTop >= 47 && map.onScreen && map.stopGap <= 90 && deckTop >= 47 && duel.hudTop >= 47 && duel.endGap >= 34 && duel.endGap <= 60 && duel.noScroll && town >= 47 && lt.top >= 47 && lt.bottom >= 34, JSON.stringify({ map, deckTop, duel, town, lt }));
+    ok('upright phone safe areas: the Wilds (trail map, deck box, duel), the town and the life tracker start below a 47 pt status bar and end above a 34 pt home bar; the Wilds stop list reaches down the screen, and End turn sits at the bottom with nothing to scroll; a 12-card hand wraps into rows with every card on screen above End turn',
+      map.hudTop >= 47 && map.onScreen && map.stopGap <= 90 && deckTop >= 47 && duel.hudTop >= 47 && duel.endGap >= 34 && duel.endGap <= 60 && duel.noScroll && big.n === 12 && big.allIn && big.textFits && big.endGap >= 34 && big.noScroll && big.stageH >= 200 && town >= 47 && lt.top >= 47 && lt.bottom >= 34, JSON.stringify({ map, deckTop, duel, big, town, lt }));
   }
 }
 ok('no page errors', !errs.length, errs.join('; '));
