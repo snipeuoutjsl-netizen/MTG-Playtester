@@ -161,7 +161,7 @@ function ltPanel(i, k) {
   const chips = h('div', { class: 'lt-chips' });
   const chip = (cls, kids, title) => h('button', { class: 'lt-chip ' + cls, title, 'aria-label': title, onclick: () => ltEditPlayer(i) }, ...kids);
   if (p.poison) chips.append(chip('poison', [ltIcon('poison'), h('b', { text: String(p.poison) })], `${p.name}: ${p.poison} poison`));
-  if (LT.fmt === 'cmdr') LT.players.forEach((q, j) => { if (j !== i && (p.cmd[j] || LT.n <= 4)) chips.append(chip('cmd', [h('i', { class: 'lt-dot', style: `background:${q.color}` }), h('b', { text: String(p.cmd[j] || 0) })], `${p.name}: ${p.cmd[j] || 0} commander damage from ${q.name}`)); });
+  if (LT.fmt === 'cmdr') LT.players.forEach((q, j) => { if (j !== i && (p.cmd[j] || LT.n <= 4)) chips.append(chip('cmd' + (p.cmd[j] ? '' : ' zero'), [h('i', { class: 'lt-dot', style: `background:${q.color}` }), h('b', { text: String(p.cmd[j] || 0) })], `${p.name}: ${p.cmd[j] || 0} commander damage from ${q.name}`)); });
   if (LT.fmt === 'cmdr' && p.tax) chips.append(chip('tax', [h('span', { text: 'Tax' }), h('b', { text: '{' + 2 * p.tax + '}' })], `${p.name}: commander cast ${p.tax} time${p.tax === 1 ? '' : 's'} from the command zone, tax {${2 * p.tax}}`));
   if (p.energy) chips.append(chip('energy', [ltIcon('energy'), h('b', { text: String(p.energy) })], `${p.name}: ${p.energy} energy`));
   if (p.exp) chips.append(chip('exp', [h('span', { text: 'XP' }), h('b', { text: String(p.exp) })], `${p.name}: ${p.exp} experience`));
@@ -206,7 +206,8 @@ function ltFlush(i) { const b = ltBurst[i]; if (!b) return; clearTimeout(b.t); d
 function ltUpdate(i) {
   const root = ltRoot(); if (!root) return; const cell = root.querySelector(`.lt-cell[data-p="${i}"]`); if (!cell) return;
   const p = LT.players[i], b = ltBurst[i], out = ltOut(i);
-  cell.querySelector('.lt-num').textContent = String(p.life);
+  const num = cell.querySelector('.lt-num'), was0 = num.textContent; num.textContent = String(p.life);
+  if (was0 !== num.textContent && num.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) num.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 170, easing: 'ease-out' });   // a small pop as the life changes
   const dl = cell.querySelector('.lt-delta'); dl.textContent = b && b.sum ? (b.sum > 0 ? '+' + b.sum : '−' + -b.sum) : ''; dl.classList.toggle('neg', !!(b && b.sum < 0));
   cell.querySelector('.lt-face').setAttribute('aria-label', `${p.name}: ${p.life} life`);
   const was = cell.classList.contains('out'); cell.classList.toggle('out', !!out);
