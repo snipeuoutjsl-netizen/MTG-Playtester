@@ -43,7 +43,10 @@
 <meta name="theme-color" content="#1b130d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- A solid status bar: on iOS 26 a see-through one (black-translucent) left the home-screen app 47 pt short of the bottom of the screen
+     (fixed content is not drawn there) and blurred the top ~90 pt of the page. iOS reads this when the app is added to the Home Screen,
+     so an app added before this change keeps the old bar until it is removed and added again. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Library">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
