@@ -132,5 +132,31 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   const counter = await p.evaluate(()=>{ const b=document.querySelector('#townRoot .town-dlg .town-box').getBoundingClientRect(), buys=[...document.querySelectorAll('#townRoot .ws-buy')].map(x=>x.getBoundingClientRect()); return { ok: b.left >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1, sw: document.documentElement.scrollWidth <= innerWidth, n: buys.length, tap: buys.every(x=>x.height >= 36 && x.right <= innerWidth + 1) }; });
   await p.evaluate(()=>{ __d.closeTown(); localStorage.removeItem('mtgpt.town'); });
   ok('upright phone: the Wilds trail map, a stop\'s box and the duel fit the screen with no sideways scrolling, the enemies and End turn are on screen, the hand\'s cards are big enough to tap, and tapping Lightning Bolt and then an enemy casts it; the battle scene fits with you on its right, past the enemies; the outfit rack and the Wilds counter fit with buttons big enough to tap', !!(map && map.ok && map.sw && stops && stops.ok && dlg && dlg.ok && duel.fits && duel.sw && duel.cardsBig && duel.endOn && duel.foesIn && duel.stageIn && duel.heroRight && picking === 2 && after.foes === 1 && after.mana === 0 && rack.ok && rack.sw && rack.n === 10 && rack.tap && counter.ok && counter.sw && counter.n === 63 && counter.tap), JSON.stringify({ map, stops, dlg, duel, picking, after, rack, counter })); }
+// Upright iPhone safe areas: the upright layout is 520 px wide and shrunk to fit the screen, which shrinks the status-bar and home-bar insets with it, so
+// the town, the Wilds and the life tracker scale them by --vpk as the table and the Library do (the Wilds header sat under the status bar). The Wilds
+// also fills the screen: the stop list reaches down towards the home bar, and in a duel End turn sits at the bottom, above the home bar.
+{ let emu = true; try { await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } }); } catch (e) { emu = false; }
+  if (!emu) ok('upright phone safe areas (this browser cannot emulate safe areas: skipped)', true);
+  else {
+    await p.waitForTimeout(150);
+    const pt = await p.evaluate(()=>390 / innerWidth);   // CSS px to screen points
+    const top = sel => p.evaluate(sel => { const e=document.querySelector(sel); return e ? e.getBoundingClientRect().top : -1; }, sel);
+    await p.evaluate(()=>{ localStorage.removeItem('mtgpt.wilds'); document.getElementById('modalRoot').innerHTML=''; __d.openWilds(); }); await p.waitForTimeout(300);
+    const map = await p.evaluate(k => { const hud=document.querySelector('#wildsRoot .town-hud').getBoundingClientRect(), last=[...document.querySelectorAll('#wildsRoot .wm-stop')].pop().getBoundingClientRect(); return { hudTop: Math.round(hud.top*k), stopGap: Math.round((innerHeight-last.bottom)*k), onScreen: last.bottom <= innerHeight - 34/k }; }, pt);
+    await p.evaluate(()=>__d.wildsDeckDlg()); await p.waitForTimeout(200);
+    const deckTop = Math.round(await top('#wildsRoot .town-dlg .town-box') * pt);
+    await p.evaluate(()=>{ document.querySelector('#wildsRoot .town-dlg').remove(); __d.wildsStopDlg(0); }); await p.waitForTimeout(200);
+    await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForTimeout(300);
+    const duel = await p.evaluate(k => { const hud=document.querySelector('#wildsRoot .town-hud').getBoundingClientRect(), end=document.getElementById('wdEnd').getBoundingClientRect(), box=document.getElementById('wdBox'); return { hudTop: Math.round(hud.top*k), endGap: Math.round((innerHeight-end.bottom)*k), noScroll: box.scrollHeight <= box.clientHeight + 1 }; }, pt);
+    await p.evaluate(()=>{ __d.closeWilds(false); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town'); __d.openTown(); }); await p.waitForTimeout(300);
+    const town = Math.round(await top('#townRoot .town-hud') * pt);
+    await p.evaluate(()=>{ __d.closeTown(); localStorage.removeItem('mtgpt.town'); __d.openLifeTracker(); }); await p.waitForTimeout(300);
+    const lt = await p.evaluate(k => { const s=getComputedStyle(document.querySelector('.lt')); return { top: Math.round(parseFloat(s.paddingTop)*k), bottom: Math.round(parseFloat(s.paddingBottom)*k) }; }, pt);
+    await p.evaluate(()=>__d.closeLifeTracker());
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    ok('upright phone safe areas: the Wilds (trail map, deck box, duel), the town and the life tracker start below a 47 pt status bar and end above a 34 pt home bar; the Wilds stop list reaches down the screen, and End turn sits at the bottom with nothing to scroll',
+      map.hudTop >= 47 && map.onScreen && map.stopGap <= 90 && deckTop >= 47 && duel.hudTop >= 47 && duel.endGap >= 34 && duel.endGap <= 60 && duel.noScroll && town >= 47 && lt.top >= 47 && lt.bottom >= 34, JSON.stringify({ map, deckTop, duel, town, lt }));
+  }
+}
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();
