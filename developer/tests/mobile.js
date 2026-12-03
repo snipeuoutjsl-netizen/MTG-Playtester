@@ -153,13 +153,16 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
     const big = await p.evaluate(k => { const box=document.getElementById('wdBox'), cards=[...box.querySelectorAll('.wd-card')], end=document.getElementById('wdEnd').getBoundingClientRect(); return { n: cards.length, allIn: cards.every(c => { const r=c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= end.top; }), textFits: cards.every(c => c.scrollHeight <= c.clientHeight + 1), endGap: Math.round((innerHeight-end.bottom)*k), noScroll: box.scrollHeight <= box.clientHeight + 1, stageH: Math.round(box.querySelector('.wd-stage').getBoundingClientRect().height) }; }, pt);
     await p.evaluate(()=>{ __d.closeWilds(false); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town'); __d.openTown(); }); await p.waitForTimeout(300);
     const town = Math.round(await top('#townRoot .town-hud') * pt);
-    // the upright town keeps following you when a size read mid-change looks wider than tall (iOS coming back to the app), and lays out again after
-    const follow = await p.evaluate(()=>{ const r=window.__live('townRun'), lay=window.__live('townLayout'); r.view.style.flex='none'; r.view.style.height='300px'; lay(); const squeezed=r.follow; r.view.style.flex=''; r.view.style.height=''; lay(); return { squeezed, after: r.follow, fills: r.stage.style.height === r.view.clientHeight + 'px' }; });
+    // the upright town still fills the view's height when a size read mid-change looks wider than tall (iOS coming back to the app), and
+    // lays out again after: following you once more, as tall as the view
+    const follow = await p.evaluate(()=>{ const r=window.__live('townRun'), lay=window.__live('townLayout'), room=()=>{ const cs=getComputedStyle(r.view); return r.view.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom); };
+      r.view.style.flex='none'; r.view.style.height='300px'; lay(); const squeezed=Math.abs(r.stage.offsetHeight - room()) <= 2 && r.stage.offsetWidth <= r.view.clientWidth;
+      r.view.style.flex=''; r.view.style.height=''; lay(); return { squeezed, after: r.follow, fills: Math.abs(r.stage.offsetHeight - room()) <= 2 }; });
     await p.evaluate(()=>{ __d.closeTown(); localStorage.removeItem('mtgpt.town'); __d.openLifeTracker(); }); await p.waitForTimeout(300);
     const lt = await p.evaluate(k => { const s=getComputedStyle(document.querySelector('.lt')); return { top: Math.round(parseFloat(s.paddingTop)*k), bottom: Math.round(parseFloat(s.paddingBottom)*k) }; }, pt);
     await p.evaluate(()=>__d.closeLifeTracker());
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-    ok('upright phone safe areas: the Wilds (trail map, deck box, duel), the town and the life tracker start below a 47 pt status bar and end above a 34 pt home bar; the Wilds stop list reaches down the screen, and End turn sits at the bottom with nothing to scroll; a 12-card hand wraps into rows with every card on screen above End turn; the town keeps its follow view when a size read mid-change looks wide',
+    ok('upright phone safe areas: the Wilds (trail map, deck box, duel), the town and the life tracker start below a 47 pt status bar and end above a 34 pt home bar; the Wilds stop list reaches down the screen, and End turn sits at the bottom with nothing to scroll; a 12-card hand wraps into rows with every card on screen above End turn; the town fills the view\'s height when a size read mid-change looks wide, and follows you again after',
       map.hudTop >= 47 && map.onScreen && map.stopGap <= 90 && deckTop >= 47 && duel.hudTop >= 47 && duel.endGap >= 34 && duel.endGap <= 60 && duel.noScroll && big.n === 12 && big.allIn && big.textFits && big.endGap >= 34 && big.noScroll && big.stageH >= 200 && town >= 47 && follow.squeezed && follow.after && follow.fills && lt.top >= 47 && lt.bottom >= 34, JSON.stringify({ map, deckTop, duel, big, town, follow, lt }));
   }
 }
@@ -176,5 +179,31 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   await dev(false); await p2.evaluate(()=>window.__fitViewport()); await p2.waitForTimeout(200); const back = await read();
   await c2.close();
   ok('launching upright gives the upright layout even when the page reads wider than tall at launch; turning sideways and back still switches', up.ui && /width=520/.test(up.vp) && !side.ui && /width=1\d{3}/.test(side.vp) && back.ui && /width=520/.test(back.vp), JSON.stringify({ up, side, back })); }
+// Phone fix after v0.99.131, an iPhone home-screen app with the solid status bar. The town map is sized from the room its view has, not from 100vh, which iOS
+// reports wrongly there (sideways the town came out squashed or missing): sideways the whole town fits at its true shape; upright, the view that
+// follows you reaches both ends of the town (a centred town wider than the screen could not scroll to its left part, and you walked off screen).
+// (Chrome's 100vh is right, so the test checks the town is sized in code.) The life tracker's tools button sits where the panels meet, in a hole
+// cut out of them, with no panel's … button, name or counters under it.
+for (const land of [false, true]) {
+  const c3 = await b.newContext({ viewport: land ? {width:844,height:390} : {width:390,height:797}, screen: land ? {width:844,height:390} : {width:390,height:844}, deviceScaleFactor:1, isMobile:true, hasTouch:true });
+  const p3 = await c3.newPage(); await p3.route(/^https?:\/\//, r => r.abort()); p3.on('pageerror', e => errs.push(e.message));
+  await p3.addInitScript(()=>{ try { localStorage.setItem('mtgpt.welcomeSeen','true'); localStorage.setItem('mtgpt.hallStart','true'); } catch (e) {} });
+  const cdp3 = await c3.newCDPSession(p3);
+  await cdp3.send('Emulation.setDeviceMetricsOverride', { width: land ? 844 : 390, height: land ? 390 : 797, deviceScaleFactor: 1, mobile: true, screenWidth: land ? 844 : 390, screenHeight: land ? 390 : 844, screenOrientation: land ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
+  try { await cdp3.send('Emulation.setSafeAreaInsetsOverride', { insets: land ? { top: 0, bottom: 21, left: 47, right: 47 } : { top: 0, bottom: 34, left: 0, right: 0 } }); } catch (e) { /* no safe areas in this browser */ }
+  await p3.goto('file://'+__dirname+'/pt/index.html'); await p3.waitForTimeout(800);
+  await p3.evaluate(()=>{ document.getElementById('modalRoot').innerHTML=''; localStorage.removeItem('mtgpt.town'); __d.openTown(); }); await p3.waitForTimeout(400);
+  const ends = [];
+  for (const x of [1, 24]) { await p3.evaluate(x => { const r=window.__live('townRun'); r.x=r.fx=x; r.y=r.fy=7; r.path=[]; r.moving=null; }, x); await p3.waitForTimeout(150);
+    ends.push(await p3.evaluate(()=>{ const r=window.__live('townRun'), v=r.view.getBoundingClientRect(), cv=r.cv.getBoundingClientRect(), hx=cv.left+(r.fx+.5)/26*cv.width, hy=cv.top+(r.fy+.5)/18*cv.height;
+      return { follow: r.follow, shape: +(cv.width/cv.height).toFixed(2), seen: hx >= v.left && hx <= v.right && hy >= v.top && hy <= v.bottom, fitsV: cv.top >= v.top - 1 && cv.bottom <= v.bottom + 1, fitsW: r.follow || (cv.left >= v.left - 1 && cv.right <= v.right + 1), big: cv.height >= v.height * 0.8, sized: /px$/.test(r.stage.style.width) && /px$/.test(r.stage.style.height) }; })); }
+  await p3.evaluate(()=>{ __d.closeTown(); localStorage.removeItem('mtgpt.town'); __d.openLifeTracker(); __d.ltNewGame({ n: 4, fmt: 'cmdr', layout: 'flat' }); __d.ltDrawTable(); }); await p3.waitForTimeout(300);
+  const hole = await p3.evaluate(()=>{ const hub=document.querySelector('.lt-hub').getBoundingClientRect(), cx=hub.left+hub.width/2, cy=hub.top+hub.height/2, R=hub.width/2+4, cells=[...document.querySelectorAll('.lt-cell')], rs=cells.map(c=>c.getBoundingClientRect()), under=[];
+    cells.forEach(c => c.querySelectorAll('.lt-more, .lt-head > *, .lt-chip').forEach(e => { const r=e.getBoundingClientRect(); if (!r.width) return; const nx=Math.max(r.left,Math.min(cx,r.right)), ny=Math.max(r.top,Math.min(cy,r.bottom)); if (Math.hypot(nx-cx,ny-cy) < R) under.push(c.dataset.k+':'+e.className); }));
+    return { holed: document.querySelectorAll('.lt-cell.holed').length, centred: Math.abs(cx-(rs[0].right+rs[1].left)/2) <= 1.5 && Math.abs(cy-(rs[0].bottom+rs[2].top)/2) <= 1.5, under }; });
+  await p3.evaluate(()=>__d.closeLifeTracker()); await c3.close();
+  ok(`${land ? 'sideways' : 'upright'} phone, solid status bar: the town map keeps its shape and ${land ? 'fits whole' : 'fills the height, and the view follows you to both ends of the town'}; the life tracker's tools button sits where the four panels meet, in a hole cut out of them, with no … button, name or counter under it`,
+    ends.every(e => e.seen && e.sized && e.fitsV && e.fitsW && e.big && Math.abs(e.shape - 26/18) <= 0.02 && e.follow === !land) && hole.holed === 4 && hole.centred && !hole.under.length, JSON.stringify({ ends, hole }));
+}
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();

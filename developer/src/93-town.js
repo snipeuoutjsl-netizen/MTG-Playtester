@@ -153,22 +153,34 @@ function openTown() {
   document.body.append(root); document.body.classList.add('town-on');
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };
   townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
+  if (window.ResizeObserver) { townRun.ro = new ResizeObserver(() => townLayout()); townRun.ro.observe(townRun.view, { box: 'border-box' }); }
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
   const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
   townRun.raf = requestAnimationFrame(loop);
 }
 function closeTown() {
-  if (townRun) { cancelAnimationFrame(townRun.raf); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
+  if (townRun) { cancelAnimationFrame(townRun.raf); if (townRun.ro) townRun.ro.disconnect(); const t = townState(); t.x = townRun.x; t.y = townRun.y; t.dir = townRun.dir; townSave(t); }
   townRun = null; window.removeEventListener('resize', townSettle); document.removeEventListener('visibilitychange', townSettle); clearTimeout(townSettle.t); const r = document.getElementById('townRoot'); if (r) r.remove(); document.body.classList.remove('town-on');
 }
 // An upright phone: the town fills the screen's height and the view follows you, as phone games do; elsewhere the whole town fits.
 // The upright layout (html.portrait-ui) always follows: iOS can report a size mid-change (coming back to the app, rotating) that looks
 // wider than tall, and the town then stayed small with an empty screen under it.
+// Phone fix after v0.99.131: the town is sized here from the room its view really has, not from 100vh in the stylesheet: an iPhone home-screen app
+// with the solid status bar reports 100vh wrongly, and the sideways town came out squashed or missing. A following view starts the
+// town at its left edge (a centred town that is wider than the screen cannot be scrolled to its left part, so you walked off screen).
 function townLayout() {
-  const r = townRun; if (!r) return; const vw = r.view.clientWidth, vh = r.view.clientHeight;
-  r.follow = (vw < vh || document.documentElement.classList.contains('portrait-ui')) && vw < 760 && vh > 60;
-  if (r.follow) { r.stage.style.width = Math.round(vh * TOWN_W / TOWN_H) + 'px'; r.stage.style.height = vh + 'px'; } else { r.stage.style.width = ''; r.stage.style.height = ''; }
+  const r = townRun; if (!r) return; const v = r.view, st = r.stage, vw = v.clientWidth, vh = v.clientHeight;
+  const bd = (parseFloat(getComputedStyle(st).borderLeftWidth) || 0) * 2;
+  const room = () => { const cs = getComputedStyle(v); return [vw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), vh - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; };
+  const upright = (vw < vh || document.documentElement.classList.contains('portrait-ui')) && vw < 760 && vh > 60;
+  v.classList.toggle('follow', upright); let [cw, ch] = room();
+  const tall = Math.max(0, ch - bd) * TOWN_W / TOWN_H + bd;   // the town's width when it fills the view's height
+  r.follow = upright && tall > cw + 1;
+  if (upright && !r.follow) { v.classList.remove('follow'); [cw, ch] = room(); }
+  const width = Math.max(bd, Math.floor(r.follow ? tall : Math.min(cw, tall, 1180)));
+  st.style.width = width + 'px'; st.style.height = Math.floor((width - bd) * TOWN_H / TOWN_W + bd) + 'px';
+  if (!r.follow) v.scrollLeft = 0;
 }
 // a resize or a return to the app: lay out now, and again once iOS has settled on the new size
 function townSettle() { townLayout(); clearTimeout(townSettle.t); townSettle.t = setTimeout(townLayout, 350); }

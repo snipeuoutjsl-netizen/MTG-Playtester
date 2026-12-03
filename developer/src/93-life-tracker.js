@@ -24,7 +24,7 @@ const LT_SVG = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
 };
 const ltIcon = (k, cls) => { const s = h('span', { class: 'lt-ic ' + (cls || ''), 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LT_SVG[k]}</svg>`; return s; };
-let LT = null, ltUndo = [], ltArrange = false, ltSwapSel = -1, ltWake = null, ltPrevFocus = null;
+let LT = null, ltUndo = [], ltArrange = false, ltSwapSel = -1, ltWake = null, ltPrevFocus = null, ltRO = null;
 const ltBurst = {};
 function ltLoad() { const g = lsGet(LT_KEY, null); return g && g.v === 1 && Array.isArray(g.players) && g.players.length >= 2 ? g : null; }
 function ltSave() { if (LT) lsSet(LT_KEY, LT); }
@@ -65,6 +65,7 @@ function openLifeTracker() {
   try { toggleUtilityMenu(false); } catch (e) { /* no top-bar menus */ }
   const root = h('div', { id: 'ltRoot', class: 'lt', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Life tracker' });
   document.body.append(root); document.body.classList.add('lt-on');
+  if (window.ResizeObserver) { ltRO = new ResizeObserver(() => ltPlaceHub()); ltRO.observe(root); }   // iOS can settle on a new size after its resize event
   LT = LT || ltLoad(); ltArrange = false; ltSwapSel = -1;
   if (LT) ltDrawTable(); else ltDrawSetup();
   ltWakeOn();
@@ -72,6 +73,7 @@ function openLifeTracker() {
 function closeLifeTracker() {
   for (const k of Object.keys(ltBurst)) ltFlush(+k);
   ltSave(); ltWakeOff();
+  if (ltRO) { ltRO.disconnect(); ltRO = null; }
   const r = document.getElementById('ltRoot'); if (r) r.remove(); document.body.classList.remove('lt-on');
   try { if (ltPrevFocus && ltPrevFocus.focus) ltPrevFocus.focus(); } catch (e) { /* the element is gone */ }
 }
@@ -109,10 +111,47 @@ function ltDrawTable() {
   LT.seats.forEach((pi, k) => { const cell = ltPanel(pi, k); if (span && k === 0) cell.style.gridColumn = '1 / -1'; grid.append(cell); });
   const hubPos = LT.layout === 'upright' && LT.n === 3 ? (wide ? 'left:33.333%' : 'top:33.333%') : '';   // three in a row: the button sits between the first two panels, not on the middle one's life
   const hub = h('button', { class: 'lt-hub' + (ltArrange ? ' done' : ''), style: hubPos, 'aria-label': ltArrange ? 'Done arranging seats' : 'Tools: dice, coin, who goes first, undo, seats', onclick: () => { if (ltArrange) { ltArrange = false; ltSwapSel = -1; ltDrawTable(); } else ltHubMenu(); } }, ltArrange ? h('span', { class: 'lt-hubtxt', text: 'Done' }) : ltIcon(LT.day === 'night' ? 'moon' : LT.day === 'day' ? 'sun' : 'dice'));
-  root.replaceChildren(grid, hub);
+  root.replaceChildren(grid, hub); ltPlaceHub();
+}
+// Phone fix after v0.99.131: the tools button sits where the panels meet, in a round hole cut out of them, and whatever of a panel's would be under
+// it (the … button, the name, the counters) moves out of the hole: across a 2×2 table it hid a player's … button. The button was
+// also centred on the whole screen, safe areas included, so on a phone it sat low of where the panels meet.
+function ltPlaceHub() {
+  const root = ltRoot(), grid = root && root.querySelector('.lt-grid'), hub = root && root.querySelector('.lt-hub'); if (!grid || !hub || !LT) return;
+  const cells = [...grid.querySelectorAll('.lt-cell')]; if (!cells.length) return;
+  const rr = root.getBoundingClientRect(), rs = cells.map(c => c.getBoundingClientRect());
+  let x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2, y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2;
+  if (LT.layout === 'upright' && LT.n === 3 && rs.length > 1) { if (rs[1].left >= rs[0].right - 1) x = (rs[0].right + rs[1].left) / 2; else y = (rs[0].bottom + rs[1].top) / 2; }   // between the first two panels
+  hub.style.left = (x - rr.left - root.clientLeft) + 'px'; hub.style.top = (y - rr.top - root.clientTop) + 'px';
+  const hb = hub.getBoundingClientRect(), R = ltArrange ? 0 : Math.max(hb.width, hb.height) / 2 + 6;   // the hole: the button and a gap round it as wide as the gap between panels
+  cells.forEach((cell, k) => ltHole(cell, rs[k], x, y, R));
+}
+function ltHole(cell, cr, x, y, R) {
+  const face = cell.querySelector('.lt-face'), more = face && face.querySelector('.lt-more'), head = face && face.querySelector('.lt-head'), foot = face && face.querySelector('.lt-foot');
+  for (const e of [more, head, foot]) if (e) { e.style.transform = ''; e.style.left = ''; e.style.right = ''; }
+  const cx = x - cr.left, cy = y - cr.top, hit = R > 0 && cx > -R && cx < cr.width + R && cy > -R && cy < cr.height + R;
+  cell.classList.toggle('holed', hit); if (!hit) return;
+  cell.style.setProperty('--hx', cx.toFixed(1) + 'px'); cell.style.setProperty('--hy', cy.toFixed(1) + 'px'); cell.style.setProperty('--hr', R.toFixed(1) + 'px');
+  if (!face) return;
+  // the hole's centre on the panel's face, which is turned (data-rot) inside the cell
+  const a = (+cell.dataset.rot || 0) * Math.PI / 180, fw = face.offsetWidth, fh = face.offsetHeight, dx = cx - cr.width / 2, dy = cy - cr.height / 2;
+  const hx = fw / 2 + dx * Math.cos(a) + dy * Math.sin(a), hy = fh / 2 - dx * Math.sin(a) + dy * Math.cos(a), Rc = R + 4;
+  const reach = (t, b) => { const d = hy < t ? t - hy : hy > b ? hy - b : 0; return d >= Rc ? -1 : Math.sqrt(Rc * Rc - d * d); };   // the hole's half-width across a band of the face
+  if (more) { const l = more.offsetLeft, t = more.offsetTop, w = more.offsetWidth, ht = more.offsetHeight, ex = hx < l ? l - hx : hx > l + w ? hx - l - w : 0;
+    if (ex < Rc && reach(t, t + ht) >= 0) { const k = Math.sqrt(Rc * Rc - ex * ex); more.style.transform = `translateY(${Math.round(hy <= t + ht / 2 ? hy + k - t : hy - k - t - ht)}px)`; } }
+  for (const band of [head, foot]) if (band) for (let pass = 0; pass < 2; pass++) {   // twice: counters that wrap make the band taller
+    const t = band.offsetTop, b = t + band.offsetHeight, k = reach(t, b); if (k < 0) break;
+    const kids = [...band.children].filter(e => e.offsetWidth); if (!kids.length) break;
+    const l0 = band.offsetLeft + Math.min(...kids.map(e => e.offsetLeft)), r0 = band.offsetLeft + Math.max(...kids.map(e => e.offsetLeft + e.offsetWidth));
+    if (hx + k <= l0 || hx - k >= r0) break;
+    if (hx < fw / 4) band.style.left = Math.round(hx + k + 4) + 'px';             // a hole at a corner: the row starts past it, or ends before it
+    else if (hx > fw * 3 / 4) band.style.right = Math.round(fw - hx + k + 4) + 'px';
+    else { const ex = hx < l0 ? l0 - hx : hx > r0 ? hx - r0 : 0, ky = Math.sqrt(Math.max(0, Rc * Rc - ex * ex));   // in the middle of an edge: the row moves off that edge
+      band.style.transform = `translateY(${Math.round(hy <= (t + b) / 2 ? hy + ky - t : hy - ky - b)}px)`; break; }
+  }
 }
 function ltRefresh() { if (ltRoot() && LT) ltDrawTable(); }
-window.addEventListener('resize', () => { if (ltRoot() && LT && !ltRoot().querySelector('.lt-sheet') && ltRoot().querySelector('.lt-grid')) ltDrawTable(); });
+window.addEventListener('resize', () => { if (ltRoot() && LT && ltRoot().querySelector('.lt-grid')) { if (ltRoot().querySelector('.lt-sheet')) ltPlaceHub(); else ltDrawTable(); } });
 function ltPanel(i, k) {
   const p = LT.players[i], rot = LT.rots[k] || 0, out = ltOut(i);
   const cell = h('div', { class: 'lt-cell' + (out ? ' out' : '') + (ltSwapSel === k ? ' sel' : ''), 'data-rot': String(rot), 'data-p': String(i), 'data-k': String(k), style: `--pc:${p.color}` });
@@ -122,7 +161,7 @@ function ltPanel(i, k) {
   const chips = h('div', { class: 'lt-chips' });
   const chip = (cls, kids, title) => h('button', { class: 'lt-chip ' + cls, title, 'aria-label': title, onclick: () => ltEditPlayer(i) }, ...kids);
   if (p.poison) chips.append(chip('poison', [ltIcon('poison'), h('b', { text: String(p.poison) })], `${p.name}: ${p.poison} poison`));
-  if (LT.fmt === 'cmdr') LT.players.forEach((q, j) => { if (j !== i && (p.cmd[j] || LT.n <= 4)) chips.append(chip('cmd', [h('i', { class: 'lt-dot', style: `background:${q.color}` }), h('b', { text: String(p.cmd[j] || 0) })], `${p.name}: ${p.cmd[j] || 0} commander damage from ${q.name}`)); });
+  if (LT.fmt === 'cmdr') LT.players.forEach((q, j) => { if (j !== i && (p.cmd[j] || LT.n <= 4)) chips.append(chip('cmd' + (p.cmd[j] ? '' : ' zero'), [h('i', { class: 'lt-dot', style: `background:${q.color}` }), h('b', { text: String(p.cmd[j] || 0) })], `${p.name}: ${p.cmd[j] || 0} commander damage from ${q.name}`)); });
   if (LT.fmt === 'cmdr' && p.tax) chips.append(chip('tax', [h('span', { text: 'Tax' }), h('b', { text: '{' + 2 * p.tax + '}' })], `${p.name}: commander cast ${p.tax} time${p.tax === 1 ? '' : 's'} from the command zone, tax {${2 * p.tax}}`));
   if (p.energy) chips.append(chip('energy', [ltIcon('energy'), h('b', { text: String(p.energy) })], `${p.name}: ${p.energy} energy`));
   if (p.exp) chips.append(chip('exp', [h('span', { text: 'XP' }), h('b', { text: String(p.exp) })], `${p.name}: ${p.exp} experience`));
@@ -167,7 +206,8 @@ function ltFlush(i) { const b = ltBurst[i]; if (!b) return; clearTimeout(b.t); d
 function ltUpdate(i) {
   const root = ltRoot(); if (!root) return; const cell = root.querySelector(`.lt-cell[data-p="${i}"]`); if (!cell) return;
   const p = LT.players[i], b = ltBurst[i], out = ltOut(i);
-  cell.querySelector('.lt-num').textContent = String(p.life);
+  const num = cell.querySelector('.lt-num'), was0 = num.textContent; num.textContent = String(p.life);
+  if (was0 !== num.textContent && num.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) num.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 170, easing: 'ease-out' });   // a small pop as the life changes
   const dl = cell.querySelector('.lt-delta'); dl.textContent = b && b.sum ? (b.sum > 0 ? '+' + b.sum : '−' + -b.sum) : ''; dl.classList.toggle('neg', !!(b && b.sum < 0));
   cell.querySelector('.lt-face').setAttribute('aria-label', `${p.name}: ${p.life} life`);
   const was = cell.classList.contains('out'); cell.classList.toggle('out', !!out);
