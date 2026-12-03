@@ -163,5 +163,18 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
       map.hudTop >= 47 && map.onScreen && map.stopGap <= 90 && deckTop >= 47 && duel.hudTop >= 47 && duel.endGap >= 34 && duel.endGap <= 60 && duel.noScroll && big.n === 12 && big.allIn && big.textFits && big.endGap >= 34 && big.noScroll && big.stageH >= 200 && town >= 47 && follow.squeezed && follow.after && follow.fills && lt.top >= 47 && lt.bottom >= 34, JSON.stringify({ map, deckTop, duel, big, town, follow, lt }));
   }
 }
+// Launching upright: the layout follows how the phone is held (screen.orientation), even when the page itself reads wider than tall for a
+// moment at launch; an iPhone home-screen app started in the sideways layout until it was turned and turned back. Turning it then still works.
+{ const c2 = await b.newContext({ viewport:{width:390,height:844}, screen:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true });
+  const p2 = await c2.newPage(); await p2.route(/^https?:\/\//, r => r.abort()); p2.on('pageerror', e => errs.push(e.message));
+  await p2.addInitScript(()=>{ try { localStorage.setItem('mtgpt.welcomeSeen','true'); localStorage.setItem('mtgpt.hallStart','false'); } catch (e) {}
+    const mm = window.matchMedia.bind(window); window.matchMedia = q => /orientation:\s*landscape/.test(q) ? { matches: true, media: q, addListener(){}, removeListener(){}, addEventListener(){}, removeEventListener(){} } : mm(q); });
+  const cdp2 = await c2.newCDPSession(p2), dev = land => cdp2.send('Emulation.setDeviceMetricsOverride', { width: land ? 844 : 390, height: land ? 390 : 844, deviceScaleFactor: 3, mobile: true, screenWidth: land ? 844 : 390, screenHeight: land ? 390 : 844, screenOrientation: land ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
+  const read = () => p2.evaluate(()=>({ ui: document.documentElement.classList.contains('portrait-ui'), vp: document.getElementById('vpMeta').content }));
+  await dev(false); await p2.goto('file://'+__dirname+'/pt/index.html'); await p2.waitForTimeout(800); const up = await read();
+  await dev(true); await p2.evaluate(()=>window.__fitViewport()); await p2.waitForTimeout(200); const side = await read();
+  await dev(false); await p2.evaluate(()=>window.__fitViewport()); await p2.waitForTimeout(200); const back = await read();
+  await c2.close();
+  ok('launching upright gives the upright layout even when the page reads wider than tall at launch; turning sideways and back still switches', up.ui && /width=520/.test(up.vp) && !side.ui && /width=1\d{3}/.test(side.vp) && back.ui && /width=520/.test(back.vp), JSON.stringify({ up, side, back })); }
 ok('no page errors', !errs.length, errs.join('; '));
 console.log(`${res.filter(Boolean).length}/${res.length} pass`); await b.close(); process.exit(res.every(Boolean) ? 0 : 1); })();
