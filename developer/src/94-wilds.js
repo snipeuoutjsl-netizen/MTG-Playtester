@@ -1,7 +1,8 @@
 // ---- v0.99.128 The Wilds: a small turn-based card game past the east gate of Alexandria Town (src/93-town.js). It is a light side game with rules
 // of its own, NOT the rules engine:
-//  - A trail of seven stops; at each one real Magic creatures (drawn here as original pixel sprites) block the way. Beat every creature at a stop to
-//    open the next one. A first win pays coins (the two bosses also give a pack); a win at a stop you already cleared pays 10 coins.
+//  - v0.99.132 an open world (src/95-wilds-world.js): five lands, one for each colour, round the Crossroads. Wild ground can start a fight with the
+//    land's real Magic creatures (drawn here as original pixel sprites), each land has a dungeon with guards, a chest and a boss, and with all five
+//    bosses' emblems the shrine at the Crossroads calls the Spirit Dragon. (Before, a trail of seven stops.)
 //  - A duel: you start at 20 life with 5 cards and 1 mana. Each later turn your mana grows by 1 (up to 10) and refills, and you draw a card; drawing
 //    from an empty library loses. A card costs its mana value in any colours; lands are not used.
 //  - Your turn: cast creatures, sorceries and instants, and send each ready creature to fight one enemy: both deal damage at once (first strike first;
@@ -15,33 +16,46 @@
 //    creatures in front of you, and you on the right.
 const WILDS_KEY = 'mtgpt.wilds', WILDS_MIN_DECK = 15;
 const WILDS_KW = ['flying', 'reach', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'haste', 'defender', 'menace', 'flash'];
-// The creatures met on the trail with their real power, toughness, keywords, type line and colours (the rules suite checks them against the card
+// The creatures met in the Wilds with their real power, toughness, keywords, type line and colours (the rules suite checks them against the card
 // data), so the Wilds works before any card data is loaded.
 const WILDS_FOES = {
   'Grizzly Bears': { p: 2, t: 2, kw: [], ty: 'Creature — Bear', col: ['G'] },
-  'Boros Recruit': { p: 1, t: 1, kw: ['first strike'], ty: 'Creature — Goblin Soldier', col: ['R', 'W'] },
+  'Giant Spider': { p: 2, t: 4, kw: ['reach'], ty: 'Creature — Spider', col: ['G'] },
+  'Centaur Courser': { p: 3, t: 3, kw: [], ty: 'Creature — Centaur Warrior', col: ['G'] },
+  'Kalonian Tusker': { p: 3, t: 3, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Colossal Dreadmaw': { p: 6, t: 6, kw: ['trample'], ty: 'Creature — Dinosaur', col: ['G'] },
+  'Raging Goblin': { p: 1, t: 1, kw: ['haste'], ty: 'Creature — Goblin Berserker', col: ['R'] },
   'Goblin Trailblazer': { p: 2, t: 1, kw: ['menace'], ty: 'Creature — Goblin Pirate', col: ['R'] },
-  'Spike Jester': { p: 3, t: 1, kw: ['haste'], ty: 'Creature — Goblin Warrior', col: ['B', 'R'] },
-  'Typhoid Rats': { p: 1, t: 1, kw: ['deathtouch'], ty: 'Creature — Rat', col: ['B'] },
-  'Gutter Skulk': { p: 2, t: 2, kw: [], ty: 'Creature — Zombie Rat', col: ['B'] },
+  'Gray Ogre': { p: 2, t: 2, kw: [], ty: 'Creature — Ogre', col: ['R'] },
+  'Boggart Brute': { p: 3, t: 2, kw: ['menace'], ty: 'Creature — Goblin Warrior', col: ['R'] },
   'Hill Giant': { p: 3, t: 3, kw: [], ty: 'Creature — Giant', col: ['R'] },
+  'Lightning Elemental': { p: 4, t: 1, kw: ['haste'], ty: 'Creature — Elemental', col: ['R'] },
+  'Spike Jester': { p: 3, t: 1, kw: ['haste'], ty: 'Creature — Goblin Warrior', col: ['B', 'R'] },
+  'Volcanic Dragon': { p: 4, t: 4, kw: ['flying', 'haste'], ty: 'Creature — Dragon', col: ['R'] },
+  'Savannah Lions': { p: 2, t: 1, kw: [], ty: 'Creature — Cat', col: ['W'] },
+  'Elite Vanguard': { p: 2, t: 1, kw: [], ty: 'Creature — Human Soldier', col: ['W'] },
+  'Glory Seeker': { p: 2, t: 2, kw: [], ty: 'Creature — Human Soldier', col: ['W'] },
   'Tundra Wolves': { p: 1, t: 1, kw: ['first strike'], ty: 'Creature — Wolf', col: ['W'] },
+  'Youthful Knight': { p: 2, t: 1, kw: ['first strike'], ty: 'Creature — Human Knight', col: ['W'] },
+  'Mesa Unicorn': { p: 2, t: 2, kw: ['lifelink'], ty: 'Creature — Unicorn', col: ['W'] },
+  'Knight of Meadowgrain': { p: 2, t: 2, kw: ['first strike', 'lifelink'], ty: 'Creature — Kithkin Knight', col: ['W'] },
+  'Serra Angel': { p: 4, t: 4, kw: ['flying', 'vigilance'], ty: 'Creature — Angel', col: ['W'] },
+  'Walking Corpse': { p: 2, t: 2, kw: [], ty: 'Creature — Zombie', col: ['B'] },
+  'Gutter Skulk': { p: 2, t: 2, kw: [], ty: 'Creature — Zombie Rat', col: ['B'] },
+  'Bog Imp': { p: 1, t: 1, kw: ['flying'], ty: 'Creature — Imp', col: ['B'] },
+  'Child of Night': { p: 2, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Typhoid Rats': { p: 1, t: 1, kw: ['deathtouch'], ty: 'Creature — Rat', col: ['B'] },
+  'Deathgaze Cockatrice': { p: 2, t: 2, kw: ['flying', 'deathtouch'], ty: 'Creature — Cockatrice', col: ['B'] },
+  'Vampire Nighthawk': { p: 2, t: 3, kw: ['flying', 'deathtouch', 'lifelink'], ty: 'Creature — Vampire Shaman', col: ['B'] },
+  'Coral Merfolk': { p: 2, t: 1, kw: [], ty: 'Creature — Merfolk', col: ['U'] },
+  'Storm Crow': { p: 1, t: 2, kw: ['flying'], ty: 'Creature — Bird', col: ['U'] },
+  'Tolarian Scholar': { p: 2, t: 3, kw: [], ty: 'Creature — Human Wizard', col: ['U'] },
   'Wind Drake': { p: 2, t: 2, kw: ['flying'], ty: 'Creature — Drake', col: ['U'] },
   'Moon Heron': { p: 3, t: 2, kw: ['flying'], ty: 'Creature — Spirit Bird', col: ['U'] },
-  'Craw Wurm': { p: 6, t: 4, kw: [], ty: 'Creature — Wurm', col: ['G'] },
+  'Air Elemental': { p: 4, t: 4, kw: ['flying'], ty: 'Creature — Elemental', col: ['U'] },
+  'Mahamoti Djinn': { p: 5, t: 6, kw: ['flying'], ty: 'Creature — Djinn', col: ['U'] },
   'Scion of Ugin': { p: 4, t: 4, kw: ['flying'], ty: 'Creature — Dragon Spirit', col: [] },
 };
-// The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
-// at: where the stop sits on the 20 x 12 trail map.
-const WILDS_TRAIL = [
-  { id: 'edge', name: 'Forest edge', foes: ['Grizzly Bears', 'Grizzly Bears'], at: [2, 9] },
-  { id: 'camp', name: 'Goblin camp', foes: ['Boros Recruit', 'Goblin Trailblazer', 'Spike Jester', 'Spike Jester'], at: [5, 6] },
-  { id: 'bog', name: 'The bog', foes: ['Typhoid Rats', 'Typhoid Rats', 'Gutter Skulk', 'Gutter Skulk', 'Gutter Skulk'], at: [8, 9] },
-  { id: 'hills', name: 'The hills', foes: ['Hill Giant', 'Hill Giant', 'Tundra Wolves', 'Tundra Wolves'], at: [11, 5] },
-  { id: 'cliffs', name: 'The cliffs', foes: ['Wind Drake', 'Wind Drake', 'Moon Heron', 'Moon Heron'], at: [14, 8] },
-  { id: 'den', name: "The wurm's den", foes: ['Craw Wurm', 'Grizzly Bears', 'Grizzly Bears'], lives: 3, boss: true, at: [16, 4] },
-  { id: 'peak', name: 'Dragon peak', foes: ['Scion of Ugin', 'Wind Drake', 'Moon Heron'], lives: 3, boss: true, at: [18, 2] },
-];
 // The starter deck (real cards). Their Oracle data is kept here too (checked against the card data by the rules suite), so it plays with no card data.
 const WILDS_STARTER = [['Savannah Lions', 2], ['Raging Goblin', 2], ['Grizzly Bears', 2], ['Typhoid Rats', 2], ['Wind Drake', 2], ['Giant Spider', 2], ['Serra Angel', 1],
   ['Llanowar Elves', 1], ['Lightning Bolt', 2], ['Shock', 2], ['Giant Growth', 2], ['Divination', 1], ['Murder', 1]];
@@ -124,13 +138,18 @@ const WILDS_SHOP = [
 const WILDS_MAX_COPIES = 4;
 const wildsCounts = list => { const m = {}; for (const [n, k] of list) m[n] = (m[n] || 0) + k; return m; };
 // own: the Wilds cards you have (name -> copies); deck: the ones in your Wilds deck (never more than you own). Before v0.99.129 deck was the name
-// of a saved deck: that becomes the starter deck, and you own its cards.
+// of a saved deck: that becomes the starter deck, and you own its cards. v0.99.132 the open world: pos (where you are: area 'world' or a land's
+// dungeon 'd:G', x, y, dir), bosses (the lands whose boss you beat, plus 'S' for the Spirit Dragon), chests (the dungeons whose chest you opened),
+// repel (wild steps left with no wild fights), bag (Repels to use), seen (the lands you have been to). The old trail's cleared stops are dropped.
 function wildsState() {
   const v = lsGet(WILDS_KEY, null) || {}, known = n => !!WILDS_CARDS[n];
   const clean = (o, cap) => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const [n, k] of Object.entries(o)) { const q = Math.min(Math.floor(+k) || 0, cap(n)); if (known(n) && q > 0) out[n] = q; } return out; };
   const own = v.own && typeof v.own === 'object' ? clean(v.own, () => WILDS_MAX_COPIES) : wildsCounts(WILDS_STARTER);
   const deck = v.deck && typeof v.deck === 'object' ? clean(v.deck, n => own[n] || 0) : clean(wildsCounts(WILDS_STARTER), n => own[n] || 0);
-  return { cleared: Array.isArray(v.cleared) ? v.cleared.filter(id => WILDS_TRAIL.some(s => s.id === id)) : [], wins: +v.wins || 0, losses: +v.losses || 0, own, deck };
+  const lands = WILDS_REGIONS.map(r => r.id), list = (a, ok) => (Array.isArray(a) ? [...new Set(a.filter(ok))] : []), n = x => Math.max(0, Math.floor(+x) || 0);
+  const pos = v.pos && typeof v.pos === 'object' && Number.isFinite(+v.pos.x) && Number.isFinite(+v.pos.y) && (v.pos.area === 'world' || /^d:[GRWBU]$/.test(v.pos.area)) ? { area: v.pos.area, x: Math.floor(+v.pos.x), y: Math.floor(+v.pos.y), dir: TOWN_DIRS[v.pos.dir] ? v.pos.dir : 'down' } : null;
+  const bag = v.bag && typeof v.bag === 'object' ? v.bag : {};
+  return { wins: +v.wins || 0, losses: +v.losses || 0, own, deck, pos, bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), repel: n(v.repel), bag: { repel: Math.min(99, n(bag.repel)), maxRepel: Math.min(99, n(bag.maxRepel)) }, seen: list(v.seen, id => lands.includes(id)) };
 }
 function wildsSave(s) { lsSet(WILDS_KEY, s); }
 // ---- the card reader: a card is used only when every line of its rules text (reminder text aside) is understood
@@ -247,13 +266,14 @@ function wildsShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Ma
 function wildsLog(D, s) { D.log.unshift(s); if (D.log.length > 40) D.log.length = 40; }
 function wildsList(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); const p = [...m].map(([n, k]) => (k > 1 ? `${k} ${n}` : n)); return p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0] || ''; }
 const wildsFind = (D, id) => D.foes.find(c => c.id === id) || D.mine.find(c => c.id === id) || null;
-// opts.hand / opts.lib set the cards in hand and the library order (the rules suite uses them); otherwise the deck is shuffled and 5 are drawn
-function wildsStart(stop, cards, opts) {
-  opts = opts || {}; const S = WILDS_TRAIL[stop]; if (!S) return null;
-  const D = wildsDuel = { stop, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: S.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? S.lives : 1)), mine: [],
+// enc: the fight, { kind: 'wild' | 'guard' | 'boss' | 'shrine', name, region, foes: [names], lives (the first foe's), scene, ... } (src/95-wilds-world.js
+// makes them). opts.hand / opts.lib set the cards in hand and the library order (the rules suite uses them); otherwise the deck is shuffled and 5 are drawn.
+function wildsStart(enc, cards, opts) {
+  opts = opts || {}; if (!enc || !Array.isArray(enc.foes) || !enc.foes.length || !enc.foes.every(n => WILDS_FOES[n])) return null;
+  const D = wildsDuel = { enc, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: enc.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? enc.lives : 1)), mine: [],
     phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '' };
   if (opts.hand) D.hand = opts.hand.slice(); else for (let i = 0; i < 5 && D.lib.length; i++) D.hand.push(D.lib.shift());
-  wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
+  wildsLog(D, `${enc.name}: ${wildsList(enc.foes)} ${enc.kind === 'wild' ? `jump${enc.foes.length === 1 ? 's' : ''} out at you` : `block${enc.foes.length === 1 ? 's' : ''} the way`}. Your turn 1.`);
   return D;
 }
 function wildsDraw(D) { if (!D.lib.length) { wildsEnd(D, false, 'You had to draw a card with none left in your library.'); return false; } D.hand.push(D.lib.shift()); return true; }
@@ -261,6 +281,7 @@ function wildsDeal(D, src, dst, n) {
   if (!dst || n <= 0) return; dst.dmg += n; D.hits.push({ id: dst.id, n });   // hits: the numbers shown on the battle scene once
   if (src && src.kw && wHas(src, 'deathtouch')) dst.dead = true;
   if (src && src.kw && !src.foe && wHas(src, 'lifelink')) { D.life += n; D.hits.push({ id: 'you', t: '+' + n, heal: true }); }
+  else if (src && src.kw && src.foe && wHas(src, 'lifelink') && src.dmg > 0 && !wDead(src)) { const k = Math.min(n, src.dmg); src.dmg -= k; D.hits.push({ id: src.id, t: '+' + k, heal: true }); }   // v0.99.132 an enemy has no life: its lifelink heals its own damage
   wildsLog(D, `${src && src.kw ? wildsWho(src) : (src || 'It')} deals ${n} damage to ${wildsWho(dst)}${dst.dead ? ' (deathtouch)' : ''}.`.replace(/^./, x => x.toUpperCase()));
 }
 // creatures with lethal damage (or destroyed) leave; then a player at 0 life loses, and the duel is won once no enemy is left
@@ -418,17 +439,30 @@ function wildsNextTurn(D) {
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
 }
+// v0.99.132 rewards: a wild fight pays by the land's tier and the number of enemies, and now and then drops a card of the land's colour; a guard pays
+// a little more; a boss's first defeat pays coins, a pack and the land's emblem (after that a small purse); the Spirit Dragon pays the most.
 function wildsEnd(D, won, why) {
   D.phase = won ? 'won' : 'lost'; D.pend = null; D.sel = null;
-  const st = wildsState(), S = WILDS_TRAIL[D.stop];
+  const st = wildsState(), E = D.enc || {}, reg = WILDS_REGIONS.find(r => r.id === E.region) || { tier: 1, id: '' }, tier = reg.tier || 1;
   if (!won) { st.losses++; wildsSave(st); D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy); return; }
-  const first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (D.stop + 1) : 10;
-  if (first) st.cleared.push(S.id); st.wins++; wildsSave(st);
-  D.reward = { coins, pack: first && !!S.boss, first };
-  try { townEarn(coins, first ? `cleared ${S.name} in the Wilds` : `won again at ${S.name} in the Wilds`); } catch (e) { /* no town */ }
-  if (D.reward.pack) try { earnPack(`beat ${S.foes[0]} in the Wilds`); } catch (e) { /* no packs */ }
+  let coins = 0, pack = false, first = false, card = '';
+  if (E.kind === 'boss' || E.kind === 'shrine') { const id = E.kind === 'shrine' ? 'S' : E.region; first = !st.bosses.includes(id); if (first) st.bosses.push(id);
+    coins = E.kind === 'shrine' ? (first ? 300 : 40) : first ? 50 + 25 * tier : 15 + 5 * tier; pack = first; }
+  else if (E.kind === 'guard') coins = 8 + 4 * tier;
+  else { coins = 3 + 3 * tier + 2 * E.foes.length; if (Math.random() < (E.dropOdds == null ? 0.15 : E.dropOdds)) card = wildsDrop(st, reg.id, 40 + 10 * tier); }
+  if (card) { st.own[card] = (st.own[card] || 0) + 1; st.deck[card] = Math.min(st.own[card], (st.deck[card] || 0) + 1); }
+  st.wins++; wildsSave(st);
+  D.reward = { coins, pack, first, card };
+  const what = E.kind === 'boss' || E.kind === 'shrine' ? `beat ${E.foes[0]}${first ? ' for the first time' : ' again'} in the Wilds` : `won a fight in ${E.name || 'the Wilds'}`;
+  try { townEarn(coins, what); } catch (e) { /* no town */ }
+  if (pack) try { earnPack(`beat ${E.foes[0]} in the Wilds`); } catch (e) { /* no packs */ }
   try { townQuest('wilds'); } catch (e) { /* no quests */ }
-  wildsLog(D, `You win! +${coins} coins${D.reward.pack ? ' and a pack' : ''}.`);
+  wildsLog(D, `You win! +${coins} coins${pack ? ' and a pack' : ''}${card ? `, and ${card} joins your Wilds cards` : ''}.`);
+}
+// a Wilds card of a colour from the shop's list, up to a price, that you have fewer than 4 of ('' when there is none)
+function wildsDrop(st, colour, maxPrice) {
+  const pool = WILDS_SHOP.filter(([n, pr]) => pr <= maxPrice && (st.own[n] || 0) < WILDS_MAX_COPIES && (WILDS_CARDS[n] || {}).col && WILDS_CARDS[n].col.length === 1 && WILDS_CARDS[n].col[0] === colour);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)][0] : '';
 }
 // ---- pixel sprites (16 x 16, original), picked by creature type and coloured by the card's colours
 const WILDS_SPRITES = {
@@ -453,41 +487,18 @@ function wildsSpriteCv(c) {
   const pal = { o: '#141020', b, d: cols[1] ? WILDS_COL[cols[1]] : townShade(b, -0.35), l: townShade(b, 0.45), k: c.foe ? '#ffe08a' : '#101018', w: '#f8f4ff', y: '#ffd447', r: '#d23a3a', f: '#f1c9a0' };
   townSprite(ctx, WILDS_SPRITES[wildsKind(c.ty)], pal, 0, 0, 1, !c.foe); return cv;
 }
-// ---- the trail map: drawn in code on a 20 x 12 grid of 16-pixel tiles
-const WILDS_LANDS = [[4, '#5fa548'], [7, '#7aa548'], [10, '#4f6a3e'], [13, '#8aa050'], [15, '#8a8a96'], [17, '#6a5a48'], [20, '#dfe8f2']];
-function wildsDrawMap(cv, st, at) {
-  const ctx = cv.getContext('2d'), T = 16; ctx.imageSmoothingEnabled = false; townRand = 11;
-  const land = x => WILDS_LANDS.findIndex(([e]) => x < e), path = new Set(), pts = [[0, 10]].concat(WILDS_TRAIL.map(s => s.at));
-  for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) path.add(x + ',' + y0); for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) path.add(x1 + ',' + y); }
-  for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) {
-    const L = land(x), px = x * T, py = y * T; ctx.fillStyle = WILDS_LANDS[L][1]; ctx.fillRect(px, py, T, T);
-    for (let k = 0; k < 4; k++) { ctx.fillStyle = townShade(WILDS_LANDS[L][1], townR() < 0.5 ? -0.12 : 0.12); ctx.fillRect(px + Math.floor(townR() * 15), py + Math.floor(townR() * 15), 1, 2); }
-    if (path.has(x + ',' + y)) { ctx.fillStyle = L === 6 ? '#b8c4d4' : '#d9b779'; ctx.fillRect(px, py, T, T); ctx.fillStyle = townShade(ctx.fillStyle, -0.12); ctx.fillRect(px + Math.floor(townR() * 13), py + Math.floor(townR() * 13), 2, 1); continue; }
-    const roll = townR();
-    if (L === 0 && roll < 0.6) { ctx.fillStyle = '#6b4423'; ctx.fillRect(px + 6, py + 10, 4, 6); ctx.fillStyle = '#2f6b2a'; ctx.fillRect(px + 2, py + 2, 12, 9); ctx.fillRect(px + 4, py, 8, 12); ctx.fillStyle = '#3f8a35'; ctx.fillRect(px + 4, py + 2, 5, 4); }
-    else if (L === 1 && roll < 0.15) { ctx.fillStyle = '#a83a3a'; for (let k = 0; k < 8; k++) ctx.fillRect(px + 8 - k, py + 4 + k, 2 * k + 1, 1); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px + 7, py + 8, 3, 4); }
-    else if (L === 1 && roll < 0.4) { ctx.fillStyle = '#2f6b2a'; ctx.fillRect(px + 3, py + 8, 10, 6); }
-    else if (L === 2 && roll < 0.45) { ctx.fillStyle = '#2c3f3a'; ctx.fillRect(px + 2, py + 5, 12, 7); ctx.fillStyle = '#3f5a52'; ctx.fillRect(px + 4, py + 6, 5, 1); }
-    else if (L === 3 && roll < 0.4) { ctx.fillStyle = '#6f7f3a'; ctx.fillRect(px + 2, py + 8, 12, 6); ctx.fillRect(px + 4, py + 5, 8, 4); }
-    else if (L === 4 && roll < 0.45) { ctx.fillStyle = '#5a5a66'; ctx.fillRect(px + 2, py + 6, 11, 8); ctx.fillStyle = '#a8a8b8'; ctx.fillRect(px + 4, py + 7, 4, 2); }
-    else if (L === 5 && roll < 0.4) { ctx.fillStyle = '#3a2e24'; ctx.fillRect(px + 2, py + 6, 12, 8); ctx.fillStyle = '#e8dcb8'; ctx.fillRect(px + 5, py + 11, 5, 1); }
-    else if (L === 6 && roll < 0.45) { ctx.fillStyle = '#8a8a96'; for (let k = 0; k < 8; k++) ctx.fillRect(px + 8 - k, py + 6 + k, 2 * k + 1, 1); ctx.fillStyle = '#ffffff'; for (let k = 0; k < 3; k++) ctx.fillRect(px + 8 - k, py + 6 + k, 2 * k + 1, 1); }
-  }
-  const [hx, hy] = at; ctx.fillStyle = '#00000040'; ctx.fillRect(hx * T + 3, hy * T + 13, 10, 3);
-  townSprite(ctx, TOWN_HERO.down[0], townHeroPal(), hx * T + 2, hy * T + 2, 1);
-}
 // ---- the screens
-const wildsOpenAt = (st, i) => i === 0 || st.cleared.includes(WILDS_TRAIL[i].id) || st.cleared.includes(WILDS_TRAIL[i - 1].id);
 function openWilds() {
   if (document.getElementById('wildsRoot')) return;
   try { closeTown(); } catch (e) { /* no town */ }
   try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
   document.body.append(h('div', { id: 'wildsRoot', class: 'town wilds', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Wilds' })); document.body.classList.add('wilds-on');
-  wildsMapView();
+  wwStart(); wildsWorldView();
 }
-// leaving the Wilds puts you back in the town, just inside the gate
+// leaving the Wilds saves where you are and puts you back in the town, just inside the gate
 function closeWilds(toTown) {
-  wildsDuel = null; const r = document.getElementById('wildsRoot'); if (r) r.remove(); document.body.classList.remove('wilds-on');
+  try { wwStop(true); } catch (e) { /* no world */ }
+  wildsDuel = null; wwRun = null; const r = document.getElementById('wildsRoot'); if (r) r.remove(); document.body.classList.remove('wilds-on');
   if (toTown) { const t = townState(); t.x = TOWN_W - 2; t.y = 7; t.dir = 'left'; townSave(t); try { openTown(); } catch (e) { /* no town */ } }
 }
 function wildsSay(text) { const s = document.getElementById('wildsSay'); if (s) { s.textContent = text; s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 4200); } }
@@ -501,33 +512,11 @@ function wildsDialog(title, lines, buttons, extra, noLeave) {
   root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
   return dlg;
 }
-function wildsMapView() {
-  const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null;
-  const st = wildsState(), next = WILDS_TRAIL.findIndex(s => !st.cleared.includes(s.id)), here = next < 0 ? WILDS_TRAIL.length - 1 : next - 1;
-  const cv = h('canvas', { class: 'wm-cv', width: 320, height: 192, 'aria-hidden': 'true' }); wildsDrawMap(cv, st, here < 0 ? [0, 10] : WILDS_TRAIL[here].at);
-  const cls = i => (st.cleared.includes(WILDS_TRAIL[i].id) ? ' done' : wildsOpenAt(st, i) ? ' open' : ' locked');
-  const pins = h('div', { class: 'wm-pins' }, ...WILDS_TRAIL.map((s, i) => h('button', { class: 'wm-pin' + cls(i), 'data-stop': s.id, 'aria-label': s.name, title: s.name, style: `left:${(s.at[0] + 0.5) / 20 * 100}%;top:${(s.at[1] - 0.1) / 12 * 100}%`, text: String(i + 1), onclick: () => wildsStopDlg(i) })));
-  const list = h('div', { class: 'wm-stops' }, ...WILDS_TRAIL.map((s, i) => h('button', { class: 'wm-stop' + cls(i), 'data-stop': s.id, onclick: () => wildsStopDlg(i) },
-    h('b', { text: `${i + 1}. ${s.name}${s.boss ? ' (boss)' : ''}` }), h('span', { text: st.cleared.includes(s.id) ? 'Cleared: fight again for 10 coins' : wildsOpenAt(st, i) ? wildsList(s.foes) : 'Locked: clear the stop before it' }))));
-  root.replaceChildren(
-    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: 'The Wilds' }), h('span', { class: 'town-coins', text: `● ${townState().coins} coins` }), h('button', { class: 'town-btn', text: 'Deck', onclick: wildsDeckDlg }), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => closeWilds(true) })),
-    h('div', { class: 'wm-body' }, h('div', { class: 'wm-stage' }, cv, pins),
-      h('p', { class: 'wm-deck', id: 'wmDeck', text: wildsDeckLine(st) }), list),
-    h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
-}
 function wildsFoeCard(name, lives) {
   const f = WILDS_FOES[name], u = { name, foe: true, col: f.col, ty: f.ty };
   return h('div', { class: 'wm-foe' }, wildsSpriteCv(u), h('b', { text: name }), h('span', { text: `${f.p}/${f.t}${lives > 1 ? ` · ${lives} lives` : ''}` }), f.kw.length ? h('span', { class: 'wd-kw', text: f.kw.join(', ') }) : null);
 }
-function wildsStopDlg(i) {
-  const S = WILDS_TRAIL[i], st = wildsState(); if (!S) return;
-  if (!wildsOpenAt(st, i)) { wildsSay(`Clear ${WILDS_TRAIL[i - 1].name} first.`); return; }
-  const n = wildsDeckCards(st).length, first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (i + 1) : 10, short = n < WILDS_MIN_DECK;
-  wildsDialog(S.name, [`${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way.`, S.boss ? `A boss: ${S.foes[0]} has ${S.lives} lives. Each time it falls it rises again with no damage.` : '', `A win pays ${coins} coins${first && S.boss ? ' and a pack' : ''}${first ? '' : ' (you cleared it before)'}.`, `Your Wilds deck: ${n} cards${short ? `, and it needs ${WILDS_MIN_DECK}` : ''}.`].filter(Boolean),
-    [{ text: 'Fight!', primary: true, disabled: short, title: short ? `A deck needs ${WILDS_MIN_DECK} cards` : '', fn: () => wildsBegin(i) }, { text: 'Deck', fn: wildsDeckDlg }],
-    h('div', { class: 'wm-foes' }, ...S.foes.map((n, k) => wildsFoeCard(n, k === 0 ? S.lives || 1 : 1))));
-}
-function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${n < WILDS_MIN_DECK ? ` (a deck needs ${WILDS_MIN_DECK})` : ''}. ${st.cleared.length} of ${WILDS_TRAIL.length} stops cleared.`; }
+function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${n < WILDS_MIN_DECK ? ` (a deck needs ${WILDS_MIN_DECK})` : ''}. Emblems: ${st.bosses.filter(id => id !== 'S').length} of 5.`; }
 // the colour class of a card's frame: one colour, M for two or more, C for colourless
 const wildsColCls = r => 'c-' + (r.col && r.col.length === 1 ? r.col[0] : r.col && r.col.length ? 'M' : 'C');
 // the deck builder: every Wilds card you own, with how many copies are in the deck; - and + take one out or put one in
@@ -541,10 +530,6 @@ function wildsDeckDlg() {
   const upd = (n, d) => { wildsDeckSet(n, d); const old = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`), nw = row(n); if (old) old.replaceWith(nw); say(); const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
   list.replaceChildren(...names.map(row)); say();
   wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. Up to ${WILDS_MAX_COPIES} of a card.`], [], h('div', null, count, list));
-}
-function wildsBegin(i) {
-  const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) return;
-  wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView();
 }
 // ---- the Wilds counter at the Card Shop in town: real cards the Wilds reads, for coins (src/93-town.js's townShop opens it)
 const WILDS_SHOP_COLS = [['all', 'All'], ['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['other', 'Other']];
@@ -566,47 +551,67 @@ function wildsShopDlg(pick) {
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: WILDS_TRAIL[D.stop].name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: D.enc.name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
-function wildsFlee() { const D = wildsDuel; if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
+function wildsFlee() {
+  const D = wildsDuel; if (!D || D.phase === 'won' || D.phase === 'lost') { wwBack(D); return; }
+  wildsDialog('Flee?', [D.enc.kind === 'wild' ? 'You run off. Nothing is lost.' : 'You back away. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: () => wwBack(null) }]);
+}
 // ---- the battle scene (v0.99.129): a side view in the old-school RPG way, in our own pixel style. The enemies stand on the left, your creatures in
 // front of you, and you on the far right facing them; damage and healing show as numbers, a creature steps in to strike, and the fallen fade away.
-// The backdrop is drawn in code for each stop.
-const WILDS_SCENES = [
-  { sky: ['#4f9fe0', '#7ec0f0', '#b8e2f8'], ground: '#5fa548', far: 'trees', farC: '#2f6b2a' },   // Forest edge
-  { sky: ['#b8503a', '#e08a4a', '#f4c070'], ground: '#a8844a', far: 'camp', farC: '#7a5a3a' },    // Goblin camp, at dusk
-  { sky: ['#3f5a50', '#5f7a6a', '#8aa890'], ground: '#4f6a3e', far: 'bog', farC: '#26362f' },     // The bog
-  { sky: ['#4f9fe0', '#86c6f2', '#cfeefa'], ground: '#8aa050', far: 'hills', farC: '#6f8f3a' },   // The hills
-  { sky: ['#6aa8e0', '#9ccaf0', '#d8ecf8'], ground: '#8a8a96', far: 'cliffs', farC: '#5a5a66' },  // The cliffs
-  { sky: ['#0c0806', '#17110c', '#241a12'], ground: '#4a3a2c', far: 'cave', farC: '#3a2e24' },    // The wurm's den
-  { sky: ['#0a0e2a', '#161c48', '#28325e'], ground: '#dfe8f2', far: 'peak', farC: '#7a84a8' },    // Dragon peak, by night
-];
-function wildsDrawScene(cv, stop) {
-  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = WILDS_SCENES[stop] || WILDS_SCENES[0], hz = Math.round(H * 0.42), R = townR;
-  ctx.imageSmoothingEnabled = false; townRand = 17 + stop * 31;
+// The backdrop is drawn in code: v0.99.132 one for each land (G R W B U), each land's dungeon (dG ... dU) and the shrine (S).
+const WILDS_SCENES = {
+  G: { sky: ['#4f9fe0', '#7ec0f0', '#b8e2f8'], ground: '#4f8a3a', far: 'trees', farC: '#2f6b2a' },          // the Deepwood
+  R: { sky: ['#7a2a1a', '#c8553a', '#f0a050'], ground: '#7a5a48', far: 'volcano', farC: '#4a2e26' },       // the Ember Peaks, under a smoky sky
+  W: { sky: ['#5fb0f0', '#9fd0f8', '#e8f4fc'], ground: '#a8c86a', far: 'hills', farC: '#8aac50' },         // the Sunlit Plains
+  B: { sky: ['#2a2a3a', '#45455a', '#6a6a7a'], ground: '#4a4a3e', far: 'bog', farC: '#26262e' },           // the Gloomfen
+  U: { sky: ['#4f9fe0', '#86c6f2', '#cfeefa'], ground: '#e0d0a0', far: 'sea', farC: '#2a6ab0' },           // the Tidewater Isles
+  dG: { sky: ['#0e140a', '#16200e', '#202c14'], ground: '#5a4a30', far: 'cave', farC: '#3a2e1a', prop: 'roots' },    // the Hollow Oak
+  dR: { sky: ['#140806', '#200c08', '#30120a'], ground: '#3a2e2a', far: 'cave', farC: '#2a1a14', prop: 'lava' },     // the Cinder Forge
+  dW: { sky: ['#8a8478', '#a8a296', '#c8c0b0'], ground: '#d8d0c0', far: 'hall', farC: '#c8c0b0', prop: 'banners' }, // Sunspire Keep
+  dB: { sky: ['#0c0a12', '#16121e', '#221c2c'], ground: '#3a3442', far: 'cave', farC: '#2a2434', prop: 'graves' },   // the Gloom Crypt
+  dU: { sky: ['#06101e', '#0c1a30', '#142640'], ground: '#c8b890', far: 'cave', farC: '#1a2a40', prop: 'crystals' }, // the Tidal Grotto
+  S: { sky: ['#0a0e2a', '#161c48', '#28325e'], ground: '#dfe8f2', far: 'peak', farC: '#7a84a8' },          // the shrine, by night
+};
+function wildsDrawScene(cv, key) {
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = WILDS_SCENES[key] || WILDS_SCENES.G, hz = Math.round(H * 0.42), R = townR;
+  ctx.imageSmoothingEnabled = false; townRand = 17 + Object.keys(WILDS_SCENES).indexOf(key) * 31;
   const rect = (c, x, y, w, hh) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(hh))); };
   const tri = (cx, base, th, c, hl, down) => { for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 0.45); rect(j % 4 === 1 ? hl : c, cx - Math.floor(w / 2), down ? base + th - 1 - j : base - th + j, w, 1); } };
   const ridge = (c, base, amp, per, ph, top) => { for (let x = 0; x < W; x++) { const y = Math.round(base - amp * (0.5 + 0.5 * Math.sin(x / per + ph))); rect(c, x, y, 1, (top == null ? hz : top) - y + 1); } };
   S.sky.forEach((c, k) => rect(c, 0, Math.floor(hz * k / 3), W, Math.ceil(hz / 3) + 1));
   const f = S.farC, fl = townShade(f, 0.2), fd = townShade(f, -0.25), g = S.ground;
   if (S.far === 'peak') { for (let k = 0; k < W * hz / 45; k++) rect(R() < 0.8 ? '#fff4d6' : '#9fd3ff', R() * W, R() * hz * 0.7, 1, 1); rect('#f4ecd8', W * 0.14, hz * 0.18, 6, 6); rect(S.sky[0], W * 0.14 + 2, hz * 0.18 - 1, 5, 5); }
-  else if (S.far !== 'cave') for (let k = 0; k < 3; k++) { const cx = R() * W, cy = hz * (0.12 + R() * 0.4), w = 10 + R() * 14; rect('#ffffffb0', cx, cy, w, 3); rect('#ffffffb0', cx + 3, cy - 2, w - 6, 2); }
+  else if (S.far !== 'cave' && S.far !== 'hall') for (let k = 0; k < 3; k++) { const cx = R() * W, cy = hz * (0.12 + R() * 0.4), w = 10 + R() * 14; rect(S.far === 'volcano' ? '#5a4a4ab0' : S.far === 'bog' ? '#8a8a9a90' : '#ffffffb0', cx, cy, w, 3); rect(S.far === 'volcano' ? '#5a4a4ab0' : S.far === 'bog' ? '#8a8a9a90' : '#ffffffb0', cx + 3, cy - 2, w - 6, 2); }
   if (S.far === 'trees') { ridge(fd, hz - 5, 4, 7, 0); for (let x = -2; x < W + 4; x += 5 + Math.floor(R() * 5)) { const th = 9 + Math.floor(R() * 10); tri(x, hz + 1, th, f, fl); rect('#4a3020', x - 1, hz, 2, 2); } }
-  else if (S.far === 'camp') { ridge(fd, hz - 2, 7, 11, 0.5); for (const tx of [0.1, 0.3, 0.7]) { const cx = W * tx, th = 10 + Math.floor(R() * 4); tri(cx, hz + 2, th, '#a83a3a', '#c85a4a'); rect('#3a1a14', cx - 1, hz - 3, 3, 5); rect('#5a3a24', cx, hz - th - 2, 1, 3); }
-    const fx = W * 0.45; rect('#5a3a24', fx - 3, hz + 3, 7, 2); rect('#ff8a3a', fx - 2, hz, 5, 3); rect('#ffd447', fx - 1, hz - 2, 3, 3); }
+  else if (S.far === 'volcano') { ridge(townShade(f, -0.2), hz - 6, 6, 10, 1.3);
+    const cx = W * 0.62, th = Math.round(hz * 0.7); for (let j = 0; j < th; j++) { const w = 6 + 2 * Math.floor(j * 1.2); rect(j % 6 === 3 ? fl : f, cx - Math.floor(w / 2), hz - th + j, w, 1); }
+    rect('#ff8a3a', cx - 3, hz - th, 6, 2); rect('#ffd447', cx - 1, hz - th - 1, 2, 2); for (let k = 0; k < 5; k++) rect('#6a5a5a', cx - 4 + R() * 8 + k * 2, hz - th - 4 - k * 3, 4 + k, 2);
+    for (let k = 0; k < 4; k++) { let x = cx - 2 + R() * 4; for (let y = hz - th + 3; y < hz; y += 2) { x += R() < 0.5 ? -1 : 1; rect('#ff6a2a', x, y, 1, 2); } } }
   else if (S.far === 'bog') { ridge(fd, hz - 2, 2, 5, 0); rect('#b8d0c080', 0, hz - 9, W, 4); for (let x = 3; x < W; x += 9 + Math.floor(R() * 12)) { const th = 9 + Math.floor(R() * 10); rect(f, x, hz - th, 2, th + 1); rect(f, x - 3, hz - th + 3, 3, 1); rect(f, x + 2, hz - th + 5, 4, 1); rect(f, x - 2, hz - th + 2, 1, 1); } }
-  else if (S.far === 'hills') { ridge(townShade(f, -0.15), hz - 11, 9, 14, 0.2); ridge(f, hz - 4, 6, 9, 2.1); for (let k = 0; k < W / 12; k++) rect(fd, R() * W, hz - 2 - R() * 3, 3, 2); }
-  else if (S.far === 'cliffs') { for (let x = 0; x < W; x++) { const y = Math.round(hz - 6 - 12 * Math.abs(((x / 9) % 2) - 1) - 3 * R()); rect(townShade(f, 0.35), x, y, 1, hz - y + 1); }
-    for (let y = Math.round(H * 0.05); y <= hz; y++) { const jl = W * 0.07 + 3 * R(), jr = W * 0.07 + 3 * R(); rect(y % 5 ? f : fd, 0, y, jl, 1); rect(y % 5 ? f : fd, W - jr, y, jr, 1); } }
+  else if (S.far === 'hills') { ridge(townShade(f, -0.15), hz - 11, 9, 14, 0.2); ridge(f, hz - 4, 6, 9, 2.1); for (let k = 0; k < W / 12; k++) rect(fd, R() * W, hz - 2 - R() * 3, 3, 2);
+    const kx = W * 0.78, ky = hz - 13; rect('#e8e4dc', kx, ky, 12, 9); rect('#e8e4dc', kx - 2, ky - 4, 4, 13); rect('#e8e4dc', kx + 10, ky - 4, 4, 13); rect('#c8c0b0', kx + 4, ky + 4, 4, 5); rect('#d23a3a', kx - 1, ky - 8, 1, 4); rect('#ffd447', kx, ky - 8, 3, 2); }
+  else if (S.far === 'sea') { rect(f, 0, hz - 8, W, 9); for (let k = 0; k < W / 6; k++) rect('#9fd3ff', R() * W, hz - 7 + R() * 7, 3, 1);
+    for (const [ix, iw] of [[0.2, 14], [0.7, 20]]) { const x = W * ix; rect('#e0d0a0', x - iw / 2, hz - 10, iw, 3); rect('#3a9a5a', x - 2, hz - 16, 5, 4); rect('#8a6a3a', x, hz - 13, 1, 4); }
+    for (let k = 0; k < 3; k++) { const bx = R() * W, by = hz * (0.2 + R() * 0.4); rect('#ffffff', bx, by, 2, 1); rect('#ffffff', bx + 3, by, 2, 1); rect('#ffffff', bx + 2, by + 1, 1, 1); } }
   else if (S.far === 'cave') { ridge(f, hz - 6, 5, 4, 0); rect(fd, 0, 0, W, Math.round(H * 0.08)); for (let x = 1; x < W; x += 4 + Math.floor(R() * 6)) tri(x, Math.round(H * 0.08), 4 + Math.floor(R() * 8), fd, f, true);
-    for (let k = 0; k < 3; k++) rect('#9fd3ff', W * (0.2 + 0.3 * k) + R() * 6, hz - 4 - R() * 6, 1, 2); }
+    if (S.prop === 'roots') for (let k = 0; k < 6; k++) { let x = R() * W; for (let y = Math.round(H * 0.08); y < hz * 0.8; y += 2) { x += R() < 0.5 ? -1 : 1; rect('#6b4423', x, y, 2, 2); } }
+    if (S.prop === 'lava') for (let k = 0; k < 3; k++) { const x = W * (0.15 + 0.35 * k) + R() * 8; rect('#d2481a', x, hz - 3, 10, 3); rect('#ffb03a', x + 2, hz - 3, 4, 1); }
+    if (S.prop === 'graves') for (let k = 0; k < 5; k++) { const x = W * (0.08 + 0.2 * k) + R() * 6; rect('#5a5468', x, hz - 9, 6, 9); rect('#5a5468', x + 1, hz - 10, 4, 1); rect('#2a2434', x + 2, hz - 7, 2, 1); }
+    if (S.prop === 'crystals') for (let k = 0; k < 6; k++) { const x = R() * W; tri(x, hz, 5 + Math.floor(R() * 6), '#5ac8e0', '#bff0ff'); }
+    if (S.prop !== 'lava') for (let k = 0; k < 3; k++) rect(S.prop === 'crystals' ? '#7ad0e0' : '#9fd3ff', W * (0.2 + 0.3 * k) + R() * 6, hz - 4 - R() * 6, 1, 2); }
+  else if (S.far === 'hall') { rect(fd, 0, 0, W, Math.round(H * 0.06)); for (let x = Math.round(W * 0.06); x < W; x += Math.round(W * 0.22)) { rect('#f4f0e8', x, Math.round(H * 0.06), 7, hz - Math.round(H * 0.06)); rect(fd, x - 1, hz - 2, 9, 2); rect(fd, x - 1, Math.round(H * 0.06), 9, 2); }
+    for (let x = Math.round(W * 0.15); x < W; x += Math.round(W * 0.22)) { rect('#a83a3a', x, Math.round(H * 0.1), 8, 14); rect('#ffd447', x + 3, Math.round(H * 0.1) + 5, 2, 3); for (let k = 0; k < 4; k++) rect('#a83a3a', x + k * 2, Math.round(H * 0.1) + 14, 1, 1 + (k % 2)); } }
   else if (S.far === 'peak') { for (const [px, ph] of [[0.25, 0.75], [0.55, 1], [0.85, 0.7]]) { const th = Math.round(hz * 0.6 * ph), cx = W * px; for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 1.1); rect(j < th * 0.3 ? '#f4f8ff' : j % 5 === 2 ? fl : f, cx - Math.floor(w / 2), hz - th + j, w, 1); } } }
   // the ground: darker toward the horizon, with specks
   for (let k = 0; k < 4; k++) rect(townShade(g, [-0.18, -0.1, -0.03, 0.04][k]), 0, hz + Math.floor((H - hz) * k / 4), W, Math.ceil((H - hz) / 4) + 1);
   for (let k = 0; k < W * (H - hz) / 30; k++) rect(townShade(g, R() < 0.5 ? -0.14 : 0.12), R() * W, hz + 1 + R() * (H - hz), R() < 0.5 ? 1 : 2, 1);
   if (S.far === 'bog') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8), w = 12 + R() * 16; rect('#35524f', px, py, w, 3); rect('#35524f', px + 2, py - 1, w - 4, 5); rect('#6a8a8a', px + 3, py, 4, 1); }
-  if (S.far === 'cave' || S.far === 'camp') for (let k = 0; k < 5; k++) rect(S.far === 'cave' ? '#e8dcb8' : '#7a6040', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
+  if (S.far === 'volcano' || S.prop === 'lava') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 6); rect('#2a1a14', px, py, 8, 2); rect('#ff6a2a', px + 2, py, 3, 1); }
+  if (S.far === 'cave' && S.prop !== 'lava') for (let k = 0; k < 5; k++) rect(S.prop === 'crystals' ? '#a8987a' : '#e8dcb8', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
+  if (S.far === 'hall') { rect('#a83a3a', W * 0.38, hz, W * 0.24, H - hz); rect('#ffd447', W * 0.38, hz, 1, H - hz); rect('#ffd447', W * 0.62 - 1, hz, 1, H - hz); }
+  if (S.far === 'sea') for (let k = 0; k < 6; k++) rect('#c8b888', R() * W, hz + 2 + R() * (H - hz - 3), 4, 1);
   if (S.far === 'peak') for (let k = 0; k < 6; k++) rect('#b8c8dc', R() * W, hz + 2 + R() * (H - hz - 3), 6 + R() * 8, 1);
   if (S.far === 'trees' || S.far === 'hills') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
 }
@@ -657,7 +662,7 @@ function wildsHeroEl(D, at) {
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
 function wildsStage(D, stage) {
   const W = stage.clientWidth || 360, H = stage.clientHeight || 240;
-  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.stop);
+  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.enc.scene);
   const list = (L, foe) => { const out = L.map(c => [c, false]); for (const f of (D.fell || []).filter(f => !!f.c.foe === foe).sort((a, b) => a.at - b.at)) out.splice(Math.min(f.at, out.length), 0, [f.c, true]); return out; };
   const foes = list(D.foes, true), mine = list(D.mine, false), y0 = H * 0.24, y1 = H * 0.97, fx1 = W * 0.5, kids = [cv]; let fx0 = W * 0.02;
   if (foes.length && foes[0][0].boss) {   // a boss stands at the back, larger, with the rest in front of it
@@ -704,9 +709,13 @@ function wildsRender() {
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
 function wildsEndDlg() {
-  const D = wildsDuel, S = WILDS_TRAIL[D.stop];
-  if (D.phase === 'won') wildsDialog('Victory!', [`You cleared ${S.name}.`, `+${D.reward.coins} coins${D.reward.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, D.stop < WILDS_TRAIL.length - 1 && D.reward.first ? `The way to ${WILDS_TRAIL[D.stop + 1].name} is open.` : ''].filter(Boolean), [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
-  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', 'Nothing is lost: try again whenever you like.'], [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
+  const D = wildsDuel, E = D.enc, R = D.reward;
+  if (D.phase === 'won') {
+    const head = E.kind === 'boss' ? `You beat ${E.foes[0]}, the boss of ${E.name}.` : E.kind === 'shrine' ? `You beat ${E.foes[0]}, the Spirit Dragon!` : E.kind === 'guard' ? 'The way is clear.' : `You beat ${wildsList(E.foes)}.`;
+    const emblem = E.kind === 'boss' && R.first ? `You earn the emblem of ${(WILDS_REGIONS.find(r => r.id === E.region) || {}).name}.` : '';
+    wildsDialog('Victory!', [head, `+${R.coins} coins${R.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, R.card ? `You found a card: ${R.card}. It is in your Wilds deck.` : '', emblem].filter(Boolean),
+      [{ text: 'Back to the Wilds', primary: true, fn: () => wwBack(D) }], null, true);
+  } else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', E.kind === 'wild' ? 'You wake up at the camp at the Crossroads. Nothing is lost.' : 'You wake up outside. Nothing is lost: try again whenever you like.'], [{ text: 'Back to the Wilds', primary: true, fn: () => wwBack(D) }], null, true);
 }
 function wildsHandClick(i) {
   const D = wildsDuel; if (!D || D.pend) return;
@@ -731,17 +740,7 @@ function wildsUnitClick(id) {
 }
 // the town gate (src/93-town.js townEnter)
 function townWildsGate() {
-  const st = wildsState();
-  townDialog('The Wilds', null, ['Past the east gate a trail runs into the wilds, and Magic creatures block the way. Beat them in turn-based duels with your cards: every win pays coins.', st.cleared.length ? `Stops cleared: ${st.cleared.length} of ${WILDS_TRAIL.length}.` : `Seven stops lead to a dragon on the peak.`], [{ text: 'Set out', primary: true, fn: openWilds }]);
+  const st = wildsState(), em = st.bosses.filter(id => id !== 'S').length;
+  townDialog('The Wilds', null, ['Past the east gate lie the Wilds: five lands round the Crossroads, one for each colour of Magic. Creatures lurk in the wild ground, and each land hides a dungeon with a boss. Beat them in turn-based duels with your Wilds cards: every win pays coins.',
+    em ? `Emblems: ${em} of 5.${em === 5 ? ' The shrine at the Crossroads is waking.' : ''}` : 'Roads are safe. Start in the green Deepwood, west of the Crossroads: the lands get harder from there.'], [{ text: 'Set out', primary: true, fn: openWilds }]);
 }
-// While the Wilds is open no key reaches the game behind it. Escape closes a box, drops a choice, or (on the map) goes back to town.
-document.addEventListener('keydown', e => {
-  const root = document.getElementById('wildsRoot'); if (!root) return;
-  e.stopPropagation();
-  const unit = (e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('.wd-unit');
-  if (unit && e.target === unit) { e.preventDefault(); wildsUnitClick(+unit.dataset.id); return; }   // a creature tile is a div (it holds the mana button)
-  if (e.key !== 'Escape') return; e.preventDefault();
-  const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
-  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else D.sel = null; wildsRender(); return; }
-  closeWilds(true);
-}, true);
