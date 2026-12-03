@@ -453,6 +453,7 @@ function renderInner() {
   $('#btnHandKey')?.classList.toggle('hidden', !teach('playability'));
   for (const z of ['graveyard', 'exile', 'command']) renderPileTop(z);
   try { commanderRender(); } catch (e) { /* commander UI only */ }
+  try { companionRender(); } catch (e) { /* companion UI only */ }
   $('#libstack').classList.toggle('empty', !has || !state.library.length);
   if (has) renderTopReveal(); else { const lt = $('#libTop'); if (lt) lt.remove(); }
 

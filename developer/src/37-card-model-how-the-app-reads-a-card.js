@@ -146,6 +146,7 @@ function compileCardOne(c) {
     if (/^Escape\s*[—-]/i.test(stripped)) { push(text, 'keyword', 'ok', 'Escape (702.138a): the app offers it from your graveyard for its escape cost, with the other cards to exile. A permanent cast this way escaped (702.138b).'); continue; }
     if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
     if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
+    { const bn = batch3dLineNote(stripped, info.name); if (bn) { push(text, bn.kind, bn.st, bn.note); continue; } }   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {

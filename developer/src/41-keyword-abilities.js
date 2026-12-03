@@ -15,8 +15,8 @@ const KW_TRIGGERS = [
   { cr: '702.112', kw: 'renown', ev: 'combat-damage-self', cond: 'Renown: whenever this creature deals combat damage to a player', text: 'Whenever this creature deals combat damage to a player, if it is not renowned, put N +1/+1 counters on it and it becomes renowned.', test: c => !c.renowned },
   { cr: '702.134', kw: 'mentor', ev: 'attack-self', cond: 'Mentor: whenever this creature attacks', text: 'Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.', test: (c, atk) => atk.some(x => x.id !== c.id && kwPow(x) < kwPow(c)) },
   { cr: '702.149', kw: 'training', ev: 'attack-self', cond: 'Training: whenever this creature attacks with another creature with greater power', text: 'Whenever this creature and at least one other creature with greater power attack, put a +1/+1 counter on this creature.', test: (c, atk) => atk.some(x => x.id !== c.id && kwPow(x) > kwPow(c)) },
-  { cr: '702.104', kw: 'dethrone', ev: 'attack-self', cond: 'Dethrone: whenever this creature attacks the player with the most life', text: 'Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature.', test: () => (state.oppLife ?? 20) >= state.life },
-  { cr: '702.121', kw: 'melee', ev: 'attack-self', cond: 'Melee: whenever this creature attacks', text: 'Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.' },
+  { cr: '702.105', kw: 'dethrone', ev: 'attack-self', cond: 'Dethrone: whenever this creature attacks the player with the most life or tied for most life', text: 'Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature.', test: () => (state.oppLife ?? 20) >= state.life },   // v0.99.130 CR 702.105a: in a goldfish game it attacks your one opponent, so it triggers when their life is at least yours
+  { cr: '702.121', kw: 'melee', ev: 'attack-self', cond: 'Melee: whenever this creature attacks', text: 'Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a creature this combat.' },   // v0.99.130 CR 702.121a wording
   { cr: '702.123', kw: 'fabricate', ev: 'etb-self', cond: 'Fabricate: when this permanent enters', text: 'When this permanent enters, you may put N +1/+1 counters on it. If you don\'t, create N 1/1 colorless Servo artifact creature tokens.' },
   { cr: '702.43', kw: 'modular', ev: 'dies-self', cond: 'Modular: when this creature dies', text: 'When this creature dies, you may put its +1/+1 counters on target artifact creature.' },
   { cr: '702.54', kw: 'bloodthirst', ev: 'etb-self', cond: 'Bloodthirst: as this creature enters', text: 'If an opponent was dealt damage this turn, this creature enters with N +1/+1 counters on it.' },
@@ -29,12 +29,17 @@ function kwTriggersFor(info) {
   for (const k of KW_TRIGGERS) for (const it of items) {
     const m = it.match(new RegExp('^' + k.kw + '(?:(?:\\s+|\\s*[\\u2014-]\\s*)(.+))?$', 'i')); if (!m) continue;   // v0.96.7 the argument can be a number, a mana cost or a whole cost ("Cumulative upkeep\u2014Pay 1 life")
     const n = m[1] && /^\d+$/.test(m[1]) ? +m[1] : (k.kw === 'modular' || k.kw === 'mobilize' || k.kw === 'frenzy' || k.kw === 'devour' || k.kw === 'fabricate' || k.kw === 'renown' || k.kw === 'bloodthirst' || k.kw === 'annihilator' ? 1 : 0);
-    const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.kw, n, arg, test: k.test || null });
+    const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.as || k.kw, n, arg, test: k.test || null });   // v0.99.130 k.as: a keyword that is two abilities (champion) names its second one
   }   // v0.99.116 every instance triggers separately ("Backup 1, backup 1, backup 1" is three abilities, CR 113.2c)
   for (const raw of String(info.tx).replace(/\([^)]*\)/g, ' ').split('\n')) {   // CR 701.43d "You may exert ~ as it attacks. When you do, ..."
     const em = raw.trim().match(/^You may exert (?:~|this \w+|[^.]*?) as it attacks\.(?:\s*When you do,\s*(.*))?$/i); if (!em && !/^You may exert .* as it attacks/i.test(raw.trim())) continue;
     const rest = em && em[1] ? em[1] : '';
     out.push({ ev: 'attack-self', cond: 'You may exert it as it attacks', effect: 'You may exert it as it attacks. It won\'t untap during your next untap step.' + (rest ? ' When you do, ' + rest : ''), line: raw.trim() + ' (exert, CR 701.43)', filter: '', optional: true, special: 'kw', kw: 'exert', n: 0, arg: rest, test: null });
+  }
+  for (const raw of String(info.tx).replace(/\([^)]*\)/g, ' ').split('\n')) {   // v0.99.130 CR 702.124j "Partner with [name]" is also an enters trigger (the name can hold a comma, so it is read from the whole line)
+    const pm = raw.trim().replace(/\.$/, '').match(/^Partner with (.+)$/); if (!pm) continue;
+    const nm = pm[1].trim(), eff = `Target player may search their library for a card named ${nm}, reveal it, put it into their hand, then shuffle.`;
+    out.push({ ev: 'etb-self', cond: 'Partner with: when this permanent enters', effect: eff, line: `Partner with ${nm} (keyword, CR 702.124j): When this permanent enters, ${eff.charAt(0).toLowerCase() + eff.slice(1)}`, filter: '', optional: false, special: 'kw', kw: 'partner with', n: 0, arg: nm, test: null });
   }
   return out;
 }
@@ -47,7 +52,7 @@ const KW_EFFECTS = {
   'mentor': obj => { const f = findCard(obj.sourceId), cands = f ? (state.combat.attackers || []).map(findCard).filter(x => x && x.card.id !== f.card.id && kwPow(x.card) < kwPow(f.card)) : []; return cands.map(x => ({ full: true, label: `Put a +1/+1 counter on ${x.card.name}`, fn: () => addCounter(x.card.id, 1, 'plus') })); },
   'training': obj => [{ full: true, label: `Put a +1/+1 counter on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, 1, 'plus') }],
   'dethrone': obj => [{ full: true, label: `Put a +1/+1 counter on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, 1, 'plus') }],
-  'melee': obj => [{ full: true, label: `${obj.sourceName} gets +1/+1 until end of turn`, fn: () => addTempPT(obj.sourceId, 1, 1) }],
+  'melee': obj => { const n = meleeOpponents(); return [{ full: true, label: n ? `${obj.sourceName} gets +${n}/+${n} until end of turn (you attacked ${n} opponent${n === 1 ? '' : 's'} with a creature this combat)` : `No opponent was attacked with a creature this combat: ${obj.sourceName} gets nothing`, fn: () => { if (n) addTempPT(obj.sourceId, n, n); } }]; },
   'fabricate': obj => { const n = obj.n || 1; return [
     { full: true, label: `Put ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${obj.sourceName}`, fn: () => addCounter(obj.sourceId, n, 'plus') },
     { full: true, label: `Create ${n} 1/1 colorless Servo artifact creature token${n === 1 ? '' : 's'}`, fn: () => { for (let i = 0; i < n; i++) makeToken('Servo', '1/1'); } }]; },

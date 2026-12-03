@@ -45,6 +45,7 @@ function init() {
   window.addEventListener('online', () => { setImgStatus(); maybeAutoDownload(); });
   window.addEventListener('offline', () => setImgStatus('Images: offline'));
   for (const b of $$('[data-open]')) b.addEventListener('click', () => openZone(b.dataset.open));
+  { const cs = $('#compStack'); if (cs) { cs.addEventListener('click', () => companionAction()); cs.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); companionAction(); } }); } }   // v0.99.130 the companion special action (702.139a)
   $('#btnOppDraw').addEventListener('click', openOppDraw);
   $('#btnOppSearch').addEventListener('click', openOppSearch);
   $('#btnTokens').addEventListener('click', openTokenTray);

@@ -155,6 +155,7 @@ function startGame() {
     const rec = resolve(name);
     for (let i = 0; i < qty; i++) { const c = newCard(rec ? rec.name : name); c.id = state.nextId++; state.sideboard.push(c); }
   }
+  tributeOpen = false; try { companionReveal(deck); } catch (e) { console.error(e); }   // v0.99.130 CR 702.139a: before the game, reveal the companion from outside the game (src/79-batch3d)
   shuffleLib({ delay: 120 });   // v0.99.36 CR 103.2: the deck is shuffled at the start of the game, on screen, and then the seven are dealt
   state.dealDelay = 120 + riffleDuration();
   drawCards(7, true);

@@ -32,19 +32,21 @@ Sideboard
 
 function parseDeck(text) {
   const main = [], side = [];
-  let cur = main, blankUsed = false, inCmd = false;
+  let cur = main, blankUsed = false, inCmd = false, inComp = false;
   const hasSideHeader = /^\s*(sideboard|side)\s*:?\s*$/im.test(text);
   for (const raw of text.split(/\r?\n/)) {
     let line = raw.trim();
     if (!line) {
       if (inCmd) { inCmd = false; continue; }   // a blank line ends the Commander block (the rest is the main deck)
+      if (inComp) { inComp = false; cur = main; continue; }   // v0.99.130 and the Companion block
       if (!hasSideHeader && !blankUsed && main.length) { cur = side; blankUsed = true; }
       continue;
     }
     if (/^(\/\/|#)/.test(line)) continue;
     if (/^commander\s*:?$/i.test(line)) { cur = main; inCmd = true; continue; }   // v0.99.29 the cards under a Commander header are flagged (cmd:true); they stay in main unless Commander mode is on
-    if (/^(deck|mainboard|main|companion)\s*:?$/i.test(line)) { cur = main; inCmd = false; continue; }
-    if (/^(sideboard|side)\s*:?$/i.test(line)) { cur = side; inCmd = false; continue; }
+    if (/^companion\s*:?$/i.test(line)) { cur = side; inCmd = false; inComp = true; continue; }   // v0.99.130 CR 702.139a: a companion starts the game outside it, never in the library
+    if (/^(deck|mainboard|main)\s*:?$/i.test(line)) { cur = main; inCmd = false; inComp = false; continue; }
+    if (/^(sideboard|side)\s*:?$/i.test(line)) { cur = side; inCmd = false; inComp = false; continue; }
     let target = cur;
     let m = line.match(/^SB:\s*(.*)$/i);
     if (m) { target = side; line = m[1]; }
@@ -54,8 +56,10 @@ function parseDeck(text) {
     const isCmd = (inCmd && cur === main && target === main) || /\*cmdr\*|\[commander\b/i.test(line);
     name = name.replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\s*\([A-Za-z0-9]{2,6}\)\s*[\w★-]*\s*$/, '').replace(/\s*\*[A-Za-z]+\*\s*$/, '').trim();
     if (!name || !(qty > 0)) continue;
-    if (isCmd && target === main) target.push({ qty, name, cmd: true }); else target.push({ qty, name });
+    if (isCmd && target === main) target.push({ qty, name, cmd: true }); else if (inComp && target === side) target.push({ qty, name, comp: true }); else target.push({ qty, name });
   }
+  // v0.99.130 an Arena list names the companion in its Companion section AND in its sideboard: that is one card, the sideboard's copy
+  for (const c of side.filter(x => x.comp)) { const twin = side.find(x => !x.comp && norm(x.name) === norm(c.name)); if (twin) { twin.comp = true; side.splice(side.indexOf(c), 1); } }
   return { main, side };
 }
 
