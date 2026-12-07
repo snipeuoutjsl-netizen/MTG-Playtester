@@ -43,7 +43,7 @@ function linkedDependentOptions(tx, obj) {
 // ---- "If you do, ..." / "When you do, ..." (CR 608.2c, 603.12): the second part happens only if the first part was actually done.
 // The first part may open its own window (choose a card to discard...), so we wait for it to settle and then compare the game before and after.
 const IFDO_RE = /^(?:if you do|when you do|if you did|if you can|if they do),?\s*/i;
-const stateSig = () => state ? [state.hand.length, state.library.length, state.graveyard.length, state.exile.length, state.battlefield.length, state.stack.length, state.life, state.oppLife, Object.values(state.manaPool || {}).reduce((a, b) => a + b, 0), state.battlefield.reduce((a, c) => a + (c.counters ? (c.counters.plus || 0) + (c.counters.minus || 0) : 0), 0)].join('|') : '';
+const stateSig = () => state ? [state.actSeq || 0, state.hand.length, state.library.length, state.graveyard.length, state.exile.length, state.battlefield.length, state.stack.length, state.life, state.oppLife, Object.values(state.manaPool || {}).reduce((a, b) => a + b, 0), state.battlefield.reduce((a, c) => a + (c.counters ? (c.counters.plus || 0) + (c.counters.minus || 0) : 0), 0)].join('|') : '';
 function afterSettled(cb, tries = 0) {
   if (document.querySelector('#modalRoot .backdrop:not(.dock)') && tries < 600) { setTimeout(() => afterSettled(cb, tries + 1), 150); return; }
   cb();
