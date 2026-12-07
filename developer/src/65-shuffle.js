@@ -3,6 +3,7 @@
 function shuffleLib(o = {}) {
   if (!state) return;
   shuffle(state.library); state.shuffles = (state.shuffles || 0) + 1;
+  if (!o.rule) { try { fireTrigger('shuffle', {}); } catch (e) { /* no triggers yet */ } }   // v0.99.132 CR 701.24e-f: a shuffle a spell or ability causes (not the game's own shuffles, or your Shuffle button)
   if (!o.quiet) { try { if (o.delay) setTimeout(riffleAnimation, o.delay); else riffleAnimation(); } catch (e) {} }
 }
 // v0.99.36 how long the riffle takes on screen (0 when shuffle animations are off), so the opening deal can wait for it
@@ -35,6 +36,10 @@ function shuffleIntoOptions(tx, obj) {
   if ((m = /^(?:then )?shuffle (?:(your|their) )?((?:hand|graveyard)(?:(?:, | and )(?:your )?(?:hand|graveyard))*) into (?:your|their) library\.?$/i.exec(T))) {
     const zones = [/hand/i.test(m[2]) ? 'hand' : null, /graveyard/i.test(m[2]) ? 'graveyard' : null].filter(Boolean);
     return [{ label: `Shuffle your ${zones.join(' and ')} into your library`, fn: () => { snap(); let n = 0; for (const z of zones) { const cards = state[z].splice(0); n += cards.length; for (const c of cards) { if (c.token) continue; state.library.push(c); } } shuffleLib(); log(`${src}: ${zones.join(' and ')} (${n} card${n === 1 ? '' : 's'}) shuffled into the library`); render(); } }];
+  }
+  if ((m = /(?:^|(?<=\.)\s+)shuffle (?:~|this \w+|it) and your graveyard into (?:their|its) owner'?s? librar(?:y|ies)\.?$/i.exec(T))) {   // v0.99.132 Elixir of Immortality ("You gain 5 life. Shuffle this artifact and your graveyard ..."); the library is shuffled even if the artifact is gone (701.24c)
+    const before = T.slice(0, m.index).trim(), pre = before ? effectOptions(before, obj).filter(o => o && typeof o.fn === 'function' && !o.hidden) : [];   // the sentences before it still happen, first
+    return [...pre, { label: `Shuffle ${src} and your graveyard into your library`, fn: () => { snap(); const f = obj && obj.sourceId != null ? findCard(obj.sourceId) : null; if (f && !f.card.token && f.zone !== 'library') moveCard(f.card.id, 'library'); else if (f && f.card.token) moveCard(f.card.id, 'graveyard'); const g = state.graveyard.splice(0).filter(c => !c.token); state.library.push(...g); shuffleLib(); log(`${src}: shuffled ${f ? src + ' and ' : ''}${g.length} graveyard card${g.length === 1 ? '' : 's'} into your library`); render(); } }];
   }
   if ((m = /^shuffle (?:it|this card|that card|~|this \w+) into (?:its owner's|your|their) library\.?$/i.exec(T)) && obj && obj.sourceId) {
     return [{ label: `Shuffle ${src} into its owner's library`, fn: () => { const f = findCard(obj.sourceId); if (!f) { log(`${src} is not in a zone it can be shuffled from`); return; } snap(); if (f.card.token) { moveCard(f.card.id, 'graveyard'); return; } moveCard(f.card.id, 'library'); shuffleLib(); log(`${src}: shuffled into the library`); render(); } }];

@@ -156,7 +156,7 @@ function startGame() {
     for (let i = 0; i < qty; i++) { const c = newCard(rec ? rec.name : name); c.id = state.nextId++; state.sideboard.push(c); }
   }
   tributeOpen = false; try { companionReveal(deck); } catch (e) { console.error(e); }   // v0.99.130 CR 702.139a: before the game, reveal the companion from outside the game (src/79-batch3d)
-  shuffleLib({ delay: 120 });   // v0.99.36 CR 103.2: the deck is shuffled at the start of the game, on screen, and then the seven are dealt
+  shuffleLib({ delay: 120, rule: true });   // v0.99.36 CR 103.2: the deck is shuffled at the start of the game, on screen, and then the seven are dealt
   state.dealDelay = 120 + riffleDuration();
   drawCards(7, true);
   state.phase = 'mull';
@@ -175,7 +175,7 @@ function doMulligan() {
   snap();
   state.library.push(...state.hand.splice(0));   // CR 103.5: the whole hand goes back into the library ...
   state.mullReset = true;   // the animation shows all seven going back, even cards that are drawn again
-  shuffleLib({ delay: 450 });   // ... which is shuffled (on screen, once the old hand has landed on it) ...
+  shuffleLib({ delay: 450, rule: true });   // ... which is shuffled (on screen, once the old hand has landed on it) ...
   state.dealDelay = 450 + riffleDuration();   // ... then a new seven is dealt (London mulligan, CR 103.5)
   const free = !!state.cmdMode && !state.freeMullUsed;   // CR 103.5c: in a multiplayer game such as Commander the first mulligan is free
   if (free) state.freeMullUsed = true; else state.mulls++;
@@ -546,7 +546,7 @@ function shuffleLibrary() {
   if (!state) return;
   if (stackLocked()) { stackToast(); return; }
   snap();
-  shuffleLib();
+  shuffleLib({ rule: true });   // your own Shuffle button: no spell or ability caused it
   log('Shuffled library');
   render();
 }

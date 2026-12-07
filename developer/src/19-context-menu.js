@@ -23,7 +23,8 @@ function parseAbilityCost(cost, short) {
   const out = { tap: false, mana: '', selfSac: false, removeN: 0, removeKind: '', life: 0, byHand: [], comps: [] };
   for (const k of parseCostComps(cost, short)) {
     if (k.k === 'tap') out.tap = true;
-    else if (k.k === 'mana') out.mana += k.mana;
+    else if (k.k === 'mana') { out.mana += k.mana; if (k.wb) out.wb = (out.wb || 0) + k.wb; }   // v0.99.132 waterbend
+    else if (k.k === 'exileSelf') out.selfExile = true;   // v0.99.132 "Exile this artifact" (Relic of Progenitus)
     else if (k.k === 'sacSelf') out.selfSac = true;
     else if (k.k === 'removeCounter') { out.removeN = k.n; out.removeKind = k.kind; }
     else if (k.k === 'life') out.life = k.n;
@@ -66,9 +67,9 @@ function activatedAbilitiesFor(c){
     if(!line.replace(/\([^)]*\)/g,'').includes(':')) continue;   // v0.99.116 a colon only inside reminder text is not an ability (Cycling, Ninjutsu ... on the battlefield)
     const i=line.indexOf(':'); if(i<1) continue;
     const cost=line.slice(0,i).trim(), effect=line.slice(i+1).replace(/\s*\([^)]*\)/g,'').trim()+(boast?' Activate only if this creature attacked this turn and only once each turn.':'');   // v0.99.117 reminder text has no game function (CR 207.2a): "Draw a card. (Activate only as an instant.)" is not a restriction
-    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice/.test(cost) && !movesLibraryCard(cost,effect)) continue;   // v0.99.117 a {T}: Add that moves a library card is no mana ability (CR 605.1a): it is listed here and uses the stack
+    if(!COST_WORDS.test(cost) || /^(Add\b)/i.test(effect) && /\{T\}/.test(cost) && !/Sacrifice|\bForage\b|\bBlight\b|\bBehold\b|\bWaterbend\b/.test(cost) && !movesLibraryCard(cost,effect)) continue;   // v0.99.132 a mana ability with a cost the app pays (Thornvault Forager's forage) is listed   // v0.99.117 a {T}: Add that moves a library card is no mana ability (CR 605.1a): it is listed here and uses the stack
     const pc=parseAbilityCost(cost,short);
-    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,mill:pc.mill||0,other:pc.byHand.join(', '),comps:pc.comps,ix:res.length});
+    res.push({cost:boast?'Boast \u2014 '+cost:cost,effect,tap:pc.tap,selfSac:pc.selfSac,mana:pc.mana,removeN:pc.removeN,removeKind:pc.removeKind,life:pc.life,mill:pc.mill||0,other:pc.byHand.join(', '),comps:pc.comps,wb:pc.wb||0,selfExile:!!pc.selfExile,ix:res.length});
   }
   for(const u of roomUnlockAbilities(c,res.length)) res.push(u);   // v0.99.103 unlocking a Room's locked door (special action, CR 709.5)
   return res;
@@ -85,7 +86,7 @@ function abilityReady(c, ab) {   // can this particular ability be activated rig
   if (ab.comps && ab.comps.length && compsFeasible(ab.comps, c.id)) return 'cost';
   const rm = ab.effect.match(/Activate (?:this ability )?only ([^.]+)\./i);
   if (rm && staticCheck(rm[1].trim(), c).ok === false) return 'restriction';
-  if (ab.mana) { const plan = manaPaymentAllocation(manaCostParts(ab.mana), state.manaPool || {}, manaSources(), null); if (!plan.ok) return 'mana'; }
+  if (ab.mana) { const plan = manaPaymentAllocation(manaCostParts(ab.wb ? wbReduced(ab.mana, ab.wb, ab.tap ? c.id : null) : ab.mana), state.manaPool || {}, manaSources(), null); if (!plan.ok) return 'mana'; }
   return '';
 }
 function activateAbility(id, ack, ix, modes){ /* ack = restriction already acknowledged; ix = which ability on the card */
@@ -117,8 +118,10 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     if(ab.removeN){ addCounter(c.id,-ab.removeN,ab.removeKind); log(`${c.name}: removed ${ab.removeN} counter${ab.removeN===1?'':'s'} as a cost`); }
     // Costs are paid as the ability is activated, so a sacrificed permanent is already gone when the ability resolves.
     if(ab.selfSac){ log(`${c.name}: sacrificed as a cost`); asSacrifice(c.id, () => leaveBattlefield(c,'graveyard')); }
+    if(ab.selfExile){ log(`${c.name}: exiled as a cost (rule 701.13a)`); leaveBattlefield(c,'exile'); }   // v0.99.132
+    if(ab.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if(ab.unlock!==undefined){ render(); unlockDoor(c,ab.unlock); return; }   // v0.99.103 a special action: no stack, no priority (CR 116.2m)
-    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:ab.selfSac?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
+    const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:(ab.selfSac||ab.selfExile)?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
     // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
     if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
@@ -137,13 +140,14 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   const payThen=target=>{
     { const why=compsFeasible(ab.comps||[],f.card.id); if(why){ toast('Cannot pay the cost',why); return; } }
     gatherCosts({id:f.card.id,name:f.card.name,ability:true},ab.comps||[],picks=>{
-      if(!ab.mana){ go(target,null,picks); return; }
       const skip=ab.tap?f.card.id:undefined;
-      if(teach('stackGuidance')){ openManaPayment(f.card,ids=>go(target,ids,picks),ab.mana,'Pay and activate',skip); return; }
-      const srcs=manaSources().filter(x=>x.card.id!==skip);
-      const plan=manaPaymentAllocation(manaCostParts(ab.mana),state.manaPool||{},srcs,null);
+      waterbendStep(f.card,ab.mana,ab.wb||0,skip,(mana,wpicks)=>{ picks=picks.concat(wpicks); const busy=new Set(wpicks.flatMap(p=>p.ids));   // v0.99.132 waterbend: tap artifacts and creatures for its generic mana (701.67a)
+      if(!mana || (symCmc(mergeGeneric(mana))===0 && !/\{[WUBRGCXSP]/i.test(mana))){ go(target,null,picks); return; }
+      if(teach('stackGuidance')){ openManaPayment(f.card,ids=>go(target,ids,picks),mana,'Pay and activate',skip); return; }
+      const srcs=manaSources().filter(x=>x.card.id!==skip && !busy.has(x.card.id));
+      const plan=manaPaymentAllocation(manaCostParts(mana),state.manaPool||{},srcs,null);
       if(!plan.ok){ toast('Cannot pay the cost','Not enough mana.'); return; }
-      state.manaPool=plan.pool; go(target,plan.used.map(i=>srcs[i].card.id),picks);
+      state.manaPool=plan.pool; go(target,plan.used.map(i=>srcs[i].card.id),picks); });
     });
   };
   { const specs=parseTargetSpecs(kwActionExpand(ab.effect,true));   // v0.99.118 "{4}{G}{W}: Support 2." chooses up to two other target creatures (701.41a)

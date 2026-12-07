@@ -6,7 +6,7 @@ const TYPE_WORDS = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker
 function parseTargetSpecs(text) {
   const t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'");
   const specs = [], re = /\btarget\b/gi; let m;
-  const STOP = /\s+(?:to|from|in|gets?|deals?|deal|loses?|lose|draws?|discards?|gains?|gain|can't|cannot|can|doesn't|untaps?|taps?|becomes?|if|unless|until|then|attacks?|blocks?|fights?|exiles?|destroys?|puts?|returns?|sacrifices?|mills?|reveals?|each|has|have|is|are|was|were|chooses?|shuffles?|creates?|with)\b|\s+and(?=\s+target)|\s+and(?=\s+(?:you|its|that|each|their|they|~)\b)|\s+or(?=\s+target)|[.,;:]|$/i;   // v0.99.121 "any target and you gain 4 life" (Soul Spike): "and you ..." starts a new clause
+  const STOP = /\s+(?:to|from|in|gets?|deals?|deal|loses?|lose|draws?|discards?|gains?|gain|can't|cannot|can|doesn't|untaps?|taps?|becomes?|if|unless|until|then|attacks?|blocks?|fights?|exiles?|destroys?|puts?|returns?|sacrifices?|mills?|reveals?|each|has|have|is|are|was|were|chooses?|shuffles?|creates?|with)\b|\s+and(?=\s+target)|\s+and(?=\s+(?:you|its|that|each|their|they|~)(?!\w))|\s+or(?=\s+target)|[.,;:]|$/i;   // v0.99.121 "any target and you gain 4 life" (Soul Spike): "and you ..." starts a new clause
   while ((m = re.exec(t))) {
     const before = t.slice(0, m.index);
     const isAny = /\bany\s*$/i.test(before);
@@ -362,7 +362,7 @@ function resolveTopOfStack() {
       baseTx=cleaveText(baseTx,!!c.cleaved); if(c.cleaved) log(`${nm0}: its cleave cost was paid, so the words in square brackets are removed (CR 702.148a)`); delete c.cleaved;   // v0.99.119
       { const gi=giftInfo(c); if(gi){ if(c.giftPromised) giftGive(c,gi); baseTx=giftText(baseTx,!!c.giftPromised); delete c.giftPromised; } }   // v0.99.119 CR 702.174j: the gift happens before the spell's other effects
       if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
-      let stx=applyKickedInstead(baseTx,op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
+      let stx=applyKickedInstead(b4bPaidText(baseTx,c),op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
       if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
       if(eff&&modeList&&modeList.length>1) eff.modeSteps=modeList.map(t=>kwActionExpand(applyKickedInstead(t,op0),false).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X'));

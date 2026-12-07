@@ -104,8 +104,8 @@ function delayedFromSentence(s) {
   act = act.replace(/\.$/, '').trim();
   const out = { when: /upkeep/i.test(when) ? 'upkeep' : 'end', text: act.charAt(0).toUpperCase() + act.slice(1) + '.', action: null, draw: 0 };
   let a;
-  if (/^(?:you may )?exile (?:it|that creature|that card|them|~|this \w+)\b/i.test(act) && !/\bfrom\b/i.test(act)) out.action = 'exile';
-  else if (/^sacrifice (?:it|that creature|them|~|this \w+)\b/i.test(act)) out.action = 'sacrifice';
+  if (/^(?:you may )?exile (?:it|that creature|that card|them|~|this \w+)(?!\w)/i.test(act) && !/\bfrom\b/i.test(act)) out.action = 'exile';
+  else if (/^sacrifice (?:it|that creature|them|~|this \w+)(?!\w)/i.test(act)) out.action = 'sacrifice';
   else if (/^return (?:it|that card|that creature|them|~|this \w+) to the battlefield\b/i.test(act)) out.action = 'returnBf';
   else if (/^return (?:it|that card|that creature|them|~|this \w+) to (?:its owner's|your) hand\b/i.test(act)) out.action = 'returnHand';
   else if ((a = act.match(/^(?:you )?draw (a|an|one|two|three|four|five|\d+) cards?\b/i))) out.draw = numOf(a[1]);

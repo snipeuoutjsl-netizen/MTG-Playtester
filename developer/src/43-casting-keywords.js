@@ -71,6 +71,7 @@ function altKwExtra(c) {
 }
 function routeLimits(c, routes) {
   if (offeringInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'offering');   // v0.99.119 CR 702.48a: at instant speed only by paying the offering
+  if (beholdFlashInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'beholdflash');   // v0.99.132 at instant speed only with the behold paid
   if (c.wantAlt) { const [wk, wl] = String(c.wantAlt).split('|'), w = routes.filter(r => r.alt && r.alt.kind === wk && (!wl || r.label === wl || r.label.startsWith(wl + ' — '))); if (w.length) return w; }   // v0.99.120 chosen from the hand menu ("Cast with Evoke ...")
   if (c.preAlt) return routes.filter(r => r.alt && r.alt.kind === c.preAlt);
   if (c.preAlt === '') return routes.filter(r => !(r.alt && PRE_ALT.includes(r.alt.kind)));
