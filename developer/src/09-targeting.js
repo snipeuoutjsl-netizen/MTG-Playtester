@@ -184,6 +184,7 @@ function chooseTargets(title, specs, done, o) {
 // Damage marked on a creature this turn; lethal damage is a state-based action.
 function dealDamageTo(c, n, src) {
   if (!state) return; snap();
+  n = dmgReplaced(dmgSrcOf(src), n, { kind: 'perm', who: c.opp ? 'opp' : 'you', card: c });   // v0.99.133 614.1a replacement first, then prevention shields
   n = preventDamage(c.id, n, src); if (!(n > 0)) { render(); return; }   // v0.99.80 CR 615 prevention shields
   if (isPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); log(`${src}: ${n} damage to ${c.name} (loyalty ${c.loyalty})`); checkLoyalty(c); }
   else { c.dmg = (c.dmg || 0) + n; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${n} damage to ${c.name} (${c.dmg} marked this turn)`); }
@@ -227,7 +228,7 @@ function targetedOptions(tx, obj) {
     let mm;
     const each = (fnFor, label, oppFn) => { for (const t of first) { const c = live(t); opts.push({ label: label(t), fn: () => { if (t.kind === 'opp') { log(`${src}: ${label(t)} (your opponent's ${/graveyard/.test(t.id) ? 'graveyard' : 'permanent'}: apply it at the table)`); if (oppFn) oppFn(t); render(); return; } fnFor(t, c); } }); } };
     let eqN = null; if (!/\bdeals? \d+ damage/i.test(s) && (mm = s.match(/\bdeals? damage to [^.]*?\bequal to (?:the number of )?([^.]+?)\.?$/i))) { try { eqN = eachQty(mm[1], obj); } catch (e) { eqN = null; } }   // v0.99.113 Corrupt: "deals damage to any target equal to the number of Swamps you control"
-    if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', n, src)); else { changeOppLife(-n); state.wayDamage = (state.wayDamage || 0) + n; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
+    if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', dmgReplaced(dmgSrcOf(src), n, { kind: 'player', who: 'you' }), src)); else { const n2 = dmgReplaced(dmgSrcOf(src), n, { kind: 'player', who: 'opp' }); changeOppLife(-n2); state.wayDamage = (state.wayDamage || 0) + n2; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
     else if (/\battach\b/i.test(s) && obj.sourceId) each((t, c) => { if (c) attachTo(obj.sourceId, c.id, src); }, t => `Attach ${src} to ${t.name}`);
     else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); const noRegen = /\bcan'?t be regenerated\b/i.test(s) || NOREGEN_RIDER.test(String(SENTS[sIdx + 1] || '').trim());   /* v0.99.131 CR 701.19c: "It can't be regenerated." (Terror) */ each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src, noRegen); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
     else if (/\bexile\b/i.test(s) && !/\bexile it\b/i.test(s)) { const srcTx = (obj.sourceId > 0 && (findCard(obj.sourceId) || {}).card) ? String(cardText(findCard(obj.sourceId).card) || '') : ''; const until = !!obj.sourceId && (/\buntil\b[^.]*\bleaves the battlefield/i.test(s) || /leaves the battlefield, return the exiled cards? to the battlefield/i.test(srcTx));
@@ -340,6 +341,7 @@ function resolveTopOfStack() {
   }
   let eff=null; if(!isPermanentCard(c)||c.ability) sfx('resolve'); if(!c.opp&&!c.ability&&!isPermanentCard(c)) spotlight(c,'resolve',null);
   if(c.ability){ log(`Resolved ability of ${c.sourceName}`); eff=c; }
+  else if (c.copy && isPermanentCard(c)) resolvePermanentCopy(c);   // v0.99.133 608.3f: a copy of a permanent spell becomes a token as it resolves
   else if (isPermanentCard(c) && c.mutating && mutateMerge(c)) { /* merged into its target: no new permanent enters (CR 702.140c) */ }
   else if (isPermanentCard(c)) {
     enterBattlefield(c,{from:'stack',logMsg:`Resolved ${c.name} → battlefield`,afterPlace:()=>{
@@ -364,7 +366,7 @@ function resolveTopOfStack() {
       if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(b4bPaidText(baseTx,c),op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
-      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
+      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,spellCard:c,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
       if(eff&&modeList&&modeList.length>1) eff.modeSteps=modeList.map(t=>kwActionExpand(applyKickedInstead(t,op0),false).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X'));
       delete c.targets; }
     if(eff && !adv0 && layoutOn('resolveFirst')){ state.resolving=c; log(`${nm0} is resolving`); }

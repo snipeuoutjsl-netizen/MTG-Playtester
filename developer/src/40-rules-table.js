@@ -10,7 +10,7 @@ const RULES_TABLE = [
   ['701.8', 'Destroy', 'action', 'tested'],
   ['701.9', 'Discard', 'action', 'tested'],
   ['701.10', 'Double', 'action', 'tested'],
-  ['701.11', 'Triple', 'action', 'none'],
+  ['701.11', 'Triple', 'action', 'tested'],
   ['701.12', 'Exchange', 'action', 'none'],
   ['701.13', 'Exile', 'action', 'tested'],
   ['701.14', 'Fight', 'action', 'tested'],

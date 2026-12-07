@@ -27,13 +27,13 @@ function altKwLine(line, c) {
 }
 // Casualty N (CR 702.153): you may sacrifice a creature with power N or greater as you cast the spell; if you did, copy it.
 function casualtyOptional(line, c) {
-  const m = line.match(/^Casualty (\d+)\s*$/i); if (!m) return null;
+  const m = line.match(/^Casualty (\d+)\s*$/i); if (!m) return casualtyXOptional(line, c);   // v0.99.133 Casualty X (Ob Nixilis, the Adversary)
   const cs = parseCostComps(`Sacrifice a creature with power ${m[1]} or greater`, c.name);
   return { label: `Casualty ${m[1]}`, mana: '', comps: cs, casualty: +m[1] };
 }
 function casualtyOnCast(c) {
-  if (!c.casualtyPaid || c.copy) return; delete c.casualtyPaid;
-  state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${c.name} — casualty`, sourceId: c.id, sourceName: c.name, spellId: c.id, n: 1, text: `Casualty — when you cast this spell, if a casualty cost was paid, copy it. You may choose new targets for the copy.` });
+  if (!c.casualtyPaid || c.copy) return; delete c.casualtyPaid; const cmods = c.casualtyMods || undefined; delete c.casualtyMods;
+  state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${c.name} — casualty`, sourceId: c.id, sourceName: c.name, spellId: c.id, n: 1, copyMods: cmods, text: `Casualty — when you cast this spell, if a casualty cost was paid, copy it. You may choose new targets for the copy.` });
   log(`${c.name}: casualty was paid, so a copy is created`);
 }
 // The permanent resolves after being cast with blitz or dash (CR 702.152, 702.109).

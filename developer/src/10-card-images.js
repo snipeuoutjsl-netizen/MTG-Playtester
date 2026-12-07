@@ -69,6 +69,7 @@ async function loadCachedImages(names) {
 function deckNameList(deck) {
   const out = new Set();
   for (const { name } of [...deck.main, ...deck.side]) { const r = resolve(name); out.add(r ? r.name : name); }
+  for (const n of [...out]) { const mp = typeof meldPairOf === 'function' ? meldPairOf(n) : null; if (mp) out.add(mp.result); }   // v0.99.133 a meld card's melded result (713.2) is downloaded with the deck: it is never in the list itself
   return [...out];
 }
 function currentDeckNames() { const d = getCurrentDeck(); return d ? deckNameList(d) : []; }

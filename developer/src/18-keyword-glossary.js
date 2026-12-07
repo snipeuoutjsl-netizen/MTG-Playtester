@@ -614,12 +614,14 @@ function openCombatHelper(){
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
   let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; if(cb.pBlock!==undefined) blk=cb.pBlock; else { try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; } if(blk){ const bf0=findCard(blk); if(bf0) log(`Practice opponent: chump-blocks ${bf0.card.name} with a 1/1`); } }   // v0.99.91 a practice opponent may chump-block (v0.99.127 declared in the declare blockers step: practiceDeclareBlock)
-  const blkHit=[], blkDealt=[];
+  const blkHit=[], blkDealt=[], dealtBy=new Map();   // v0.99.133 damage each attacker dealt, after replacement effects (614.1a)
+  const cSrc=card=>({card,name:card.name,spell:false,creature:true,combat:true,mine:!card.opp}), toOpp={kind:'player',who:'opp'}, toBlk={kind:'perm',who:'opp',card:null};
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
     if(id===blk){ const p=Math.max(0,powerOf(f.card).n), ds=hasKw(f.card,'double strike'), tr=hasKw(f.card,'trample');
       // v0.99.115 trample (CR 702.19c): 1 to the 1/1, the rest to the player; with double strike the blocker is gone in the second step, so all of it tramples over (CR 702.19e)
-      const over=tr?Math.max(0,p-1)+(ds?p:0):0, dealt=p*(ds?2:1);
+      // v0.99.133 per strike and per recipient, after replacement effects; double strike without trample deals nothing more once the 1/1 is gone (510.1c, 702.4)
+      const R=(x,to)=>x>0?dmgReplaced(cSrc(f.card),x,to):0, over=(tr?R(Math.max(0,p-1),toOpp):0)+(ds&&tr?R(p,toOpp):0), dealt=R(tr?Math.min(p,1):p,toBlk)+over;
       if(hasKw(f.card,'infect')){ poisonAdd+=over; } else total+=over;
       if(dealt>0 && hasKw(f.card,'lifelink')){ blkLife=dealt; blkLifeName=f.card.name; }   // lifelink counts the damage dealt to the blocker too (CR 702.15b)
       parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`);
@@ -627,19 +629,20 @@ function dealCombatDamage(){
       if(dealt>0) blkDealt.push([f.card,dealt-over,over]); continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
+    const dn=pw.n>0?dmgReplaced(cSrc(f.card),pw.n,toOpp)*mult:0; dealtBy.set(f.card.id,dn);   // v0.99.133 each strike is its own damage event
     // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
-    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult} as poison (infect)`); continue; }
+    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=dn; parts.push(`${f.card.name} ${dn} as poison (infect)`); continue; }
     { const tx=/\btoxic (\d+)/i.exec(cardText(f.card)||''); if(pw.n>0 && tx) poisonAdd+=(+tx[1])*mult; }
-    total+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
+    total+=dn; parts.push(`${f.card.name} ${dn}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
   }
   cb.dealt=true;
-  const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
+  const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
   if(poisonAdd>0){ const gs=state.gs=state.gs||{}; gs.oppPoison=(gs.oppPoison||0)+poisonAdd; log(`Opponent gets ${poisonAdd} poison counter${poisonAdd===1?'':'s'} (${gs.oppPoison} in all)`);
     if(gs.oppPoison>=10 && !state.oppPoisoned){ state.oppPoisoned=true; log(`Goldfish kill on turn ${state.turn}: the opponent has ten poison counters (CR 704.5c)`); try { lethalFx('opp','Opponent has ten poison counters','In a real game they lose (rule 704.5c).'); } catch(e) {} } }
   { const fog=(state.fx||[]).find(e=>e.kind==='fog'); if(fog && total>0){ log(`Combat damage: ${parts.join(', ')} = ${total}, all prevented (${fog.srcName||'an effect'}: prevent all combat damage this turn)`); toast('Combat damage prevented',`${fog.srcName||'An effect'} prevents all combat damage this turn.`); return; } }   // v0.99.79 Fog (CR 615)
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];
-  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
+  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
   if(blkLife>0){ lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
   const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
@@ -650,12 +653,12 @@ function dealCombatDamage(){
   if(lifeGain>0 && lifeGainBlocked()){ log(`Lifelink: no life gained (${lifeGainBlocked().g.name})`); lifeGain=0; }
   if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); fireTrigger('lifegain',{amount:lifeGain}); }
   noteCombatDealers(dealers); commanderDamage(dealers);
-  for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:powerOf(d).n});
+  for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n});
   // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back
   if(!(state.fx||[]).some(e=>e.kind==='fog')){
     for(const [c,toC,over] of blkDealt){ if(toC>0) fireTrigger('combatdmg',{card:c, amount:toC, to:'creature'}); if(over>0) fireTrigger('combatdmg',{card:c, amount:over}); }
     const bs='Opponent’s 1/1 blocker';
-    for(const a of blkHit){ if(!state.battlefield.includes(a)) continue; const n=preventDamage(a.id,1,bs); if(!(n>0)) continue;
+    for(const a of blkHit){ if(!state.battlefield.includes(a)) continue; const n=preventDamage(a.id,dmgReplaced({card:null,name:bs,spell:false,creature:true,combat:true,mine:false},1,{kind:'perm',who:'you',card:a}),bs); if(!(n>0)) continue;
       a.dmg=(a.dmg||0)+n; if(!a.dmgBy||a.dmgBy.turn!==state.turn) a.dmgBy={turn:state.turn,srcs:[]}; a.dmgBy.srcs.push(bs);
       log(`${bs} deals ${n} damage to ${a.name} (${a.dmg} marked this turn)`); fireTrigger('damaged',{card:a, amount:n, src:bs, combat:true}); }
     if(blkHit.length) runToughnessSBA();
