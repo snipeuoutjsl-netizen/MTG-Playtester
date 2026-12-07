@@ -794,7 +794,7 @@ function effectOptionsInner(tx, obj) {
 function effectOptionsBase(tx, obj) {
   obj = obj || {}; tx = String(tx || '');
   if (obj.kw && KW_EFFECTS[obj.kw]) return KW_EFFECTS[obj.kw](obj);   // v0.96.1 a keyword trigger resolving (exalted, evolve ...)
-  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
+  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
   { const L = defLine(obj.sourceName, tx);
     if (L) {
       const o = L.options(obj, L._line || tx);
@@ -915,7 +915,7 @@ function effectOptionsBase(tx, obj) {
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
   else if ((mm = tx.match(/\byou lose (\d+|X) life(?! for each)/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Lose ${v} life`, fn: () => changeLife(-v) }); }
   if (!bound.length && (mm = tx.match(/\b(?:each opponent|target opponent|an opponent) loses (\d+) life/i))) { const v = +mm[1]; opts.push({ label: `Opponent loses ${v} life`, fn: () => changeOppLife(-v) }); }
-  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker)/i)) && (!bound.length || /^each opponent$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-v) }); }
+  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker)/i)) && (!bound.length || /^each opponent$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-dmgReplaced(dmgSrcOf(src), v, { kind: 'player', who: 'opp' })) }); }
   const ldAll = !!parseLookDistribute(txs.replace(/\n/g, ' '));
   let prevSent = ''; for (const sent of txs.replace(/\([^)]*\)/g, '').replace(/\n/g, ' ').split(/(?<=\.)\s+(?!If you don't\b)/)) {   /* "pay X. If you don't, ..." stays one instruction */ const prev = prevSent; prevSent = sent; if (bound.length && /\btarget\b/i.test(sent)) continue;
     // v0.99.65 "Return target creature card … to the battlefield. It gains haste": "it" is the card just returned, put or created, not the source (the return itself grants that, see applyGraveReturn)
@@ -1003,7 +1003,7 @@ function openAbilityEffect(obj, done) {
     }
     render(); if (done) done(); return;
   }
-  if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName); render(); if (done) done(); return; }
+  if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName, obj.copyMods); render(); if (done) done(); return; }
   if (obj.special === 'suspendCast') { suspendCastFree(obj.sourceId, done); return; }
   if (obj.special === 'soulbondSelf' || obj.special === 'soulbondOther') { soulbondResolve(obj, done); return; }
   if (obj.special === 'counterCast') { counterStackObject(obj.spellId, obj.sourceName); render(); if (done) done(); return; }

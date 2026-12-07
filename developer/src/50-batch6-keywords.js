@@ -6,8 +6,8 @@
 // A token that is a copy of a card: the copiable values only (CR 707.2), no counters or other changes.
 function copyOfCardDef(info, o) {
   o = o || {}; const front = String(info.t || '').split(' // ')[0], parts = front.split('—'), types = (parts[0].match(/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle|Kindred)\b/g) || []),
-    subs = ((parts[1] || '').trim().split(/\s+/).filter(Boolean)), pt = o.pt || info.pt || '';
-  return { name: String(info.n || info.name || '').split(' // ')[0], pt, subs: subs.map(x => x.toLowerCase()), col: [...(info.col || [])], types, type: 'Token ' + parts[0].trim() + (subs.length ? ' — ' + subs.join(' ') : ''), tx: String(info.tx || '') };
+    subs = ((parts[1] || '').trim().split(/\s+/).filter(Boolean)), pt = o.pt || (types.includes('Planeswalker') && !types.includes('Creature') ? '' : info.pt) || '';   // v0.99.133 a planeswalker's card record keeps its loyalty where power/toughness goes: a token copy has loyalty, not toughness
+  return { name: String(info.n || info.name || '').split(' // ')[0], pt, subs: subs.map(x => x.toLowerCase()), col: [...(info.col || [])], types, legendary: /\bLegendary\b/.test(parts[0]) && !o.notLegendary, type: 'Token ' + (o.notLegendary ? parts[0].replace(/\bLegendary\s+/, '') : parts[0]).trim() + (subs.length ? ' — ' + subs.join(' ') : ''),   /* v0.99.133 a copy keeps its supertypes (707.2), unless it says it isn't legendary */ tx: String(info.tx || '') };
 }
 function kwCopyTokens(srcId, srcName, n, o) {
   const f = findCard(srcId), info = (f && cardInfo(f.card.name)) || cardInfo(srcName); if (!info) { log(`${srcName}: could not read its card data, create the token copies by hand`); return; }

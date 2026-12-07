@@ -3280,6 +3280,30 @@ const { setup } = require('./common.js');
       reset(); { const v = mk('Floodfarm Verge', s.battlefield); mk('Plains', s.battlefield); out.payU = d.manaPaymentAllocation(d.manaCostParts('{U}'), s.manaPool, d.manaSources().filter(x => x.card.id === v.id), null).ok; }
       return out;`);
     return { ok: r.bad === '' && r.payU === true, why: JSON.stringify(r) }; });
+  await T('702.153 + 707.10f + 608.3f', 'Casualty X with a real card: Ob Nixilis, the Adversary cast with casualty X = 2 sacrifices Grizzly Bears (power 2); the copy of this permanent spell becomes a token as it resolves, is not legendary and has starting loyalty 2, and the original enters legendary with loyalty 3, so both stay; a meld card\'s deck downloads its melded card too (Bruna and Gisela bring Brisela)', async () => {
+    const r = await kb3(`const out = {};
+      reset({ B: 1, R: 1, C: 1 }); { const gb = mk('Grizzly Bears', s.battlefield), ob = mk('Ob Nixilis, the Adversary'); out.opt = d.additionalCosts(ob).optional.map(o => o.label).join(); d.castSpell(ob.id); await drive(/Optional: Casualty X|^X = 2$/); await drive(null);
+        const obs = s.battlefield.filter(c => /^Ob Nixilis/.test(c.name)); out.n = obs.length; out.bears = s.graveyard.some(c => c.id === gb.id);
+        const tok = obs.find(c => c.token), orig = obs.find(c => !c.token); out.tok = tok ? [d.permTypeInfo(tok).legendary, tok.loyalty].join(' ') : 'none'; out.orig = orig ? [d.permTypeInfo(orig).legendary, orig.loyalty].join(' ') : 'none'; }
+      out.meld = d.deckNameList({ main: [{ name: 'Bruna, the Fading Light' }, { name: 'Gisela, the Broken Blade' }], side: [] }).includes('Brisela, Voice of Nightmares');
+      return out;`);
+    return { ok: r.opt === 'Casualty X' && r.n === 2 && r.bears && r.tok === 'false 2' && r.orig === 'true 3' && r.meld, why: JSON.stringify(r) }; });
+  await T('614.1a + 701.10g + 616.1e', 'Damage replacement effects with real cards: Furnace of Rath doubles Lightning Bolt to your opponent (6); Torbran, Thane of Red Fell adds 2 to Bolt at your opponent (5) but not at your own Grizzly Bears (3); with both, the two orders give 8 or 10 and the choice is noted; Fiery Emancipation triples (9); Neriv, Heart of the Storm doubles the combat damage of Goblin Guide that entered this turn (4) but not of Grizzly Bears that entered earlier (2); Goblin Goliath\'s ability doubles damage to your opponent until end of turn (Shock: 4)', async () => {
+    const r = await kb3(`const out = {};
+      reset({ R: 1 }); { mk('Furnace of Rath', s.battlefield); const lb = mk('Lightning Bolt'); d.castSpell(lb.id); await drive(/^Opponent/); out.furnace = s.oppLife; }
+      reset({ R: 2 }); { mk('Torbran, Thane of Red Fell', s.battlefield); const gb = mk('Grizzly Bears', s.battlefield); const lb = mk('Lightning Bolt'); d.castSpell(lb.id); await drive(/^Opponent/); out.torbranOpp = s.oppLife; const lb2 = mk('Lightning Bolt'); d.castSpell(lb2.id); await drive(/Grizzly Bears/); out.torbranOwn = gb.dmg || (s.graveyard.some(c => c.id === gb.id) ? 'dead' : 0); out.ownLog = s.log.some(l => /Lightning Bolt: 3 damage to Grizzly Bears/.test(l)); }
+      reset(); { mk('Torbran, Thane of Red Fell', s.battlefield); mk('Furnace of Rath', s.battlefield); out.both = d.dmgReplaced(d.dmgSrcOf('Lightning Bolt'), 3, { kind: 'player', who: 'opp' }); out.bothNote = s.log.some(l => /616\\.1e/.test(l) && /other order gives 10/.test(l)); }
+      reset(); { mk('Fiery Emancipation', s.battlefield); out.fiery = d.dmgReplaced(d.dmgSrcOf('Lightning Bolt'), 3, { kind: 'player', who: 'opp' }); }
+      reset(); { mk('Neriv, Heart of the Storm', s.battlefield); const gg = mk('Goblin Guide', s.battlefield); gg.enteredTurn = s.turn; const gb = mk('Grizzly Bears', s.battlefield); s.combat = { attackers: [gg.id, gb.id], declared: true, pBlock: null }; d.dealCombatDamage(); out.neriv = 20 - s.oppLife; out.nerivLog = s.log.some(l => /Goblin Guide: 2 damage to your opponent becomes 4/.test(l)); s.combat = null; }
+      reset(); { const gol = mk('Goblin Goliath', s.battlefield); const o = d.effectOptions(d.activatedAbilitiesFor(gol)[0].effect, { sourceName: 'Goblin Goliath', sourceId: gol.id }).filter(x => typeof x.fn === 'function'); o.forEach(x => x.fn()); out.goliath = d.dmgReplaced(d.dmgSrcOf('Shock'), 2, { kind: 'player', who: 'opp' }); out.goliathOwn = d.dmgReplaced(d.dmgSrcOf('Shock'), 2, { kind: 'player', who: 'you' }); }
+      return out;`);
+    return { ok: r.furnace === 14 && r.torbranOpp === 15 && r.ownLog && r.both === 8 && r.bothNote && r.fiery === 9 && r.neriv === 6 && r.nerivLog && r.goliath === 4 && r.goliathOwn === 2, why: JSON.stringify(r) }; });
+  await T('701.11', "Triple with a real card: Tifa's Limit Break's Final Heaven mode (\"Triple target creature's power and toughness until end of turn\") makes Grizzly Bears 6/6 (+4/+4, rule 701.11b); its Meteor Strikes mode doubles them (4/4)", async () => {
+    const r = await kb3(`const out = {}; const modes = d.cardInfo("Tifa's Limit Break").tx.split(String.fromCharCode(10)).filter(l => /Triple|Double/.test(l)).map(l => l.split(' \u2014 ').pop());
+      const run = tx => { reset(); const b = mk('Grizzly Bears', s.battlefield); const o = d.effectOptions(tx, { sourceName: "Tifa's Limit Break", sourceId: -1, targets: [{ kind: 'perm', id: b.id, name: b.name, spec: 0 }] }).filter(x => typeof x.fn === 'function'); o.forEach(x => x.fn()); return o.map(x => x.label).join('|') + ' => ' + pt(b); };
+      out.triple = run(modes.find(x => /^Triple/.test(x))); out.double = run(modes.find(x => /^Double/.test(x)));
+      return out;`);
+    return { ok: /^Triple the power and toughness of Grizzly Bears/.test(r.triple) && / => 6\/6$/.test(r.triple) && / => 4\/4$/.test(r.double), why: JSON.stringify(r) }; });
   console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
   for (const t of out) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));
   console.log(`\n${out.filter(t => t.ok).length}/${out.length} pass`);

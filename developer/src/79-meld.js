@@ -68,7 +68,16 @@ function meldOptions(tx, obj) {
     { full: true, final: true, label: `Don't pay ${pay}`, fn: () => log(`${srcName}: ${pay} not paid, so they are not melded`) }];
   return restOpts.concat([{ full: !restText, label, covers: [mm[0]], fn: run }]);
 }
+// v0.99.133 the melded card is never in a deck list, so without a full card file its data and picture were never downloaded: the meld made a blank
+// card (no types, no power, no loyalty). Its data is fetched first when it is missing, then the cards meld, and its picture follows.
 function meldRun(srcCard, pair, attacking, srcName) {
+  const go = () => { meldRunNow(srcCard, pair, attacking, srcName); meldPicture(pair.result); };
+  if (cardInfo(pair.result) || typeof fetchScryfallCard !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) { go(); return; }
+  log(`${srcName}: getting ${pair.result}'s card data (it is not in your deck list, so it was not downloaded with the deck)`);
+  fetchScryfallCard(pair.result).then(card => { if (card) { setMeta(card, pair.result); try { saveMeta(); } catch (e) { /* kept in memory */ } } }).catch(() => { log(`${srcName}: ${pair.result}'s card data could not be fetched; it is shown by name only`); }).finally(go);
+}
+function meldPicture(name) { try { if (showImages && !IMG.has(imgKey(name)) && !imgJob.running) { imgMissing.delete(imgKey(name)); downloadImages([name]); } } catch (e) { /* the picture is decoration */ } }
+function meldRunNow(srcCard, pair, attacking, srcName) {
   const a = srcCard && state.battlefield.find(x => x.id === srcCard.id && !x.token && !x.opp), b = meldFind(pair.partner, null, a);
   if (!a || !b) { log(`${srcName}: ${!a ? srcName : 'a ' + pair.partner} is not on the battlefield under your control, so nothing is exiled or melded (rule 701.42c)`); render(); return; }
   snap();

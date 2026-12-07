@@ -2482,7 +2482,7 @@ function effectOptionsInner(tx, obj) {
 function effectOptionsBase(tx, obj) {
   obj = obj || {}; tx = String(tx || '');
   if (obj.kw && KW_EFFECTS[obj.kw]) return KW_EFFECTS[obj.kw](obj);   // v0.96.1 a keyword trigger resolving (exalted, evolve ...)
-  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
+  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
   { const L = defLine(obj.sourceName, tx);
     if (L) {
       const o = L.options(obj, L._line || tx);
@@ -2603,7 +2603,7 @@ function effectOptionsBase(tx, obj) {
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
   else if ((mm = tx.match(/\byou lose (\d+|X) life(?! for each)/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Lose ${v} life`, fn: () => changeLife(-v) }); }
   if (!bound.length && (mm = tx.match(/\b(?:each opponent|target opponent|an opponent) loses (\d+) life/i))) { const v = +mm[1]; opts.push({ label: `Opponent loses ${v} life`, fn: () => changeOppLife(-v) }); }
-  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker)/i)) && (!bound.length || /^each opponent$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-v) }); }
+  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker)/i)) && (!bound.length || /^each opponent$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-dmgReplaced(dmgSrcOf(src), v, { kind: 'player', who: 'opp' })) }); }
   const ldAll = !!parseLookDistribute(txs.replace(/\n/g, ' '));
   let prevSent = ''; for (const sent of txs.replace(/\([^)]*\)/g, '').replace(/\n/g, ' ').split(/(?<=\.)\s+(?!If you don't\b)/)) {   /* "pay X. If you don't, ..." stays one instruction */ const prev = prevSent; prevSent = sent; if (bound.length && /\btarget\b/i.test(sent)) continue;
     // v0.99.65 "Return target creature card … to the battlefield. It gains haste": "it" is the card just returned, put or created, not the source (the return itself grants that, see applyGraveReturn)
@@ -2691,7 +2691,7 @@ function openAbilityEffect(obj, done) {
     }
     render(); if (done) done(); return;
   }
-  if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName); render(); if (done) done(); return; }
+  if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName, obj.copyMods); render(); if (done) done(); return; }
   if (obj.special === 'suspendCast') { suspendCastFree(obj.sourceId, done); return; }
   if (obj.special === 'soulbondSelf' || obj.special === 'soulbondOther') { soulbondResolve(obj, done); return; }
   if (obj.special === 'counterCast') { counterStackObject(obj.spellId, obj.sourceName); render(); if (done) done(); return; }
@@ -3592,7 +3592,7 @@ function applyCostInfo(c, ci) {
     if (ci.alt === 'warp') { c.warped = true; memBump('warped', 1); log(`${c.name}: cast for its warp cost (exiled at the next end step)`); }
     if (ci.alt === 'blitz') c.blitzed = true;
     if (ci.alt === 'dash') c.dashed = true;
-    if (ci.casualty) c.casualtyPaid = true;
+    if (ci.casualty) { c.casualtyPaid = true; if (ci.casualtyMods) c.casualtyMods = ci.casualtyMods; }
     if (ci.replicate) c.replicateN = ci.replicate;
     if (ci.splice && ci.splice.length) spliceApply(c, ci.splice);
     if (ci.squad) { c.squadN = ci.squad; log(`${c.name}: squad cost paid ${ci.squad} time${ci.squad === 1 ? '' : 's'}`); }
@@ -3665,6 +3665,9 @@ function runCast(c, reopen, modes, route, kicks) {
   const id = c.id; let mana = route.mana; const comps = route.comps.slice(), kicked = [];
   for (const k of kicks) { if (k.mana) mana = mergeGeneric(mana + k.mana); comps.push(...k.comps); kicked.push(k.label); }
   const wbN = (route.wb || 0) + kicks.reduce((a, k) => a + (k.wb || 0), 0);   // v0.99.132 the waterbend part of the cost (701.67b)
+  { const cx = kicks.find(k => k.casualtyX);   // v0.99.133 Casualty X: X is chosen first (601.2b), then a creature with power X or greater is sacrificed (601.2h, 702.153a)
+    if (cx && !route._cx) { casualtyXChoose(c, X => runCast(c, reopen, modes, Object.assign({}, route, { _cx: { X, copyNotLegendary: !!cx.copyNotLegendary, copyLoyalty: cx.copyLoyaltyX ? X : undefined } }), kicks)); return; }
+    if (route._cx) { for (let i = 0; i < comps.length; i++) if (comps[i].casualtyX) comps[i] = Object.assign({}, comps[i], { f: Object.assign({}, comps[i].f, { minPower: route._cx.X }), text: `Sacrifice a creature with power ${route._cx.X} or greater` }); log(`${c.name}: casualty X, X = ${route._cx.X}`); } }
   const why = compsFeasible(comps.filter(k => k.k !== 'other'), id);
   if (why) { toast('Cannot pay the cost', why); return; }
   if (!manaFeasible(c, route.alt && route.alt.offering ? offeringBestMana(c, mana) : route.alt && route.alt.reduceBySac ? reduceGenericBy(mana, bestSacMV()) : wbReduced(mana, wbN))) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }   // v0.99.119 the sacrifice reduces the cost (offering 702.48c, emerge 702.119a), so check the reduced cost
@@ -3674,7 +3677,7 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost) };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
@@ -3946,11 +3949,11 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
 // ---- v0.91.0 copies of spells and Storm (rules 707.10, 702.40)
 // A copy of an instant or sorcery spell is put on the stack (it is not cast, so it does not count for Storm), resolves like the original and then
 // ceases to exist: it never reaches the graveyard.
-function makeSpellCopies(spellId, n, srcName) {
+function makeSpellCopies(spellId, n, srcName, mods) {
   const i = state.stack.findIndex(x => x.id === spellId); if (i < 0) { log(`${srcName || 'Copy'}: the spell is no longer on the stack, so nothing is copied`); return 0; }
-  const orig = state.stack[i]; if (orig.ability || orig.opp || isPermanentCard(orig)) { log(`${srcName || 'Copy'}: only instant and sorcery spells are copied here`); return 0; }
+  const orig = state.stack[i]; if (orig.ability || orig.opp) { log(`${srcName || 'Copy'}: only your own spells are copied here`); return 0; }   // v0.99.133 a permanent spell is copied too: the copy becomes a token as it resolves (707.10f, 608.3f)
   for (let k = 0; k < n; k++) {
-    const cp = JSON.parse(JSON.stringify(orig)); cp.id = state.nextId++; cp.copy = true; delete cp.gyExile; cp.castFrom = orig.castFrom;
+    const cp = JSON.parse(JSON.stringify(orig)); cp.id = state.nextId++; cp.copy = true; delete cp.gyExile; cp.castFrom = orig.castFrom; if (mods) Object.assign(cp, mods);   // v0.99.133 "The copy isn't legendary and has starting loyalty X"
     state.stack.push(cp);
   }
   state.priority = { active: true, passed: false };
@@ -4255,6 +4258,7 @@ function chooseTargets(title, specs, done, o) {
 // Damage marked on a creature this turn; lethal damage is a state-based action.
 function dealDamageTo(c, n, src) {
   if (!state) return; snap();
+  n = dmgReplaced(dmgSrcOf(src), n, { kind: 'perm', who: c.opp ? 'opp' : 'you', card: c });   // v0.99.133 614.1a replacement first, then prevention shields
   n = preventDamage(c.id, n, src); if (!(n > 0)) { render(); return; }   // v0.99.80 CR 615 prevention shields
   if (isPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); log(`${src}: ${n} damage to ${c.name} (loyalty ${c.loyalty})`); checkLoyalty(c); }
   else { c.dmg = (c.dmg || 0) + n; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${n} damage to ${c.name} (${c.dmg} marked this turn)`); }
@@ -4298,7 +4302,7 @@ function targetedOptions(tx, obj) {
     let mm;
     const each = (fnFor, label, oppFn) => { for (const t of first) { const c = live(t); opts.push({ label: label(t), fn: () => { if (t.kind === 'opp') { log(`${src}: ${label(t)} (your opponent's ${/graveyard/.test(t.id) ? 'graveyard' : 'permanent'}: apply it at the table)`); if (oppFn) oppFn(t); render(); return; } fnFor(t, c); } }); } };
     let eqN = null; if (!/\bdeals? \d+ damage/i.test(s) && (mm = s.match(/\bdeals? damage to [^.]*?\bequal to (?:the number of )?([^.]+?)\.?$/i))) { try { eqN = eachQty(mm[1], obj); } catch (e) { eqN = null; } }   // v0.99.113 Corrupt: "deals damage to any target equal to the number of Swamps you control"
-    if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', n, src)); else { changeOppLife(-n); state.wayDamage = (state.wayDamage || 0) + n; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
+    if ((mm = s.match(/\bdeals? (\d+) damage/i)) || eqN != null) { const n = eqN != null ? eqN : +mm[1]; each((t, c) => { if (t.kind === 'player') { if (t.id === 'you') changeLife(-preventDamage('you', dmgReplaced(dmgSrcOf(src), n, { kind: 'player', who: 'you' }), src)); else { const n2 = dmgReplaced(dmgSrcOf(src), n, { kind: 'player', who: 'opp' }); changeOppLife(-n2); state.wayDamage = (state.wayDamage || 0) + n2; } } else if (c) { dealDamageTo(c, n, src); state.wayDamage = (state.wayDamage || 0) + n; } }, t => `Deal ${n} damage to ${t.name}`); }
     else if (/\battach\b/i.test(s) && obj.sourceId) each((t, c) => { if (c) attachTo(obj.sourceId, c.id, src); }, t => `Attach ${src} to ${t.name}`);
     else if (/\bdestroy\b/i.test(s)) { const mvc = /\bif it has mana value (\d+) or (less|greater)\b/i.exec(s); const noRegen = /\bcan'?t be regenerated\b/i.test(s) || NOREGEN_RIDER.test(String(SENTS[sIdx + 1] || '').trim());   /* v0.99.131 CR 701.19c: "It can't be regenerated." (Terror) */ each((t, c) => { if (c) { if (mvc) { const v = c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0); if (mvc[2].toLowerCase() === 'less' ? v > +mvc[1] : v < +mvc[1]) { log(`${src}: ${c.name} has mana value ${v}, not ${mvc[1]} or ${mvc[2]}, so nothing happens to it`); toast('Nothing happens', `${c.name} has mana value ${v}.`); return; } } destroyPerm(c, src, noRegen); } }, t => `Destroy ${t.name}${mvc ? ` (only if its mana value is ${mvc[1]} or ${mvc[2]})` : ''}`); }
     else if (/\bexile\b/i.test(s) && !/\bexile it\b/i.test(s)) { const srcTx = (obj.sourceId > 0 && (findCard(obj.sourceId) || {}).card) ? String(cardText(findCard(obj.sourceId).card) || '') : ''; const until = !!obj.sourceId && (/\buntil\b[^.]*\bleaves the battlefield/i.test(s) || /leaves the battlefield, return the exiled cards? to the battlefield/i.test(srcTx));
@@ -4411,6 +4415,7 @@ function resolveTopOfStack() {
   }
   let eff=null; if(!isPermanentCard(c)||c.ability) sfx('resolve'); if(!c.opp&&!c.ability&&!isPermanentCard(c)) spotlight(c,'resolve',null);
   if(c.ability){ log(`Resolved ability of ${c.sourceName}`); eff=c; }
+  else if (c.copy && isPermanentCard(c)) resolvePermanentCopy(c);   // v0.99.133 608.3f: a copy of a permanent spell becomes a token as it resolves
   else if (isPermanentCard(c) && c.mutating && mutateMerge(c)) { /* merged into its target: no new permanent enters (CR 702.140c) */ }
   else if (isPermanentCard(c)) {
     enterBattlefield(c,{from:'stack',logMsg:`Resolved ${c.name} → battlefield`,afterPlace:()=>{
@@ -4435,7 +4440,7 @@ function resolveTopOfStack() {
       if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(b4bPaidText(baseTx,c),op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
       if(c.target) stx=applyGraveReturn(c,stx);
-      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
+      if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,spellCard:c,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
       if(eff&&modeList&&modeList.length>1) eff.modeSteps=modeList.map(t=>kwActionExpand(applyKickedInstead(t,op0),false).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X'));
       delete c.targets; }
     if(eff && !adv0 && layoutOn('resolveFirst')){ state.resolving=c; log(`${nm0} is resolving`); }
@@ -4556,6 +4561,7 @@ async function loadCachedImages(names) {
 function deckNameList(deck) {
   const out = new Set();
   for (const { name } of [...deck.main, ...deck.side]) { const r = resolve(name); out.add(r ? r.name : name); }
+  for (const n of [...out]) { const mp = typeof meldPairOf === 'function' ? meldPairOf(n) : null; if (mp) out.add(mp.result); }   // v0.99.133 a meld card's melded result (713.2) is downloaded with the deck: it is never in the list itself
   return [...out];
 }
 function currentDeckNames() { const d = getCurrentDeck(); return d ? deckNameList(d) : []; }
@@ -7176,12 +7182,14 @@ function openCombatHelper(){
 function dealCombatDamage(){
   const cb=state.combat; if(!cb||cb.dealt||!cb.attackers||!cb.attackers.length) return;
   let total=0, poisonAdd=0, blkLife=0, blkLifeName=''; const parts=[]; const dealers=[]; let blk=null; if(cb.pBlock!==undefined) blk=cb.pBlock; else { try { blk=practiceBlock(cb.attackers); } catch(e) { blk=null; } if(blk){ const bf0=findCard(blk); if(bf0) log(`Practice opponent: chump-blocks ${bf0.card.name} with a 1/1`); } }   // v0.99.91 a practice opponent may chump-block (v0.99.127 declared in the declare blockers step: practiceDeclareBlock)
-  const blkHit=[], blkDealt=[];
+  const blkHit=[], blkDealt=[], dealtBy=new Map();   // v0.99.133 damage each attacker dealt, after replacement effects (614.1a)
+  const cSrc=card=>({card,name:card.name,spell:false,creature:true,combat:true,mine:!card.opp}), toOpp={kind:'player',who:'opp'}, toBlk={kind:'perm',who:'opp',card:null};
   for(const id of cb.attackers){
     const f=findCard(id); if(!f||f.zone!=='battlefield') continue;
     if(id===blk){ const p=Math.max(0,powerOf(f.card).n), ds=hasKw(f.card,'double strike'), tr=hasKw(f.card,'trample');
       // v0.99.115 trample (CR 702.19c): 1 to the 1/1, the rest to the player; with double strike the blocker is gone in the second step, so all of it tramples over (CR 702.19e)
-      const over=tr?Math.max(0,p-1)+(ds?p:0):0, dealt=p*(ds?2:1);
+      // v0.99.133 per strike and per recipient, after replacement effects; double strike without trample deals nothing more once the 1/1 is gone (510.1c, 702.4)
+      const R=(x,to)=>x>0?dmgReplaced(cSrc(f.card),x,to):0, over=(tr?R(Math.max(0,p-1),toOpp):0)+(ds&&tr?R(p,toOpp):0), dealt=R(tr?Math.min(p,1):p,toBlk)+over;
       if(hasKw(f.card,'infect')){ poisonAdd+=over; } else total+=over;
       if(dealt>0 && hasKw(f.card,'lifelink')){ blkLife=dealt; blkLifeName=f.card.name; }   // lifelink counts the damage dealt to the blocker too (CR 702.15b)
       parts.push(`${f.card.name} blocked by a 1/1${over?`, ${over} tramples over`:''}`);
@@ -7189,19 +7197,20 @@ function dealCombatDamage(){
       if(dealt>0) blkDealt.push([f.card,dealt-over,over]); continue; }
     const pw=powerOf(f.card), mult=hasKw(f.card,'double strike')?2:1;
     if(pw.n>0) dealers.push(f.card);
+    const dn=pw.n>0?dmgReplaced(cSrc(f.card),pw.n,toOpp)*mult:0; dealtBy.set(f.card.id,dn);   // v0.99.133 each strike is its own damage event
     // v0.99.113 infect (CR 702.90b): damage to a player is dealt as poison counters, not life loss; toxic N (CR 702.164c): that player also gets N poison counters
-    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult} as poison (infect)`); continue; }
+    if(pw.n>0 && hasKw(f.card,'infect')){ poisonAdd+=dn; parts.push(`${f.card.name} ${dn} as poison (infect)`); continue; }
     { const tx=/\btoxic (\d+)/i.exec(cardText(f.card)||''); if(pw.n>0 && tx) poisonAdd+=(+tx[1])*mult; }
-    total+=pw.n*mult; parts.push(`${f.card.name} ${pw.n*mult}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
+    total+=dn; parts.push(`${f.card.name} ${dn}${mult===2?' (double strike)':''}${pw.star?' (* power counted as 0: adjust the opponent life by hand)':''}`);
   }
   cb.dealt=true;
-  const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
+  const fxHits=[]; for(const d of dealers){ if(d.id===blk) continue; const n=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(n>0) fxHits.push({id:d.id,dmg:n}); }
   if(poisonAdd>0){ const gs=state.gs=state.gs||{}; gs.oppPoison=(gs.oppPoison||0)+poisonAdd; log(`Opponent gets ${poisonAdd} poison counter${poisonAdd===1?'':'s'} (${gs.oppPoison} in all)`);
     if(gs.oppPoison>=10 && !state.oppPoisoned){ state.oppPoisoned=true; log(`Goldfish kill on turn ${state.turn}: the opponent has ten poison counters (CR 704.5c)`); try { lethalFx('opp','Opponent has ten poison counters','In a real game they lose (rule 704.5c).'); } catch(e) {} } }
   { const fog=(state.fx||[]).find(e=>e.kind==='fog'); if(fog && total>0){ log(`Combat damage: ${parts.join(', ')} = ${total}, all prevented (${fog.srcName||'an effect'}: prevent all combat damage this turn)`); toast('Combat damage prevented',`${fog.srcName||'An effect'} prevents all combat damage this turn.`); return; } }   // v0.99.79 Fog (CR 615)
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
   let lifeGain=0; const lifeParts=[];
-  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
+  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
   if(blkLife>0){ lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
   const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
@@ -7212,12 +7221,12 @@ function dealCombatDamage(){
   if(lifeGain>0 && lifeGainBlocked()){ log(`Lifelink: no life gained (${lifeGainBlocked().g.name})`); lifeGain=0; }
   if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); fireTrigger('lifegain',{amount:lifeGain}); }
   noteCombatDealers(dealers); commanderDamage(dealers);
-  for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:powerOf(d).n});
+  for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n});
   // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back
   if(!(state.fx||[]).some(e=>e.kind==='fog')){
     for(const [c,toC,over] of blkDealt){ if(toC>0) fireTrigger('combatdmg',{card:c, amount:toC, to:'creature'}); if(over>0) fireTrigger('combatdmg',{card:c, amount:over}); }
     const bs='Opponent’s 1/1 blocker';
-    for(const a of blkHit){ if(!state.battlefield.includes(a)) continue; const n=preventDamage(a.id,1,bs); if(!(n>0)) continue;
+    for(const a of blkHit){ if(!state.battlefield.includes(a)) continue; const n=preventDamage(a.id,dmgReplaced({card:null,name:bs,spell:false,creature:true,combat:true,mine:false},1,{kind:'perm',who:'you',card:a}),bs); if(!(n>0)) continue;
       a.dmg=(a.dmg||0)+n; if(!a.dmgBy||a.dmgBy.turn!==state.turn) a.dmgBy={turn:state.turn,srcs:[]}; a.dmgBy.srcs.push(bs);
       log(`${bs} deals ${n} damage to ${a.name} (${a.dmg} marked this turn)`); fireTrigger('damaged',{card:a, amount:n, src:bs, combat:true}); }
     if(blkHit.length) runToughnessSBA();
@@ -7955,8 +7964,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.132';
+const APP_VERSION = '0.99.133';
 const CHANGELOG = [
+  { v: '0.99.133', title: 'Casualty X, damage doubling, and meld cards', notes: ['NEW: Damage doubling and similar effects are read from real cards: Furnace of Rath and Dictate of the Twin Gods double damage, Fiery Emancipation triples it, Torbran adds 2 to damage dealt to your opponent and their permanents, and Neriv, Heart of the Storm doubles the damage of your creatures that entered this turn. They apply to combat damage, burn and damage to creatures. Effects that last this turn (Goblin Goliath) are read too. When a doubling and a "+N" both apply, the order is the affected player\'s choice; the app uses the smaller total and notes the other.', 'NEW: Casualty X (Ob Nixilis, the Adversary). You choose X, sacrifice a creature with power X or greater, and the copy becomes a token that isn\'t legendary, with starting loyalty X.', 'FIX: A copy of a creature, artifact, enchantment or planeswalker spell now becomes a token as it resolves (rule 608.3f). Before, only instants and sorceries could be copied. Token copies keep "Legendary" unless the card says otherwise, and a planeswalker copy has loyalty, not toughness.', 'FIX: Meld. The melded card (Brisela, Urza Planeswalker, and the rest) is never in your deck list, so without a full card file its card data and picture were never downloaded, and the meld made a blank card. Decks now download the melded card of any meld card in them, and a meld fetches the card first if it is still missing.', 'FIX: A double strike creature without trample that kills the practice blocker with its first strike deals no second-strike damage, so lifelink counts only the first strike (rules 510.1c, 702.4).', 'NEW: Triple. "Triple target creature\'s power and toughness until end of turn" (Tifa\'s Limit Break) is read like double: the creature gets twice its power and toughness more (rule 701.11).', 'TESTS: 383 rules checks and 18 phone checks.'] },
   { v: '0.99.132', title: 'Behold, forage, waterbend, blight, and Verge lands', notes: ['NEW: Behold. "Behold a Dragon" lets you reveal a Dragon card from your hand or choose a Dragon you control, as a cost (Caustic Exhale, Kinsbaile Aspirant) or an effect (Sarkhan, Dragon Ascendant). "Behold a Kithkin and exile it" (Champion of the Clachan) exiles that card, and it comes back to your hand when the Champion leaves. Molten Exhale can be cast at instant speed only by beholding a Dragon. "If a Dragon was beheld" is read.', 'NEW: Forage. Exile three cards from your graveyard or sacrifice a Food, as a cost (Feed the Cycle, Thornvault Forager) or an effect (Treetop Sentries). "Whenever you forage" (Corpseberry Cultivator) triggers.', 'NEW: Waterbend. While you pay a waterbend cost you can tap your untapped artifacts and creatures, each one paying {1} (Ruthless Waterbender, Benevolent River Spirit).', 'NEW: Blight as an effect: "you may blight 2" (Sourbread Auntie), "blight 1" (Shadow Urchin), and "each opponent blights 1" as a note for the table. "If this spell\'s additional cost was paid" is read (Cinder Strike deals 4, Burning Curiosity exiles three).', 'FIX: Verge lands. With a Plains, a Verge that names Plains (Bleachbone, Sunbillow, Hushwood, Floodfarm) now adds its second colour. The word "Plains" was read as "plain" and never matched; this also affected any other rule that names a Plains.', 'FIX: A card that names itself in its effect ("Psychogenic Probe deals 2 damage to you", "untap [this card]") is read again. Ten rules patterns missed a card\'s own name.', 'FIX: "You may blight 2. If you don\'t, you lose 3 life" (Gutsplitter Gang) can no longer be skipped as an optional trigger: not blighting loses the life.', 'FIX: Goblin Lore discards three cards at random. Psychogenic Probe triggers when a spell or ability shuffles your library. Elixir of Immortality shuffles itself and your graveyard into your library. Relic of Progenitus is exiled as its cost and exiles your graveyard.', 'PHONES: On upright phones the Town, the Wilds and the life tracker clear the status bar, and the Wilds fits the screen. The town map fits both ways and follows you. The life tracker has a centre hole and a sleeker look, with its tools button where the panels meet. The puzzle bar sits under the turn and life row. The iOS home-screen app has a solid status bar.', 'TESTS: 380 rules checks and 18 phone checks.'] },
   { v: '0.99.131', title: 'Double, goad, regenerate, and blocking rules', notes: ['NEW: "Double" is read on real cards. Unleash Fury doubles a creature\'s power (a negative power gets more negative, as the rules say). Exponential Growth doubles it X times. Visions of Dominance and Fractal Harness double +1/+1 counters. Beacon of Immortality doubles a life total, and Doubling Cube doubles the mana in your pool. Cards that double damage are not read yet.', 'NEW: Goad. When you goad your own creature (Jeering Homunculus, Maeve), it must attack each combat until your next turn. Goading an opponent\'s creature is noted for you to apply at the table.', 'FIX: Regeneration. "Destroy all creatures" (Day of Judgment) now lets a creature with a regeneration shield regenerate, as it should. "It can\'t be regenerated" (Terror), "They can\'t be regenerated" (Wrath of God), "It can\'t be regenerated this turn" (Engulfing Flames) and "A creature dealt damage this way can\'t be regenerated this turn" (Incinerate) now stop a shield. Before, Terror and Incinerate could not.', 'FIX: A spell or ability that says "of target" now asks for its target when you cast or activate it. Examples: "Double the power of target creature", "Gain control of target creature", and "Look at the top card of target player\'s library" (Mishra\'s Bauble asks which player).', 'FIX: The practice opponent\'s blocker follows the blocking rules. It can\'t block flying, shadow, horsemanship, fear, intimidate or menace creatures. It also can\'t block a creature that "can\'t be blocked": from its own text, an Aura or Equipment (Whispersilk Cloak), or an effect this turn (Rogue\'s Passage). Reach and landwalk don\'t stop it, because it controls no lands.', 'FIX: Starting a new game while an ability is on the stack (such as a Hangarback Walker trigger) no longer shows that ability flying into your library like a card. It fades away with the stack.', 'TESTS: 374 rules checks and 14 phone checks.'] },
   { v: '0.99.130', title: 'Partner, Companion, Melee, Dethrone, Tribute and Champion', notes: ['NEW: Companion. Put your companion in a "Companion" section of your deck list. If your starting deck meets its condition, it starts revealed in its own pile next to your library. Once per game, in your main phase with an empty stack, click it and pay {3} to put it into your hand (this does not use the stack). The app checks all ten real companions\' conditions, and tells you why when a deck doesn\'t meet one.', 'NEW: Partner. The Commander deck check reads every kind of partner ability: plain partner (Thrasios and Tymna), "Partner with" (Will and Rowan Kenrith), "Partner—Friends forever" and the other "Partner—" kinds, "Choose a Background" (Wilson and Raised by Giants) and "Doctor\'s companion" (Rose Tyler and The Tenth Doctor). It tells you when two commanders can\'t be paired, because different partner abilities can\'t be combined. When a "Partner with" card enters (Lore Weaver), you choose a player, and you may search your library for its partner and put it into your hand.', 'NEW: Champion. When Wren\'s Run Packmaster enters, you pick another Elf you control to exile, or it is sacrificed if you can\'t or don\'t. When the Packmaster leaves, the exiled card comes back. Changelings count, and "When a Faerie is championed with this creature" (Mistbind Clique) triggers.', 'NEW: Tribute. As Snake of the Golden Grove enters, you choose for the opponent whether they pay tribute. If they do, it enters with the +1/+1 counters and its "if tribute wasn\'t paid" ability doesn\'t trigger at all. The choice never uses the stack.', 'FIX: Melee and dethrone now also trigger when another card or an effect gives them (Adriana, Captain of the Guard gives melee to your other creatures; Marchesa, the Black Rose gives dethrone).','Card reader: these keywords are now shown as rules the app carries out, not reminders to apply by hand.', 'TESTS: 369 rules checks and 14 phone checks.'] },
@@ -11095,7 +11105,8 @@ function compileCardOne(c) {
     if (/^Escape\s*[—-]/i.test(stripped)) { push(text, 'keyword', 'ok', 'Escape (702.138a): the app offers it from your graveyard for its escape cost, with the other cards to exile. A permanent cast this way escaped (702.138b).'); continue; }
     if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
     if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
-    { const bn = batch3dLineNote(stripped, info.name); if (bn) { push(text, bn.kind, bn.st, bn.note); continue; } }   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
+    { const bn = batch3dLineNote(stripped, info.name); if (bn) { push(text, bn.kind, bn.st, bn.note); continue; } }
+    { const dn = dmgRepLineNote(stripped, info.name); if (dn) { push(text, dn.kind, dn.st, dn.note); continue; } }   // v0.99.133 damage replacement effects (src/79-copies-and-damage)   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
@@ -11574,7 +11585,7 @@ const RULES_TABLE = [
   ['701.8', 'Destroy', 'action', 'tested'],
   ['701.9', 'Discard', 'action', 'tested'],
   ['701.10', 'Double', 'action', 'tested'],
-  ['701.11', 'Triple', 'action', 'none'],
+  ['701.11', 'Triple', 'action', 'tested'],
   ['701.12', 'Exchange', 'action', 'none'],
   ['701.13', 'Exile', 'action', 'tested'],
   ['701.14', 'Fight', 'action', 'tested'],
@@ -11967,13 +11978,13 @@ function altKwLine(line, c) {
 }
 // Casualty N (CR 702.153): you may sacrifice a creature with power N or greater as you cast the spell; if you did, copy it.
 function casualtyOptional(line, c) {
-  const m = line.match(/^Casualty (\d+)\s*$/i); if (!m) return null;
+  const m = line.match(/^Casualty (\d+)\s*$/i); if (!m) return casualtyXOptional(line, c);   // v0.99.133 Casualty X (Ob Nixilis, the Adversary)
   const cs = parseCostComps(`Sacrifice a creature with power ${m[1]} or greater`, c.name);
   return { label: `Casualty ${m[1]}`, mana: '', comps: cs, casualty: +m[1] };
 }
 function casualtyOnCast(c) {
-  if (!c.casualtyPaid || c.copy) return; delete c.casualtyPaid;
-  state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${c.name} — casualty`, sourceId: c.id, sourceName: c.name, spellId: c.id, n: 1, text: `Casualty — when you cast this spell, if a casualty cost was paid, copy it. You may choose new targets for the copy.` });
+  if (!c.casualtyPaid || c.copy) return; delete c.casualtyPaid; const cmods = c.casualtyMods || undefined; delete c.casualtyMods;
+  state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${c.name} — casualty`, sourceId: c.id, sourceName: c.name, spellId: c.id, n: 1, copyMods: cmods, text: `Casualty — when you cast this spell, if a casualty cost was paid, copy it. You may choose new targets for the copy.` });
   log(`${c.name}: casualty was paid, so a copy is created`);
 }
 // The permanent resolves after being cast with blitz or dash (CR 702.152, 702.109).
@@ -12479,8 +12490,8 @@ function showGameEnd(which, title, sub) {
 // A token that is a copy of a card: the copiable values only (CR 707.2), no counters or other changes.
 function copyOfCardDef(info, o) {
   o = o || {}; const front = String(info.t || '').split(' // ')[0], parts = front.split('—'), types = (parts[0].match(/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle|Kindred)\b/g) || []),
-    subs = ((parts[1] || '').trim().split(/\s+/).filter(Boolean)), pt = o.pt || info.pt || '';
-  return { name: String(info.n || info.name || '').split(' // ')[0], pt, subs: subs.map(x => x.toLowerCase()), col: [...(info.col || [])], types, type: 'Token ' + parts[0].trim() + (subs.length ? ' — ' + subs.join(' ') : ''), tx: String(info.tx || '') };
+    subs = ((parts[1] || '').trim().split(/\s+/).filter(Boolean)), pt = o.pt || (types.includes('Planeswalker') && !types.includes('Creature') ? '' : info.pt) || '';   // v0.99.133 a planeswalker's card record keeps its loyalty where power/toughness goes: a token copy has loyalty, not toughness
+  return { name: String(info.n || info.name || '').split(' // ')[0], pt, subs: subs.map(x => x.toLowerCase()), col: [...(info.col || [])], types, legendary: /\bLegendary\b/.test(parts[0]) && !o.notLegendary, type: 'Token ' + (o.notLegendary ? parts[0].replace(/\bLegendary\s+/, '') : parts[0]).trim() + (subs.length ? ' — ' + subs.join(' ') : ''),   /* v0.99.133 a copy keeps its supertypes (707.2), unless it says it isn't legendary */ tx: String(info.tx || '') };
 }
 function kwCopyTokens(srcId, srcName, n, o) {
   const f = findCard(srcId), info = (f && cardInfo(f.card.name)) || cardInfo(srcName); if (!info) { log(`${srcName}: could not read its card data, create the token copies by hand`); return; }
@@ -15561,17 +15572,19 @@ function batch4aOptions(t, sents, obj, src, out, drop) {
     const s = s0.replace(/’/g, "'").replace(/^then\s+/i, '').replace(selfNameRe(src), '~').replace(/^until end of turn,\s*(double\b.*?)\.?$/i, '$1 until end of turn.');
     let m;
     // 701.10b/c: power and/or toughness. "Double the power [and toughness] of X until end of turn", "double X's / its power [and toughness] [N times] until end of turn".
-    if ((m = /^double the (power and toughness|power|toughness) of (.+?) until end of turn\.?$/i.exec(s)) || (m = /^double (its|.+?'s?) (power and toughness|power|toughness)( x times| \w+ times)? until end of turn\.?$/i.exec(s))) {
-      const of = /^double the /i.test(s), what = (of ? m[1] : m[2]).toLowerCase(), phrase = of ? m[2] : (m[1].toLowerCase() === 'its' ? 'it' : m[1].replace(/'s?$/, '')), times = of ? '' : (m[3] || '').trim();
+    // v0.99.133 701.11b/c: tripling works the same way with +2X (Tifa's Limit Break: "Triple target creature's power and toughness until end of turn")
+    const tri = /^triple\b/i.test(s), sD = tri ? s.replace(/^triple\b/i, 'double') : s, base = tri ? 3 : 2, Dbl = tri ? 'Triple' : 'Double', dbl = tri ? 'tripled' : 'doubled', cr = tri ? '701.11b' : '701.10b';
+    if ((m = /^double the (power and toughness|power|toughness) of (.+?) until end of turn\.?$/i.exec(sD)) || (m = /^double (its|.+?'s?) (power and toughness|power|toughness)( x times| \w+ times)? until end of turn\.?$/i.exec(sD))) {
+      const of = /^double the /i.test(sD), what = (of ? m[1] : m[2]).toLowerCase(), phrase = of ? m[2] : (m[1].toLowerCase() === 'its' ? 'it' : m[1].replace(/'s?$/, '')), times = of ? '' : (m[3] || '').trim();
       const n = !times ? 1 : /^x times$/i.test(times) ? (obj.xValue != null ? +obj.xValue : null) : (wordN(times.split(' ')[0]) || null);
       const who = dblPerms(phrase, obj, ctx); if (!who || n == null) continue;
       remDrop(s0);
-      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `Double the ${what} of ${phrase} (your opponent's creature: apply it at the table)`, fn: () => log(`${src}: double the ${what} of your opponent's creature (apply it at the table)`) }); continue; }
-      out.push({ covers: [s0], label: `Double the ${what} of ${dblWhoName(who.cards, phrase)}${n > 1 ? ` ${n} times` : ''} until end of turn`, fn: () => {
-        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const pt = ptCalc(f.card), k = Math.pow(2, n) - 1;
+      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `${Dbl} the ${what} of ${phrase} (your opponent's creature: apply it at the table)`, fn: () => log(`${src}: ${Dbl.toLowerCase()} the ${what} of your opponent's creature (apply it at the table)`) }); continue; }
+      out.push({ covers: [s0], label: `${Dbl} the ${what} of ${dblWhoName(who.cards, phrase)}${n > 1 ? ` ${n} times` : ''} until end of turn`, fn: () => {
+        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const pt = ptCalc(f.card), k = Math.pow(base, n) - 1;
           // 701.10b: +X/+0 where X is its power as this resolves; 701.10c: a negative value gets that much more negative (the same sum: +X with X < 0)
           const dp = /power/.test(what) ? pt.p * k : 0, dt = /toughness/.test(what) ? pt.t * k : 0;
-          addTempPT(f.card.id, dp, dt, { srcName: src }); log(`${src}: doubled the ${what} of ${f.card.name}${n > 1 ? ` ${n} times` : ''} (it gets ${sgnN(dp)}/${sgnN(dt)} until end of turn, rule 701.10b)`); }
+          addTempPT(f.card.id, dp, dt, { srcName: src }); log(`${src}: ${dbl} the ${what} of ${f.card.name}${n > 1 ? ` ${n} times` : ''} (it gets ${sgnN(dp)}/${sgnN(dt)} until end of turn, rule ${cr})`); }
         render(); } });
       continue; }
     // 701.10e: counters. "Double the number of +1/+1 counters on X", "double the number of each kind of counter on X", "double the number of time counters on ~".
@@ -15803,6 +15816,122 @@ function beheldReturnOptions(tx, obj) {
 
 // ---- Psychogenic Probe: "Whenever a spell or ability causes a player to shuffle their library, ..." (701.24e/f: it triggers even for a library of 0 or 1 card, once per shuffle)
 const SHUFFLE_TRIG_RE = /^whenever a spell or ability causes (?:a player|you|its controller) to shuffle (?:their|your|his or her) library$/;
+// ---------------------------------------------------------------- v0.99.133 copies of permanent spells (CR 707.10f, 608.3f), Casualty X (702.153a),
+// and damage replacement effects read from real cards (CR 614.1a, 701.10g, 616.1): "If [a source] would deal [combat] damage [to ...], it deals
+// double / triple / that much damage plus N instead." Hooks: makeSpellCopies (src/08), resolveTopOfStack (src/09), casualtyOptional (src/42),
+// runCast / applyCostInfo (src/08), dealDamageTo and targeted damage (src/09), dealCombatDamage (src/18), mass damage (src/85), effectOptionsBase (src/04).
+
+// ---- a copy of a permanent spell becomes a token as it resolves. It is not "created" (608.3f): no token-doubling replacement, no "whenever you create a token".
+function resolvePermanentCopy(c) {
+  const info = cardInfo(c.name); if (!info) { log(`${c.name} (copy): its card data could not be read; put the token onto the battlefield by hand`); render(); return; }
+  const def = copyOfCardDef(Object.assign({ n: c.name }, info), { notLegendary: !!c.copyNotLegendary });
+  const t = newCard(def.name, { token: true, tk: { pt: def.pt, subs: [...def.subs], col: [...def.col], tx: def.tx, types: [...def.types], type: def.type, legendary: !!def.legendary } });
+  t.id = state.nextId++; t.copyOfSpell = true; if (c.copyLoyalty != null) t.loyalty = c.copyLoyalty;
+  enterBattlefield(t, { from: 'effect', logMsg: `Resolved ${c.name} (a copy): it becomes a token as it enters (rule 608.3f)${c.copyNotLegendary ? ', and it is not legendary' : ''}${c.copyLoyalty != null ? `, with starting loyalty ${c.copyLoyalty}` : ''}` });
+  render(); flushTriggers();
+}
+
+// ---- Casualty X (Ob Nixilis, the Adversary): choose X as you cast it, then sacrifice a creature with power X or greater (601.2b, 601.2h, 702.153a)
+function casualtyXOptional(line, c) {
+  const m = line.match(/^Casualty X\.?\s*(.*)$/i); if (!m) return null;
+  const rest = m[1] || '', cs = parseCostComps('Sacrifice a creature', c.name).map(k => Object.assign(k, { casualtyX: true }));
+  return { label: 'Casualty X', mana: '', comps: cs, casualty: 'X', casualtyX: true, copyNotLegendary: /\bthe copy isn'?t legendary\b/i.test(rest), copyLoyaltyX: /\bstarting loyalty X\b/i.test(rest) };
+}
+function casualtyXChoose(c, cb) {
+  const pw = state.battlefield.filter(x => !x.opp && permTypeInfo(x).types.has('creature')).map(x => Math.max(0, ptCalc(x).p));
+  if (!pw.length) { toast('Casualty X', 'You control no creature to sacrifice.'); return; }
+  const max = Math.min(20, Math.max(...pw)), m = modal(`${c.name}: casualty X`, { width: 520, sticky: true, onCancel: () => {} });
+  m.body.append(h('div', { class: 'psub', text: `Choose X. You then sacrifice a creature with power X or greater, and the copy uses this X (rule 702.153a). Your creatures' greatest power is ${max}.` }));
+  const row = h('div', { class: 'mana-choice' }); for (let x = max; x >= 0; x--) row.append(h('button', { class: x === max ? 'primary' : '', text: 'X = ' + x, onclick: () => { m.close(); cb(x); } })); m.body.append(row);
+  m.foot.append(h('button', { text: 'Cancel', onclick: () => m.close() }));
+}
+
+// ---- damage replacement effects (614.1a, 701.10g)
+const DMG_REP_RE = /^(?:[A-Z][A-Za-z' ]+ — )?(?:as long as ([^,]+), )?(?:if|each time) (.+?) would deal (combat |noncombat )?damage(?: this turn)?(?: to (.+?))?(?: this turn)?, it deals (double that damage|twice that much damage|triple that damage|three times that much damage|that much damage plus (\d+|an?|one|two|three|four|five))(?: to that [a-z ]+?)? instead\.?$/i;
+function dmgRepParse(line) {
+  const m = String(line || '').replace(/’/g, "'").trim().match(DMG_REP_RE); if (!m) return null;
+  const k = /^(?:double|twice)/i.test(m[5]) ? { kind: 'mult', k: 2 } : /^(?:triple|three times)/i.test(m[5]) ? { kind: 'mult', k: 3 } : { kind: 'plus', k: numw(m[6]) };
+  return Object.assign({ cond: m[1] || '', src: m[2], combat: (m[3] || '').trim().toLowerCase(), to: (m[4] || '').trim(), line: line.trim() }, k);
+}
+// every replacement in force: your permanents' rules text, plus "this turn" ones made by spells and abilities (state.fx kind 'dmgrep')
+function dmgReps() {
+  if (!state) return []; const out = [];
+  for (const p of state.battlefield) { if (p.opp) continue; const tx = cardText(p); if (!tx || !/would deal/i.test(tx)) continue;
+    for (const raw of tx.replace(/\([^)]*\)/g, '').split('\n')) { const line = raw.replace(selfNameRe(p.name), '~').trim(); if (/^[IVX]+(?:, [IVX]+)* —/.test(line)) continue; const r = dmgRepParse(line); if (r) out.push(Object.assign(r, { p })); } }   // a Saga chapter is a triggered ability, not a static one; "that entered this turn" (Neriv) is part of the static ability
+  for (const e of state.fx || []) if (e.kind === 'dmgrep' && e.line) { const r = dmgRepParse(e.line); if (r) out.push(Object.assign(r, { p: { id: null, name: e.srcName || 'An effect' } })); }
+  return out;
+}
+const DMG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+function dmgSrcColors(s) { try { return s.card ? (onBattlefield(s.card) ? effColors(s.card) : printedColors(s.card)) : s.name ? printedColors({ name: s.name }) : []; } catch (e) { return []; } }
+function dmgAdjOk(adj, s) {
+  let a = adj.trim(); if (!a) return true;
+  if (/\bnoncreature\b/.test(a)) { if (s.creature) return false; a = a.replace(/\bnoncreature\b/, '').trim(); }
+  const col = Object.keys(DMG_COL).filter(w => new RegExp('\\b' + w + '\\b').test(a)); if (col.length && !col.some(w => dmgSrcColors(s).includes(DMG_COL[w]))) return false;
+  a = a.replace(/\b(?:white|blue|black|red|green)\b/g, '').trim();
+  if (/^instant or sorcery$/.test(a)) { const t = s.card ? permTypeInfo(s.card).types : new Set(); return t.has('instant') || t.has('sorcery'); }
+  return !a;
+}
+function dmgSrcOk(rep, s) {
+  const ph = String(rep.src).toLowerCase().trim(), p = rep.p;
+  if (/^(?:~|this (?:creature|permanent|source|enchantment|artifact|planeswalker))$/.test(ph)) return !!s.card && p.id != null && s.card.id === p.id;
+  if (/^(?:enchanted|equipped) creature$/.test(ph)) return !!s.card && p.att != null && p.att === s.card.id;
+  return ph.split(/,? or (?=an? )/).some(alt0 => {
+    let a = alt0.replace(/^an? /, '');
+    if (/^another /.test(a)) { if (s.card && p.id != null && s.card.id === p.id) return false; a = a.slice(8); }
+    if (/ you control\b/.test(a)) { if (!s.mine) return false; a = a.replace(/ you control\b/, ''); }
+    if (/ that entered (?:the battlefield )?this turn$/.test(a)) { if (!(s.card && onBattlefield(s.card) && s.card.enteredTurn === state.turn)) return false; a = a.replace(/ that entered (?:the battlefield )?this turn$/, ''); }
+    a = a.trim();
+    if (/\bsource$/.test(a)) return dmgAdjOk(a.replace(/\s*source$/, ''), s);
+    if (/\bspell$/.test(a)) return !!s.spell && dmgAdjOk(a.replace(/\s*spell$/, ''), s);
+    if (!s.card || s.spell) return false;   // "a creature you control", "a Wizard you control", "a red planeswalker you control": a permanent
+    try { return cardMatchesFilter(s.card, parseCostFilter(a), null); } catch (e) { return false; }
+  });
+}
+function dmgToOk(rep, r) {
+  const to = String(rep.to || '').toLowerCase().trim(); if (!to || /^a permanent or player$/.test(to)) return true;
+  return to.split(/,? or |, /).some(alt0 => {
+    const a = alt0.trim().replace(/^(?:an?|the) /, '');
+    if (/^(?:player)$/.test(a)) return r.kind === 'player';
+    if (/^opponent$/.test(a)) return r.kind === 'player' && r.who === 'opp';
+    if (/^you$/.test(a)) return r.kind === 'player' && r.who === 'you';
+    if (/^permanent an opponent controls$/.test(a)) return r.kind === 'perm' && r.who === 'opp';
+    if (/^permanent$/.test(a)) return r.kind === 'perm';
+    if (/^(creature|planeswalker|battle)$/.test(a)) return r.kind === 'perm' && (r.who === 'opp' && !r.card ? a === 'creature' : !!r.card && permTypeInfo(r.card).types.has(a));
+    return false;   // "the chosen player", "enchanted player": not followed here
+  });
+}
+// s = { card, name, spell, creature, combat, mine }; r = { kind: 'player'|'perm', who: 'you'|'opp', card }. Returns the damage after replacement.
+function dmgReplaced(s, n, r) {
+  if (!state || !(n > 0)) return n;
+  const reps = dmgReps().filter(rep => (!rep.combat || (rep.combat === 'combat') === !!s.combat) && dmgToOk(rep, r) && dmgSrcOk(rep, s) && (!rep.cond || (() => { try { return evalCond(rep.cond, rep.p) === true; } catch (e) { return false; } })()));
+  if (!reps.length) return n;
+  const M = reps.filter(x => x.kind === 'mult').reduce((a, x) => a * x.k, 1), P = reps.filter(x => x.kind === 'plus').reduce((a, x) => a + x.k, 0), res = n * M + P;
+  const who = r.kind === 'player' ? (r.who === 'opp' ? 'your opponent' : 'you') : (r.card ? r.card.name : 'a permanent');
+  log(`${s.name || 'Damage'}: ${n} damage to ${who} becomes ${res} (${reps.map(x => x.p.name).join(', ')}, rule 614.1a)${M > 1 && P > 0 ? `. Both kinds apply: ${r.who === 'opp' ? 'your opponent' : 'you'} choose${r.who === 'opp' ? 's' : ''} the order (rule 616.1e); the smaller result (${res}, multiplied first) is used, the other order gives ${(n + P) * M}` : ''}`);
+  return res;
+}
+// the source of noncombat damage named srcName: the spell or ability being resolved, else a permanent of that name
+function dmgSrcOf(srcName) {
+  const o = typeof resolvingObj !== 'undefined' ? resolvingObj : null;
+  if (o && (o.sourceName === srcName || o.name === srcName)) {
+    if (o.spellCard) return { card: o.spellCard, name: srcName, spell: true, creature: false, combat: false, mine: !o.spellCard.opp };
+    const f = o.sourceId != null ? findCard(o.sourceId) : null; if (f) return { card: f.card, name: srcName, spell: false, creature: permTypeInfo(f.card).types.has('creature'), combat: false, mine: !f.card.opp };
+  }
+  const p = state.battlefield.find(x => x.name === srcName);
+  return p ? { card: p, name: srcName, spell: false, creature: permTypeInfo(p).types.has('creature'), combat: false, mine: !p.opp } : { card: null, name: srcName, spell: false, creature: false, combat: false, mine: !/opponent/i.test(String(srcName)) };
+}
+// "If a source you control would deal damage this turn, it deals double that damage instead." (Insult, I Call for Slaughter): in force until end of turn
+function dmgRepEffect(tx, srcN) {
+  const s = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim(); if (!/\bthis turn\b/i.test(s)) return null;
+  const r = dmgRepParse(s); if (!r) return null;
+  return { full: true, label: `Until end of turn: ${s.replace(/\.$/, '')}`, fn: () => { addFx({ kind: 'dmgrep', line: s, srcName: srcN }); log(`${srcN}: until end of turn, ${s.charAt(0).toLowerCase() + s.slice(1)} (rule 614.1a)`); render(); } };
+}
+// the card reader (src/37): a damage replacement line on a permanent is carried out by the app
+function dmgRepLineNote(stripped, cardName) {
+  const s = String(stripped || '').replace(/’/g, "'").trim(), r = dmgRepParse(s); if (!r || /^[IVX]+(?:, [IVX]+)* \u2014/.test(s)) return null;
+  const what = r.kind === 'mult' ? (r.k === 2 ? 'doubled' : 'tripled') : `increased by ${r.k}`;
+  return { kind: 'static', st: 'ok', note: `Replacement effect (rules 614.1a, 701.10g): while this is on the battlefield, damage from ${r.src.replace(/~/g, cardName)}${r.to ? ' to ' + r.to : ''} is ${what}${r.combat ? ` (${r.combat} damage only)` : ''}. The app applies it to combat damage, burn and damage to creatures.` };
+}
 // ---- v0.99.121 Cycling and typecycling (702.29), as the Comprehensive Rules (6 November 2026) define them:
 //  - "Cycling [cost]" means "[Cost], Discard this card: Draw a card." It works only while the card is in your hand, any time you have priority (702.29a).
 //  - "[Type]cycling [cost]" means "[Cost], Discard this card: Search your library for a [type] card, reveal it, and put it into your hand. Then shuffle
@@ -16033,7 +16162,16 @@ function meldOptions(tx, obj) {
     { full: true, final: true, label: `Don't pay ${pay}`, fn: () => log(`${srcName}: ${pay} not paid, so they are not melded`) }];
   return restOpts.concat([{ full: !restText, label, covers: [mm[0]], fn: run }]);
 }
+// v0.99.133 the melded card is never in a deck list, so without a full card file its data and picture were never downloaded: the meld made a blank
+// card (no types, no power, no loyalty). Its data is fetched first when it is missing, then the cards meld, and its picture follows.
 function meldRun(srcCard, pair, attacking, srcName) {
+  const go = () => { meldRunNow(srcCard, pair, attacking, srcName); meldPicture(pair.result); };
+  if (cardInfo(pair.result) || typeof fetchScryfallCard !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) { go(); return; }
+  log(`${srcName}: getting ${pair.result}'s card data (it is not in your deck list, so it was not downloaded with the deck)`);
+  fetchScryfallCard(pair.result).then(card => { if (card) { setMeta(card, pair.result); try { saveMeta(); } catch (e) { /* kept in memory */ } } }).catch(() => { log(`${srcName}: ${pair.result}'s card data could not be fetched; it is shown by name only`); }).finally(go);
+}
+function meldPicture(name) { try { if (showImages && !IMG.has(imgKey(name)) && !imgJob.running) { imgMissing.delete(imgKey(name)); downloadImages([name]); } } catch (e) { /* the picture is decoration */ } }
+function meldRunNow(srcCard, pair, attacking, srcName) {
   const a = srcCard && state.battlefield.find(x => x.id === srcCard.id && !x.token && !x.opp), b = meldFind(pair.partner, null, a);
   if (!a || !b) { log(`${srcName}: ${!a ? srcName : 'a ' + pair.partner} is not on the battlefield under your control, so nothing is exiled or melded (rule 701.42c)`); render(); return; }
   snap();
@@ -16690,12 +16828,12 @@ function massDamageOptions(tx, obj) {
         if (/without reach/.test(p)) cs = cs.filter(c => !hasKw(c, 'reach')); else if (/with reach/.test(p)) cs = cs.filter(c => hasKw(c, 'reach'));
         if (/\btapped\b/.test(p) && !/untapped/.test(p)) cs = cs.filter(c => c.tapped); if (/untapped/.test(p)) cs = cs.filter(c => !c.tapped);
         for (const nm of (p.match(/non-?([a-z]+)/g) || [])) { const w = nm.replace(/^non-?/, ''); cs = cs.filter(c => { const pi = permTypeInfo(c); return !pi.types.has(w) && !pi.subs.has(w); }); }
-        for (const c of cs) { const d = preventDamage(c.id, n, src); if (!(d > 0)) continue; c.dmg = (c.dmg || 0) + d; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${d} damage to ${c.name} (${c.dmg} marked this turn)`); fireTrigger('damaged', { card: c, amount: d, src, combat: false }); }   // v0.99.80 shields and "dealt damage this way"
+        for (const c of cs) { const d = preventDamage(c.id, dmgReplaced(dmgSrcOf(src), n, { kind: 'perm', who: 'you', card: c }), src); if (!(d > 0)) continue; c.dmg = (c.dmg || 0) + d; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${d} damage to ${c.name} (${c.dmg} marked this turn)`); fireTrigger('damaged', { card: c, amount: d, src, combat: false }); }   // v0.99.80 shields and "dealt damage this way"
         if (!/you control/.test(p)) log(`${src}: ${n} damage to each creature your opponents control too (apply it at the table)`);
         if (/planeswalker/.test(p)) log(`${src}: and ${n} damage to each planeswalker`);
       } else if (/^planeswalker/.test(p)) { for (const c of state.battlefield.filter(c => isPlaneswalker(c))) if (!/opponents/.test(p)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); checkLoyalty(c); } }
-      else if (/^(?:other )?players?$/.test(p)) { changeLife(-preventDamage('you', n, src), true); changeOppLife(-n); log(`${src}: ${n} damage to each player`); }
-      else if (/^opponents?$/.test(p)) { changeOppLife(-n); log(`${src}: ${n} damage to each opponent`); }
+      else if (/^(?:other )?players?$/.test(p)) { const sd = dmgSrcOf(src); changeLife(-preventDamage('you', dmgReplaced(sd, n, { kind: 'player', who: 'you' }), src), true); changeOppLife(-dmgReplaced(sd, n, { kind: 'player', who: 'opp' })); log(`${src}: ${n} damage to each player`); }
+      else if (/^opponents?$/.test(p)) { changeOppLife(-dmgReplaced(dmgSrcOf(src), n, { kind: 'player', who: 'opp' })); log(`${src}: ${n} damage to each opponent`); }
     }
     runToughnessSBA(); render(); flushTriggers();
   };

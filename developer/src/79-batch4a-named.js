@@ -88,17 +88,19 @@ function batch4aOptions(t, sents, obj, src, out, drop) {
     const s = s0.replace(/’/g, "'").replace(/^then\s+/i, '').replace(selfNameRe(src), '~').replace(/^until end of turn,\s*(double\b.*?)\.?$/i, '$1 until end of turn.');
     let m;
     // 701.10b/c: power and/or toughness. "Double the power [and toughness] of X until end of turn", "double X's / its power [and toughness] [N times] until end of turn".
-    if ((m = /^double the (power and toughness|power|toughness) of (.+?) until end of turn\.?$/i.exec(s)) || (m = /^double (its|.+?'s?) (power and toughness|power|toughness)( x times| \w+ times)? until end of turn\.?$/i.exec(s))) {
-      const of = /^double the /i.test(s), what = (of ? m[1] : m[2]).toLowerCase(), phrase = of ? m[2] : (m[1].toLowerCase() === 'its' ? 'it' : m[1].replace(/'s?$/, '')), times = of ? '' : (m[3] || '').trim();
+    // v0.99.133 701.11b/c: tripling works the same way with +2X (Tifa's Limit Break: "Triple target creature's power and toughness until end of turn")
+    const tri = /^triple\b/i.test(s), sD = tri ? s.replace(/^triple\b/i, 'double') : s, base = tri ? 3 : 2, Dbl = tri ? 'Triple' : 'Double', dbl = tri ? 'tripled' : 'doubled', cr = tri ? '701.11b' : '701.10b';
+    if ((m = /^double the (power and toughness|power|toughness) of (.+?) until end of turn\.?$/i.exec(sD)) || (m = /^double (its|.+?'s?) (power and toughness|power|toughness)( x times| \w+ times)? until end of turn\.?$/i.exec(sD))) {
+      const of = /^double the /i.test(sD), what = (of ? m[1] : m[2]).toLowerCase(), phrase = of ? m[2] : (m[1].toLowerCase() === 'its' ? 'it' : m[1].replace(/'s?$/, '')), times = of ? '' : (m[3] || '').trim();
       const n = !times ? 1 : /^x times$/i.test(times) ? (obj.xValue != null ? +obj.xValue : null) : (wordN(times.split(' ')[0]) || null);
       const who = dblPerms(phrase, obj, ctx); if (!who || n == null) continue;
       remDrop(s0);
-      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `Double the ${what} of ${phrase} (your opponent's creature: apply it at the table)`, fn: () => log(`${src}: double the ${what} of your opponent's creature (apply it at the table)`) }); continue; }
-      out.push({ covers: [s0], label: `Double the ${what} of ${dblWhoName(who.cards, phrase)}${n > 1 ? ` ${n} times` : ''} until end of turn`, fn: () => {
-        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const pt = ptCalc(f.card), k = Math.pow(2, n) - 1;
+      if (who.opp && !who.cards.length) { out.push({ covers: [s0], label: `${Dbl} the ${what} of ${phrase} (your opponent's creature: apply it at the table)`, fn: () => log(`${src}: ${Dbl.toLowerCase()} the ${what} of your opponent's creature (apply it at the table)`) }); continue; }
+      out.push({ covers: [s0], label: `${Dbl} the ${what} of ${dblWhoName(who.cards, phrase)}${n > 1 ? ` ${n} times` : ''} until end of turn`, fn: () => {
+        for (const c0 of who.cards) { const f = findCard(c0.id); if (!f || f.zone !== 'battlefield') continue; const pt = ptCalc(f.card), k = Math.pow(base, n) - 1;
           // 701.10b: +X/+0 where X is its power as this resolves; 701.10c: a negative value gets that much more negative (the same sum: +X with X < 0)
           const dp = /power/.test(what) ? pt.p * k : 0, dt = /toughness/.test(what) ? pt.t * k : 0;
-          addTempPT(f.card.id, dp, dt, { srcName: src }); log(`${src}: doubled the ${what} of ${f.card.name}${n > 1 ? ` ${n} times` : ''} (it gets ${sgnN(dp)}/${sgnN(dt)} until end of turn, rule 701.10b)`); }
+          addTempPT(f.card.id, dp, dt, { srcName: src }); log(`${src}: ${dbl} the ${what} of ${f.card.name}${n > 1 ? ` ${n} times` : ''} (it gets ${sgnN(dp)}/${sgnN(dt)} until end of turn, rule ${cr})`); }
         render(); } });
       continue; }
     // 701.10e: counters. "Double the number of +1/+1 counters on X", "double the number of each kind of counter on X", "double the number of time counters on ~".
