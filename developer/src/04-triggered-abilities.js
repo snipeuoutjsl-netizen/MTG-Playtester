@@ -76,6 +76,7 @@ function parseTriggers(c) {
     if (!ev && /^whenever you surveil$/.test(cond)) ev = 'surveil';
     else if (!ev && /^whenever you scry$/.test(cond)) ev = 'scry';
     else if (!ev && /^whenever you scry or surveil$/.test(cond)) ev = 'scrysurveil';
+    else if (!ev && clashTrigEv(cond)) ev = clashTrigEv(cond);   // v0.99.134 701.30: "whenever you clash" / "whenever you clash and win" / "whenever you win a clash"
     else if (!ev && /^whenever you forage$/.test(cond)) ev = 'forage';   // v0.99.132 701.61a
     else if (!ev && /^whenever you waterbend$/.test(cond)) ev = 'waterbend';   // v0.99.132 701.67c
     else if (!ev && SHUFFLE_TRIG_RE.test(cond)) ev = 'shuffle';   // v0.99.132 701.24e-f (Psychogenic Probe)
@@ -134,6 +135,7 @@ function frontType(c) {
   }
   if (c && t && (c.ovr || (state && state.battlefield.length))) t = ovrTypeLine(c, t);
   if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 722.2b it is an artifact creature while it has the counters
+  if (c && t) t = livingMetalType(c, t);   // v0.99.134 CR 702.161a living metal: an artifact creature during your turn
   if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176a not a creature while its impending cost was paid and it has a time counter
   if (c && c.att && t && /\bCreature\b/.test(t) && /^Reconfigure\b/im.test((i && i.tx) || '')) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // v0.99.116 CR 702.151b not a creature while it is attached (reconfigure)
   return t;
@@ -226,6 +228,8 @@ function fireTrigger(ev, ctx = {}) {
     for (const id of (d._hostOf || [])) { const a = findCard(id); if (a) for (const t of parseTriggers(a.card)) if (t.ev === 'host-dies') add(a.card, t, `${d.name} (the creature ${a.card.name} was attached to) died.`); }   // Skullclamp: "Whenever equipped creature dies"
     delete d._hostOf;
     for (const dl of delayedDiesFor(d)) state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: `When ${dl.srcName} dies this turn, ${dl.text}`, effect: dl.text, special: null, optional: /\byou may\b/i.test(dl.text), why: `${d.name} died this turn, so the delayed triggered ability its ability created triggers (rule 603.7).` });   // v0.99.118
+  } else if (ev === 'clash') {   // v0.99.134 701.30: these trigger after the clash ends; "if you won" is that clash's result
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'clash' || (t.ev === 'clash-win' && ctx.won)) add(c, Object.assign({}, t, { effect: clashWonText(t.effect, !!ctx.won) }), ctx.won ? 'You clashed and won.' : 'You clashed.');
   } else if (ev === 'forage' || ev === 'waterbend' || ev === 'shuffle') {   // v0.99.132 701.61a forage; 701.67c a waterbend cost paid, however it was paid; 701.24e-f a shuffle a spell or ability caused (each one triggers)
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === ev) add(c, ev === 'shuffle' ? Object.assign({}, t, { effect: String(t.effect).replace(/\bthat player\b/gi, 'you') }) : t, ev === 'forage' ? 'You foraged.' : ev === 'waterbend' ? 'You paid a waterbend cost.' : 'A spell or ability made you shuffle your library.');
   } else if (ev === 'surveil' || ev === 'scry') {   // v0.99.118 after the whole surveil or scry is done (701.25d)
@@ -243,7 +247,7 @@ function fireTrigger(ev, ctx = {}) {
     }
   } else if (ev === 'transformed') {   // v0.99.120 CR 701.27f: the face now up says what it transformed into ("~" = that face's own name)
     const x = ctx.card, faceName = norm(String(x.name).split(' // ')[0]);
-    for (const t of parseTriggers(x)) if (t.ev === 'transforms' || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
+    for (const t of parseTriggers(x)) if ((t.ev === 'transforms' && !ctx.converted) || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
   } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
     for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
@@ -745,6 +749,7 @@ function effectOptions(tx, obj) {
   let res = effectOptionsInner(tx, obj); const seen = new Set();   // v0.94.7 an identical suggestion is never listed twice
   { const nm = obj && obj.sourceName ? String(obj.sourceName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null; const b2 = batch2Options(nm ? String(tx).replace(new RegExp(nm, 'gi'), '~') : tx, obj || {});   // v0.99.69 rules batch 2 (src/86)
     if (b2.out.length) { res = res.filter(o => !(o && o.label && b2.drop.some(r => r.test(o.label)))); for (const o of b2.out) { const same = res.find(r => r && r.label === o.label); if (same) { if (o.covers) same.covers = [...(same.covers || [])].concat(o.covers); } else res.push(o); } } }   // v0.99.77 an option offered twice keeps one copy, with what both say they carry out
+  if (res.some(o => o && o.excl)) res = res.filter(o => o && o.excl);   // v0.99.134 a reader that carries out the whole text in its own order (a clash and what depends on it) is the only one
   if (res.some(o => o && o.early)) res = res.filter(o => o && o.early).concat(res.filter(o => !(o && o.early)));   // v0.99.80 CR 614 a replacement the spell sets up ("exile it instead") is in place before its damage is dealt
   // v0.99.79 a "Remember …" note is only for a sentence nothing else carries out: when another option already does it, the note goes
   if (!(obj && obj._noRemCheck) && res.some(o => o && /^Remember \(/.test(o.label || ''))) {
@@ -769,7 +774,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || meldOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDontOptions(tx, obj) || beheldReturnOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = clashOptions(tx, obj) || classLevelOptions(tx, obj) || meldOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDontOptions(tx, obj) || beheldReturnOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -794,7 +799,7 @@ function effectOptionsInner(tx, obj) {
 function effectOptionsBase(tx, obj) {
   obj = obj || {}; tx = String(tx || '');
   if (obj.kw && KW_EFFECTS[obj.kw]) return KW_EFFECTS[obj.kw](obj);   // v0.96.1 a keyword trigger resolving (exalted, evolve ...)
-  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
+  { const srcN = obj.sourceName || 'Ability', te = b2ActionEffect(tx, srcN, obj) || emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
   { const L = defLine(obj.sourceName, tx);
     if (L) {
       const o = L.options(obj, L._line || tx);
@@ -1044,7 +1049,7 @@ function openAbilityEffect(obj, done) {
     let gaps0 = []; try { gaps0 = uncoveredClauses(tx); } catch (e) { gaps0 = []; }
     const gapNote = () => { const g = gaps0.filter(x => !gapCovered(x, pre)); if (!g.length) return; log(`${obj.sourceName || 'Ability'}: do by hand (the app does not apply this): ${g.join(' ')}`); toast('Do by hand', g.join(' ')); };
     let clean = !!one;
-    if (one && /\byou may\b|\bchoose\b|\bup to\b|\bX\b/i.test(tx.replace(/\([^)]*\)/g, ' ')) && !one.def) clean = false;
+    if (one && /\byou may\b|\bchoose\b|\bup to\b|\bX\b/i.test(tx.replace(/\([^)]*\)/g, ' ')) && !one.def && !one.ownMay) clean = false;
     if (one && /\bpay\b/i.test(one.label || '')) clean = false;   // paying is your decision
     // v0.99.81 an effect that opens its own window (surveil, scry, look at, search ...) is no longer held in the Resolving panel: the window it opens is where you decide, so it opens at once
     // v0.99.68 several effects that must all happen ("You gain 3 life and draw a card"): every sentence understood, nothing optional or chosen,
@@ -1058,6 +1063,9 @@ function openAbilityEffect(obj, done) {
         // v0.99.92 in order (CR 608.2c); a scry or surveil opens its window and the effects after it wait for it (Kozilek's Command: tokens, scry 5, then draw)
         let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } holdSBA(false); gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
         holdSBA(true); step(); return; }   // v0.99.118 no state-based actions until every effect is done (CR 704.3)
+    }
+    if (clean && one.waitThen && typeof one.then === 'function') {   // v0.99.134 an effect with its own windows (a clash) finishes before the spell leaves the stack (608.2n)
+      log(`${obj.sourceName || 'Ability'}: ${one.label || 'its effect'}`); one.then(() => { gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); }); return;
     }
     if (clean) {
       const lbl = one.label || 'its effect'; { const e = obj.sourceName ? ayGet(obj.sourceName, tx, obj.sourceId) : null; if (e && e.auto && !e.label && one.label) e.label = one.label; }
@@ -1097,7 +1105,7 @@ function resolveNoPanel(obj, tx, done) {
     if (!opts.length) { finish(); return; }
     if (choice) { const i = await appChoose(who, tx, opts.map(o => o.label)); if (i !== null && opts[i] && !/^Decline\b/i.test(opts[i].label || '')) { log(`${who}: ${opts[i].label}`); await run([opts[i]]); } else log(`${who}: declined`); finish(); return; }
     const mayPlain = plain.replace(/(?:^|\.\s+)(?:until (?:the )?end of (?:your next )?turn, )?you may (?:cast|play|look at)\b[^.]*\./gi, '. ').replace(/\byou may (?:cast|play) (?:it|that card|them|those cards)\b[^.]*\b(?:this turn|until\b[^.]*)\./gi, '');   // a permission to cast later is no question now
-    if (/\byou may\b/i.test(mayPlain) && !opts.some(o => o.def)) { const all = opts.map(o => o.label).join('; ');
+    if (/\byou may\b/i.test(mayPlain) && !opts.some(o => o.def || o.ownMay)) { const all = opts.map(o => o.label).join('; ');   // v0.99.134 ownMay: the option asks its own "you may" when the time comes (a clash's "if you win, you may ... instead")
       if (!(await appAsk(who, `${tx}`, all.length < 60 ? all : 'Do it'))) { log(`${who}: you chose not to`); gaps = []; finish(); return; } }
     { const labs = opts.map(o => o.label || o.summary).filter(Boolean).join('; '); if (labs) { log(`${who}: applied automatically \u2014 ${labs}`); toast(`${who} resolves`, labs); } }
     await run(opts); finish(); })();

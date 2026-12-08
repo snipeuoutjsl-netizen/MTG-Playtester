@@ -69,7 +69,7 @@ function kwActionOptions(tx, obj, opts) {
   let m; const t = String(tx || '').replace(/\([^)]*\)/g, ' ');
   if ((m = t.match(/\bbolster (\d+|X)\b/i)) && m[1] !== 'X') {   // CR 701.39: the creature with the least toughness among creatures you control gets the counters
     const n = +m[1], lab = `Bolster ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on your creature with the least toughness`;
-    opts.push({ full: true, label: lab, fn: () => {
+    opts.push({ full: /^bolster \d+\.?$/i.test(t.trim()), label: lab, fn: () => {
       const cr = state.battlefield.filter(c => /\bCreature\b/.test(permTypeLine(c))); if (!cr.length) { log('Bolster: you control no creatures'); return; }
       const low = Math.min(...cr.map(c => ptCalc(c).t)), tied = cr.filter(c => ptCalc(c).t === low);
       if (tied.length === 1) { addCounter(tied[0].id, n, 'plus'); return; }
@@ -78,7 +78,7 @@ function kwActionOptions(tx, obj, opts) {
   }
   if ((m = t.match(/\badapt (\d+)\b/i)) && obj && obj.sourceId) {   // CR 701.46: only if it has no +1/+1 counters on it
     const n = +m[1];
-    opts.push({ full: true, label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
+    opts.push({ full: /^adapt \d+\.?$/i.test(t.trim()), label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
   }
   kwActionOptions3(tx, obj, opts);   // v0.99.118 explore, connive (N), support, fight, learn, "when it dies this turn" (src/79-batch3b-actions.js)
   if ((m = t.match(/\bdiscover (\d+)\b/i))) {   // CR 701.57: exile until a nonland card with mana value N or less; cast it free or put it in hand; the rest go to the bottom at random

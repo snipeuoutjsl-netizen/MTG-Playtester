@@ -320,8 +320,8 @@ function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.l
 // so its triggers and statics are read from that text (marked ovr so the trigger cache keys on the text).
 function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
 function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token || !state) return r; let tx = r.tx; try { tx = levelerText(c, classText(c, stationText(c, roomText(c, r.tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
-function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return awInfo(base); }
-function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(cardTextRaw(c)))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
+function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return infInfo(c, awInfo(base)); }   // v0.99.134 a ∞ ability only while harnessed (702.186b)
+function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(infText(c, cardTextRaw(c))))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
 function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return ov.grant.concat(c.gained || []).join('\n'); } if (c && c.token) return (c.tk && c.tk.tx) || ''; const i = c && cardInfo(c.name); let b = i && i.tx ? i.tx : ''; if (c && c.mutParts) { const mx = mutExtraText(c); if (mx) b += '\n' + mx; } if (c && c.splicedTx) b += '\n' + c.splicedTx; return c && c.gained && c.gained.length ? b + '\n' + c.gained.join('\n') : b; }
 // ---- v0.73 faces of a card in play
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
@@ -1764,6 +1764,7 @@ function parseTriggers(c) {
     if (!ev && /^whenever you surveil$/.test(cond)) ev = 'surveil';
     else if (!ev && /^whenever you scry$/.test(cond)) ev = 'scry';
     else if (!ev && /^whenever you scry or surveil$/.test(cond)) ev = 'scrysurveil';
+    else if (!ev && clashTrigEv(cond)) ev = clashTrigEv(cond);   // v0.99.134 701.30: "whenever you clash" / "whenever you clash and win" / "whenever you win a clash"
     else if (!ev && /^whenever you forage$/.test(cond)) ev = 'forage';   // v0.99.132 701.61a
     else if (!ev && /^whenever you waterbend$/.test(cond)) ev = 'waterbend';   // v0.99.132 701.67c
     else if (!ev && SHUFFLE_TRIG_RE.test(cond)) ev = 'shuffle';   // v0.99.132 701.24e-f (Psychogenic Probe)
@@ -1822,6 +1823,7 @@ function frontType(c) {
   }
   if (c && t && (c.ovr || (state && state.battlefield.length))) t = ovrTypeLine(c, t);
   if (c && t && !/\bCreature\b/.test(t) && stationPT(c)) t = t.replace(/^((?:(?:Legendary|Snow|Tribal) )*)Artifact/, '$1Artifact Creature');   // CR 722.2b it is an artifact creature while it has the counters
+  if (c && t) t = livingMetalType(c, t);   // v0.99.134 CR 702.161a living metal: an artifact creature during your turn
   if (c && c.impended && t && c.counters && c.counters.time > 0) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // CR 702.176a not a creature while its impending cost was paid and it has a time counter
   if (c && c.att && t && /\bCreature\b/.test(t) && /^Reconfigure\b/im.test((i && i.tx) || '')) t = t.replace(/\bCreature\s*/, '').replace(/\s+\u2014/, ' \u2014');   // v0.99.116 CR 702.151b not a creature while it is attached (reconfigure)
   return t;
@@ -1914,6 +1916,8 @@ function fireTrigger(ev, ctx = {}) {
     for (const id of (d._hostOf || [])) { const a = findCard(id); if (a) for (const t of parseTriggers(a.card)) if (t.ev === 'host-dies') add(a.card, t, `${d.name} (the creature ${a.card.name} was attached to) died.`); }   // Skullclamp: "Whenever equipped creature dies"
     delete d._hostOf;
     for (const dl of delayedDiesFor(d)) state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: `When ${dl.srcName} dies this turn, ${dl.text}`, effect: dl.text, special: null, optional: /\byou may\b/i.test(dl.text), why: `${d.name} died this turn, so the delayed triggered ability its ability created triggers (rule 603.7).` });   // v0.99.118
+  } else if (ev === 'clash') {   // v0.99.134 701.30: these trigger after the clash ends; "if you won" is that clash's result
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'clash' || (t.ev === 'clash-win' && ctx.won)) add(c, Object.assign({}, t, { effect: clashWonText(t.effect, !!ctx.won) }), ctx.won ? 'You clashed and won.' : 'You clashed.');
   } else if (ev === 'forage' || ev === 'waterbend' || ev === 'shuffle') {   // v0.99.132 701.61a forage; 701.67c a waterbend cost paid, however it was paid; 701.24e-f a shuffle a spell or ability caused (each one triggers)
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === ev) add(c, ev === 'shuffle' ? Object.assign({}, t, { effect: String(t.effect).replace(/\bthat player\b/gi, 'you') }) : t, ev === 'forage' ? 'You foraged.' : ev === 'waterbend' ? 'You paid a waterbend cost.' : 'A spell or ability made you shuffle your library.');
   } else if (ev === 'surveil' || ev === 'scry') {   // v0.99.118 after the whole surveil or scry is done (701.25d)
@@ -1931,7 +1935,7 @@ function fireTrigger(ev, ctx = {}) {
     }
   } else if (ev === 'transformed') {   // v0.99.120 CR 701.27f: the face now up says what it transformed into ("~" = that face's own name)
     const x = ctx.card, faceName = norm(String(x.name).split(' // ')[0]);
-    for (const t of parseTriggers(x)) if (t.ev === 'transforms' || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
+    for (const t of parseTriggers(x)) if ((t.ev === 'transforms' && !ctx.converted) || (t.ev === 'transforms-into' && (t.filter === '~' || norm(t.filter) === faceName))) add(x, t, `${String(x.name).split(' // ')[0]} transformed${t.ev === 'transforms-into' ? ' into ' + String(x.name).split(' // ')[0] : ''}.`);
   } else if (ev === 'fight') {   // v0.99.118 "Whenever a creature you control fights"
     for (const x of ctx.cards || []) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'fight') add(c, t, `${x.name}, a creature you control, fought.`);
   } else if (ev === 'draw') {
@@ -2433,6 +2437,7 @@ function effectOptions(tx, obj) {
   let res = effectOptionsInner(tx, obj); const seen = new Set();   // v0.94.7 an identical suggestion is never listed twice
   { const nm = obj && obj.sourceName ? String(obj.sourceName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null; const b2 = batch2Options(nm ? String(tx).replace(new RegExp(nm, 'gi'), '~') : tx, obj || {});   // v0.99.69 rules batch 2 (src/86)
     if (b2.out.length) { res = res.filter(o => !(o && o.label && b2.drop.some(r => r.test(o.label)))); for (const o of b2.out) { const same = res.find(r => r && r.label === o.label); if (same) { if (o.covers) same.covers = [...(same.covers || [])].concat(o.covers); } else res.push(o); } } }   // v0.99.77 an option offered twice keeps one copy, with what both say they carry out
+  if (res.some(o => o && o.excl)) res = res.filter(o => o && o.excl);   // v0.99.134 a reader that carries out the whole text in its own order (a clash and what depends on it) is the only one
   if (res.some(o => o && o.early)) res = res.filter(o => o && o.early).concat(res.filter(o => !(o && o.early)));   // v0.99.80 CR 614 a replacement the spell sets up ("exile it instead") is in place before its damage is dealt
   // v0.99.79 a "Remember …" note is only for a sentence nothing else carries out: when another option already does it, the note goes
   if (!(obj && obj._noRemCheck) && res.some(o => o && /^Remember \(/.test(o.label || ''))) {
@@ -2457,7 +2462,7 @@ function effectOptions(tx, obj) {
   return outList;
 }
 function effectOptionsInner(tx, obj) {
-  { const lk = classLevelOptions(tx, obj) || meldOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDontOptions(tx, obj) || beheldReturnOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
+  { const lk = clashOptions(tx, obj) || classLevelOptions(tx, obj) || meldOptions(tx, obj) || kwAbilityOptions(tx, obj) || thenIfOptions(tx, obj) || preparedOptions(tx, obj) || permChoiceOptions(tx, obj) || exiledReturnOptions(tx, obj) || massEffectOptions(tx, obj) || handRefillOptions(tx, obj) || playerChoiceOptions(tx, obj) || incubateOptions(tx, obj) || manaCountOptions(tx, obj) || vehicleOptions(tx, obj) || revealTopOptions(tx, obj) || oppHandOptions(tx, obj) || playerClauseOptions(tx, obj) || selfMoveOptions(tx, obj) || lookReorderOptions(tx, obj) || shuffleIntoOptions(tx, obj) || attachAfterCreateOptions(tx, obj) || linkedDependentOptions(tx, obj) || millAmongOptions(tx, obj) || assimilateOptions(tx, obj) || sacUnlessOptions(tx, obj) || ifYouDontOptions(tx, obj) || beheldReturnOptions(tx, obj) || ifYouDoOptions(tx, obj); if (lk) return lk; }   // v0.97.6 "destroy X. Its controller creates ..." is one linked effect
   const base = effectOptionsBase(tx, obj);
   try {
     if (!state || (obj && obj.special) || base.some(o => o.full || o.special)) return base;
@@ -2482,7 +2487,7 @@ function effectOptionsInner(tx, obj) {
 function effectOptionsBase(tx, obj) {
   obj = obj || {}; tx = String(tx || '');
   if (obj.kw && KW_EFFECTS[obj.kw]) return KW_EFFECTS[obj.kw](obj);   // v0.96.1 a keyword trigger resolving (exalted, evolve ...)
-  { const srcN = obj.sourceName || 'Ability', te = emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
+  { const srcN = obj.sourceName || 'Ability', te = b2ActionEffect(tx, srcN, obj) || emblemEffect(tx, srcN) || targetPermanentEffect(tx, srcN, obj) || becomesCreatureEffect(tx, srcN, obj) || animateGeneralEffect(tx, srcN, obj) || charChangeEffect(tx, srcN, obj) || wishEffect(tx, srcN) || b4bActionEffect(tx, srcN, obj) || dmgRepEffect(tx, srcN); if (te) return [te]; }   // v0.99.132 forage, blight, behold   // v0.96.12 emblems (CR 114) and "untap/put counters on target permanent. If it's ..." read from the rules text
   { const L = defLine(obj.sourceName, tx);
     if (L) {
       const o = L.options(obj, L._line || tx);
@@ -2732,7 +2737,7 @@ function openAbilityEffect(obj, done) {
     let gaps0 = []; try { gaps0 = uncoveredClauses(tx); } catch (e) { gaps0 = []; }
     const gapNote = () => { const g = gaps0.filter(x => !gapCovered(x, pre)); if (!g.length) return; log(`${obj.sourceName || 'Ability'}: do by hand (the app does not apply this): ${g.join(' ')}`); toast('Do by hand', g.join(' ')); };
     let clean = !!one;
-    if (one && /\byou may\b|\bchoose\b|\bup to\b|\bX\b/i.test(tx.replace(/\([^)]*\)/g, ' ')) && !one.def) clean = false;
+    if (one && /\byou may\b|\bchoose\b|\bup to\b|\bX\b/i.test(tx.replace(/\([^)]*\)/g, ' ')) && !one.def && !one.ownMay) clean = false;
     if (one && /\bpay\b/i.test(one.label || '')) clean = false;   // paying is your decision
     // v0.99.81 an effect that opens its own window (surveil, scry, look at, search ...) is no longer held in the Resolving panel: the window it opens is where you decide, so it opens at once
     // v0.99.68 several effects that must all happen ("You gain 3 life and draw a card"): every sentence understood, nothing optional or chosen,
@@ -2746,6 +2751,9 @@ function openAbilityEffect(obj, done) {
         // v0.99.92 in order (CR 608.2c); a scry or surveil opens its window and the effects after it wait for it (Kozilek's Command: tokens, scry 5, then draw)
         let k = 0; const step = () => { while (k < pre.length) { const o = pre[k++]; if (typeof o.then === 'function') { o.then(() => { render(); step(); }); return; } o.fn(); } holdSBA(false); gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); };
         holdSBA(true); step(); return; }   // v0.99.118 no state-based actions until every effect is done (CR 704.3)
+    }
+    if (clean && one.waitThen && typeof one.then === 'function') {   // v0.99.134 an effect with its own windows (a clash) finishes before the spell leaves the stack (608.2n)
+      log(`${obj.sourceName || 'Ability'}: ${one.label || 'its effect'}`); one.then(() => { gapNote(); log(`Resolved: ${obj.name}`); render(); if (done) done(); }); return;
     }
     if (clean) {
       const lbl = one.label || 'its effect'; { const e = obj.sourceName ? ayGet(obj.sourceName, tx, obj.sourceId) : null; if (e && e.auto && !e.label && one.label) e.label = one.label; }
@@ -2785,7 +2793,7 @@ function resolveNoPanel(obj, tx, done) {
     if (!opts.length) { finish(); return; }
     if (choice) { const i = await appChoose(who, tx, opts.map(o => o.label)); if (i !== null && opts[i] && !/^Decline\b/i.test(opts[i].label || '')) { log(`${who}: ${opts[i].label}`); await run([opts[i]]); } else log(`${who}: declined`); finish(); return; }
     const mayPlain = plain.replace(/(?:^|\.\s+)(?:until (?:the )?end of (?:your next )?turn, )?you may (?:cast|play|look at)\b[^.]*\./gi, '. ').replace(/\byou may (?:cast|play) (?:it|that card|them|those cards)\b[^.]*\b(?:this turn|until\b[^.]*)\./gi, '');   // a permission to cast later is no question now
-    if (/\byou may\b/i.test(mayPlain) && !opts.some(o => o.def)) { const all = opts.map(o => o.label).join('; ');
+    if (/\byou may\b/i.test(mayPlain) && !opts.some(o => o.def || o.ownMay)) { const all = opts.map(o => o.label).join('; ');   // v0.99.134 ownMay: the option asks its own "you may" when the time comes (a clash's "if you win, you may ... instead")
       if (!(await appAsk(who, `${tx}`, all.length < 60 ? all : 'Do it'))) { log(`${who}: you chose not to`); gaps = []; finish(); return; } }
     { const labs = opts.map(o => o.label || o.summary).filter(Boolean).join('; '); if (labs) { log(`${who}: applied automatically \u2014 ${labs}`); toast(`${who} resolves`, labs); } }
     await run(opts); finish(); })();
@@ -2918,7 +2926,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   fxOnLeave(c);
   c._hostOf = state.battlefield.filter(x => x.att === c.id).map(x => x.id);   // what was attached to it, for "whenever equipped creature dies"
   detachFrom(c);
-  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid']) delete c[k];
+  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid', 'harnessed']) delete c[k];
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
@@ -3226,6 +3234,7 @@ function parseCostComps(text, short) {
     else if (/^Discard (?:this card|~|it)$/i.test(part) || new RegExp('^Discard ' + nameRe + '$', 'i').test(part)) out.push({ k: 'discardSelf' });
     else if ((m = part.match(/^Discard (a|an|one|two|three|\d+) (.+?)s?$/i))) out.push({ k: 'discard', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Exile (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.*?)\s*cards? from your (graveyard|hand)$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: m[3].toLowerCase(), f: parseCostFilter(m[2]), text: part });
+    else if ((m = part.match(/^Exile (a|an|another|one|two|three|\d+) (.+?) you control$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: 'battlefield', f: parseCostFilter((/^another$/i.test(m[1]) ? 'another ' : '') + m[2]), text: part });   // v0.99.134 "Exile a creature you control" (The Soul Stone): a permanent you control, chosen as you pay (602.2b)
     else if ((m = part.match(/^Tap (a|an|one|two|three|\d+) untapped (.+?)(?: you control)?$/i))) out.push({ k: 'tapOther', n: numw(m[1]), f: parseCostFilter('untapped ' + m[2]), text: part });
     else if ((m = part.match(/^Return (a|an|one|two|three|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Blight (a|an|one|two|three|\d+)$/i))) out.push({ k: 'blight', n: 1, cnt: numw(m[1]), f: parseCostFilter('creature'), text: part });   // v0.86: put N -1/-1 counters on a creature you control
@@ -3245,7 +3254,7 @@ function compCands(comp, srcId, taken) {
     case 'tapOther': return state.battlefield.filter(c => !c.tapped && ok(c));
     case 'discard': case 'reveal': return state.hand.filter(c => c.id !== srcId && ok(c));
     case 'blight': return state.battlefield.filter(c => !taken.has(c.id) && permTypeInfo(c).types.has('creature'));
-    case 'exile': return (comp.zone === 'hand' ? state.hand : state.graveyard).filter(c => c.id !== srcId && ok(c));
+    case 'exile': return comp.zone === 'battlefield' ? state.battlefield.filter(c => !c.opp && ok(c)) : (comp.zone === 'hand' ? state.hand : state.graveyard).filter(c => c.id !== srcId && ok(c));
     case 'behold': return beholdCands(comp.f, srcId, taken);   // v0.99.132 a card in your hand or a permanent you control
     case 'forage': { const w = forageWays(srcId, taken); return w.foods.concat(w.gy.length >= 3 ? w.gy : []); }
   }
@@ -3350,7 +3359,8 @@ function altCostsFor(c) {
   const tx = cardText(c).replace(/\([^)]*\)/g, '').replace(/’/g, "'"), out = []; let m;
   for (const raw of tx.split('\n')) {
     const line = raw.trim();
-    { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
+    { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }
+    { const mt = mtmteAlt(line, c); if (mt) { out.push(mt); continue; } }   // v0.99.134 CR 702.162a More Than Meets the Eye   // v0.96.2 blitz, dash, spectacle, surge
     if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
     if ((m = line.match(/^Cleave\s+((?:\{[^}]+\})+)\s*$/i))) { out.push({ kind: 'cleave', cr: '702.148', label: 'Cleave', mana: m[1], comps: [] }); continue; }   // v0.99.119 CR 702.148a
     if ((m = line.match(/^([A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?) offering\s*$/))) {   // v0.99.119 CR 702.48a: sacrifice a [quality] permanent; the cost is reduced by its mana cost, and it may be cast as an instant
@@ -3571,7 +3581,7 @@ function applyPicks(src, picks) {
     switch (p.comp.k) {
       case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); asSacrifice(id, () => moveCard(id, 'graveyard')); break;
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
-      case 'exile': log(`${src.name}: exiled ${nm} from your ${p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
+      case 'exile': log(`${src.name}: exiled ${nm} ${p.comp.zone === 'battlefield' ? '(a permanent you controlled)' : 'from your ' + p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'tapOther': case 'convoke': case 'improvise': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : ' (' + p.comp.k + ')'}`); break;
       case 'bounce': log(`${src.name}: returned ${nm} to your hand as a cost`); moveCard(id, 'hand'); break;
@@ -3601,12 +3611,13 @@ function applyCostInfo(c, ci) {
     if (ci.alt === 'impending') c.impended = true;
     if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
+    if (ci.alt === 'mtmte') mtmteCast(c);   // v0.99.134 CR 702.162a: cast converted
     if (ci.alt === 'cleave') c.cleaved = true;   // v0.99.119 CR 702.148a: the words in square brackets are removed as it resolves
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
     if (ci.evoked) { c.evoked = true; log(`${c.name}: cast for its evoke cost`); }
     else if (ci.alt === 'offering') log(`${c.name}: its offering was paid (an additional cost, CR 702.48a)`);   // v0.99.119
-    else if (ci.alt && ci.alt !== 'beholdflash') log(`${c.name}: cast using an alternative cost (${ci.label})`);
+    else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if (ci.kicked && ci.kicked.some(l => /^(?:Kicker|Multikicker)/i.test(l))) { c.kicked = true; log(`${c.name}: kicked`); }
@@ -4308,6 +4319,7 @@ function targetedOptions(tx, obj) {
     else if (/\bexile\b/i.test(s) && !/\bexile it\b/i.test(s)) { const srcTx = (obj.sourceId > 0 && (findCard(obj.sourceId) || {}).card) ? String(cardText(findCard(obj.sourceId).card) || '') : ''; const until = !!obj.sourceId && (/\buntil\b[^.]*\bleaves the battlefield/i.test(s) || /leaves the battlefield, return the exiled cards? to the battlefield/i.test(srcTx));
       const rest = SENTS.slice(sIdx + 1), lifeR = rest.map(x => /^Its controller gains life equal to its (power|toughness|mana value)\.?$/i.exec(x)).find(Boolean), srchR = rest.map(x => /^Its controller may search their library for (.+?)\.?$/i.exec(x)).find(Boolean);
       each((t, c) => { if (c) { const lifeN = lifeR ? (/power/i.test(lifeR[1]) ? ptCalc(c).p : /toughness/i.test(lifeR[1]) ? ptCalc(c).t : (c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0))) : 0; moveCard(c.id, 'exile'); if (lifeN) { changeLife(lifeN, true); log(`${src}: you gain ${lifeN} life (its controller gains life equal to its ${lifeR[1]})`); } if (srchR) { const so = effectOptionsBase('Search your library for ' + srchR[1] + '.', { sourceName: src, sourceId: null }).filter(o => typeof o.fn === 'function'); if (so[0]) afterSettled(() => so[0].fn()); } if (until) addFx({ kind: 'exileUntil', cardId: c.id, cardName: c.name, srcId: obj.sourceId, srcName: src }); } }, t => `Exile ${t.name}${until ? ' until ' + src + ' leaves the battlefield' : ''}`, until ? (t => addFx({ kind: 'note', until: 'srcLeaves', text: `${t.name} is exiled (your opponent's): it comes back when ${src} leaves the battlefield`, srcId: obj.sourceId, srcName: src })) : null); }
+    else if ((mm = s.match(/^(?:then )?put target [^.]*? on (top|the bottom) of (?:its|their) owners?'?s? library\.?$/i))) { const bot = /bottom/i.test(mm[1]); each((t, c) => { if (c && t.kind === 'perm') moveCard(c.id, 'library', bot ? 'bottom' : 'top'); }, t => `Put ${t.name} on ${bot ? 'the bottom' : 'top'} of its owner's library`); }   // v0.99.134 Griptide, Whirlpool Whelm (a token put there ceases to exist, 111.7)
     else if (/\breturn\b[^.]*\bto (?:its|their) owner's hand/i.test(s)) each((t, c) => {
       if (c && t.kind === 'perm') moveCard(c.id, 'hand');
       else if (t.kind === 'spell') { const i = state.stack.findIndex(x => x.id === t.id); if (i >= 0) { snap(); const [x] = state.stack.splice(i, 1); if (!state.stack.length) state.priority = { active: false, passed: false }; if (x.opp) log(`${src}: opponent's ${x.name} returned to its owner's hand`); else { delete x.target; delete x.targets; delete x.modes; delete x.modeTexts; restoreHalf(x); state.hand.push(x); log(`${src}: ${x.name} returned to your hand`); } render(); } }
@@ -4392,7 +4404,7 @@ function finishAbilityResolving() {
 function finishResolving() {   // the spell whose effect was just applied (or skipped) now leaves the stack
   const c = state && state.resolving; if (!c) return;
   if (state.discarding || handPick) { state.resolvingWait = true; render(); return; }   // wait until the chosen cards have been discarded
-  state.resolving = null; state.resolvingWait = false; state.resLines = []; if (c.copy) { log(`Resolved a copy of ${c.name}; the copy ceases to exist`); render(); return; } const where = buybackOnResolve(c) || reboundOnResolve(c) || shuffleSelfOnResolve(c) || exileSelfOnResolve(c) || gyPush(c, 'stack'); restoreHalf(c); log(`Resolved ${c.name} \u2192 ${where}`); render();
+  state.resolving = null; state.resolvingWait = false; state.resLines = []; if (c.copy) { log(`Resolved a copy of ${c.name}; the copy ceases to exist`); render(); return; } const where = selfHandOnResolve(c) || buybackOnResolve(c) || reboundOnResolve(c) || shuffleSelfOnResolve(c) || exileSelfOnResolve(c) || gyPush(c, 'stack'); restoreHalf(c); log(`Resolved ${c.name} \u2192 ${where}`); render();
 }
 // v0.99.115 buyback (CR 702.27a): a spell whose buyback cost was paid goes to its owner's hand as it resolves (not when countered)
 function buybackOnResolve(c) { if (!c || c.copy || !c.buybackPaid) return null; delete c.buybackPaid; if (c.gyExile) return null; state.hand.push(c); log(`${c.name}: buyback paid, so it returns to your hand`); return 'hand'; }
@@ -6457,7 +6469,7 @@ function cardEl(c, zone) {
   const ptc = ((!pw || selfBecomes(c)) && zone === 'battlefield' && permZone(c) === 'creatures' && (c.token || info)) ? ptCalc(c) : null;
   const pt = pw && !selfBecomes(c) ? null : ptc ? ptText(c) : (c.token ? c.tk.pt : info && info.pt);
   const e = h('div', {
-    class: `card c-${colorClass(c)}${isFoil(c) ? ' foil' : ''}${pt ? ' haspt' : ''}${c.tapped ? ' tapped' : ''}${c.prepared ? ' prepared' : ''}${selected === c.id ? ' sel' : ''}${bottomSel.has(c.id) ? ' bsel' : ''}${zone === 'hand' && state && (state.discarding || (state.phase === 'mull' && state.bottomPhase)) ? (!handPick || !handPick.ok || handPick.ok(c) ? ' pickable' : ' nopick') : ''}${zone === 'hand' && teach('playability') ? ' cast-' + handInteraction(c) : ''}${zone === 'hand' && isInstantSpeed(c) && teach('playability') ? ' instant-speed' : ''}${zone === 'battlefield' && teach('playability') && activationReady(c) ? ' cast-ready act-ready' : ''}${zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' sick' : ''}${zone === 'battlefield' && c.meld ? ' melded' : ''}`,
+    class: `card c-${colorClass(c)}${isFoil(c) ? ' foil' : ''}${pt ? ' haspt' : ''}${c.tapped ? ' tapped' : ''}${c.prepared ? ' prepared' : ''}${c.harnessed ? ' harnessed' : ''}${selected === c.id ? ' sel' : ''}${bottomSel.has(c.id) ? ' bsel' : ''}${zone === 'hand' && state && (state.discarding || (state.phase === 'mull' && state.bottomPhase)) ? (!handPick || !handPick.ok || handPick.ok(c) ? ' pickable' : ' nopick') : ''}${zone === 'hand' && teach('playability') ? ' cast-' + handInteraction(c) : ''}${zone === 'hand' && isInstantSpeed(c) && teach('playability') ? ' instant-speed' : ''}${zone === 'battlefield' && teach('playability') && activationReady(c) ? ' cast-ready act-ready' : ''}${zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' sick' : ''}${zone === 'battlefield' && c.meld ? ' melded' : ''}`,
     draggable: 'true', 'data-id': c.id, title: c.name + (!c.token && cardInfo(c.name) && cardInfo(c.name).mc ? '  ' + cardInfo(c.name).mc : '') + (zone === 'hand' ? handTip(c) : '') + (zone === 'battlefield' && teach('playability') && activationReady(c) ? ' — ' + activationReady(c) : '') + (zone === 'battlefield' && teach('summoningSick') && isSick(c) ? ' — ' + SICK_TEXT : '')
   },
     isFoil(c) ? foilEl() : null,
@@ -7964,8 +7976,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.133';
+const APP_VERSION = '0.99.134';
 const CHANGELOG = [
+  { v: '0.99.134', title: 'Clash, convert, harness', notes: ["NEW: Clash (Lorwyn cards such as Research the Deep, Lash Out, Hoarder's Greed and Oaken Brawler). You reveal the top card of your library and choose whether to put it on the bottom. The goldfish opponent's library isn't tracked, so the app asks what mana value they revealed; you win only if your card's is higher. Then 'If you win' or 'Otherwise' happens, 'repeat this process' repeats, and a spell that says 'return it to its owner's hand' goes to your hand instead of the graveyard. 'Whenever you clash' and 'Whenever you clash and win' abilities trigger (Sylvan Echoes, Rebellion of the Flamekin, Marvo).", "NEW: Convert, for the Transformers cards. 'Convert Flamewar' turns it to its other face; it stays the same permanent, with its counters. More Than Meets the Eye casts the card converted for its own cost (Optimus Prime enters as Autobot Leader). Living metal makes the Vehicle face an artifact creature during your turn. 'Return it to the battlefield converted' works too.", "NEW: Harness and the infinity abilities (The Soul Stone, The Mind Stone). An Infinity Stone has its ∞ ability only after it is harnessed, and a HARNESSED badge shows on the card. It stops being harnessed when it leaves the battlefield.", "FIX: Costs that exile a permanent you control ('Exile a creature you control') are now asked for and paid. Before, they were skipped.", "FIX: 'Put target creature on top of its owner's library' (Griptide) and 'on the bottom' now move the creature. Before, it was left for you to do by hand.", "FIX: Mass effects that name a subtype are read: 'Untap all Forests you control' (Woodland Guidance), 'Destroy all Elves' and the like.", "FIX: Adapt and bolster no longer stop the rest of an ability from being read (Jetfire: 'Convert Jetfire, then adapt 3').", "TESTS: 386 rules checks and 18 phone checks."] },
   { v: '0.99.133', title: 'Casualty X, damage doubling, and meld cards', notes: ['NEW: Damage doubling and similar effects are read from real cards: Furnace of Rath and Dictate of the Twin Gods double damage, Fiery Emancipation triples it, Torbran adds 2 to damage dealt to your opponent and their permanents, and Neriv, Heart of the Storm doubles the damage of your creatures that entered this turn. They apply to combat damage, burn and damage to creatures. Effects that last this turn (Goblin Goliath) are read too. When a doubling and a "+N" both apply, the order is the affected player\'s choice; the app uses the smaller total and notes the other.', 'NEW: Casualty X (Ob Nixilis, the Adversary). You choose X, sacrifice a creature with power X or greater, and the copy becomes a token that isn\'t legendary, with starting loyalty X.', 'FIX: A copy of a creature, artifact, enchantment or planeswalker spell now becomes a token as it resolves (rule 608.3f). Before, only instants and sorceries could be copied. Token copies keep "Legendary" unless the card says otherwise, and a planeswalker copy has loyalty, not toughness.', 'FIX: Meld. The melded card (Brisela, Urza Planeswalker, and the rest) is never in your deck list, so without a full card file its card data and picture were never downloaded, and the meld made a blank card. Decks now download the melded card of any meld card in them, and a meld fetches the card first if it is still missing.', 'FIX: A double strike creature without trample that kills the practice blocker with its first strike deals no second-strike damage, so lifelink counts only the first strike (rules 510.1c, 702.4).', 'NEW: Triple. "Triple target creature\'s power and toughness until end of turn" (Tifa\'s Limit Break) is read like double: the creature gets twice its power and toughness more (rule 701.11).', 'TESTS: 383 rules checks and 18 phone checks.'] },
   { v: '0.99.132', title: 'Behold, forage, waterbend, blight, and Verge lands', notes: ['NEW: Behold. "Behold a Dragon" lets you reveal a Dragon card from your hand or choose a Dragon you control, as a cost (Caustic Exhale, Kinsbaile Aspirant) or an effect (Sarkhan, Dragon Ascendant). "Behold a Kithkin and exile it" (Champion of the Clachan) exiles that card, and it comes back to your hand when the Champion leaves. Molten Exhale can be cast at instant speed only by beholding a Dragon. "If a Dragon was beheld" is read.', 'NEW: Forage. Exile three cards from your graveyard or sacrifice a Food, as a cost (Feed the Cycle, Thornvault Forager) or an effect (Treetop Sentries). "Whenever you forage" (Corpseberry Cultivator) triggers.', 'NEW: Waterbend. While you pay a waterbend cost you can tap your untapped artifacts and creatures, each one paying {1} (Ruthless Waterbender, Benevolent River Spirit).', 'NEW: Blight as an effect: "you may blight 2" (Sourbread Auntie), "blight 1" (Shadow Urchin), and "each opponent blights 1" as a note for the table. "If this spell\'s additional cost was paid" is read (Cinder Strike deals 4, Burning Curiosity exiles three).', 'FIX: Verge lands. With a Plains, a Verge that names Plains (Bleachbone, Sunbillow, Hushwood, Floodfarm) now adds its second colour. The word "Plains" was read as "plain" and never matched; this also affected any other rule that names a Plains.', 'FIX: A card that names itself in its effect ("Psychogenic Probe deals 2 damage to you", "untap [this card]") is read again. Ten rules patterns missed a card\'s own name.', 'FIX: "You may blight 2. If you don\'t, you lose 3 life" (Gutsplitter Gang) can no longer be skipped as an optional trigger: not blighting loses the life.', 'FIX: Goblin Lore discards three cards at random. Psychogenic Probe triggers when a spell or ability shuffles your library. Elixir of Immortality shuffles itself and your graveyard into your library. Relic of Progenitus is exiled as its cost and exiles your graveyard.', 'PHONES: On upright phones the Town, the Wilds and the life tracker clear the status bar, and the Wilds fits the screen. The town map fits both ways and follows you. The life tracker has a centre hole and a sleeker look, with its tools button where the panels meet. The puzzle bar sits under the turn and life row. The iOS home-screen app has a solid status bar.', 'TESTS: 380 rules checks and 18 phone checks.'] },
   { v: '0.99.131', title: 'Double, goad, regenerate, and blocking rules', notes: ['NEW: "Double" is read on real cards. Unleash Fury doubles a creature\'s power (a negative power gets more negative, as the rules say). Exponential Growth doubles it X times. Visions of Dominance and Fractal Harness double +1/+1 counters. Beacon of Immortality doubles a life total, and Doubling Cube doubles the mana in your pool. Cards that double damage are not read yet.', 'NEW: Goad. When you goad your own creature (Jeering Homunculus, Maeve), it must attack each combat until your next turn. Goading an opponent\'s creature is noted for you to apply at the table.', 'FIX: Regeneration. "Destroy all creatures" (Day of Judgment) now lets a creature with a regeneration shield regenerate, as it should. "It can\'t be regenerated" (Terror), "They can\'t be regenerated" (Wrath of God), "It can\'t be regenerated this turn" (Engulfing Flames) and "A creature dealt damage this way can\'t be regenerated this turn" (Incinerate) now stop a shield. Before, Terror and Incinerate could not.', 'FIX: A spell or ability that says "of target" now asks for its target when you cast or activate it. Examples: "Double the power of target creature", "Gain control of target creature", and "Look at the top card of target player\'s library" (Mishra\'s Bauble asks which player).', 'FIX: The practice opponent\'s blocker follows the blocking rules. It can\'t block flying, shadow, horsemanship, fear, intimidate or menace creatures. It also can\'t block a creature that "can\'t be blocked": from its own text, an Aura or Equipment (Whispersilk Cloak), or an effect this turn (Rogue\'s Passage). Reach and landwalk don\'t stop it, because it controls no lands.', 'FIX: Starting a new game while an ability is on the stack (such as a Hangarback Walker trigger) no longer shows that ability flying into your library like a card. It fades away with the stack.', 'TESTS: 374 rules checks and 14 phone checks.'] },
@@ -11106,6 +11119,7 @@ function compileCardOne(c) {
     if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
     if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
     { const bn = batch3dLineNote(stripped, info.name); if (bn) { push(text, bn.kind, bn.st, bn.note); continue; } }
+    { const bn2 = b2LineNote(stripped); if (bn2) { push(text, bn2.kind, bn2.st, bn2.note); continue; } }   // v0.99.134 ∞ (src/79-b2-named)
     { const dn = dmgRepLineNote(stripped, info.name); if (dn) { push(text, dn.kind, dn.st, dn.note); continue; } }   // v0.99.133 damage replacement effects (src/79-copies-and-damage)   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
@@ -11602,9 +11616,9 @@ const RULES_TABLE = [
   ['701.25', 'Surveil', 'action', 'tested'],
   ['701.26', 'Tap and Untap', 'action', 'tested'],
   ['701.27', 'Transform', 'action', 'tested'],
-  ['701.28', 'Convert', 'action', 'named'],
+  ['701.28', 'Convert', 'action', 'tested'],
   ['701.29', 'Fateseal', 'action', 'none'],
-  ['701.30', 'Clash', 'action', 'named'],
+  ['701.30', 'Clash', 'action', 'tested'],
   ['701.31', 'Planeswalk', 'action', 'none'],
   ['701.32', 'Set in Motion', 'action', 'none'],
   ['701.33', 'Abandon', 'action', 'named'],
@@ -11638,7 +11652,7 @@ const RULES_TABLE = [
   ['701.61', 'Forage', 'action', 'tested'],
   ['701.62', 'Manifest Dread', 'action', 'none'],
   ['701.63', 'Endure', 'action', 'none'],
-  ['701.64', 'Harness', 'action', 'named'],
+  ['701.64', 'Harness', 'action', 'tested'],
   ['701.65', 'Airbend', 'action', 'none'],
   ['701.66', 'Earthbend', 'action', 'none'],
   ['701.67', 'Waterbend', 'action', 'tested'],
@@ -11806,8 +11820,8 @@ const RULES_TABLE = [
   ['702.158', 'Space Sculptor', 'ability', 'none'],
   ['702.159', 'Visit', 'ability', 'none'],
   ['702.160', 'Prototype', 'ability', 'tested'],
-  ['702.161', 'Living Metal', 'ability', 'none'],
-  ['702.162', 'More Than Meets the Eye', 'ability', 'none'],
+  ['702.161', 'Living Metal', 'ability', 'tested'],
+  ['702.162', 'More Than Meets the Eye', 'ability', 'tested'],
   ['702.163', 'For Mirrodin!', 'ability', 'none'],
   ['702.164', 'Toxic', 'ability', 'tested'],
   ['702.165', 'Backup', 'ability', 'tested'],
@@ -11831,7 +11845,7 @@ const RULES_TABLE = [
   ['702.183', 'Tiered', 'ability', 'none'],
   ['702.184', 'Station', 'ability', 'tested'],
   ['702.185', 'Warp', 'ability', 'tested'],
-  ['702.186', '∞ (Infinity)', 'ability', 'none'],
+  ['702.186', '∞ (Infinity)', 'ability', 'tested'],
   ['702.187', 'Mayhem', 'ability', 'none'],
   ['702.188', 'Web-slinging', 'ability', 'none'],
   ['702.189', 'Firebending', 'ability', 'none'],
@@ -11916,7 +11930,7 @@ function kwActionOptions(tx, obj, opts) {
   let m; const t = String(tx || '').replace(/\([^)]*\)/g, ' ');
   if ((m = t.match(/\bbolster (\d+|X)\b/i)) && m[1] !== 'X') {   // CR 701.39: the creature with the least toughness among creatures you control gets the counters
     const n = +m[1], lab = `Bolster ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on your creature with the least toughness`;
-    opts.push({ full: true, label: lab, fn: () => {
+    opts.push({ full: /^bolster \d+\.?$/i.test(t.trim()), label: lab, fn: () => {
       const cr = state.battlefield.filter(c => /\bCreature\b/.test(permTypeLine(c))); if (!cr.length) { log('Bolster: you control no creatures'); return; }
       const low = Math.min(...cr.map(c => ptCalc(c).t)), tied = cr.filter(c => ptCalc(c).t === low);
       if (tied.length === 1) { addCounter(tied[0].id, n, 'plus'); return; }
@@ -11925,7 +11939,7 @@ function kwActionOptions(tx, obj, opts) {
   }
   if ((m = t.match(/\badapt (\d+)\b/i)) && obj && obj.sourceId) {   // CR 701.46: only if it has no +1/+1 counters on it
     const n = +m[1];
-    opts.push({ full: true, label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
+    opts.push({ full: /^adapt \d+\.?$/i.test(t.trim()), label: `Adapt ${n}: if ${obj.sourceName} has no +1/+1 counters, put ${n} on it`, fn: () => { const f = findCard(obj.sourceId); if (!f) return; const cc = f.card.counters; const has = typeof cc === 'number' ? cc > 0 : !!(cc && cc.plus > 0); if (has) { log(`${f.card.name}: adapt does nothing, it already has +1/+1 counters`); return; } addCounter(f.card.id, n, 'plus'); } });
   }
   kwActionOptions3(tx, obj, opts);   // v0.99.118 explore, connive (N), support, fight, learn, "when it dies this turn" (src/79-batch3b-actions.js)
   if ((m = t.match(/\bdiscover (\d+)\b/i))) {   // CR 701.57: exile until a nonland card with mana value N or less; cast it free or put it in hand; the rest go to the bottom at random
@@ -13795,9 +13809,11 @@ function parseMassSet(phrase, obj) {
   let colorful = false; { const cm = / that(?:'s| is| are) one or more colors$/.exec(p); if (cm) { colorful = true; p = p.slice(0, cm.index).trim(); } }   // "...with mana value X or less that's one or more colors" (Ugin, the Spirit Dragon)
   const qm = p.match(/\s+(with|without) (.+)$/); if (qm) { qual = { without: qm[1] === 'without', text: qm[2].trim() }; p = p.slice(0, qm.index).trim(); }
   const toks = p.split(/\s*,\s*(?:and |or )?|\s+(?:and|or)\s+/).map(x => x.trim()).filter(Boolean); if (!toks.length) return null;
-  const types = [], mods = []; let other = false, colors = [];
+  const types = [], mods = [], subs = []; let other = false, colors = [];
   for (const tk of toks) {
-    const ws = tk.split(/\s+/); const typeWord = singularWord(ws[ws.length - 1]); if (!MASS_TYPES.includes(typeWord) && !(typeWord === 'permanent')) return null; if (!types.includes(typeWord)) types.push(typeWord);
+    const ws = tk.split(/\s+/); const typeWord = singularWord(ws[ws.length - 1]);
+    if (!MASS_TYPES.includes(typeWord) && !(typeWord === 'permanent')) { if (!massSubtype(typeWord)) return null; if (!subs.includes(typeWord)) subs.push(typeWord); }   // v0.99.134 a subtype: "all Forests you control" (205.3)
+    else if (!types.includes(typeWord)) types.push(typeWord);
     for (const w of ws.slice(0, -1)) {
       if (w === 'other' || w === 'another') other = true; else if (/^non-?(land|creature|artifact|enchantment|basic|legendary|token|snow)$/.test(w)) mods.push(w.replace('-', '')); else if (MASS_COLORS[w] && !colors.includes(MASS_COLORS[w])) colors.push(MASS_COLORS[w]);
       else if (/^non-?(white|blue|black|red|green)$/.test(w)) mods.push(w.replace('-', '')); else if (w === 'tapped' || w === 'untapped' || w === 'attacking' || w === 'legendary' || w === 'basic' || w === 'token') mods.push(w); else return null;
@@ -13813,11 +13829,14 @@ function parseMassSet(phrase, obj) {
     if (q.kind === 'mv' && (q.n === null || isNaN(q.n))) { if (obj && obj.sourceId === -1) q.n = 0; else return null; }   // while the app only reads the card (no X chosen yet) the wording is understood
     q.without = qual.without;
   }
-  return { none, types, mods, other, colors, q, colorful };
+  return { none, types, mods, other, colors, q, colorful, subs };
 }
+// v0.99.134 a subtype word a mass effect can name: land, artifact, enchantment and other subtypes (OTHER_SUBTYPES) and creature types (205.3)
+function massSubtype(w) { w = String(w || '').toLowerCase(); if (!w) return false; try { if (OTHER_SUBTYPES.has(w)) return true; } catch (e) { /* not loaded */ } try { return CREATURE_TYPES.some(x => x.toLowerCase() === w); } catch (e) { return false; } }
 function massMatch(c, S, srcId) {
   const tl = permTypeLine(c);
-  if (!(S.types.includes('permanent') || S.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl)))) return false;
+  const subOk = !!(S.subs && S.subs.length) && (() => { const pi = permTypeInfo(c); return S.subs.some(w => pi.subs.has(w) || (pi.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w))); })();
+  if (!(S.types.includes('permanent') || S.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl)) || subOk)) return false;
   if (S.other && c.id === srcId) return false;
   if (S.colorful && !effColors(c).length) return false;
   if (S.colors.length && !S.colors.some(k => cardColorSet(c).includes(k))) return false;
@@ -14714,6 +14733,183 @@ function assimilateOptions(tx, obj) {
   if (!out.length) out.push({ full: true, label: 'Nothing to assimilate and no creature to exile', fn: () => log(`${src}: nothing happened`) });
   return out;
 }
+// ---- v0.99.134 keyword actions Harness, Convert and Clash, with the keywords printed beside them (∞, Living metal, More Than Meets the Eye),
+// as the Comprehensive Rules (6 November 2026) define them:
+//  - 701.64a "Harness [this permanent]" means "If this permanent isn't harnessed, it becomes harnessed." 701.64b harnessed is a designation that
+//    lasts until the permanent leaves the battlefield; it is not an ability and isn't copied. 702.186b "∞ — [Ability]" means "As long as this
+//    permanent is harnessed, it has [ability]." So a ∞ line is part of what the permanent has only while it is harnessed (infText).
+//  - 701.28a To convert a permanent, turn it so that its other face is up, following the transform rules 701.27a-g (701.28c-f): the same object;
+//    only a double-faced permanent converts; never into an instant or sorcery face; an ability of the permanent converts it only if it hasn't
+//    converted or transformed since the ability went on the stack. 701.27f: "transforms into" abilities trigger when it converts too.
+//  - 702.161a Living metal: "During your turn, this permanent is an artifact creature in addition to its other types."
+//  - 702.162a More Than Meets the Eye [cost]: "You may cast this card converted by paying [cost] rather than its mana cost" (an alternative cost).
+//  - 701.30a To clash, a player reveals the top card of their library and may then put it on the bottom. 701.30b "Clash with an opponent" means
+//    you and that opponent each clash. 701.30c the cards are revealed at the same time, the players decide in APNAP order, then the cards move.
+//    701.30d a player wins if their card had a higher mana value than every other card revealed. The goldfish opponent's library isn't tracked,
+//    so the app asks what they revealed (it never guesses who won).
+
+// ---------------------------------------------------------------- Harness and ∞
+function infText(c, tx) {
+  tx = String(tx == null ? '' : tx); if (!/^\s*∞/m.test(tx)) return tx;
+  const on = !!(c && c.harnessed && state && state.battlefield.includes(c));
+  return tx.split('\n').filter(l => !/^\s*∞/.test(l) || on).map(l => l.replace(/^\s*∞\s*[—-]\s*/, '')).join('\n');
+}
+function infInfo(c, base) { if (!base || !base.tx || !/^\s*∞/m.test(base.tx)) return base; return Object.assign({}, base, { tx: infText(c, base.tx), ovr: true }); }
+function harnessNow(id, src) {
+  const f = findCard(id); if (!f || f.zone !== 'battlefield') { log(`${src}: it is no longer on the battlefield, so it can't become harnessed (rule 701.64b)`); return; }
+  const c = f.card; if (c.harnessed) { log(`${src}: it is already harnessed, so nothing happens (rule 701.64a)`); return; }
+  snap(); c.harnessed = true; state.actSeq = (state.actSeq || 0) + 1;
+  log(`${src}: harnessed (rule 701.64a). Its ∞ ability is active as long as it stays on the battlefield (rule 702.186b)`); render(); flushTriggers();
+}
+
+// ---------------------------------------------------------------- Convert, Living metal, More Than Meets the Eye
+function convertPerm(id, obj, src) {
+  const f = findCard(id); src = String(src || '').split(' // ')[0];
+  if (!f || f.zone !== 'battlefield') { log(`${src}: it is no longer on the battlefield, so it doesn't convert`); return false; }
+  const c = f.card, nm = String(c.name).split(' // ')[0];
+  if (!isTransformCard(c)) { log(`${nm} isn't a double-faced card, so it can't convert: nothing happens (rule 701.28d)`); return false; }
+  const p = faceParent(c), to = c.face ? 0 : 1, face = p.fc[to];
+  if (!face) return false;
+  if (/\b(?:Instant|Sorcery)\b/.test(face.t || '')) { log(`${nm}: the face it would convert into is an instant or sorcery face, so nothing happens (rule 701.28e)`); return false; }
+  if (obj && obj.tfAt !== undefined && (c.tfN || 0) !== obj.tfAt) { log(`${nm}: it has converted or transformed since this ability was put on the stack, so it doesn't convert again (rule 701.28f)`); return false; }
+  snap(); setFace(c, to); c.tfN = (c.tfN || 0) + 1;   // the same object (701.28c); tfN counts its conversions and transformations (701.28f)
+  log(`${nm} converted into ${String(c.name).split(' // ')[0]} (rule 701.28a)`);
+  try { checkNoCounterTriggers(); } catch (e) { /* optional */ }
+  fireTrigger('transformed', { card: c, converted: true });   // 701.27f: "transforms into" abilities trigger when it converts as well
+  render(); return true;
+}
+// 702.161a: during your turn a permanent with living metal is an artifact creature as well. The goldfish game is your turn, except while the practice
+// opponent takes its own (state.oppTurnNow).
+function livingMetalOn(c) {
+  if (!c || c.token || !state || state.oppTurnNow || !state.battlefield.includes(c)) return false;
+  const i = cardInfo(c.name); return !!i && /^Living metal\b/im.test(String(i.tx || '').replace(/\([^)]*\)/g, ''));
+}
+function livingMetalType(c, t) {
+  if (!t || /\bCreature\b/.test(t) || !livingMetalOn(c)) return t;
+  return /\bArtifact\b/.test(t) ? t.replace(/\bArtifact\b/, 'Artifact Creature') : t.replace(/^((?:(?:Legendary|Snow) )*)/, '$1Artifact Creature ');
+}
+// 702.162a More Than Meets the Eye [cost]: an alternative cost that casts the card converted (its back face up, like a disturbed card, 702.146a)
+function mtmteAlt(line, c) {
+  const m = /^More Than Meets the Eye\s+((?:\{[^}]+\})+)\s*$/i.exec(line); if (!m) return null;
+  const p = faceParent(c), bk = p && p.fc && p.fc[1]; if (!bk || p.mdfc || p.kind) return null;
+  return { kind: 'mtmte', cr: '702.162', label: `More Than Meets the Eye: cast it converted (${String(bk.name).split(' // ')[0]})`, mana: m[1], comps: [] };
+}
+function mtmteCast(c) { if (setFace(c, 1)) log(`${c.faceOf || c.name}: cast converted for its More Than Meets the Eye cost, so the spell is ${c.name} (rule 702.162a)`); }
+
+// ---------------------------------------------------------------- Clash
+const CLASH_RE = /\bclash with (?:an opponent|defending player|target opponent|that player)\b/i;
+const clashMV = c => { const i = c && cardInfo(c.name); return i ? (+i.cmc || 0) : 0; };
+function clashRun(src, obj, cb) {
+  const top = state.library[0], nm = top ? String(top.name).split(' // ')[0] : '', mv = top ? clashMV(top) : 0;
+  const finish = (won, bottom) => {
+    snap();
+    if (top && bottom) { const i = state.library.indexOf(top); if (i >= 0) { state.library.splice(i, 1); state.library.push(top); } }
+    state.actSeq = (state.actSeq || 0) + 1;
+    log(`${src}: clash — you revealed ${top ? `${nm} (mana value ${mv})` : 'nothing (your library is empty)'}${top ? (bottom ? ' and put it on the bottom of your library' : ' and kept it on top') : ''}; you ${won ? 'won' : "didn't win"} the clash (rule 701.30)`);
+    if (obj) obj.clashWon = won;
+    fireTrigger('clash', { won, src });   // "Whenever you clash" triggers after the clash ends
+    render(); cb(won);
+  };
+  if (!top) { finish(false, false); return; }   // 701.30d you revealed no card, so no card of yours has a higher mana value
+  const pic = () => { try { const e = spotCardEl(top); e.classList.add('peek-card'); return e; } catch (e) { return h('div', { class: 'peek-card', text: nm }); } };
+  const m1 = modal(`${src}: clash with an opponent`, { width: 480, sticky: true, noClose: true });
+  m1.body.append(h('div', { class: 'peek-wrap' }, pic(), h('div', { class: 'peek-txt' }, h('b', { text: `You reveal ${nm}` }), h('div', { class: 'muted small', text: `Mana value ${mv}` }),
+    h('div', { class: 'small', style: 'margin-top:8px', text: `Your opponent reveals the top card of their library at the same time. The app doesn't track your opponent's library, so tell it what they revealed. You win only if your card's mana value is higher than theirs (rule 701.30d).` }))));
+  const ask2 = won => { m1.close();
+    const m2 = modal(`${src}: where does ${nm} go?`, { width: 460, sticky: true, noClose: true });
+    m2.body.append(h('div', { class: 'small', text: `You may put the card you revealed on the bottom of your library (rule 701.30a). You ${won ? 'won' : "didn't win"} this clash.` }));
+    m2.foot.append(h('button', { text: 'Keep it on top', onclick: () => { m2.close(); finish(won, false); } }), h('button', { class: 'primary', text: 'Put it on the bottom', onclick: () => { m2.close(); finish(won, true); } })); };
+  if (mv > 0) m1.foot.append(h('button', { text: `Mana value ${mv} or more (you don't win)`, onclick: () => ask2(false) }), h('button', { class: 'primary', text: `Mana value less than ${mv}, or no card (you win)`, onclick: () => ask2(true) }));
+  else m1.foot.append(h('button', { class: 'primary', text: "A card (you don't win: 0 isn't higher)", onclick: () => ask2(false) }), h('button', { text: 'No card: their library is empty (you win)', onclick: () => ask2(true) }));
+}
+// One part of the clash ability, resolved like any text (targets were chosen when it was put on the stack). cb runs once its windows are done.
+function clashPart(obj, text, tag, cb) {
+  if (!text) { cb(); return; }
+  const sub = Object.assign({}, obj, { text, modeSteps: null, _tgtAsked: true, _clashPart: true, name: `${obj.name || obj.sourceName || 'Ability'}${tag ? ' (' + tag + ')' : ''}` });
+  const base = document.querySelectorAll('.modal').length;
+  openAbilityEffect(sub, () => { render(); let w = 0; const go = () => { if (chainBusy(base) && ++w < 400) { setTimeout(go, 150); return; } cb(); }; go(); });
+}
+// "[A.] Clash with an opponent[, then B]. If you win, C. [Otherwise, D.] [E.]" in written order (608.2c): A, the clash, B, then C if you won or D if
+// you didn't, then E. "If you win, repeat this process" does it all again; "If you win, you may [X] instead" lets the winner do X in place of B.
+function clashOptions(tx, obj) {
+  if (!state || !obj || obj._clashPart) return null;
+  const t = String(tx || '').replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '').replace(/\s+/g, ' ').trim(); if (!CLASH_RE.test(t)) return null;
+  const sents = t.split(/(?<=[.!?])\s+/).filter(Boolean), ci = sents.findIndex(x => CLASH_RE.test(x)); if (ci < 0) return null;
+  const cm = /^(.*?)(?:,?\s*(?:and |then )+)?(you may )?clash with (?:an opponent|defending player|target opponent|that player)(?:,?\s*then (.+?))?\.?$/i.exec(sents[ci]); if (!cm) return null;
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1), src = String(obj.sourceName || obj.name || 'It').split(' // ')[0];
+  const esc = String(src).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), selfExile = new RegExp('^Exile (?:~|' + esc + '|this spell)\\.$', 'i');
+  const pre = sents.slice(0, ci).concat(cm[1] && cm[1].trim() ? [cap(cm[1].trim().replace(/,$/, '')) + '.'] : []).join(' ');
+  const after = cm[3] ? cap(cm[3]) + '.' : '';
+  let win = '', lose = ''; const rest = [];
+  for (const x of sents.slice(ci + 1)) { let q; if ((q = /^If you win, (.+)$/i.exec(x))) win = q[1]; else if ((q = /^Otherwise, (.+)$/i.exec(x))) lose = q[1]; else if (!selfExile.test(x)) rest.push(x); }   // "Exile ~." happens as the spell leaves the stack (608.2n)
+  const repeat = /^repeat this process\.?$/i.test(win), inst = !repeat && after && /^you may (.+?) instead\.?$/i.exec(win);
+  // Which parts the engine can carry out: only those are claimed (covers), so a part it can't do stays "do by hand" (the card reader lists it,
+  // and it is noted when the spell resolves) and is skipped as it resolves instead of being guessed.
+  const sub0 = Object.assign({}, obj, { _clashPart: true, _noRemCheck: true });
+  const readable = txt => { if (!txt) return true; try { const os = visibleOptions(effectOptions(txt, sub0)).filter(o => o && (typeof o.fn === 'function' || o.special)); if (!os.length) return false; if (os.some(o => o.full)) return true; return !uncoveredClauses(txt).filter(x => !gapCovered(x, os)).length; } catch (e) { return false; } };
+  const okPre = readable(pre), okAfter = readable(after), okWin = repeat || (inst ? readable(cap(inst[1]).replace(/\bthat (creature|permanent|card)\b/i, 'target $1') + '.') : readable(win ? cap(win) : '')), okLose = readable(lose ? cap(lose) : ''), okRest = rest.map(x => readable(x));
+  const covers = sents.filter((x, i) => i === ci ? true : i < ci ? okPre : /^If you win, /i.test(x) ? okWin : /^Otherwise, /i.test(x) ? okLose : selfExile.test(x) ? true : okRest[rest.indexOf(x)] !== false);
+  const part = (ok, txt) => ok ? txt : '';
+  const run = cb => {
+    const seq = (parts, k, done) => { if (k >= parts.length) { done(); return; } parts[k](() => seq(parts, k + 1, done)); };
+    const once = done => seq([
+      n => clashPart(obj, part(okPre, pre), 'before the clash', n),
+      n => clashRun(src, obj, won => {
+        const steps = [];
+        if (inst && won && okWin && okAfter) steps.push(m => { const alt = cap(inst[1]).replace(/\bthat (creature|permanent|card)\b/i, 'target $1') + '.';
+          const mm = modal(`${src}: you won the clash`, { width: 460, sticky: true, noClose: true });
+          mm.body.append(h('div', { class: 'small', text: `You may ${inst[1]} instead of: ${after.replace(/\.$/, '').toLowerCase()}.` }));
+          mm.foot.append(h('button', { text: after.replace(/\.$/, ''), onclick: () => { mm.close(); clashPart(obj, after, 'after the clash', m); } }), h('button', { class: 'primary', text: cap(inst[1]) + ' instead', onclick: () => { mm.close(); clashPart(obj, alt, 'you won the clash', m); } })); });
+        else steps.push(m => clashPart(obj, part(okAfter, after), 'after the clash', m));
+        if (repeat) { if (won) steps.push(m => { log(`${src}: you won the clash, so the process repeats`); once(m); }); }
+        else if (!inst) steps.push(m => clashPart(obj, won ? (win && okWin ? cap(win) : '') : (lose && okLose ? cap(lose) : ''), won ? 'you won the clash' : "you didn't win the clash", m));
+        seq(steps, 0, n); }),
+    ], 0, done);
+    once(() => clashPart(obj, rest.filter((x, i) => okRest[i]).join(' '), 'after the clash', () => { render(); if (cb) cb(); }));
+  };
+  const label = `${pre ? pre.replace(/\.$/, '') + ', then c' : 'C'}lash with an opponent${after ? ', then ' + after.replace(/\.$/, '').replace(/^./, x => x.toLowerCase()) : ''}${win ? `; if you win, ${win.replace(/\.$/, '')}` : ''}${lose ? `; otherwise, ${lose.replace(/\.$/, '')}` : ''}`;
+  return [{ full: covers.length === sents.length, excl: true, waitThen: true, ownMay: !cm[2], covers, label, fn: () => run(null), then: cb => run(cb) }];
+}
+// "Whenever you clash" / "Whenever you clash and win" / "Whenever you win a clash": "If you won, ..." in the effect is that clash's result.
+function clashTrigEv(cond) { return /^whenever you clash$/.test(cond) ? 'clash' : /^whenever you (?:clash and win|win a clash)$/.test(cond) ? 'clash-win' : null; }
+function clashWonText(tx, won) {
+  return String(tx || '').replace(/(^|\.\s+)If you won, ([^.]+\.?)/gi, (all, pre, rest) => won ? pre + rest.charAt(0).toUpperCase() + rest.slice(1) : pre).replace(/\s+$/, '').trim();
+}
+
+// ---------------------------------------------------------------- the readers
+// "Harness ~", "Convert ~" / "[A] and convert it", and a spell (or a card in your graveyard) returning itself to its owner's hand.
+function b2ActionEffect(tx, srcN, obj) {
+  if (!state || !obj) return null;
+  const s = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\s*Activate (?:this ability )?only [^.]*\.?$/i, ''), src = String(srcN || 'It').split(' // ')[0];   // "Activate only as a sorcery" limits when it is activated (602.5d); it is no effect
+  const full = String(src).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = src.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const SELF = `(?:~|it|this (?:creature|permanent|artifact|vehicle|card)|${full}|${short})`; let m;
+  if (new RegExp('^harness ' + SELF + '\\.?$', 'i').test(s) && obj.sourceId != null) return { full: true, label: `Harness ${src} (its ∞ ability is active while it stays on the battlefield)`, fn: () => harnessNow(obj.sourceId, src) };
+  if (new RegExp('^(?:then )?convert ' + SELF + '\\.?$', 'i').test(s) && obj.sourceId != null) return { full: true, label: `Convert ${src} (turn it to its other face)`, fn: () => convertPerm(obj.sourceId, obj, src) };
+  if ((m = new RegExp('^(.+?),? and convert ' + SELF + '\\.?$', 'i').exec(s)) && obj.sourceId != null) {
+    const a = m[1].charAt(0).toUpperCase() + m[1].slice(1) + '.'; let ao = []; try { ao = effectOptionsBase(a, obj).filter(o => o && typeof o.fn === 'function' && !o.hidden && !o.special); } catch (e) { ao = []; }
+    if (ao.length === 1) return { full: true, label: `${ao[0].label}, then convert ${src}`, fn: () => { ao[0].fn(); convertPerm(obj.sourceId, obj, src); } };
+  }
+  if ((m = new RegExp("^return " + SELF + " to its owner's hand\\.?$", 'i').exec(s))) {
+    const sc = obj.spellCard || (state.resolving && String(state.resolving.name).split(' // ')[0] === src ? state.resolving : null);
+    if (obj.sourceId === -1) return { full: true, label: `Return ${src} to its owner's hand`, fn: () => {} };   // the card reader (src/37) reading the card, no game object
+    if (sc && obj.sourceId == null) return { full: true, label: `Return ${src} to its owner's hand (not the graveyard)`, fn: () => selfToHand(sc, src) };
+    if (obj.sourceId != null) { const f = findCard(obj.sourceId); if (f && f.zone === 'graveyard') return { full: true, label: `Return ${src} from your graveyard to your hand`, fn: () => { const g = findCard(obj.sourceId); if (g && g.zone === 'graveyard') moveCard(obj.sourceId, 'hand'); else log(`${src}: it is no longer in your graveyard, so it stays where it is (rule 400.7)`); } }; }
+  }
+  return null;
+}
+// The resolving spell returns to its owner's hand as it finishes resolving (608.2n), instead of going to the graveyard
+function selfToHand(sc, src) {
+  if (sc.copy) { log(`${src}: a copy of a spell isn't a card, so it doesn't go to a hand; it ceases to exist (rule 707.10a)`); return; }
+  if (state.resolving === sc || state.stack.includes(sc)) { sc.selfHand = true; return; }
+  const f = findCard(sc.id); if (f && f.zone === 'graveyard') { moveCard(sc.id, 'hand'); log(`${src}: returned to your hand`); return; }
+  log(`${src}: it is no longer where it was, so it doesn't return to your hand`);
+}
+function selfHandOnResolve(c) { if (!c || !c.selfHand) return null; delete c.selfHand; if (c.copy) return null; state.hand.push(c); log(`${c.name}: it returns to its owner's hand as it resolves`); return 'hand'; }
+// How the app reads a ∞ line (src/37): the ability after the dash is the permanent's only while it is harnessed.
+function b2LineNote(line) {
+  if (/^\u221e\s*[\u2014-]/.test(String(line || '').trim())) return { kind: 'static', st: 'ok', note: '\u221e (rule 702.186b): the permanent has the ability after the dash only while it is harnessed (rule 701.64). Its own ability harnesses it, and it stays harnessed until it leaves the battlefield.' };
+  return null;
+}
 // ---- v0.99.116 Keyword batch 3 (part 1). Each keyword is read from the keyword itself (never from its reminder text) and does what the
 // Comprehensive Rules (effective November 6, 2026) say it means:
 //  Living weapon (702.92a, a triggered ability): "When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this
@@ -15092,27 +15288,28 @@ function kwActionOptions3(tx, obj, opts) {
     }
     // v0.99.120 flicker: "Exile target creature you control, then return it to the battlefield under its owner's control" (Ephemerate, Cloudshift ...)
     // and "Exile ~, then return it to the battlefield transformed under your control" (Saga final chapters, Sheoldred, Vorinclex, Tamiyo ...)
-    if ((m = /^(?:you may )?exile (~|it|him|her|(?:up to (?:one|two|three) |another |one |two )?(?:other )?target [^,]+?), then return (?:it|him|her|that card|them|those cards) to the battlefield( tapped)?( transformed)?( tapped)? under (?:its owner's|his owner's|her owner's|their owners?'?s?|your) control( with an? \+1\/\+1 counter on (?:it|each of them))?$/i.exec(t))) {
-      const self = /^(?:~|it|him|her)$/i.test(m[1]), o = { tapped: !!(m[2] || m[4]), transformed: !!m[3], plus: m[5] ? 1 : 0 };
+    if ((m = /^(?:you may )?exile (~|it|him|her|(?:up to (?:one|two|three) |another |one |two )?(?:other )?target [^,]+?), then return (?:it|him|her|that card|them|those cards) to the battlefield( tapped)?( transformed| converted)?( tapped)? under (?:its owner's|his owner's|her owner's|their owners?'?s?|your) control( with an? \+1\/\+1 counter on (?:it|each of them))?$/i.exec(t))) {
+      const self = /^(?:~|it|him|her)$/i.test(m[1]), o = { tapped: !!(m[2] || m[4]), transformed: !!m[3], word: /converted/i.test(m[3] || '') ? 'converted' : 'transformed', plus: m[5] ? 1 : 0 };   // v0.99.134 "converted" (701.28a) returns it the same way
       const ids = self ? (obj.sourceId != null ? [obj.sourceId] : []) : (obj.targets || []).filter(x => x.kind === 'perm' && !x.gone).map(x => x.id);
       const opp = !self && (obj.targets || []).some(x => x.kind === 'opp');
       if (!self && !ids.length && !opp) { push(s, 'No target was chosen: nothing is exiled', cb => { log(`${src}: no target, nothing is exiled`); if (cb) cb(); }); continue; }
       if (opp && !ids.length) { push(s, "Exile and return the permanent you chose on your opponent's side (at the real table)", cb => { log(`${src}: the opponent's permanent is exiled and returned at the real table (their permanents are not tracked here)`); if (cb) cb(); }); continue; }
       const who = self ? src : (obj.targets || []).filter(x => ids.includes(x.id)).map(x => String(x.name).split(' // ')[0]).join(' and ');
-      push(s, `Exile ${who}, then return ${ids.length > 1 ? 'them' : 'it'} to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' transformed' : ''}${o.plus ? ' with a +1/+1 counter' : ''}`, cb => flickerRun(ids, src, o, cb));
+      push(s, `Exile ${who}, then return ${ids.length > 1 ? 'them' : 'it'} to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' ' + o.word : ''}${o.plus ? ' with a +1/+1 counter' : ''}`, cb => flickerRun(ids, src, o, cb));
       opts[opts.length - 1].flicker = true;   // effectOptions drops a bare "Exile [the same target]" another reader made of the first half
       continue;
     }
     // "return it to the battlefield transformed under your control" (the card a delayed trigger is about)
-    if (/^return (?:it|~|him|her|this card) to the battlefield transformed under (?:your|its owner's) control$/i.test(t) && obj.sourceId != null && !obj.craft) {
-      push(s, `Return ${src} to the battlefield transformed`, cb => {
+    if ((m = /^return (?:it|~|him|her|this card) to the battlefield (transformed|converted) under (?:your|its owner's) control$/i.exec(t)) && obj.sourceId != null && !obj.craft) {   // v0.99.134 "converted" (Optimus Prime) follows the transform rules (701.28a, 701.28h)
+      const wd = m[1].toLowerCase(), cr = wd === 'converted' ? '701.28' : '701.27';
+      push(s, `Return ${src} to the battlefield ${wd}`, cb => {
         const zone = 'graveyard', i = state.graveyard.findIndex(x => x.id === obj.sourceId);
         if (i < 0) { log(`${src}: the card is no longer in your graveyard, so it does not return (rule 603.7c)`); if (cb) cb(); return; }
         const card = state[zone][i], p = faceParent(card), back = p && p.fc && p.fc[1];
-        if (!back) { log(`${src}: not a double-faced card, so it can't return transformed: it stays in your ${zone} (rule 701.27d)`); if (cb) cb(); return; }
-        if (/\b(?:Instant|Sorcery)\b/.test(back.t || '')) { log(`${src}: its back face is an instant or sorcery, so it stays in your ${zone} (rule 701.27j)`); if (cb) cb(); return; }
+        if (!back) { log(`${src}: not a double-faced card, so it can't return ${wd}: it stays in your ${zone} (rule ${cr}d)`); if (cb) cb(); return; }
+        if (/\b(?:Instant|Sorcery)\b/.test(back.t || '')) { log(`${src}: its back face is an instant or sorcery, so it stays in your ${zone} (rule ${wd === 'converted' ? '701.28h' : '701.27j'})`); if (cb) cb(); return; }
         snap(); state[zone].splice(i, 1); setFace(card, 1);
-        enterBattlefield(card, { from: zone, logMsg: `${src}: returned to the battlefield transformed into ${card.name}` }); render(); if (cb) cb(); });
+        enterBattlefield(card, { from: zone, logMsg: `${src}: returned to the battlefield ${wd} into ${card.name}` }); render(); if (cb) cb(); });
       continue;
     }
   }
