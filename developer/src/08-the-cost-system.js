@@ -76,6 +76,7 @@ function parseCostComps(text, short) {
     else if (/^Discard (?:this card|~|it)$/i.test(part) || new RegExp('^Discard ' + nameRe + '$', 'i').test(part)) out.push({ k: 'discardSelf' });
     else if ((m = part.match(/^Discard (a|an|one|two|three|\d+) (.+?)s?$/i))) out.push({ k: 'discard', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Exile (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.*?)\s*cards? from your (graveyard|hand)$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: m[3].toLowerCase(), f: parseCostFilter(m[2]), text: part });
+    else if ((m = part.match(/^Exile (a|an|another|one|two|three|\d+) (.+?) you control$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: 'battlefield', f: parseCostFilter((/^another$/i.test(m[1]) ? 'another ' : '') + m[2]), text: part });   // v0.99.134 "Exile a creature you control" (The Soul Stone): a permanent you control, chosen as you pay (602.2b)
     else if ((m = part.match(/^Tap (a|an|one|two|three|\d+) untapped (.+?)(?: you control)?$/i))) out.push({ k: 'tapOther', n: numw(m[1]), f: parseCostFilter('untapped ' + m[2]), text: part });
     else if ((m = part.match(/^Return (a|an|one|two|three|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Blight (a|an|one|two|three|\d+)$/i))) out.push({ k: 'blight', n: 1, cnt: numw(m[1]), f: parseCostFilter('creature'), text: part });   // v0.86: put N -1/-1 counters on a creature you control
@@ -95,7 +96,7 @@ function compCands(comp, srcId, taken) {
     case 'tapOther': return state.battlefield.filter(c => !c.tapped && ok(c));
     case 'discard': case 'reveal': return state.hand.filter(c => c.id !== srcId && ok(c));
     case 'blight': return state.battlefield.filter(c => !taken.has(c.id) && permTypeInfo(c).types.has('creature'));
-    case 'exile': return (comp.zone === 'hand' ? state.hand : state.graveyard).filter(c => c.id !== srcId && ok(c));
+    case 'exile': return comp.zone === 'battlefield' ? state.battlefield.filter(c => !c.opp && ok(c)) : (comp.zone === 'hand' ? state.hand : state.graveyard).filter(c => c.id !== srcId && ok(c));
     case 'behold': return beholdCands(comp.f, srcId, taken);   // v0.99.132 a card in your hand or a permanent you control
     case 'forage': { const w = forageWays(srcId, taken); return w.foods.concat(w.gy.length >= 3 ? w.gy : []); }
   }
@@ -200,7 +201,8 @@ function altCostsFor(c) {
   const tx = cardText(c).replace(/\([^)]*\)/g, '').replace(/’/g, "'"), out = []; let m;
   for (const raw of tx.split('\n')) {
     const line = raw.trim();
-    { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }   // v0.96.2 blitz, dash, spectacle, surge
+    { const ak = altKwLine(line, c); if (ak) { out.push(ak); continue; } }
+    { const mt = mtmteAlt(line, c); if (mt) { out.push(mt); continue; } }   // v0.99.134 CR 702.162a More Than Meets the Eye   // v0.96.2 blitz, dash, spectacle, surge
     if ((m = line.match(/^Prototype\s+((?:\{[^}]+\})+)\s*[\u2014-]\s*(\d+)\/(\d+)\s*$/i))) { out.push({ kind: 'prototype', label: `Prototype (${m[2]}/${m[3]})`, mana: m[1], comps: [], pt: `${m[2]}/${m[3]}` }); continue; }   // v0.99.115 CR 702.160: its own mana cost, colour and size
     if ((m = line.match(/^Cleave\s+((?:\{[^}]+\})+)\s*$/i))) { out.push({ kind: 'cleave', cr: '702.148', label: 'Cleave', mana: m[1], comps: [] }); continue; }   // v0.99.119 CR 702.148a
     if ((m = line.match(/^([A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)?) offering\s*$/))) {   // v0.99.119 CR 702.48a: sacrifice a [quality] permanent; the cost is reduced by its mana cost, and it may be cast as an instant
@@ -421,7 +423,7 @@ function applyPicks(src, picks) {
     switch (p.comp.k) {
       case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); asSacrifice(id, () => moveCard(id, 'graveyard')); break;
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
-      case 'exile': log(`${src.name}: exiled ${nm} from your ${p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
+      case 'exile': log(`${src.name}: exiled ${nm} ${p.comp.zone === 'battlefield' ? '(a permanent you controlled)' : 'from your ' + p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'tapOther': case 'convoke': case 'improvise': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : ' (' + p.comp.k + ')'}`); break;
       case 'bounce': log(`${src.name}: returned ${nm} to your hand as a cost`); moveCard(id, 'hand'); break;
@@ -451,12 +453,13 @@ function applyCostInfo(c, ci) {
     if (ci.alt === 'impending') c.impended = true;
     if (ci.alt === 'prototype') { const pa = altCostsFor(c).find(a => a.kind === 'prototype'); if (pa) { c.prototyped = { pt: pa.pt, mana: pa.mana }; log(`${c.name}: cast prototyped (${pa.mana}, ${pa.pt})`); } }
     if (ci.alt === 'overload') c.overloaded = true;
+    if (ci.alt === 'mtmte') mtmteCast(c);   // v0.99.134 CR 702.162a: cast converted
     if (ci.alt === 'cleave') c.cleaved = true;   // v0.99.119 CR 702.148a: the words in square brackets are removed as it resolves
     if (ci.alt === 'bestow') c.bestowed = true;
     if (ci.alt === 'mutate') c.mutating = true;
     if (ci.evoked) { c.evoked = true; log(`${c.name}: cast for its evoke cost`); }
     else if (ci.alt === 'offering') log(`${c.name}: its offering was paid (an additional cost, CR 702.48a)`);   // v0.99.119
-    else if (ci.alt && ci.alt !== 'beholdflash') log(`${c.name}: cast using an alternative cost (${ci.label})`);
+    else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if (ci.kicked && ci.kicked.some(l => /^(?:Kicker|Multikicker)/i.test(l))) { c.kicked = true; log(`${c.name}: kicked`); }

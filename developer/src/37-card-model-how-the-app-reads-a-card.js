@@ -147,6 +147,7 @@ function compileCardOne(c) {
     if (/\bescapes with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:\+1\/\+1|[a-z]+) counters? on it(?: instead)?\.?$/i.test(stripped)) { push(text, 'static', 'ok', 'Escapes with counters (702.138c): if it escaped, it enters with them.'); continue; }
     if (/^[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)? offering\s*$/.test(stripped)) { push(text, 'keyword', 'ok', 'Offering (702.48): you may sacrifice a permanent of that type as you cast it; the cost is reduced by its mana cost, and then you may cast it any time you could cast an instant.'); continue; }
     { const bn = batch3dLineNote(stripped, info.name); if (bn) { push(text, bn.kind, bn.st, bn.note); continue; } }
+    { const bn2 = b2LineNote(stripped); if (bn2) { push(text, bn2.kind, bn2.st, bn2.note); continue; } }   // v0.99.134 ∞ (src/79-b2-named)
     { const dn = dmgRepLineNote(stripped, info.name); if (dn) { push(text, dn.kind, dn.st, dn.note); continue; } }   // v0.99.133 damage replacement effects (src/79-copies-and-damage)   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)

@@ -165,27 +165,28 @@ function kwActionOptions3(tx, obj, opts) {
     }
     // v0.99.120 flicker: "Exile target creature you control, then return it to the battlefield under its owner's control" (Ephemerate, Cloudshift ...)
     // and "Exile ~, then return it to the battlefield transformed under your control" (Saga final chapters, Sheoldred, Vorinclex, Tamiyo ...)
-    if ((m = /^(?:you may )?exile (~|it|him|her|(?:up to (?:one|two|three) |another |one |two )?(?:other )?target [^,]+?), then return (?:it|him|her|that card|them|those cards) to the battlefield( tapped)?( transformed)?( tapped)? under (?:its owner's|his owner's|her owner's|their owners?'?s?|your) control( with an? \+1\/\+1 counter on (?:it|each of them))?$/i.exec(t))) {
-      const self = /^(?:~|it|him|her)$/i.test(m[1]), o = { tapped: !!(m[2] || m[4]), transformed: !!m[3], plus: m[5] ? 1 : 0 };
+    if ((m = /^(?:you may )?exile (~|it|him|her|(?:up to (?:one|two|three) |another |one |two )?(?:other )?target [^,]+?), then return (?:it|him|her|that card|them|those cards) to the battlefield( tapped)?( transformed| converted)?( tapped)? under (?:its owner's|his owner's|her owner's|their owners?'?s?|your) control( with an? \+1\/\+1 counter on (?:it|each of them))?$/i.exec(t))) {
+      const self = /^(?:~|it|him|her)$/i.test(m[1]), o = { tapped: !!(m[2] || m[4]), transformed: !!m[3], word: /converted/i.test(m[3] || '') ? 'converted' : 'transformed', plus: m[5] ? 1 : 0 };   // v0.99.134 "converted" (701.28a) returns it the same way
       const ids = self ? (obj.sourceId != null ? [obj.sourceId] : []) : (obj.targets || []).filter(x => x.kind === 'perm' && !x.gone).map(x => x.id);
       const opp = !self && (obj.targets || []).some(x => x.kind === 'opp');
       if (!self && !ids.length && !opp) { push(s, 'No target was chosen: nothing is exiled', cb => { log(`${src}: no target, nothing is exiled`); if (cb) cb(); }); continue; }
       if (opp && !ids.length) { push(s, "Exile and return the permanent you chose on your opponent's side (at the real table)", cb => { log(`${src}: the opponent's permanent is exiled and returned at the real table (their permanents are not tracked here)`); if (cb) cb(); }); continue; }
       const who = self ? src : (obj.targets || []).filter(x => ids.includes(x.id)).map(x => String(x.name).split(' // ')[0]).join(' and ');
-      push(s, `Exile ${who}, then return ${ids.length > 1 ? 'them' : 'it'} to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' transformed' : ''}${o.plus ? ' with a +1/+1 counter' : ''}`, cb => flickerRun(ids, src, o, cb));
+      push(s, `Exile ${who}, then return ${ids.length > 1 ? 'them' : 'it'} to the battlefield${o.tapped ? ' tapped' : ''}${o.transformed ? ' ' + o.word : ''}${o.plus ? ' with a +1/+1 counter' : ''}`, cb => flickerRun(ids, src, o, cb));
       opts[opts.length - 1].flicker = true;   // effectOptions drops a bare "Exile [the same target]" another reader made of the first half
       continue;
     }
     // "return it to the battlefield transformed under your control" (the card a delayed trigger is about)
-    if (/^return (?:it|~|him|her|this card) to the battlefield transformed under (?:your|its owner's) control$/i.test(t) && obj.sourceId != null && !obj.craft) {
-      push(s, `Return ${src} to the battlefield transformed`, cb => {
+    if ((m = /^return (?:it|~|him|her|this card) to the battlefield (transformed|converted) under (?:your|its owner's) control$/i.exec(t)) && obj.sourceId != null && !obj.craft) {   // v0.99.134 "converted" (Optimus Prime) follows the transform rules (701.28a, 701.28h)
+      const wd = m[1].toLowerCase(), cr = wd === 'converted' ? '701.28' : '701.27';
+      push(s, `Return ${src} to the battlefield ${wd}`, cb => {
         const zone = 'graveyard', i = state.graveyard.findIndex(x => x.id === obj.sourceId);
         if (i < 0) { log(`${src}: the card is no longer in your graveyard, so it does not return (rule 603.7c)`); if (cb) cb(); return; }
         const card = state[zone][i], p = faceParent(card), back = p && p.fc && p.fc[1];
-        if (!back) { log(`${src}: not a double-faced card, so it can't return transformed: it stays in your ${zone} (rule 701.27d)`); if (cb) cb(); return; }
-        if (/\b(?:Instant|Sorcery)\b/.test(back.t || '')) { log(`${src}: its back face is an instant or sorcery, so it stays in your ${zone} (rule 701.27j)`); if (cb) cb(); return; }
+        if (!back) { log(`${src}: not a double-faced card, so it can't return ${wd}: it stays in your ${zone} (rule ${cr}d)`); if (cb) cb(); return; }
+        if (/\b(?:Instant|Sorcery)\b/.test(back.t || '')) { log(`${src}: its back face is an instant or sorcery, so it stays in your ${zone} (rule ${wd === 'converted' ? '701.28h' : '701.27j'})`); if (cb) cb(); return; }
         snap(); state[zone].splice(i, 1); setFace(card, 1);
-        enterBattlefield(card, { from: zone, logMsg: `${src}: returned to the battlefield transformed into ${card.name}` }); render(); if (cb) cb(); });
+        enterBattlefield(card, { from: zone, logMsg: `${src}: returned to the battlefield ${wd} into ${card.name}` }); render(); if (cb) cb(); });
       continue;
     }
   }

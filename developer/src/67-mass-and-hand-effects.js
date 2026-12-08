@@ -15,9 +15,11 @@ function parseMassSet(phrase, obj) {
   let colorful = false; { const cm = / that(?:'s| is| are) one or more colors$/.exec(p); if (cm) { colorful = true; p = p.slice(0, cm.index).trim(); } }   // "...with mana value X or less that's one or more colors" (Ugin, the Spirit Dragon)
   const qm = p.match(/\s+(with|without) (.+)$/); if (qm) { qual = { without: qm[1] === 'without', text: qm[2].trim() }; p = p.slice(0, qm.index).trim(); }
   const toks = p.split(/\s*,\s*(?:and |or )?|\s+(?:and|or)\s+/).map(x => x.trim()).filter(Boolean); if (!toks.length) return null;
-  const types = [], mods = []; let other = false, colors = [];
+  const types = [], mods = [], subs = []; let other = false, colors = [];
   for (const tk of toks) {
-    const ws = tk.split(/\s+/); const typeWord = singularWord(ws[ws.length - 1]); if (!MASS_TYPES.includes(typeWord) && !(typeWord === 'permanent')) return null; if (!types.includes(typeWord)) types.push(typeWord);
+    const ws = tk.split(/\s+/); const typeWord = singularWord(ws[ws.length - 1]);
+    if (!MASS_TYPES.includes(typeWord) && !(typeWord === 'permanent')) { if (!massSubtype(typeWord)) return null; if (!subs.includes(typeWord)) subs.push(typeWord); }   // v0.99.134 a subtype: "all Forests you control" (205.3)
+    else if (!types.includes(typeWord)) types.push(typeWord);
     for (const w of ws.slice(0, -1)) {
       if (w === 'other' || w === 'another') other = true; else if (/^non-?(land|creature|artifact|enchantment|basic|legendary|token|snow)$/.test(w)) mods.push(w.replace('-', '')); else if (MASS_COLORS[w] && !colors.includes(MASS_COLORS[w])) colors.push(MASS_COLORS[w]);
       else if (/^non-?(white|blue|black|red|green)$/.test(w)) mods.push(w.replace('-', '')); else if (w === 'tapped' || w === 'untapped' || w === 'attacking' || w === 'legendary' || w === 'basic' || w === 'token') mods.push(w); else return null;
@@ -33,11 +35,14 @@ function parseMassSet(phrase, obj) {
     if (q.kind === 'mv' && (q.n === null || isNaN(q.n))) { if (obj && obj.sourceId === -1) q.n = 0; else return null; }   // while the app only reads the card (no X chosen yet) the wording is understood
     q.without = qual.without;
   }
-  return { none, types, mods, other, colors, q, colorful };
+  return { none, types, mods, other, colors, q, colorful, subs };
 }
+// v0.99.134 a subtype word a mass effect can name: land, artifact, enchantment and other subtypes (OTHER_SUBTYPES) and creature types (205.3)
+function massSubtype(w) { w = String(w || '').toLowerCase(); if (!w) return false; try { if (OTHER_SUBTYPES.has(w)) return true; } catch (e) { /* not loaded */ } try { return CREATURE_TYPES.some(x => x.toLowerCase() === w); } catch (e) { return false; } }
 function massMatch(c, S, srcId) {
   const tl = permTypeLine(c);
-  if (!(S.types.includes('permanent') || S.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl)))) return false;
+  const subOk = !!(S.subs && S.subs.length) && (() => { const pi = permTypeInfo(c); return S.subs.some(w => pi.subs.has(w) || (pi.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w))); })();
+  if (!(S.types.includes('permanent') || S.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl)) || subOk)) return false;
   if (S.other && c.id === srcId) return false;
   if (S.colorful && !effColors(c).length) return false;
   if (S.colors.length && !S.colors.some(k => cardColorSet(c).includes(k))) return false;
