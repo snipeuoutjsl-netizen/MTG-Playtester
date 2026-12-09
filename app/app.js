@@ -18298,7 +18298,7 @@ document.addEventListener('keydown', e => {
 //    (src/94-wilds.js). Your Home opens in a later release.
 //  - Everything is drawn here from pixel maps (no outside art). Arrow keys or WASD walk, Enter or Space uses a door; on touch screens tap where to
 //    walk (or use the pad) and tap a door to go in. While the town is open no key reaches the game behind it.
-const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100, TOWN_BAIT = 8;
+const TOWN_KEY = 'mtgpt.town', TOWN_PACK_PRICE = 100, TOWN_BAIT = 8, TOWN_BAIT_PACK = 5, TOWN_BAIT_PRICE = 15;   // v0.99.136 TOWN_BAIT is what a new player starts with; more is bought at the Card Shop (Supplies)
 const TOWN_W = 26, TOWN_H = 18, TS = 16;
 function townState() { const v = lsGet(TOWN_KEY, null) || {}; return { coins: Number.isFinite(+v.coins) ? Math.max(0, +v.coins) : 100, days: +v.days || 0, lastDay: v.lastDay || '', x: Number.isFinite(+v.x) ? +v.x : 13, y: Number.isFinite(+v.y) ? +v.y : 8, dir: v.dir || 'down', log: Array.isArray(v.log) ? v.log.slice(0, 40) : [], bait: Number.isFinite(+v.bait) ? +v.bait : TOWN_BAIT, baitDay: v.baitDay || '', basket: v.basket && typeof v.basket === 'object' ? v.basket : {}, fish: v.fish && typeof v.fish === 'object' ? v.fish : {}, quests: v.quests && typeof v.quests === 'object' ? v.quests : null,
   outfits: ['traveler'].concat(Array.isArray(v.outfits) ? v.outfits.filter(id => id !== 'traveler' && TOWN_OUTFITS.some(o => o.id === id)) : []), outfit: TOWN_OUTFITS.some(o => o.id === v.outfit) && (v.outfit === 'traveler' || (Array.isArray(v.outfits) && v.outfits.includes(v.outfit))) ? v.outfit : 'traveler' }; }
@@ -18314,6 +18314,7 @@ const TOWN_PLACES = [
   { id: 'trader', name: "The Trader's stall", x: 10, y: 12, w: 3, h: 2, door: [11, 12], wall: '#a57a4c', roof: '#d9a62e', trim: '#f4e3b0', icon: 'coin', stall: true },
   { id: 'board', name: 'Quest board', x: 16, y: 8, w: 1, h: 1, door: [16, 8], wall: '#7a5228', roof: '#7a5228', trim: '#f4e3b0', board: true },
   { id: 'wilds', name: 'The Wilds', x: TOWN_W - 1, y: 7, w: 1, h: 1, door: [TOWN_W - 1, 7], wall: '#5a3a1a', roof: '#7a5228', trim: '#3f8a35', gate: true },   // v0.99.128 the east gate (src/94-wilds.js)
+  { id: 'world', name: 'The Open World', x: 17, y: 0, w: 1, h: 1, door: [17, 0], wall: '#5a5660', roof: '#3a3f5a', trim: '#e3b95c', gate: true, north: true },   // v0.99.136 the north gate (src/95-open-world.js): open once the Wilds are cleared
 ];
 function townMap() {
   const g = Array.from({ length: TOWN_H }, (_, y) => Array.from({ length: TOWN_W }, (_, x) => (x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1) ? 'T' : '.'));
@@ -18328,8 +18329,9 @@ function townMap() {
   for (let y = 11; y <= 14; y++) set(19, y, 'P');
   set(13, 9, 'F'); set(14, 9, 'F'); set(13, 10, 'F'); set(14, 10, 'F');
   for (const [x, y] of [[1, 9], [2, 8], [9, 9], [15, 14], [8, 16], [3, 16], [22, 8], [24, 9], [10, 9]]) set(x, y, ',');
-  for (const [x, y] of [[1, 15], [2, 16], [6, 16], [12, 16], [14, 15], [24, 1], [1, 1], [17, 1], [9, 1]]) set(x, y, 'T');
+  for (const [x, y] of [[1, 15], [2, 16], [6, 16], [12, 16], [14, 15], [24, 1], [1, 1], [9, 1]]) set(x, y, 'T');
   g[7][TOWN_W - 1] = '=';   // the path runs out through the east gate to the Wilds
+  for (let y = 1; y < 7; y++) g[y][17] = '='; g[0][17] = '=';   // v0.99.136 and north, between the Tavern and the Card Shop, to the Open World
   return g;
 }
 const TOWN_GRID = townMap();
@@ -18389,6 +18391,12 @@ function townTile(ctx, t, x, y) {
 }
 function townDrawBuilding(ctx, p) {
   const x = p.x * TS, y = p.y * TS, w = p.w * TS, h = p.h * TS;
+  if (p.gate && p.north) {   // v0.99.136 the north gate: stone posts and an arch; barred until the Wilds are cleared
+    ctx.fillStyle = p.wall; ctx.fillRect(x, y, 3, 16); ctx.fillRect(x + 13, y, 3, 16); ctx.fillStyle = p.roof; ctx.fillRect(x - 1, y, 18, 3); ctx.fillStyle = p.trim; ctx.fillRect(x + 7, y + 1, 2, 2);
+    let open = false; try { open = owUnlocked(); } catch (e) { open = false; }
+    if (!open) { ctx.fillStyle = '#3a2a1a'; for (let k = 0; k < 4; k++) ctx.fillRect(x + 4 + k * 2.5, y + 3, 1, 13); ctx.fillRect(x + 3, y + 8, 10, 1); }
+    return;
+  }
   if (p.gate) {   // a wooden gate over the path, with a green pennant
     ctx.fillStyle = p.wall; ctx.fillRect(x + 1, y - 9, 3, 25); ctx.fillRect(x + 12, y - 9, 3, 25); ctx.fillStyle = p.roof; ctx.fillRect(x - 1, y - 11, 18, 4); ctx.fillStyle = '#00000040'; ctx.fillRect(x - 1, y - 8, 18, 1);
     ctx.fillStyle = p.trim; ctx.fillRect(x + 6, y - 7, 5, 3); ctx.fillRect(x + 6, y - 4, 3, 2); return;
@@ -18414,12 +18422,13 @@ function townDrawBuilding(ctx, p) {
 }
 let townBg = null;
 function townBackground() {
-  if (townBg) return townBg;
+  { let open = false; try { open = owUnlocked(); } catch (e) { open = false; } if (townBg && townBg._open === open) return townBg; townBg = null; }   // v0.99.136 the north gate is drawn barred or open
   const c = document.createElement('canvas'); c.width = TOWN_W * TS; c.height = TOWN_H * TS; const ctx = c.getContext('2d'); townRand = 7;
   for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) townTile(ctx, TOWN_GRID[y][x], x, y);
   ctx.fillStyle = '#9a9aa8'; ctx.fillRect(13 * TS + 2, 9 * TS + 2, 2 * TS - 4, 2 * TS - 4); ctx.fillStyle = '#6fa8e8'; ctx.fillRect(13 * TS + 5, 9 * TS + 5, 2 * TS - 10, 2 * TS - 10); ctx.fillStyle = '#b8b8c4'; ctx.fillRect(13 * TS + 14, 9 * TS + 8, 4, 16);
   for (const p of TOWN_PLACES) townDrawBuilding(ctx, p);
   ctx.fillStyle = '#7a5228'; ctx.fillRect(19 * TS + 2, 10 * TS - 6, 12, 8); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(19 * TS + 3, 10 * TS - 5, 10, 6);
+  try { c._open = owUnlocked(); } catch (e) { c._open = false; }
   return (townBg = c);
 }
 // ---- the screen
@@ -18427,12 +18436,12 @@ let townRun = null;
 function openTown() {
   if (document.getElementById('townRoot')) return;
   try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
-  const t = townState(), today = new Date().toISOString().slice(0, 10);
+  const t = townState(), today = townToday();
   if (t.lastDay !== today) { t.lastDay = today; t.days++; t.coins += 25; t.log.unshift({ at: Date.now(), text: `+25 coins: your visit on day ${t.days}` }); }
   if (townSolid(t.x, t.y)) { t.x = 13; t.y = 7; }
   townSave(t);
   const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS, height: TOWN_H * TS, 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
-  const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
+  const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.north ? p.y + 1.05 : p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
     h('button', { class: 'town-lab', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
   const stage = h('div', { class: 'town-stage' }, cv, labels);
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); townHold(b, d); return b; }),
@@ -18540,6 +18549,7 @@ function townEnter(place) {
   if (place.id === 'trader') { townTrader(); return; }
   if (place.id === 'board') { townBoard(); return; }
   if (place.id === 'wilds') { townWildsGate(); return; }
+  if (place.id === 'world') { townWorldGate(); return; }   // v0.99.136 src/95-open-world.js
 }
 function townShop() {
   const t = townState(), bank = (() => { try { return packsToOpen(); } catch (e) { return 0; } })();
@@ -18547,7 +18557,15 @@ function townShop() {
   townDialog('The Card Shop', townKeeperArt(), [`"Welcome in! Packs are ${TOWN_PACK_PRICE} coins each. Every one is 15 cards from a real set. I also have cards for the Wilds, and outfits."`, `You have ${t.coins} coins${bank ? ` and ${bank} pack${bank === 1 ? '' : 's'} to open` : ''}.`],
     [{ text: `Buy a pack (${TOWN_PACK_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_PACK_PRICE - t.coins} more coins`, close: false, fn: townBuyPack },
       { text: bank ? `Open my packs (${bank})` : 'Open my packs', disabled: !bank, fn: () => { closeTown(); try { openPackScreen(); } catch (e) { /* no pack screen */ } } },
-      { text: 'Wilds cards', close: false, fn: () => wildsShopDlg() }, { text: 'Outfits', close: false, fn: townOutfits }]);
+      { text: 'Wilds cards', close: false, fn: () => wildsShopDlg() }, { text: 'Outfits', close: false, fn: townOutfits }, { text: 'Supplies', close: false, fn: townSupplies }]);
+}
+// v0.99.136 Supplies: things to use, bought with coins (bait for the pier)
+function townSupplies() {
+  const t = townState(), can = t.coins >= TOWN_BAIT_PRICE, canR = t.coins >= OW_REPEL_PRICE, reps = (() => { try { return owState().bag.repel; } catch (e) { return 0; } })();
+  townDialog('Supplies', townKeeperArt(), [`"Bait for the pier: ${TOWN_BAIT_PACK} for ${TOWN_BAIT_PRICE} coins. Each cast uses one. And Repels for the Open World: ${OW_REPEL_PACK} for ${OW_REPEL_PRICE} coins. One keeps wild creatures away for ${OW_REPEL_STEPS} steps."`, `You have ${t.bait} bait, ${reps} Repel${reps === 1 ? '' : 's'} and ${t.coins} coins.`],
+    [{ text: `Buy ${TOWN_BAIT_PACK} bait (${TOWN_BAIT_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_BAIT_PRICE - t.coins} more coins`, close: false, fn: () => { const u = townState(); if (u.coins < TOWN_BAIT_PRICE) return; u.coins -= TOWN_BAIT_PRICE; u.bait += TOWN_BAIT_PACK; u.log.unshift({ at: Date.now(), text: `Bought ${TOWN_BAIT_PACK} bait (-${TOWN_BAIT_PRICE} coins)` }); townSave(u); townHud(); townSay(`${TOWN_BAIT_PACK} bait: you have ${u.bait} now.`); townSupplies(); } },
+      { text: `Buy ${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: !canR, title: canR ? '' : `You need ${OW_REPEL_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyRepel()) { townHud(); townSay(`${OW_REPEL_PACK} Repels: use them from Items in the Open World.`); townSupplies(); } } },
+      { text: 'Back to the shop', close: false, fn: townShop }]);
 }
 // ---- the outfit rack at the Card Shop: buy an outfit once, then wear any outfit you have
 function townOutfitArt(o) { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.className = 'wo-art'; townSprite(c.getContext('2d'), TOWN_HERO.down[0], townHeroPal(o.id), 0, 0, 1); return c; }
@@ -18586,6 +18604,7 @@ document.addEventListener('keydown', e => {
   e.stopPropagation();
   const dlg = document.querySelector('#townRoot .town-dlg');
   if (e.key === 'Escape') { e.preventDefault(); if (dlg) dlg.remove(); else closeTown(); return; }
+  if (dlg && (e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.closest && e.target.closest('button'))) { const fa = dlg.querySelector('.town-fishact'); if (fa && !fa.disabled) { e.preventDefault(); fa.click(); return; } }   // v0.99.136 fishing by keyboard
   if (dlg) return;
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
   if (map[e.key]) { e.preventDefault(); townRun.path = []; townRun.held = map[e.key]; townTry(map[e.key]); return; }
@@ -18594,7 +18613,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => { if (!townRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && townRun.held === map[e.key]) townRun.held = null; }, true);
 { const b = document.getElementById('btnTown'); if (b) b.addEventListener('click', () => { try { toggleUtilityMenu(false); } catch (e) { /* no menus */ } openTown(); }); }
 // ---- v0.99.126 town release 2: fishing at the pier, the Trader, the quest board
-const townToday = () => new Date().toISOString().slice(0, 10);
+const townToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // v0.99.136 your local day, not the UTC one
 const TOWN_FISH = [
   { id: 'sunfish', name: 'Plains Sunfish', r: 'common', v: 6, col: '#f4e3b0', w: 12 }, { id: 'bluegill', name: 'Island Bluegill', r: 'common', v: 6, col: '#5a9ae0', w: 12 },
   { id: 'catfish', name: 'Swamp Catfish', r: 'common', v: 7, col: '#7a6a8a', w: 12 }, { id: 'trout', name: 'Mountain Trout', r: 'common', v: 7, col: '#d9774a', w: 12 },
@@ -18603,7 +18622,7 @@ const TOWN_FISH = [
   { id: 'koi', name: 'Silver Koi', r: 'rare', v: 45, col: '#e8e8f0', w: 5 }, { id: 'leviathan', name: 'Golden Leviathan', r: 'mythic', v: 120, col: '#ffd447', w: 2 },
   { id: 'chest', name: 'a sealed pack', r: 'treasure', v: 0, col: '#a0703c', w: 3 },
 ];
-const TOWN_REEL = { common: { speed: 0.8, zone: 0.26 }, uncommon: { speed: 1.1, zone: 0.2 }, rare: { speed: 1.5, zone: 0.15 }, mythic: { speed: 2, zone: 0.11 }, treasure: { speed: 0.9, zone: 0.22 } };
+const TOWN_REEL = { common: { speed: 0.6, zone: 0.3 }, uncommon: { speed: 0.8, zone: 0.25 }, rare: { speed: 1.05, zone: 0.2 }, mythic: { speed: 1.4, zone: 0.15 }, treasure: { speed: 0.7, zone: 0.26 } };   // v0.99.136 slower and wider (owner: the timing felt wrong)
 const TOWN_FISH_ART = ['.....ff.....', 't...bbbbb...', 'tt.bbbbbbwb.', '.ttbbbbbbbkb', 'tt.bbllllbb.', 't...bbbbb...', '......f.....'];
 const TOWN_CHEST_ART = ['.kkkkkkkk.', 'kyyyyyyyyk', 'kbbbbbbbbk', 'kbbbyybbbk', 'kbbbbbbbbk', 'kkkkkkkkkk'];
 // A fish in its own colour: darker fins and tail, a lighter belly, an eye near the nose. The chest is the sealed-pack catch.
@@ -18615,7 +18634,7 @@ function townFishArt(f, s) {
   return c;
 }
 function townRollFish() { let r = Math.random() * TOWN_FISH.reduce((a, f) => a + f.w, 0); for (const f of TOWN_FISH) { r -= f.w; if (r <= 0) return f; } return TOWN_FISH[0]; }
-function townBaitToday(t) { if (t.baitDay !== townToday()) { t.baitDay = townToday(); t.bait = TOWN_BAIT; } return t; }
+function townBaitToday(t) { return t; }   // v0.99.136 no daily refill: bait is bought at the Card Shop (Supplies)
 // Fishing: cast, wait for the bite and hook it while the bobber is under, then press while the needle is in the green zone: three hits before two
 // misses lands it. Rarer fish swim faster and leave a smaller zone. Eight bait a day; the catch goes in your basket for the Trader.
 let townFishRun = null;
@@ -18628,32 +18647,34 @@ function townFish() {
   dlg.querySelector('.town-box-head').after(h('div', { class: 'town-fishbox' }, cv, status));
   const btns = dlg.querySelector('.town-box-btns'); btns.prepend(act);
   const F = townFishRun = { phase: 'idle', cv, status, act, t0: 0, bite: 0, fish: null, zone: 0.5, hits: 0, miss: 0, raf: 0, dlg };
-  const setIdle = msg => { const s = townBaitToday(townState()); F.phase = 'idle'; F.fish = null; act.textContent = s.bait ? `Cast your line (${s.bait} bait left)` : 'Out of bait until tomorrow'; act.disabled = !s.bait; status.textContent = msg || (s.bait ? 'The water is calm.' : 'Come back tomorrow for more bait.'); };
+  const setIdle = msg => { const s = townState(); F.phase = 'idle'; F.fish = null; F.pause = 0; act.textContent = s.bait ? `Cast your line (${s.bait} bait left)` : 'Out of bait'; act.disabled = !s.bait; act.classList.remove('waiting'); status.textContent = msg || (s.bait ? 'The water is calm.' : 'Buy more bait at the Card Shop (Supplies).'); };
   act.addEventListener('click', () => {
     const now = performance.now();
-    if (F.phase === 'idle') { const s = townBaitToday(townState()); if (!s.bait) return; s.bait--; townSave(s); F.phase = 'wait'; F.t0 = now; F.bite = now + 1200 + Math.random() * 3300; act.textContent = 'Hook it!'; status.textContent = 'Waiting for a bite\u2026'; return; }
+    if (F.phase === 'idle') { const s = townState(); if (!s.bait) return; s.bait--; townSave(s); F.phase = 'wait'; F.t0 = now; F.bite = now + 1500 + Math.random() * 3000; act.textContent = 'Waiting\u2026'; act.classList.add('waiting'); status.textContent = 'Waiting for a bite\u2026 hook it when the bobber dips.'; return; }
     if (F.phase === 'wait') { setIdle('Too soon: the fish swam off.'); return; }
-    if (F.phase === 'bite') { F.phase = 'reel'; F.fish = townRollFish(); F.t0 = now; F.hits = 0; F.miss = 0; F.zone = 0.2 + Math.random() * 0.6; act.textContent = 'Reel!'; status.textContent = 'Hooked! Press Reel when the needle is in the green.'; return; }
+    if (F.phase === 'bite') { F.phase = 'reel'; F.fish = townRollFish(); F.t0 = now; F.hits = 0; F.miss = 0; F.zone = 0.2 + Math.random() * 0.6; act.textContent = 'Reel!'; status.textContent = `Hooked${F.fish.id === 'chest' ? ' something heavy' : ` a${/^[AEIOU]/.test(F.fish.r) || /^[aeiou]/.test(F.fish.r) ? 'n' : ''} ${F.fish.r} fish`}! Press Reel when the needle is in the green: 3 good reels before 2 misses.`; return; }
     if (F.phase === 'reel') {
+      if (F.pause && now < F.pause) return;   // the short pause after a reel: the needle stands still so you see where it stopped
       const rr = TOWN_REEL[F.fish.r], pos = townNeedle(F, now);
-      if (Math.abs(pos - F.zone) <= rr.zone / 2) { F.hits++; F.zone = 0.15 + Math.random() * 0.7; status.textContent = `Got it! ${3 - F.hits} more.`; } else { F.miss++; status.textContent = F.miss >= 2 ? '' : 'Missed! One more miss and it gets away.'; }
+      F.stopAt = pos; F.pause = now + 350; F.t0 += 350;   // the needle waits where it stopped, then goes on from there
+      if (Math.abs(pos - F.zone) <= rr.zone / 2 + 0.01) { F.hits++; F.flash = 'hit'; let z; do { z = 0.15 + Math.random() * 0.7; } while (Math.abs(z - pos) < 0.2); F.zone = z; status.textContent = F.hits >= 3 ? '' : `Good reel! ${3 - F.hits} more.`; } else { F.miss++; F.flash = 'miss'; status.textContent = F.miss >= 2 ? '' : 'Missed! One more miss and it gets away.'; }
       if (F.hits >= 3) townLand(F, setIdle); else if (F.miss >= 2) setIdle('It got away.');
     }
   });
   setIdle();
   const loop = now => { if (!townFishRun || townFishRun !== F || !F.dlg.isConnected) { townFishRun = null; return; }
-    if (F.phase === 'wait' && now >= F.bite) { F.phase = 'bite'; F.t0 = now; status.textContent = 'A bite! Hook it now!'; }
-    if (F.phase === 'bite' && now - F.t0 > 900) setIdle('Too slow: it got away.');
+    if (F.phase === 'wait' && now >= F.bite) { F.phase = 'bite'; F.t0 = now; status.textContent = 'A bite! Hook it now!'; act.textContent = 'Hook it!'; act.classList.remove('waiting'); }
+    if (F.phase === 'bite' && now - F.t0 > 1300) setIdle('Too slow: it got away.');
     townFishDraw(F, now); F.raf = requestAnimationFrame(loop); };
   F.raf = requestAnimationFrame(loop);
   setTimeout(() => act.focus(), 40);
 }
-function townNeedle(F, now) { const sp = TOWN_REEL[F.fish.r].speed, x = ((now - F.t0) / 1000 * sp) % 2; return x < 1 ? x : 2 - x; }
+function townNeedle(F, now) { if (F.pause && now < F.pause && F.stopAt != null) return F.stopAt; const sp = TOWN_REEL[F.fish.r].speed, x = ((now - F.t0) / 1000 * sp) % 2; return x < 1 ? x : 2 - x; }
 function townLand(F, setIdle) {
   const s = townState(), f = F.fish;
   if (f.id === 'chest') { try { earnPack('fished up at the pier in Alexandria Town'); } catch (e) { /* no packs */ } s.log.unshift({ at: Date.now(), text: 'Fished up a sealed pack' }); townSave(s); townQuest('fish'); setIdle('You fished up a sealed pack! It is with your other packs.'); townSay('A sealed pack, from the bottom of the lake!'); return; }
   s.basket[f.id] = (s.basket[f.id] || 0) + 1; s.fish[f.id] = (s.fish[f.id] || 0) + 1; townSave(s); townQuest('fish');
-  setIdle(`You caught a ${f.name}! (${f.r}, the Trader pays ${f.v} coins)`);
+  setIdle(`You caught a${/^[AEIOU]/i.test(f.name) ? 'n' : ''} ${f.name}! (${f.r}, the Trader pays ${f.v} coins)`);
   const art = townFishArt(f, 4); F.status.prepend(art);
 }
 function townFishDraw(F, now) {
@@ -18668,6 +18689,7 @@ function townFishDraw(F, now) {
     const sz = { common: 1, uncommon: 1.3, rare: 1.6, mythic: 2, treasure: 1.4 }[F.fish.r] || 1; ctx.fillStyle = '#10204080'; ctx.fillRect(bx - 8 * sz + Math.round(Math.sin(now / 180) * 6), by + 10, 16 * sz, 5 * sz);
     const rr = TOWN_REEL[F.fish.r], X = 16, Wd = 160, Y = 82; ctx.fillStyle = '#0a0a18'; ctx.fillRect(X - 2, Y - 2, Wd + 4, 12); ctx.fillStyle = '#3a2140'; ctx.fillRect(X, Y, Wd, 8);
     ctx.fillStyle = '#3fd47a'; ctx.fillRect(X + Math.round((F.zone - rr.zone / 2) * Wd), Y, Math.round(rr.zone * Wd), 8);
+    if (F.pause && now < F.pause) { ctx.fillStyle = F.flash === 'hit' ? '#7dff9a80' : '#ff5a5a80'; ctx.fillRect(X - 2, Y - 2, Wd + 4, 12); }
     ctx.fillStyle = '#ffffff'; ctx.fillRect(X + Math.round(townNeedle(F, now) * Wd) - 1, Y - 2, 3, 12);
     for (let k = 0; k < 3; k++) { ctx.fillStyle = k < F.hits ? '#ffd447' : '#3a3f4c'; ctx.fillRect(150 + k * 12, 6, 8, 8); }
   }
@@ -18892,6 +18914,33 @@ const WILDS_FOES = {
   'Moon Heron': { p: 3, t: 2, kw: ['flying'], ty: 'Creature — Spirit Bird', col: ['U'] },
   'Craw Wurm': { p: 6, t: 4, kw: [], ty: 'Creature — Wurm', col: ['G'] },
   'Scion of Ugin': { p: 4, t: 4, kw: ['flying'], ty: 'Creature — Dragon Spirit', col: [] },
+  // v0.99.136 the creatures of the Open World's lands, dungeons and bosses (src/95-open-world.js)
+  'Giant Spider': { p: 2, t: 4, kw: ['reach'], ty: 'Creature — Spider', col: ['G'] },
+  'Centaur Courser': { p: 3, t: 3, kw: [], ty: 'Creature — Centaur Warrior', col: ['G'] },
+  'Kalonian Tusker': { p: 3, t: 3, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Colossal Dreadmaw': { p: 6, t: 6, kw: ['trample'], ty: 'Creature — Dinosaur', col: ['G'] },
+  'Raging Goblin': { p: 1, t: 1, kw: ['haste'], ty: 'Creature — Goblin Berserker', col: ['R'] },
+  'Gray Ogre': { p: 2, t: 2, kw: [], ty: 'Creature — Ogre', col: ['R'] },
+  'Boggart Brute': { p: 3, t: 2, kw: ['menace'], ty: 'Creature — Goblin Warrior', col: ['R'] },
+  'Lightning Elemental': { p: 4, t: 1, kw: ['haste'], ty: 'Creature — Elemental', col: ['R'] },
+  'Volcanic Dragon': { p: 4, t: 4, kw: ['flying', 'haste'], ty: 'Creature — Dragon', col: ['R'] },
+  'Savannah Lions': { p: 2, t: 1, kw: [], ty: 'Creature — Cat', col: ['W'] },
+  'Elite Vanguard': { p: 2, t: 1, kw: [], ty: 'Creature — Human Soldier', col: ['W'] },
+  'Glory Seeker': { p: 2, t: 2, kw: [], ty: 'Creature — Human Soldier', col: ['W'] },
+  'Youthful Knight': { p: 2, t: 1, kw: ['first strike'], ty: 'Creature — Human Knight', col: ['W'] },
+  'Mesa Unicorn': { p: 2, t: 2, kw: ['lifelink'], ty: 'Creature — Unicorn', col: ['W'] },
+  'Knight of Meadowgrain': { p: 2, t: 2, kw: ['first strike', 'lifelink'], ty: 'Creature — Kithkin Knight', col: ['W'] },
+  'Serra Angel': { p: 4, t: 4, kw: ['flying', 'vigilance'], ty: 'Creature — Angel', col: ['W'] },
+  'Walking Corpse': { p: 2, t: 2, kw: [], ty: 'Creature — Zombie', col: ['B'] },
+  'Bog Imp': { p: 1, t: 1, kw: ['flying'], ty: 'Creature — Imp', col: ['B'] },
+  'Child of Night': { p: 2, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Deathgaze Cockatrice': { p: 2, t: 2, kw: ['flying', 'deathtouch'], ty: 'Creature — Cockatrice', col: ['B'] },
+  'Vampire Nighthawk': { p: 2, t: 3, kw: ['flying', 'deathtouch', 'lifelink'], ty: 'Creature — Vampire Shaman', col: ['B'] },
+  'Coral Merfolk': { p: 2, t: 1, kw: [], ty: 'Creature — Merfolk', col: ['U'] },
+  'Storm Crow': { p: 1, t: 2, kw: ['flying'], ty: 'Creature — Bird', col: ['U'] },
+  'Tolarian Scholar': { p: 2, t: 3, kw: [], ty: 'Creature — Human Wizard', col: ['U'] },
+  'Air Elemental': { p: 4, t: 4, kw: ['flying'], ty: 'Creature — Elemental', col: ['U'] },
+  'Mahamoti Djinn': { p: 5, t: 6, kw: ['flying'], ty: 'Creature — Djinn', col: ['U'] },
 };
 // The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
 // at: where the stop sits on the 20 x 12 trail map.
@@ -18972,6 +19021,16 @@ const WILDS_CARDS = {
   'Ornithopter': { t: 'Artifact Creature — Thopter', mc: '{0}', cmc: 0, pt: '0/2', tx: 'Flying', col: [] },
   'Steel Wall': { t: 'Artifact Creature — Wall', mc: '{1}', cmc: 1, pt: '0/4', tx: 'Defender (This creature can\'t attack.)', col: [] },
   'Palladium Myr': { t: 'Artifact Creature — Myr', mc: '{3}', cmc: 3, pt: '2/2', tx: '{T}: Add {C}{C}.', col: [] },
+  // v0.99.136 the Power Nine: 1,000 coins each, one of each in a deck
+  'Black Lotus': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}, Sacrifice this artifact: Add three mana of any one color.', col: [] },
+  'Mox Pearl': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}: Add {W}.', col: [] },
+  'Mox Sapphire': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}: Add {U}.', col: [] },
+  'Mox Jet': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}: Add {B}.', col: [] },
+  'Mox Ruby': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}: Add {R}.', col: [] },
+  'Mox Emerald': { t: 'Artifact', mc: '{0}', cmc: 0, tx: '{T}: Add {G}.', col: [] },
+  'Ancestral Recall': { t: 'Instant', mc: '{U}', cmc: 1, tx: 'Target player draws three cards.', col: ['U'] },
+  'Time Walk': { t: 'Sorcery', mc: '{1}{U}', cmc: 2, tx: 'Take an extra turn after this one.', col: ['U'] },
+  'Timetwister': { t: 'Sorcery', mc: '{2}{U}', cmc: 3, tx: "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)", col: ['U'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -18982,15 +19041,22 @@ const WILDS_SHOP = [
   ['Raging Goblin', 20], ['Gray Ogre', 20], ['Goblin Trailblazer', 25], ['Hill Giant', 30], ['Boggart Brute', 35], ['Lightning Elemental', 40], ['Flametongue Kavu', 110], ['Shock', 40], ['Flame Slash', 50], ['Volcanic Hammer', 50], ['Searing Spear', 60], ['Lightning Strike', 60], ['Lightning Bolt', 80],
   ['Grizzly Bears', 20], ['Elvish Visionary', 30], ['Centaur Courser', 30], ['Giant Spider', 35], ['Llanowar Elves', 40], ['Elvish Mystic', 40], ['Kalonian Tusker', 45], ["Garruk's Companion", 45], ['Craw Wurm', 50], ['Leatherback Baloth', 70], ['Colossal Dreadmaw', 90], ['Gigantosaurus', 200], ['Giant Growth', 30], ['Titanic Growth', 45],
   ['Watchwolf', 45], ['Spike Jester', 45], ['Ornithopter', 15], ['Steel Wall', 20], ['Palladium Myr', 70],
+  ['Black Lotus', 1000], ['Mox Pearl', 1000], ['Mox Sapphire', 1000], ['Mox Jet', 1000], ['Mox Ruby', 1000], ['Mox Emerald', 1000], ['Ancestral Recall', 1000], ['Time Walk', 1000], ['Timetwister', 1000],   // v0.99.136 the Power Nine
 ];
 const WILDS_MAX_COPIES = 4;
+// v0.99.136 the Power Nine: one of each. The Moxen and Black Lotus are relics in the Wilds: played, each floats round you for the rest of the fight
+// and gives a lasting buff there (the owner's design).
+const WILDS_POWER9 = new Set(['Black Lotus', 'Mox Pearl', 'Mox Sapphire', 'Mox Jet', 'Mox Ruby', 'Mox Emerald', 'Ancestral Recall', 'Time Walk', 'Timetwister']);
+const wildsCap = n => WILDS_POWER9.has(n) ? 1 : WILDS_MAX_COPIES;
+const WILDS_RELICS = { 'Black Lotus': 'lotus', 'Mox Pearl': 'pearl', 'Mox Sapphire': 'sapphire', 'Mox Jet': 'jet', 'Mox Ruby': 'ruby', 'Mox Emerald': 'emerald' };
+const WILDS_RELIC_TEXT = { lotus: '+3 mana every turn of this fight (and 3 now)', pearl: 'you gain 2 life at the start of each of your turns', sapphire: 'draw an extra card at the start of each of your turns', jet: 'each enemy loses 1 HP at the start of each of your turns', ruby: 'your creatures have haste and get +1/+1', emerald: 'your smallest creature gets +3/+3' };
 const wildsCounts = list => { const m = {}; for (const [n, k] of list) m[n] = (m[n] || 0) + k; return m; };
 // own: the Wilds cards you have (name -> copies); deck: the ones in your Wilds deck (never more than you own). Before v0.99.129 deck was the name
 // of a saved deck: that becomes the starter deck, and you own its cards.
 function wildsState() {
   const v = lsGet(WILDS_KEY, null) || {}, known = n => !!WILDS_CARDS[n];
   const clean = (o, cap) => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const [n, k] of Object.entries(o)) { const q = Math.min(Math.floor(+k) || 0, cap(n)); if (known(n) && q > 0) out[n] = q; } return out; };
-  const own = v.own && typeof v.own === 'object' ? clean(v.own, () => WILDS_MAX_COPIES) : wildsCounts(WILDS_STARTER);
+  const own = v.own && typeof v.own === 'object' ? clean(v.own, n => wildsCap(n)) : wildsCounts(WILDS_STARTER);
   const deck = v.deck && typeof v.deck === 'object' ? clean(v.deck, n => own[n] || 0) : clean(wildsCounts(WILDS_STARTER), n => own[n] || 0);
   return { cleared: Array.isArray(v.cleared) ? v.cleared.filter(id => WILDS_TRAIL.some(s => s.id === id)) : [], wins: +v.wins || 0, losses: +v.losses || 0, own, deck };
 }
@@ -19009,6 +19075,9 @@ function wildsSentence(s) {
   if ((m = /^(Target creature(?: you control| you don't control)?) gets ([+-]\d+)\/([+-]\d+) until end of turn$/.exec(s))) return { k: 'pump', p: +m[2], t: +m[3], tg: WILDS_TG[m[1].toLowerCase()] };
   if ((m = /^You gain (\w+) life$/.exec(s)) && wildsN(m[1])) return { k: 'gain', n: wildsN(m[1]) };
   if ((m = /^Draw (?:a card|(\w+) cards)$/.exec(s)) && (!m[1] || wildsN(m[1]))) return { k: 'draw', n: m[1] ? wildsN(m[1]) : 1 };
+  if ((m = /^Target player draws (?:a card|(\w+) cards)$/.exec(s)) && (!m[1] || wildsN(m[1]))) return { k: 'draw', n: m[1] ? wildsN(m[1]) : 1 };   // v0.99.136 Ancestral Recall: you are the player in the Wilds
+  if (/^Take an extra turn after this one$/.test(s)) return { k: 'extra' };   // Time Walk
+  if ((m = /^Each player shuffles their hand and graveyard into their library, then draws (\w+) cards$/.exec(s)) && wildsN(m[1])) return { k: 'twister', n: wildsN(m[1]) };   // Timetwister
   if ((m = /^Put (\w+) \+1\/\+1 counters? on (target creature(?: you control| you don't control)?)$/.exec(s)) && wildsN(m[1])) return { k: 'ctr', n: wildsN(m[1]), tg: WILDS_TG[m[2]] };
   if ((m = /^Create (\w+) (\d+)\/(\d+) ((?:white|blue|black|red|green|colorless)(?:(?:,| and) (?:white|blue|black|red|green))*) ((?:[A-Z][a-z]+ )+)(?:artifact )?creature tokens?(?: with (.+))?$/.exec(s)) && wildsN(m[1])) {
     const kw = m[6] ? m[6].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim().toLowerCase()) : [];
@@ -19028,6 +19097,7 @@ function wildsRead(name) {
   const t = String(c.t || ''), nm = c.name || name;
   if (String(nm).includes(' // ') || t.includes(' // ')) return no('cards with two faces or halves are not used');
   if (/\bLand\b/.test(t)) return Object.assign(no('lands are not used: your mana grows by itself'), { land: true });
+  if (WILDS_RELICS[nm]) return { ok: true, name: nm, kind: 'relic', relic: WILDS_RELICS[nm], cost: 0, kw: [], fx: [], etb: [], mana: 0, ty: t, col: [] };   // v0.99.136 a relic of the Power Nine
   const kind = /\bCreature\b/.test(t) ? 'creature' : /\bInstant\b/.test(t) ? 'instant' : /\bSorcery\b/.test(t) ? 'sorcery' : '';
   if (!kind) return no('only creatures, instants and sorceries are used');
   if (/\{X\}/.test(c.mc || '')) return no('X costs are not used');
@@ -19066,12 +19136,15 @@ function wildsFxText(f) {
   if (f.k === 'pump') return `${tg} gets ${wildsSgn(f.p)}/${wildsSgn(f.t)} this turn`;
   if (f.k === 'gain') return `gain ${f.n} life`;
   if (f.k === 'draw') return `draw ${f.n}`;
+  if (f.k === 'extra') return 'take an extra turn';
+  if (f.k === 'twister') return `shuffle your hand and graveyard into your library, then draw ${f.n}`;
   if (f.k === 'ctr') return `${f.n} +1/+1 counter${f.n > 1 ? 's' : ''} on ${tg}`;
   if (f.k === 'token') return `${f.n > 1 ? f.n : 'a'} ${f.p}/${f.t} ${f.sub} token${f.n > 1 ? 's' : ''}${f.kw.length ? ' with ' + f.kw.join(', ') : ''}`;
   return '';
 }
 function wildsCardText(r) {
   if (!r.ok) return r.why;
+  if (r.kind === 'relic') return `Relic: ${WILDS_RELIC_TEXT[r.relic]}`;
   if (r.kind === 'creature') return [`${r.p}/${r.t}`, r.kw.join(', '), r.mana ? `{T}: +${r.mana} mana` : '', r.etb.length ? 'enters: ' + r.etb.map(wildsFxText).join(', ') : ''].filter(Boolean).join(' · ');
   return (r.kind === 'instant' ? 'Instant: ' : 'Sorcery: ') + r.fx.map(wildsFxText).join(', ');
 }
@@ -19084,7 +19157,7 @@ const wildsPrice = name => { const e = WILDS_SHOP.find(x => x[0] === name); retu
 function wildsBuy(name) {
   const price = wildsPrice(name), st = wildsState(), t = townState(), r = wildsRead(name);
   if (!price || !r.ok) return `${name} is not sold for the Wilds`;
-  if ((st.own[name] || 0) >= WILDS_MAX_COPIES) return `you have ${WILDS_MAX_COPIES} ${name} already, the most a deck can use`;
+  if ((st.own[name] || 0) >= wildsCap(name)) return `you have ${wildsCap(name)} ${name} already, the most a deck can use`;
   if (t.coins < price) return `you need ${price - t.coins} more coins`;
   t.coins -= price; t.log.unshift({ at: Date.now(), text: `-${price} coins: bought ${name} for the Wilds` }); townSave(t);
   st.own[name] = (st.own[name] || 0) + 1; st.deck[name] = (st.deck[name] || 0) + 1; wildsSave(st);
@@ -19098,8 +19171,12 @@ function wildsDeckSet(name, d) {
 }
 // ---- the duel
 let wildsDuel = null, wildsUidN = 0;
-const wHas = (c, k) => c.kw.includes(k);
-const wP = c => Math.max(0, c.p + c.pp + c.ctr), wT = c => c.t + c.pt + c.ctr;
+const wRelic = k => !!(wildsDuel && wildsDuel.relics && wildsDuel.relics.some(n => WILDS_RELICS[n] === k));   // v0.99.136
+const wBase = c => c.p + c.pp + c.ctr + c.t + c.pt + c.ctr;
+const wEmerald = c => !c.foe && wRelic('emerald') && wildsDuel.mine.filter(x => !x.dead).reduce((a, x) => (!a || wBase(x) < wBase(a) ? x : a), null) === c;
+const wBuff = c => c.foe ? 0 : (wRelic('ruby') ? 1 : 0) + (wEmerald(c) ? 3 : 0);
+const wHas = (c, k) => c.kw.includes(k) || (k === 'haste' && !c.foe && wRelic('ruby'));
+const wP = c => Math.max(0, c.p + c.pp + c.ctr + wBuff(c)), wT = c => c.t + c.pt + c.ctr + wBuff(c);
 const wHPMax = c => wT(c), wHP = c => wT(c) - c.dmg;
 const wDead = c => c.dead || wHP(c) <= 0;
 const wildsWho = c => (c.foe ? c.name : 'your ' + c.name);
@@ -19110,10 +19187,11 @@ function wildsLog(D, s) { D.log.unshift(s); if (D.log.length > 40) D.log.length 
 function wildsList(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); const p = [...m].map(([n, k]) => (k > 1 ? `${k} ${n}` : n)); return p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0] || ''; }
 const wildsFind = (D, id) => D.foes.find(c => c.id === id) || D.mine.find(c => c.id === id) || null;
 // opts.hand / opts.lib set the cards in hand and the library order (the rules suite uses them); otherwise the deck is shuffled and 5 are drawn
+const wildsStopOf = stop => stop && typeof stop === 'object' ? stop : WILDS_TRAIL[stop];   // v0.99.136 a trail stop's number, or an Open World stop
 function wildsStart(stop, cards, opts) {
-  opts = opts || {}; const S = WILDS_TRAIL[stop]; if (!S) return null;
+  opts = opts || {}; const S = wildsStopOf(stop); if (!S) return null;
   const D = wildsDuel = { stop, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: S.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? S.lives : 1)), mine: [],
-    phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '' };
+    phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '', relics: [], extra: 0 };
   if (opts.hand) D.hand = opts.hand.slice(); else for (let i = 0; i < 5 && D.lib.length; i++) D.hand.push(D.lib.shift());
   wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
   return D;
@@ -19146,6 +19224,8 @@ function wildsDo(D, f, x, src) {
   else if (f.k === 'ctr') { if (x) { x.ctr += f.n; D.hits.push({ id: x.id, t: `+${f.n}/+${f.n}`, heal: true }); wildsLog(D, `${wildsWho(x).replace(/^./, y => y.toUpperCase())} gets ${f.n} +1/+1 counter${f.n > 1 ? 's' : ''}.`); } }
   else if (f.k === 'gain') { D.life += f.n; D.hits.push({ id: 'you', t: '+' + f.n, heal: true }); wildsLog(D, `You gain ${f.n} life.`); }
   else if (f.k === 'draw') { for (let k = 0; k < f.n; k++) if (!wildsDraw(D)) break; }
+  else if (f.k === 'extra') { D.extra = (D.extra || 0) + 1; wildsLog(D, 'You will take an extra turn after this one: the enemies don\u2019t get a turn in between.'); }
+  else if (f.k === 'twister') { D.lib.push(...D.hand.splice(0), ...D.gy.splice(0)); wildsShuffle(D.lib); wildsLog(D, `You shuffle your hand and graveyard into your library and draw ${f.n}.`); for (let k = 0; k < f.n; k++) if (!wildsDraw(D)) break; }
   else if (f.k === 'token') { for (let k = 0; k < f.n; k++) D.mine.push(wildsUnit({ name: f.sub + ' token', token: true, p: f.p, t: f.t, kw: f.kw.slice(), ty: 'Token Creature — ' + f.sub, col: f.col.slice(), sick: true })); wildsLog(D, `You create ${wildsFxText(f)}.`); }
 }
 // the targeted effects of a spell (chosen as it is cast) or of a creature's enters ability (chosen once it is on the battlefield)
@@ -19156,6 +19236,7 @@ function wildsCanCast(D, i) {
   if (D.phase !== 'main' && D.phase !== 'block') return 'the duel is over';
   if (D.pend) return 'choose the targets first';
   if (D.phase === 'block' && r.kind !== 'instant' && !wHas(r, 'flash')) return 'only instants and flash creatures while the enemies attack';
+  if (r.kind === 'relic' && (D.relics || []).includes(D.hand[i])) return 'it is already floating round you';
   if (r.cost > D.mana) return `it costs ${r.cost} mana and you have ${D.mana}`;
   if (r.kind !== 'creature' && wildsNeeds(r).some(f => !wildsLegal(D, f).length)) return 'there is no creature to target';
   return '';
@@ -19164,6 +19245,11 @@ function wildsCast(i, targets) {
   const D = wildsDuel; if (!D || !D.hand[i]) return false; const why = wildsCanCast(D, i); if (why) { D.why = why; return false; }
   const name = D.hand[i], r = wildsRead(name), need = wildsNeeds(r), tg = (targets || []).map(id => wildsFind(D, id));
   const fits = () => tg.length >= need.length && need.every((f, k) => tg[k] && wildsLegal(D, f).includes(tg[k]));
+  if (r.kind === 'relic') {   // v0.99.136 it floats round you for the rest of the fight
+    D.hand.splice(i, 1); (D.relics = D.relics || []).push(name); wildsLog(D, `You play ${name}: it floats round you for the rest of the fight. ${WILDS_RELIC_TEXT[r.relic].replace(/^./, x => x.toUpperCase())}.`);
+    if (r.relic === 'lotus') { D.mana += 3; D.hits.push({ id: 'you', t: '+3 mana', heal: true }); } else D.hits.push({ id: 'you', t: name.replace(/^Mox /, ''), heal: true });
+    wildsSweep(D); return true;
+  }
   if (r.kind !== 'creature') {
     if (!fits()) { D.why = 'choose a target'; return false; }
     D.mana -= r.cost; D.hand.splice(i, 1); wildsLog(D, `You cast ${name}.`);
@@ -19224,6 +19310,7 @@ function wildsCleanup(D) { for (const c of D.foes.concat(D.mine)) { c.pp = 0; c.
 function wildsEndTurn() {
   const D = wildsDuel; if (!D || D.phase !== 'main' || D.pend) return false;
   D.sel = null; wildsCleanup(D); if (D.phase !== 'main') return true;
+  if (D.extra > 0) { D.extra--; wildsLog(D, 'An extra turn (Time Walk): the enemies don\u2019t get a turn.'); wildsNextTurn(D); return true; }   // v0.99.136
   D.attackers = D.foes.filter(c => !wHas(c, 'defender') && wP(c) > 0).map(c => c.id); D.blocks = {};
   if (!D.attackers.length) { wildsLog(D, 'Enemy turn: nothing attacks.'); wildsNextTurn(D); return true; }
   D.phase = 'block'; const names = D.attackers.map(id => D.foes.find(c => c.id === id).name);
@@ -19279,13 +19366,24 @@ function wildsNextTurn(D) {
   D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {};
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
+  wildsRelicsTurn(D);
+}
+// v0.99.136 the relics that act at the start of your turns: Black Lotus +3 mana, Mox Pearl +2 life, Mox Sapphire a card, Mox Jet 1 HP from each enemy
+function wildsRelicsTurn(D) {
+  if (!D.relics || !D.relics.length || D.phase !== 'main') return;
+  if (wRelic('lotus')) { D.mana += 3; D.hits.push({ id: 'you', t: '+3 mana', heal: true }); wildsLog(D, 'Black Lotus: +3 mana.'); }
+  if (wRelic('pearl')) { D.life += 2; D.hits.push({ id: 'you', t: '+2', heal: true }); wildsLog(D, 'Mox Pearl: you gain 2 life.'); }
+  if (wRelic('sapphire')) { wildsLog(D, 'Mox Sapphire: you draw an extra card.'); wildsDraw(D); }
+  if (wRelic('jet') && D.phase === 'main') { for (const c of D.foes) if (!wDead(c)) { c.dmg += 1; D.hits.push({ id: c.id, n: 1 }); } wildsLog(D, 'Mox Jet: each enemy loses 1 HP.'); wildsSweep(D); }
 }
 function wildsEnd(D, won, why) {
   D.phase = won ? 'won' : 'lost'; D.pend = null; D.sel = null;
+  if (D.stop && typeof D.stop === 'object' && D.stop.world) { owDuelEnd(D, won, why); return; }   // v0.99.136 a fight in the Open World
   const st = wildsState(), S = WILDS_TRAIL[D.stop];
   if (!won) { st.losses++; wildsSave(st); D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy); return; }
   const first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (D.stop + 1) : 10;
   if (first) st.cleared.push(S.id); st.wins++; wildsSave(st);
+  D.unlocksWorld = first && WILDS_TRAIL.every(s => st.cleared.includes(s.id));   // v0.99.136 the Wilds are the training grounds: clearing them opens the town's north gate
   D.reward = { coins, pack: first && !!S.boss, first };
   try { townEarn(coins, first ? `cleared ${S.name} in the Wilds` : `won again at ${S.name} in the Wilds`); } catch (e) { /* no town */ }
   if (D.reward.pack) try { earnPack(`beat ${S.foes[0]} in the Wilds`); } catch (e) { /* no packs */ }
@@ -19402,7 +19500,7 @@ function wildsDeckDlg() {
   const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} card${k === 1 ? '' : 's'}${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.`; const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
   const upd = (n, d) => { wildsDeckSet(n, d); const old = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`), nw = row(n); if (old) old.replaceWith(nw); say(); const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
   list.replaceChildren(...names.map(row)); say();
-  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. Up to ${WILDS_MAX_COPIES} of a card.`], [], h('div', null, count, list));
+  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. Up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`], [], h('div', null, count, list));
 }
 function wildsBegin(i) {
   const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) return;
@@ -19414,24 +19512,24 @@ function wildsShopDlg(pick) {
   pick = pick || 'all';
   const coinsP = h('p', { class: 'ws-coins' }), list = h('div', { class: 'wm-coll ws-list' });
   const fits = r => pick === 'all' || (pick === 'other' ? (r.col || []).length !== 1 : (r.col || []).length === 1 && r.col[0] === pick);
-  const row = ([n, price]) => { const r = wildsRead(n), st = wildsState(), t = townState(), have = st.own[n] || 0, full = have >= WILDS_MAX_COPIES, poor = t.coins < price;
+  const row = ([n, price]) => { const r = wildsRead(n), st = wildsState(), t = townState(), have = st.own[n] || 0, full = have >= wildsCap(n), poor = t.coins < price;
     return h('div', { class: 'wm-row ' + wildsColCls(r), 'data-card': n }, h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('span', { class: 'wm-ct' }, h('b', { text: n }), h('span', { text: wildsCardText(r) })),
-      h('span', { class: 'wm-qty' }, h('span', { class: 'wm-n', text: have ? `own ${have}` : '' }), h('button', { class: 'town-btn ws-buy', text: full ? 'Have 4' : `Buy ${price}`, disabled: full || poor, title: full ? `You have ${WILDS_MAX_COPIES}, the most a deck can use` : poor ? `You need ${price - t.coins} more coins` : `Buy ${n} for ${price} coins`, onclick: () => buy(n) }))); };
+      h('span', { class: 'wm-qty' }, h('span', { class: 'wm-n', text: have ? `own ${have}` : '' }), h('button', { class: 'town-btn ws-buy', text: full ? `Have ${wildsCap(n)}` : `Buy ${price}`, disabled: full || poor, title: full ? `You have ${wildsCap(n)}, the most a deck can use` : poor ? `You need ${price - t.coins} more coins` : `Buy ${n} for ${price} coins`, onclick: () => buy(n) }))); };
   const say = () => { const t = townState(), st = wildsState(); coinsP.textContent = `You have ${t.coins} coins. Your Wilds deck: ${wildsDeckCards(st).length} cards.`; };
   const fill = () => { list.replaceChildren(...WILDS_SHOP.filter(([n]) => fits(wildsRead(n))).map(row)); say(); };
   // after a buy every row is drawn again: the coins left change what you can buy
   const buy = n => { const why = wildsBuy(n); if (why) { townSay(why.charAt(0).toUpperCase() + why.slice(1) + '.'); return; } townSay(`"${n}, a fine pick! It's in your Wilds deck."`); for (const r of [...list.querySelectorAll('.wm-row')]) { const e = WILDS_SHOP.find(x => x[0] === r.dataset.card); if (e) r.replaceWith(row(e)); } say(); const b = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"] .ws-buy`); (b && !b.disabled ? b : list).focus(); };
   const chips = h('div', { class: 'ws-chips', role: 'group', 'aria-label': 'Colours' }, ...WILDS_SHOP_COLS.map(([k, label]) => h('button', { class: 'town-btn ws-chip' + (k === pick ? ' on' : ''), 'aria-pressed': k === pick ? 'true' : 'false', text: label, onclick: e => { pick = k; for (const b of chips.children) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } fill(); } })));
   fill();
-  townDialog('Cards for the Wilds', townKeeperArt(), ['"These are for the Wilds past the east gate. They stay in your Wilds deck: they never go in your decks or the Archive."', `Up to ${WILDS_MAX_COPIES} of each card.`],
+  townDialog('Cards for the Wilds', townKeeperArt(), ['"These are for the Wilds past the east gate. They stay in your Wilds deck: they never go in your decks or the Archive."', `Up to ${WILDS_MAX_COPIES} of each card; the Power Nine, 1,000 coins each, one of each.`],
     [{ text: 'Back to the counter', close: false, fn: townShop }], h('div', { class: 'ws-body' }, coinsP, chips, list));
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: WILDS_TRAIL[D.stop].name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
-function wildsFlee() { const D = wildsDuel; if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
+function wildsFlee() { const D = wildsDuel; if (D && D.stop && D.stop.world) { if (D.phase === 'won' || D.phase === 'lost') owView(); else owFlee(); return; } if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
 // ---- the battle scene (v0.99.129): a side view in the old-school RPG way, in our own pixel style. The enemies stand on the left, your creatures in
 // front of you, and you on the far right facing them; damage and healing show as numbers, a creature steps in to strike, and the fallen fade away.
 // The backdrop is drawn in code for each stop.
@@ -19514,12 +19612,13 @@ function wildsHeroEl(D, at) {
   const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'wd-spr';
   townSprite(cv.getContext('2d'), TOWN_HERO.side[0], townHeroPal(), 0, 0, 1, true);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
-    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` })), ...wildsPops(hits));
+    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` })), ...wildsPops(hits),
+    (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136
 }
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
 function wildsStage(D, stage) {
   const W = stage.clientWidth || 360, H = stage.clientHeight || 240;
-  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.stop);
+  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.stop && typeof D.stop === 'object' ? (D.stop.scene || 0) : D.stop);
   const list = (L, foe) => { const out = L.map(c => [c, false]); for (const f of (D.fell || []).filter(f => !!f.c.foe === foe).sort((a, b) => a.at - b.at)) out.splice(Math.min(f.at, out.length), 0, [f.c, true]); return out; };
   const foes = list(D.foes, true), mine = list(D.mine, false), y0 = H * 0.24, y1 = H * 0.97, fx1 = W * 0.5, kids = [cv]; let fx0 = W * 0.02;
   if (foes.length && foes[0][0].boss) {   // a boss stands at the back, larger, with the rest in front of it
@@ -19566,8 +19665,9 @@ function wildsRender() {
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
 function wildsEndDlg() {
+  if (wildsDuel && wildsDuel.stop && wildsDuel.stop.world) { owEndDlg(wildsDuel); return; }   // v0.99.136
   const D = wildsDuel, S = WILDS_TRAIL[D.stop];
-  if (D.phase === 'won') wildsDialog('Victory!', [`You cleared ${S.name}.`, `+${D.reward.coins} coins${D.reward.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, D.stop < WILDS_TRAIL.length - 1 && D.reward.first ? `The way to ${WILDS_TRAIL[D.stop + 1].name} is open.` : ''].filter(Boolean), [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
+  if (D.phase === 'won') wildsDialog('Victory!', [`You cleared ${S.name}.`, `+${D.reward.coins} coins${D.reward.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, D.stop < WILDS_TRAIL.length - 1 && D.reward.first ? `The way to ${WILDS_TRAIL[D.stop + 1].name} is open.` : '', D.unlocksWorld ? 'You have cleared the training grounds! The north gate in town is open now: the Open World lies beyond it.' : ''].filter(Boolean), [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
   else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', 'Nothing is lost: try again whenever you like.'], [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
 }
 function wildsHandClick(i) {
@@ -19605,6 +19705,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return; e.preventDefault();
   const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
   const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else D.sel = null; wildsRender(); return; }
+  if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
   closeWilds(true);
 }, true);
 // ---- v0.99.89 Game recap: each game is written down as it is played (state.recap, so Undo takes it back too), and when the game
@@ -19655,6 +19756,417 @@ function recapListEl(name) {
   const n = deckNotes(name), l = (n && n.recaps) || []; if (!l.length) return null;
   return h('div', { class: 'rc-list' }, h('span', { text: 'Recent games: ' }), ...l.slice(-6).reverse().map(rc => h('button', { class: 'hall-btn hall-ink rc-link' + (rc.won ? ' won' : ''), title: 'Open the recap of this game', text: `${rc.won ? 'W' : 'L'} T${rc.turn}`, onclick: e => { e.stopPropagation(); openRecap(rc); } })));
 }
+// ---- v0.99.136 The Open World, past the north gate of Alexandria Town, which opens once the Wilds (the training grounds, src/94-wilds.js) are cleared.
+// Built on the draft of 3 December (branch claude/blissful-hamilton-bp8gl8). The duel, the cards and the deck stay in src/94-wilds.js. The world:
+//  - Six lands in a 3 x 2 grid, one for each colour of Magic and the Crossroads in the middle of the bottom row, where you arrive from town:
+//        The Sunlit Plains (white)   The Tidewater Isles (blue)   The Gloomfen (black)
+//        The Deepwood (green)        The Crossroads               The Ember Peaks (red)
+//    Each is drawn in code from a fixed seed (wwBuild), so it is the same every visit: roads, the land's wild ground (ferns, ash, wheat, bog grass,
+//    reeds), trees, rocks, water or lava, a signpost at each way in and the door of its dungeon. The bridge from the Crossroads to the isles is out.
+//  - Roads are safe. A step on wild ground can start a fight with the land's creatures (after 3 safe steps, 1 in 8), harder the further you go:
+//    green, then red, white, black and blue. A Repel (Supplies at the Card Shop) keeps them away for a number of steps.
+//  - Each land has a dungeon: guards block its halls (2 or 3 fights), a chest holds a card of its colour, and its boss waits at the back. A boss's
+//    first defeat gives the land's emblem; with all five the shrine at the Crossroads calls the Spirit Dragon.
+//  - Losing a fight sends you back to the camp at the Crossroads (in a dungeon: back outside its door). Nothing else is lost.
+//  - Walk with the arrow keys or WASD, the touch pad, a tap (you walk there along the shortest way) or a game controller (src: wwPad).
+const WW_RW = 22, WW_RH = 16, WW_W = WW_RW * 3, WW_H = WW_RH * 2;
+// tier: how hard the land's creatures are (and what a win there pays); hub: where its roads meet; door: its dungeon's door (the door faces down);
+// group: how many creatures a wild fight has; pool: the creatures and how often each comes
+const WILDS_REGIONS = [
+  { id: 'X', name: 'The Crossroads', cell: [1, 1], tier: 0, seed: 11, hub: [11, 8] },
+  { id: 'G', name: 'The Deepwood', colour: 'green', cell: [0, 1], tier: 1, seed: 23, hub: [11, 8], door: [4, 4], group: [1, 2],
+    pool: [['Grizzly Bears', 4], ['Giant Spider', 2], ['Centaur Courser', 2], ['Kalonian Tusker', 1]] },
+  { id: 'R', name: 'The Ember Peaks', colour: 'red', cell: [2, 1], tier: 2, seed: 37, hub: [11, 8], door: [17, 4], group: [2, 3],
+    pool: [['Raging Goblin', 3], ['Goblin Trailblazer', 3], ['Gray Ogre', 2], ['Boggart Brute', 2], ['Hill Giant', 2], ['Spike Jester', 1], ['Lightning Elemental', 1]] },
+  { id: 'W', name: 'The Sunlit Plains', colour: 'white', cell: [0, 0], tier: 3, seed: 41, hub: [11, 8], door: [4, 4], group: [2, 3],
+    pool: [['Savannah Lions', 3], ['Elite Vanguard', 3], ['Glory Seeker', 2], ['Tundra Wolves', 2], ['Youthful Knight', 2], ['Mesa Unicorn', 2], ['Knight of Meadowgrain', 1]] },
+  { id: 'B', name: 'The Gloomfen', colour: 'black', cell: [2, 0], tier: 4, seed: 53, hub: [11, 8], door: [17, 4], group: [2, 3],
+    pool: [['Walking Corpse', 3], ['Gutter Skulk', 3], ['Bog Imp', 2], ['Child of Night', 2], ['Typhoid Rats', 2], ['Deathgaze Cockatrice', 1]] },
+  { id: 'U', name: 'The Tidewater Isles', colour: 'blue', cell: [1, 0], tier: 5, seed: 67, hub: [11, 9], door: [11, 3], group: [2, 3],
+    pool: [['Coral Merfolk', 3], ['Storm Crow', 3], ['Tolarian Scholar', 2], ['Wind Drake', 2], ['Moon Heron', 2], ['Air Elemental', 1]] },
+];
+const wwLand = id => WILDS_REGIONS.find(r => r.id === id);
+const WW_COLOUR = { G: 'G', R: 'R', W: 'W', B: 'B', U: 'U' };
+// the ways between lands (there is none between the Crossroads and the isles: its bridge is out)
+const WW_LINKS = [['X', 'G'], ['X', 'R'], ['G', 'W'], ['R', 'B'], ['W', 'U'], ['U', 'B']];
+// The dungeons, 15 x 13 tiles: # wall, . floor, ~ water or lava, p a pillar (a stump, a brazier, a column, a grave, a crystal), c the chest,
+// 1 2 3 the guards in the order you meet them (each blocks the only way on), B the boss, E the way out (you come in standing just above it).
+// guards: each guard's creatures; boss: the boss (lives: how often it rises again) with its escort; chest: the card the chest holds.
+const WILDS_DUNGEONS = {
+  G: { name: 'The Hollow Oak', boss: 'Colossal Dreadmaw', lives: 2, escort: ['Grizzly Bears'], chest: 'Leatherback Baloth',
+    guards: [['Grizzly Bears', 'Grizzly Bears'], ['Centaur Courser', 'Giant Spider']],
+    map: ['###############', '#####.....#####', '####...B...####', '#####.....#####', '#######2#######', '#c...##...#...#', '#....#.....#..#',
+      '##..#...~...#.#', '#...#..~~~....#', '#.......~.....#', '#######1#######', '######...######', '#######E#######'] },
+  R: { name: 'The Cinder Forge', boss: 'Volcanic Dragon', lives: 3, escort: ['Goblin Trailblazer', 'Raging Goblin'], chest: 'Flametongue Kavu',
+    guards: [['Raging Goblin', 'Goblin Trailblazer', 'Gray Ogre'], ['Boggart Brute', 'Hill Giant']],
+    map: ['###############', '#~~##.....##~~#', '#~###..B..###~#', '#~~##.....##~~#', '###~###2###~###', '#...~~...~~...#', '#.#..~~.~~..#.#',
+      '#c#...~.~...#.#', '#.###.....###.#', '#.............#', '#######1#######', '#~~~~~...~~~~~#', '#######E#######'] },
+  W: { name: 'Sunspire Keep', boss: 'Serra Angel', lives: 3, escort: ['Youthful Knight', 'Knight of Meadowgrain'], chest: 'Knight of Meadowgrain',
+    guards: [['Elite Vanguard', 'Savannah Lions', 'Glory Seeker'], ['Mesa Unicorn', 'Tundra Wolves', 'Youthful Knight']],
+    map: ['###############', '##p..p...p..p##', '##.....B.....##', '##p..p...p..p##', '#######2#######', '#...p.....p...#', '#.............#',
+      '#.p.p.....p.p.#', '#c............#', '####.......####', '#######1#######', '#####p...p#####', '#######E#######'] },
+  B: { name: 'The Gloom Crypt', boss: 'Vampire Nighthawk', lives: 4, escort: ['Typhoid Rats', 'Walking Corpse'], chest: 'Vampire Nighthawk',
+    guards: [['Walking Corpse', 'Gutter Skulk', 'Typhoid Rats'], ['Bog Imp', 'Child of Night', 'Gutter Skulk'], ['Deathgaze Cockatrice', 'Walking Corpse']],
+    map: ['###############', '#~~#.......#~~#', '#~~#...B...#~~#', '#~~##.....##~~#', '#######3#######', '#.p.p.....p.p.#', '#.............#',
+      '#######2#######', '#c..p.....p...#', '#.............#', '#######1#######', '######...######', '#######E#######'] },
+  U: { name: 'The Tidal Grotto', boss: 'Mahamoti Djinn', lives: 3, escort: ['Moon Heron', 'Wind Drake'], chest: 'Air Elemental',
+    guards: [['Coral Merfolk', 'Storm Crow', 'Tolarian Scholar'], ['Wind Drake', 'Moon Heron'], ['Air Elemental', 'Storm Crow']],
+    map: ['###############', '#~~~~.....~~~~#', '#~~~...B...~~~#', '#~~~~.....~~~~#', '#######3#######', '#c....~.~.....#', '#~~~..~.~..~~~#',
+      '#.............#', '######~2~######', '#~...~...~...~#', '######~1~######', '######...######', '#######E#######'] },
+};
+// the shrine at the Crossroads: with all five emblems the Spirit Dragon comes
+const WILDS_SHRINE = { name: 'The Shrine of Five', boss: 'Scion of Ugin', lives: 5, escort: ['Air Elemental', 'Serra Angel', 'Hill Giant'] };
+const WW_CAMP = [WW_RW + 7, WW_RH + 11];          // where you wake up after losing (by the campfire at the Crossroads)
+const WW_ARRIVE = [WW_RW + 11, WW_RH + 14];       // where you arrive from town (the road just inside the Crossroads' south edge)
+// a small seeded random number generator (the same land every visit), and a hash for the details drawn on a tile
+const wwRng = seed => { let s = seed % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const wwHash = (x, y, k) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(k + 3, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// ---- the world's tiles: . ground, , wild ground (fights), = road, B bridge, ~ water (lava in the Ember Peaks, bog in the Gloomfen), T a tree, rock or
+// bush, S a signpost, D a dungeon door with K its walls, C the tent and F the campfire at the camp, H the shrine, b the broken bridge, E the road to town
+let wwWorldCache = null;
+function wwWorld() { return wwWorldCache || (wwWorldCache = wwBuild()); }
+function wwBuild() {
+  const g = Array.from({ length: WW_H }, () => Array(WW_W).fill('T')), signs = {};
+  for (const reg of WILDS_REGIONS) wwBuildLand(g, reg, signs);
+  // the ways between two lands: a road through both lands' edges, three tiles wide (on the isles' water, a bridge one tile wide)
+  for (const [a, b] of WW_LINKS) {
+    const A = wwLand(a), B = wwLand(b), side = A.cell[1] === B.cell[1];
+    for (const d of [-1, 0, 1]) for (const k of [0, 1]) {
+      let x, y; if (side) { const L = A.cell[0] < B.cell[0] ? A : B; x = (L.cell[0] + 1) * WW_RW - 1 + k; y = L.cell[1] * WW_RH + 8 + d; }
+      else { const T = A.cell[1] < B.cell[1] ? A : B; x = T.cell[0] * WW_RW + 11 + d; y = (T.cell[1] + 1) * WW_RH - 1 + k; }
+      const c = g[y][x]; g[y][x] = d ? (c === '~' ? '~' : '.') : (c === '~' ? 'B' : '=');
+    }
+  }
+  return { g, signs };
+}
+function wwBuildLand(g, reg, signs) {
+  const rnd = wwRng(reg.seed), x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, id = reg.id, isle = id === 'U';
+  const inside = (x, y) => x > 0 && y > 0 && x < WW_RW - 1 && y < WW_RH - 1;
+  const get = (x, y) => g[y0 + y][x0 + x], set = (x, y, c) => { if (x >= 0 && y >= 0 && x < WW_RW && y < WW_RH) g[y0 + y][x0 + x] = c; };
+  const blobs = (n, r0, r1, c, on) => { for (let k = 0; k < n; k++) { const cx = 1 + rnd() * (WW_RW - 2), cy = 1 + rnd() * (WW_RH - 2), rr = r0 + rnd() * (r1 - r0);
+    for (let y = Math.floor(cy - rr); y <= Math.ceil(cy + rr); y++) for (let x = Math.floor(cx - rr); x <= Math.ceil(cx + rr); x++)
+      if (inside(x, y) && (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rr * rr && (!on || on.includes(get(x, y)))) set(x, y, c); } };
+  for (let y = 0; y < WW_RH; y++) for (let x = 0; x < WW_RW; x++) set(x, y, inside(x, y) ? (isle ? '~' : '.') : (isle ? '~' : 'T'));
+  if (id === 'X') { for (let x = 0; x < WW_RW; x++) set(x, 0, '~'); blobs(9, 0.6, 1.3, 'T', '.'); blobs(5, 1, 2, ',', '.'); }   // the Crossroads' "wild" ground is flowers: no fights there
+  if (id === 'G') { blobs(15, 1.8, 3.2, ',', '.'); blobs(34, 0.7, 1.9, 'T', '.,'); blobs(2, 1, 1.6, '~', '.,'); }
+  if (id === 'R') { blobs(13, 1.8, 3, ',', '.'); blobs(16, 0.7, 1.7, 'T', '.,'); blobs(7, 0.9, 2, '~', '.,'); }
+  if (id === 'W') { blobs(19, 1.8, 3.4, ',', '.'); blobs(10, 0.5, 1.3, 'T', '.,'); blobs(2, 1, 1.7, '~', '.,'); }
+  if (id === 'B') { blobs(15, 1.8, 3, ',', '.'); blobs(11, 1.1, 2.3, '~', '.,'); blobs(15, 0.5, 1.3, 'T', '.,'); }
+  if (isle) { blobs(15, 1.6, 3.4, '.', '~'); blobs(9, 1.2, 2.4, ',', '.'); blobs(8, 0.4, 0.8, 'T', '.'); }
+  // roads: from each way in to the hub, by a bend in the land's lower part (rows 6 to 13, clear of the dungeon's door)
+  const hub = reg.hub, pave = (pts, wild) => { for (const [x, y] of pts) { const c = get(x, y); set(x, y, c === '~' || c === 'B' ? 'B' : wild ? ',' : '='); } };
+  const line = (ax, ay, bx, by, hFirst) => { const out = []; let x = ax, y = ay; out.push([x, y]); const sx = () => { while (x !== bx) { x += Math.sign(bx - x); out.push([x, y]); } }, sy = () => { while (y !== by) { y += Math.sign(by - y); out.push([x, y]); } }; if (hFirst) { sx(); sy(); } else { sy(); sx(); } return out; };
+  const ends = [];
+  for (const [a, b] of WW_LINKS) { if (a !== id && b !== id) continue; const o = wwLand(a === id ? b : a);
+    ends.push(o.cell[1] === reg.cell[1] ? (o.cell[0] < reg.cell[0] ? [1, 8, o] : [WW_RW - 2, 8, o]) : (o.cell[1] < reg.cell[1] ? [11, 1, o] : [11, WW_RH - 2, o])); }
+  if (id === 'X') ends.push([11, WW_RH - 1, null], [11, 1, null]);
+  for (const [ex, ey] of ends) { const mx = Math.max(2, Math.min(WW_RW - 3, Math.round((ex + hub[0]) / 2 + (rnd() - 0.5) * 6))), my = Math.max(6, Math.min(WW_RH - 3, Math.round((ey + hub[1]) / 2 + (rnd() - 0.5) * 6)));
+    pave(line(ex, ey, mx, my, rnd() < 0.5)); pave(line(mx, my, hub[0], hub[1], rnd() < 0.5)); }
+  // the dungeon's door, with a clearing in front; its path leaves the road for wild ground on the last 5 tiles
+  if (reg.door) { const [dx, dy] = reg.door;
+    for (let y = dy - 2; y <= dy + 1; y++) for (let x = dx - 2; x <= dx + 2; x++) if (inside(x, y)) set(x, y, '.');
+    const pts = line(hub[0], hub[1], dx, dy + 1, rnd() < 0.5); pave(pts.slice(0, Math.max(1, pts.length - 5))); pave(pts.slice(Math.max(1, pts.length - 5)), true);
+    for (const [x, y] of [[dx - 1, dy - 1], [dx, dy - 1], [dx + 1, dy - 1], [dx - 1, dy], [dx + 1, dy]]) set(x, y, 'K'); set(dx, dy, 'D'); }
+  // the Crossroads: the road to town at its south edge, the camp, the shrine and the broken bridge north
+  if (id === 'X') {
+    for (let y = 9; y <= 13; y++) for (let x = 4; x <= 10; x++) set(x, y, '.');
+    set(5, 10, 'C'); set(7, 12, 'F'); set(11, WW_RH - 1, 'E'); set(11, 0, 'b');
+    for (let y = 3; y <= 7; y++) for (let x = 13; x <= 18; x++) set(x, y, '.');
+    pave(line(hub[0], hub[1], 16, 6, true)); set(16, 5, 'H');
+  }
+  if (isle) set(11, WW_RH - 1, 'b');   // the other end of the broken bridge
+  // a signpost by each way in, and by the town road and the broken bridge at the Crossroads
+  const sign = (ex, ey, text) => { for (const [x, y] of [[ex + 1, ey - 1], [ex - 1, ey - 1], [ex + 1, ey + 1], [ex - 1, ey + 1], [ex + 2, ey - 1], [ex - 2, ey + 1]])
+    if (inside(x, y) && !'=BDKSEHCFb'.includes(get(x, y))) { set(x, y, 'S'); signs[(x0 + x) + ',' + (y0 + y)] = text; return; } };
+  const about = r => r.id === 'X' ? 'The Crossroads: the camp, the shrine and the road to Alexandria Town.' : `${r.name}, the ${r.colour} land. Danger: ${'★'.repeat(r.tier)}${'☆'.repeat(5 - r.tier)}. ${WILDS_DUNGEONS[r.id].name} lies somewhere within.`;
+  for (const [ex, ey, o] of ends) if (o) sign(ex, ey, `This way: ${about(reg)}`);
+  if (id === 'X') { sign(11, WW_RH - 2, 'South: Alexandria Town. West: the Deepwood, the green land, the place to start. East: the Ember Peaks.'); sign(11, 2, 'The bridge north to the Tidewater Isles is out. Go round by the Sunlit Plains or the Gloomfen.'); }
+}
+const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
+const wwDoorAt = id => { const r = wwLand(id); return [r.cell[0] * WW_RW + r.door[0], r.cell[1] * WW_RH + r.door[1]]; };
+// ================================================================ v0.99.136 playing the Open World
+// Saved in 'mtgpt.world': where you are (x, y, dir; dg = inside a dungeon), safe (wild steps since the last fight), repel (steps left), bag.repel
+// (Repels to use), bosses (lands whose boss you beat: their emblems; 'S' = the Shrine), chests (opened), guards (per land, how many guards beaten).
+const OW_KEY = 'mtgpt.world', OW_SAFE = 3, OW_ODDS = 8, OW_REPEL_STEPS = 60, OW_REPEL_PACK = 3, OW_REPEL_PRICE = 30, OW_VW = 15, OW_VH = 11;
+const OW_SCENE = { X: 0, G: 0, R: 4, W: 3, B: 2, U: 4, dungeon: 5, shrine: 6 };   // the battle backdrop for each land (WILDS_SCENES, src/94-wilds.js)
+const OW_PAL = {
+  X: { g: '#6aa84f', w: '#5a9a42', tr: '#2f6b2a', tr2: '#3f8a35', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#c9a86a', tuft: '#ffd447' },
+  G: { g: '#4f9a3a', w: '#3a7f2c', tr: '#1f5020', tr2: '#2f6b2a', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#b8955a', tuft: '#8fd06a' },
+  R: { g: '#8a6a4a', w: '#6e4e38', tr: '#5a4a44', tr2: '#7a6a60', wa: '#d8502a', wa2: '#ffb347', road: '#b0906a', tuft: '#3a2a24' },
+  W: { g: '#b8c46a', w: '#c8b45a', tr: '#6a8a3a', tr2: '#8aaa4a', wa: '#3f7fc5', wa2: '#7ab0e8', road: '#d8c090', tuft: '#f4e3a0' },
+  B: { g: '#4a5a46', w: '#3a4a38', tr: '#2a3428', tr2: '#3a4636', wa: '#35524f', wa2: '#6a8a7a', road: '#8a8070', tuft: '#7a9a6a' },
+  U: { g: '#e0d49a', w: '#8aaa62', tr: '#3f8a35', tr2: '#5fa548', wa: '#2f6fb5', wa2: '#7ab8f0', road: '#c9b07a', tuft: '#5f8a3a' },
+};
+const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: '#5a9ae0', p: '#6a4a24' }, R: { wall: '#3a2420', floor: '#5a3a2a', wa: '#d8502a', wa2: '#ffb347', p: '#ffb347' },
+  W: { wall: '#8a8478', floor: '#c8bca0', wa: '#3f7fc5', wa2: '#7ab0e8', p: '#e8e0d0' }, B: { wall: '#2a2430', floor: '#3e3646', wa: '#35524f', wa2: '#6a8a7a', p: '#8a8a9a' }, U: { wall: '#2a4a5a', floor: '#4a7a7a', wa: '#2f6fb5', wa2: '#7ab8f0', p: '#9fe8ff' } };
+const owNum = (v, d) => Number.isFinite(+v) ? +v : d;
+function owState() {
+  const v = lsGet(OW_KEY, null) || {}, lands = WILDS_REGIONS.filter(r => r.door).map(r => r.id), list = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(ok))] : [];
+  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null;
+  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: Math.max(0, owNum(v.bag && v.bag.repel, 0)) },
+    bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), guards: Object.fromEntries(lands.map(id => [id, Math.max(0, owNum(v.guards && v.guards[id], 0))])),
+    wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)) };
+}
+function owSave(s) { lsSet(OW_KEY, s); }
+// the north gate opens once every stop of the Wilds (the training grounds) is cleared
+function owUnlocked() { try { const st = wildsState(); return WILDS_TRAIL.every(s => st.cleared.includes(s.id)); } catch (e) { return false; } }
+const owEmblems = st => WILDS_REGIONS.filter(r => r.door && st.bosses.includes(r.id)).length;
+// ---- the grid you are on: the world, or a dungeon
+function owGrid(st) {
+  if (!st.dg) { const W = wwWorld(); return { g: W.g, w: WW_W, h: WW_H, dg: null, signs: W.signs }; }
+  const D = WILDS_DUNGEONS[st.dg.id], g = D.map.map(r => r.split('')); return { g, w: g[0].length, h: g.length, dg: st.dg.id, D };
+}
+const owTile = (G, x, y) => x < 0 || y < 0 || x >= G.w || y >= G.h ? (G.dg ? '#' : 'T') : G.g[y][x];
+const owGuardDown = (st, id, k) => (st.guards[id] || 0) >= k;
+function owSolid(G, st, x, y) {
+  const t = owTile(G, x, y);
+  if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
+  return 'T~KSCHFb'.includes(t);
+}
+function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
+// ---- the screen
+let owRun = null;
+function openWorld() {
+  if (document.getElementById('wildsRoot')) return;
+  if (!owUnlocked()) { try { townWorldGate(); } catch (e) { /* no town */ } return; }
+  try { closeTown(); } catch (e) { /* no town */ }
+  try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
+  document.body.append(h('div', { id: 'wildsRoot', class: 'town wilds ow', 'data-ow': '1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Open World' })); document.body.classList.add('wilds-on');
+  owView();
+  const st = owState(); if (!st.seen.length) { st.seen.push('X'); owSave(st); wildsDialog('The Open World', ['Five lands lie round the Crossroads, one for each colour of Magic. Roads are safe; in the tall grass wild creatures can attack.', 'Each land has a dungeon with guards, a chest and a boss. A boss you beat gives its land’s emblem; with all five, the Shrine at the Crossroads calls the Spirit Dragon.', 'Losing a fight is no disaster: you wake at the camp (or outside the dungeon), with nothing lost. A Repel from the Card Shop (Supplies) keeps wild creatures away for a while.'], [{ text: 'Let’s go', primary: true }]); }
+}
+// leaving puts you back in town just inside the north gate
+function owClose(toTown) {
+  owStop(); wildsDuel = null; const r = document.getElementById('wildsRoot'); if (r) r.remove(); document.body.classList.remove('wilds-on');
+  if (toTown) { const t = townState(); t.x = 17; t.y = 1; t.dir = 'down'; townSave(t); try { openTown(); } catch (e) { /* no town */ } }
+}
+function owStop() { if (owRun) { cancelAnimationFrame(owRun.raf); const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); } owRun = null; }
+function owSay(text) { wildsSay(text); }
+function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; return wwRegionAt(st.x, st.y).name; }
+function owHud() {
+  const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
+  if (t) t.textContent = owPlaceName(st); if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
+}
+function owView() {
+  const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
+  const up = (innerHeight > innerWidth * 1.15 || document.documentElement.classList.contains('portrait-ui')) && innerWidth < 760, vw = up ? OW_VH : OW_VW, vh = up ? OW_VW : OW_VH;
+  const st = owState(), cv = h('canvas', { class: 'ow-cv', width: vw * TS, height: vh * TS, 'aria-label': 'The Open World: walk with the arrow keys' });
+  const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
+    h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
+  root.replaceChildren(
+    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }),
+      h('button', { class: 'town-btn', text: 'Items', onclick: owItems }), h('button', { class: 'town-btn', text: 'Deck', onclick: () => wildsDeckDlg() }), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
+    h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
+  owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
+  if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
+  cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
+  owHud();
+  const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); owRun.raf = requestAnimationFrame(loop); };
+  owRun.raf = requestAnimationFrame(loop);
+}
+// ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it
+function owTry(dir) {
+  const r = owRun; if (!r || r.moving || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;
+  r.dir = dir; const [ax, ay] = TOWN_DIRS[dir], nx = r.x + ax, ny = r.y + ay, st = owState();
+  if (owSolid(r.G, st, nx, ny)) { r.held = null; owBump(nx, ny); return false; }
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; r.x = nx; r.y = ny; return true;
+}
+function owStepFrame(ts) {
+  const r = owRun; if (!r) return;
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / 150); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
+    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
+  if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; owBump(ax, ay); } else if (r.held) owTry(r.held); }
+}
+function owHold(btn, dir) {
+  const start = e => { e.preventDefault(); if (!owRun) return; owRun.path = []; owRun.after = null; owRun.held = dir; owTry(dir); };
+  const stop = () => { if (owRun && owRun.held === dir) owRun.held = null; };
+  btn.addEventListener('pointerdown', start); btn.addEventListener('pointerup', stop); btn.addEventListener('pointercancel', stop); btn.addEventListener('pointerleave', stop);
+}
+// tap a tile to walk there (the shortest way); tap a sign, guard or boss to walk up to it and use it
+function owWalkTo(tx, ty) {
+  const r = owRun; if (!r || r.moving && r.path.length > 40) return; const st = owState(), G = r.G, key = (x, y) => y * G.w + x;
+  let goal = [tx, ty], use = null;
+  if (owSolid(G, st, tx, ty)) { use = [tx, ty]; goal = null; }
+  const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]]; let found = null, n = 0;
+  while (q.length && n++ < 4000) { const [x, y] = q.shift();
+    if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
+    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+  if (!found) { owSay('You can’t walk there.'); return; }
+  const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
+  r.path = path; r.held = null; r.after = use && 'SHCFb123B'.includes(owTile(G, use[0], use[1])) ? use : null;
+}
+function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, the camp, a guard or a boss to use it.'); }
+// the tile in front of you: signs, the shrine, the camp, the broken bridge; in a dungeon its guards and boss
+function owBump(x, y) {
+  const st = owState(), G = owRun ? owRun.G : owGrid(st), t = owTile(G, x, y);
+  if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
+  if (t === 'S') { owSay(G.signs[x + ',' + y] || 'A weathered signpost.'); return true; }
+  if (t === 'H') { owShrineDlg(); return true; }
+  if (t === 'C' || t === 'F') { wildsDialog('The camp', ['A tent and a campfire at the Crossroads: if you lose a fight out here, you wake up by this fire.', `Wild fights won: ${st.wins}. Emblems: ${owEmblems(st)}/5.`], [{ text: 'Rest a moment', primary: true, fn: () => owSay('You rest by the fire. The road goes on.') }]); return true; }
+  if (t === 'b') { owSay('The bridge is out. The far shore is the Tidewater Isles: go round by the Sunlit Plains or the Gloomfen.'); return true; }
+  return false;
+}
+// a step ended on a tile: doors, the way back to town, chests, and the tall grass
+function owArrive(x, y) {
+  const r = owRun, st = owState(), G = r.G, t = owTile(G, x, y);
+  st.x = x; st.y = y; st.dir = r.dir;
+  if (!G.dg) {
+    if (t === 'E') { owSave(st); owClose(true); return true; }
+    if (t === 'D') { const reg = wwRegionAt(x, y); st.dg = { id: reg.id }; [st.x, st.y] = owDgStart(reg.id); st.dir = 'up'; owSave(st); owView(); owSay(`${WILDS_DUNGEONS[reg.id].name}: guards block the halls, and its boss waits at the back.`); return true; }
+    const reg = wwRegionAt(x, y);
+    if (!st.seen.includes(reg.id)) { st.seen.push(reg.id); owSay(reg.door ? `${reg.name}, the ${reg.colour} land. Danger ${'★'.repeat(reg.tier)}${'☆'.repeat(5 - reg.tier)}.` : reg.name); }
+    if (r.lastReg && r.lastReg !== reg.id) owHud(); r.lastReg = reg.id;
+    if (t === ',' && reg.tier > 0) {
+      if (st.repel > 0) { st.repel--; if (!st.repel) owSay('The Repel wears off: wild creatures can find you again.'); owSave(st); owHud(); return false; }
+      st.safe++; if (st.safe > OW_SAFE && Math.random() < 1 / OW_ODDS) { st.safe = 0; owSave(st); owEncounter(reg); return true; }
+    }
+    owSave(st); return false;
+  }
+  if (t === 'E') { const id = G.dg; st.dg = null; const [dx, dy] = wwDoorAt(id); st.x = dx; st.y = dy + 1; st.dir = 'down'; owSave(st); owView(); return true; }
+  if (t === 'c' && !st.chests.includes(G.dg)) { owSave(st); owChest(G.dg); return false; }
+  owSave(st); return false;
+}
+// ---- fights: the Wilds' duel (src/94-wilds.js) with a stop made here
+function owPick(pool) { const total = pool.reduce((a, p) => a + p[1], 0); let r = Math.random() * total; for (const [n, w] of pool) { r -= w; if (r <= 0) return n; } return pool[0][0]; }
+function owEncounter(reg) {
+  const n = reg.group[0] + Math.floor(Math.random() * (reg.group[1] - reg.group[0] + 1)), foes = [];
+  for (let i = 0; i < n; i++) foes.push(owPick(reg.pool));
+  foes.sort((a, b) => (WILDS_FOES[b].p + WILDS_FOES[b].t) - (WILDS_FOES[a].p + WILDS_FOES[a].t));
+  owFight({ id: 'wild-' + reg.id, name: reg.name, foes, world: 'wild', land: reg.id, tier: reg.tier, scene: OW_SCENE[reg.id] });
+}
+function owFight(S) {
+  const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) { owSay(`Your Wilds deck needs ${WILDS_MIN_DECK} cards to fight: build it from Deck.`); return; }
+  owStop(); const root = document.getElementById('wildsRoot'); if (!root) return;
+  const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; wildsStart(S, cards); wildsDuelView(); }, 520);
+}
+const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
+function owGuardDlg(id, k) {
+  const D = WILDS_DUNGEONS[id], foes = D.guards[k - 1]; if (!foes) return;
+  wildsDialog(`${D.name}: guard ${k} of ${D.guards.length}`, [`${wildsList(foes)} block${foes.length === 1 ? 's' : ''} the way on.`, `Beat them to pass (${15 + 5 * owDungeonTier(id)} coins).`],
+    [{ text: 'Fight!', primary: true, fn: () => owFight({ id: `guard-${id}-${k}`, name: `${D.name}: guard ${k}`, foes, world: 'guard', land: id, k, tier: owDungeonTier(id), scene: OW_SCENE.dungeon }) }],
+    h('div', { class: 'wm-foes' }, ...foes.map(n => wildsFoeCard(n, 1))));
+}
+function owBossDlg(id) {
+  const D = WILDS_DUNGEONS[id], st = owState(), first = !st.bosses.includes(id), foes = [D.boss].concat(D.escort), tier = owDungeonTier(id);
+  wildsDialog(`${D.name}: ${D.boss}`, [`${D.boss} waits here with ${wildsList(D.escort)}. A boss: it has ${D.lives} lives and rises again with no damage each time it falls.`, first ? `Beat it for the ${wwLand(id).colour} emblem, ${60 + 20 * tier} coins and a pack.` : 'You have its emblem. A win again pays 20 coins.'],
+    [{ text: 'Fight!', primary: true, fn: () => owFight({ id: `boss-${id}`, name: D.name, foes, lives: D.lives, boss: true, world: 'boss', land: id, tier, scene: OW_SCENE.dungeon }) }],
+    h('div', { class: 'wm-foes' }, ...foes.map((n, k) => wildsFoeCard(n, k === 0 ? D.lives : 1))));
+}
+function owShrineDlg() {
+  const st = owState(), n = owEmblems(st), S = WILDS_SHRINE, foes = [S.boss].concat(S.escort), lands = WILDS_REGIONS.filter(r => r.door);
+  const have = lands.map(r => `${st.bosses.includes(r.id) ? '◆' : '◇'} ${r.colour}`).join('   ');
+  if (n < lands.length) { wildsDialog(S.name, ['Five empty sockets ring an old stone. Set an emblem in each and something ancient will answer.', `Emblems: ${have}`], [{ text: 'Leave it', primary: true }]); return; }
+  const first = !st.bosses.includes('S');
+  wildsDialog(S.name, [`All five emblems glow. ${S.boss}, the Spirit Dragon, answers with ${wildsList(S.escort)} (${S.lives} lives).`, first ? 'Beat it to be the Champion of the Open World: 300 coins and two packs.' : 'You are the Champion. A win again pays 50 coins.'],
+    [{ text: 'Fight!', primary: true, fn: () => owFight({ id: 'shrine', name: S.name, foes, lives: S.lives, boss: true, world: 'shrine', land: 'S', tier: 5, scene: OW_SCENE.shrine }) }],
+    h('div', { class: 'wm-foes' }, ...foes.map((nm, k) => wildsFoeCard(nm, k === 0 ? S.lives : 1))));
+}
+function owChest(id) {
+  const D = WILDS_DUNGEONS[id], card = D.chest, st = owState(), ws = wildsState(); if (st.chests.includes(id)) return;
+  st.chests.push(id); owSave(st);
+  if ((ws.own[card] || 0) < WILDS_MAX_COPIES) { ws.own[card] = (ws.own[card] || 0) + 1; wildsSave(ws); wildsDialog('A chest!', [`Inside: ${card}. It is in your Wilds cards now: add it to your deck from Deck.`], [{ text: 'Take it', primary: true }], h('div', { class: 'wm-foes' }, owCardEl(card))); }
+  else { try { townEarn(25, `found a chest in ${D.name}`); } catch (e) { /* no town */ } wildsDialog('A chest!', [`Inside: ${card}, but you already have ${WILDS_MAX_COPIES}. The chest also holds 25 coins: you take those.`], [{ text: 'Take them', primary: true }]); owHud(); }
+}
+// one of your Wilds cards, shown like an enemy card: its picture, name and what it does
+function owCardEl(name) { const c = WILDS_CARDS[name] || {}, r = wildsRead(name); return h('div', { class: 'wm-foe' }, wildsSpriteCv({ name, col: c.col || [], ty: c.t || 'Creature' }), h('b', { text: name }), h('span', { text: wildsCardText(r) })); }
+// called by wildsEnd (src/94-wilds.js) when a fight out here ends
+function owDuelEnd(D, won, why) {
+  const S = D.stop, st = owState();
+  if (!won) {
+    st.losses++; D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy);
+    if (st.dg) { const [dx, dy] = wwDoorAt(st.dg.id); D.owWake = `You come to outside ${WILDS_DUNGEONS[st.dg.id].name}.`; st.dg = null; st.x = dx; st.y = dy + 1; st.dir = 'down'; }
+    else { D.owWake = 'You wake up by the campfire at the Crossroads.'; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; }
+    st.safe = 0; owSave(st); return;
+  }
+  st.wins++; let coins = 0, pack = 0, extra = '';
+  if (S.world === 'wild') coins = 6 + 4 * S.tier;
+  else if (S.world === 'guard') { coins = 15 + 5 * S.tier; st.guards[S.land] = Math.max(st.guards[S.land] || 0, S.k); extra = S.k < WILDS_DUNGEONS[S.land].guards.length ? 'The way on is open.' : 'The way to the boss is open.'; }
+  else if (S.world === 'boss') { const first = !st.bosses.includes(S.land); if (first) { st.bosses.push(S.land); coins = 60 + 20 * S.tier; pack = 1; extra = `You won the ${wwLand(S.land).colour} emblem: ${owEmblems(st)} of 5.${owEmblems(st) === 5 ? ' Take all five to the Shrine at the Crossroads.' : ''}`; } else coins = 20; }
+  else if (S.world === 'shrine') { const first = !st.bosses.includes('S'); if (first) { st.bosses.push('S'); coins = 300; pack = 2; extra = 'The Spirit Dragon is beaten: you are the Champion of the Open World!'; } else coins = 50; }
+  owSave(st); D.reward = { coins, pack, extra };
+  try { townEarn(coins, `won a fight in ${S.name} (the Open World)`); } catch (e) { /* no town */ }
+  for (let k = 0; k < pack; k++) try { earnPack(`beat ${S.foes[0]} in the Open World`); } catch (e) { /* no packs */ }
+  try { townQuest('wilds'); } catch (e) { /* no quests */ }
+  wildsLog(D, `You win! +${coins} coins${pack ? ` and ${pack === 1 ? 'a pack' : pack + ' packs'}` : ''}.`);
+}
+function owEndDlg(D) {
+  if (D.phase === 'won') wildsDialog('Victory!', [`+${D.reward.coins} coins${D.reward.pack ? ` and ${D.reward.pack === 1 ? 'a pack' : D.reward.pack + ' packs'}: open ${D.reward.pack === 1 ? 'it' : 'them'} at the Card Shop in town` : ''}.`, D.reward.extra].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'Nothing is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+}
+function owFlee() { wildsDialog('Run away?', ['You get away safely. Nothing is lost; this fight is over.'], [{ text: 'Run', primary: true, fn: owView }]); }
+// ---- Items: Repels (bought at the Card Shop, Supplies)
+function owItems() {
+  const st = owState();
+  wildsDialog('Items', [`Repel: ${st.bag.repel}. Each one keeps wild creatures away for ${OW_REPEL_STEPS} steps in the tall grass.${st.repel ? ` A Repel is working now: ${st.repel} steps left.` : ''}`, 'Buy Repels at the Card Shop in town (Supplies).'],
+    [{ text: st.repel ? 'Use another (adds to it)' : 'Use a Repel', primary: true, disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } }]);
+}
+function owBuyRepel() { const t = townState(); if (t.coins < OW_REPEL_PRICE) return false; t.coins -= OW_REPEL_PRICE; t.log.unshift({ at: Date.now(), text: `Bought ${OW_REPEL_PACK} Repels (-${OW_REPEL_PRICE} coins)` }); townSave(t); const s = owState(); s.bag.repel += OW_REPEL_PACK; owSave(s); return true; }
+// ---- the town's north gate (src/93-town.js)
+function townWorldGate() {
+  const st = wildsState(), done = WILDS_TRAIL.filter(s => st.cleared.includes(s.id)).length;
+  if (!owUnlocked()) { townDialog('The north gate', null, ['The north gate is barred. Beyond it lies the Open World: five lands of Magic creatures, their dungeons and their bosses.', `The guards open it for anyone who has cleared the Wilds, the training grounds past the east gate: ${done} of ${WILDS_TRAIL.length} stops cleared.`], [{ text: 'Go to the Wilds', primary: true, fn: () => townWalkTo(TOWN_W - 1, 7, true) }]); return; }
+  const w = owState(); townDialog('The Open World', null, ['Past the north gate lie five lands, one for each colour of Magic, round the Crossroads. Roads are safe; tall grass is where wild creatures attack.', `Emblems: ${owEmblems(w)} of 5.`], [{ text: 'Go through', primary: true, fn: openWorld }]);
+}
+// ---- drawing: the camera follows you; every tile is drawn in code (wwHash gives each tile its own details, the same every visit)
+function owCam(r) { const G = r.G; return [Math.max(0, Math.min(G.w - r.vw, r.fx - (r.vw - 1) / 2)), Math.max(0, Math.min(G.h - r.vh, r.fy - (r.vh - 1) / 2))]; }
+const OW_SPR = new Map();
+function owSprite(name) { if (!OW_SPR.has(name)) { const f = WILDS_FOES[name] || { col: [], ty: 'Creature' }; OW_SPR.set(name, wildsSpriteCv({ name, foe: true, col: f.col, ty: f.ty })); } return OW_SPR.get(name); }
+function owDraw(ts) {
+  const r = owRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = owState(), G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS);
+  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.vw * TS, r.vh * TS);
+  for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
+  const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
+  ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
+  townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left');
+  if (!G.dg && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+}
+function owDrawTile(ctx, G, st, x, y, px, py, ts) {
+  const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
+  if (G.dg) return owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect);
+  const reg = wwRegionAt(x, y), P = OW_PAL[reg.id] || OW_PAL.X;
+  const ground = () => { rect(P.g, 0, 0, 16, 16); if (R(1) < 0.55) rect(townShade(P.g, -0.08), Math.floor(R(2) * 12), Math.floor(R(3) * 12), 3, 2); if (R(4) < 0.35) rect(townShade(P.g, 0.12), Math.floor(R(5) * 13), Math.floor(R(6) * 13), 2, 1); };
+  const water = () => { rect(P.wa, 0, 0, 16, 16); const w = Math.floor(ts / 450 + R(7) * 4) % 4; if (w < 2) { rect(P.wa2, 2 + w * 3, 5, 5, 1); rect(P.wa2, 8 - w, 11, 4, 1); } };
+  if (t === '.') { ground(); return; }
+  if (t === ',') { rect(P.w, 0, 0, 16, 16); for (let k = 0; k < 4; k++) { const a = 1 + Math.floor(R(10 + k) * 12), b = 2 + Math.floor(R(20 + k) * 10); rect(townShade(P.w, -0.22), a, b + 2, 1, 3); rect(P.tuft, a + 1, b, 1, 4); rect(townShade(P.w, 0.18), a + 2, b + 1, 1, 3); } return; }
+  if (t === '=' || t === 'E') { rect(P.road, 0, 0, 16, 16); rect(townShade(P.road, -0.12), 0, 0, 16, 1); if (R(8) < 0.5) rect(townShade(P.road, -0.15), Math.floor(R(9) * 13), Math.floor(R(10) * 13), 2, 1); if (t === 'E') { rect('#5a3a24', 6, 3, 4, 8); rect('#5a3a24', 4, 9, 8, 2); rect('#fff4d6', 7, 12, 2, 2); } return; }
+  if (t === '~') { water(); return; }
+  if (t === 'B') { water(); rect('#8a5a2a', 0, 2, 16, 12); for (let k = 0; k < 4; k++) rect('#6a4220', 0, 4 + k * 3, 16, 1); return; }
+  if (t === 'b') { water(); rect('#6a4220', 0, 3, 7, 10); rect('#8a5a2a', 1, 4, 5, 8); rect('#4a2a14', 9, 6, 3, 2); return; }
+  if (t === 'T') { ground();
+    if (reg.id === 'R') { rect(P.tr, 2, 5, 12, 10); rect(P.tr2, 4, 3, 8, 4); rect(townShade(P.tr2, 0.2), 5, 4, 3, 2); return; }   // a rock
+    if (reg.id === 'B') { rect('#2a2420', 7, 4, 2, 12); rect('#2a2420', 3, 6, 4, 1); rect('#2a2420', 9, 8, 4, 1); rect('#2a2420', 4, 3, 1, 3); return; }   // a dead tree
+    if (reg.id === 'U' && R(11) < 0.5) { rect('#7a5228', 7, 6, 2, 10); rect(P.tr2, 2, 3, 12, 3); rect(P.tr, 4, 1, 8, 3); return; }   // a palm
+    rect('#4a3020', 7, 11, 2, 5); rect(P.tr, 2, 3, 12, 9); rect(P.tr, 4, 1, 8, 13); rect(P.tr2, 4, 3, 5, 4); rect(townShade(P.tr2, 0.15), 5, 4, 2, 2); return; }
+  if (t === 'S') { ground(); rect('#5a3a1a', 7, 6, 2, 10); rect('#a0703c', 2, 2, 12, 6); rect('#7a5228', 2, 7, 12, 1); rect('#f4e3b0', 4, 4, 8, 1); return; }
+  if (t === 'K') { ground(); rect('#5a5660', 0, 0, 16, 16); for (let k = 0; k < 4; k++) rect('#46424c', 0, k * 4 + 3, 16, 1); rect('#46424c', (y % 2) * 8 + 4, 0, 1, 16); return; }
+  if (t === 'D') { rect('#5a5660', 0, 0, 16, 16); rect('#141018', 3, 3, 10, 13); rect('#141018', 4, 2, 8, 1); rect('#2a2430', 4, 4, 8, 12); rect('#ffd447', 7, 9, 2, 2); return; }
+  if (t === 'C') { ground(); rect('#a83a3a', 2, 4, 12, 11); rect('#c85a4a', 4, 2, 8, 3); rect('#3a1a14', 7, 8, 3, 7); return; }
+  if (t === 'F') { ground(); rect('#5a3a24', 3, 12, 10, 2); const f = Math.floor(ts / 160) % 2; rect('#ff8a3a', 5, 7 + f, 6, 5 - f); rect('#ffd447', 7, 5 + f, 2, 5); return; }
+  if (t === 'H') { ground(); rect('#8a8a96', 2, 6, 12, 10); rect('#b8b8c4', 3, 4, 10, 3); WILDS_REGIONS.filter(rr => rr.door).forEach((rr, k) => rect(st.bosses.includes(rr.id) ? ({ W: '#fff4d6', U: '#5a9ae0', B: '#9a7ac0', R: '#ff6a3a', G: '#5ad04a' })[rr.id] : '#3a3a44', 3 + k * 2, 9, 2, 2)); return; }
+  ground();
+}
+function owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
+  const P = OW_DG_PAL[G.dg] || OW_DG_PAL.G, floor = () => { rect(P.floor, 0, 0, 16, 16); if (R(1) < 0.4) rect(townShade(P.floor, -0.1), Math.floor(R(2) * 12), Math.floor(R(3) * 12), 3, 2); };
+  if (t === '#') { rect(P.wall, 0, 0, 16, 16); rect(townShade(P.wall, 0.12), 0, 0, 16, 2); for (let k = 0; k < 3; k++) rect(townShade(P.wall, -0.2), 0, 5 + k * 5, 16, 1); rect(townShade(P.wall, -0.2), (y % 2) * 8 + 3, 0, 1, 16); return; }
+  if (t === '~') { rect(P.wa, 0, 0, 16, 16); const w = Math.floor(ts / 400 + R(7) * 4) % 4; if (w < 2) rect(P.wa2, 3 + w * 3, 7, 5, 1); return; }
+  floor();
+  if (t === 'p') { if (G.dg === 'R') { rect('#5a4a44', 5, 8, 6, 8); const f = Math.floor(ts / 160) % 2; rect('#ff8a3a', 5, 4 + f, 6, 4); rect('#ffd447', 7, 3 + f, 2, 3); } else if (G.dg === 'B') { rect('#6a6a7a', 4, 4, 8, 12); rect('#8a8a9a', 5, 3, 6, 2); rect('#4a4a5a', 7, 6, 2, 5); rect('#4a4a5a', 5, 8, 6, 1); } else if (G.dg === 'U') { rect(P.p, 6, 3, 4, 13); rect('#ffffff', 7, 4, 1, 4); } else if (G.dg === 'W') { rect(P.p, 4, 1, 8, 15); rect(townShade(P.p, -0.15), 4, 1, 8, 2); rect(townShade(P.p, -0.15), 4, 13, 8, 3); } else { rect(P.p, 3, 9, 10, 7); rect(townShade(P.p, 0.2), 4, 9, 8, 2); } return; }
+  if (t === 'c') { const open = st.chests.includes(G.dg); rect('#3a2410', 2, 6, 12, 9); rect(open ? '#2a1a0a' : '#a0703c', 3, 7, 10, 7); rect('#ffd447', 7, 9, 2, 2); if (open) rect('#a0703c', 2, 3, 12, 3); return; }
+  if (t === 'E') { rect('#141018', 3, 2, 10, 14); for (let k = 0; k < 4; k++) rect(townShade(P.floor, 0.1 - k * 0.1), 3, 12 - k * 3, 10, 2); rect('#fff4d6', 7, 1, 2, 1); return; }
+  if (/[123]/.test(t)) { if (!owGuardDown(st, G.dg, +t)) { const foes = WILDS_DUNGEONS[G.dg].guards[+t - 1] || []; if (foes[0]) ctx.drawImage(owSprite(foes[0]), px, py - Math.floor(Math.abs(Math.sin(ts / 300)) * 2), 16, 16); } return; }
+  if (t === 'B') { const D = WILDS_DUNGEONS[G.dg], beaten = st.bosses.includes(G.dg); ctx.globalAlpha = beaten ? 0.55 : 1; ctx.drawImage(owSprite(D.boss), px - 4, py - 8 - (beaten ? 0 : Math.floor(Math.abs(Math.sin(ts / 400)) * 2)), 24, 24); ctx.globalAlpha = 1; return; }
+}
+window.addEventListener('resize', () => { const r = owRun; if (!r || wildsDuel) return; clearTimeout(owRun._rt); r._rt = setTimeout(() => { if (!owRun) return; const up = (innerHeight > innerWidth * 1.15 || document.documentElement.classList.contains('portrait-ui')) && innerWidth < 760; if (up !== owRun.up && !owRun.moving) { const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); owView(); } }, 250); });
+// ---- keys: while the Open World map is up, the arrow keys / WASD walk and Enter or Space looks at or uses what is in front of you
+document.addEventListener('keydown', e => {
+  const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || !owRun || wildsDuel) return;
+  if (root.querySelector('.town-dlg')) return;
+  const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+  if (map[e.key]) { e.preventDefault(); owRun.path = []; owRun.after = null; owRun.held = map[e.key]; owTry(map[e.key]); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); owUse(); }
+}, true);
+document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && owRun.held === map[e.key]) owRun.held = null; }, true);
 // ---- v0.99.90 Puzzles: "win this turn". A puzzle is a frozen moment: your hand, your battlefield, the graveyard, both life totals,
 // the turn and your Main phase 1. Solve it before the turn ends (the opponent reaches 0 life). Built-in puzzles use real cards the
 // rules engine plays out; "Save this moment as a puzzle" (Game tools) freezes any position of your own games, tokens and counters included.
