@@ -45,13 +45,13 @@ function massMatch(c, S, srcId) {
   if (!(S.types.includes('permanent') || S.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl)) || subOk)) return false;
   if (S.other && c.id === srcId) return false;
   if (S.colorful && !effColors(c).length) return false;
-  if (S.colors.length && !S.colors.some(k => cardColorSet(c).includes(k))) return false;
+  if (S.colors.length && !S.colors.some(k => nphColors(c).has(k))) return false;
   for (const md of S.mods) {
     if (md === 'nonland' && /\bLand\b/.test(tl)) return false; if (md === 'noncreature' && /\bCreature\b/.test(tl)) return false; if (md === 'nonartifact' && /\bArtifact\b/.test(tl)) return false; if (md === 'nonenchantment' && /\bEnchantment\b/.test(tl)) return false;
     if (md === 'nonbasic' && /\bBasic\b/.test(tl)) return false; if (md === 'nonlegendary' && /\bLegendary\b/.test(tl)) return false; if (md === 'nontoken' && c.token) return false; if (md === 'nonsnow' && /\bSnow\b/.test(tl)) return false;
     if (md === 'legendary' && !/\bLegendary\b/.test(tl)) return false; if (md === 'basic' && !/\bBasic\b/.test(tl)) return false; if (md === 'token' && !c.token) return false;
     if (md === 'tapped' && !c.tapped) return false; if (md === 'untapped' && c.tapped) return false; if (md === 'attacking' && !(state.combat && (state.combat.attackers || []).includes(c.id))) return false;
-    const nc = /^non(white|blue|black|red|green)$/.exec(md); if (nc && cardColorSet(c).includes(MASS_COLORS[nc[1]])) return false;
+    const nc = /^non(white|blue|black|red|green)$/.exec(md); if (nc && nphColors(c).has(MASS_COLORS[nc[1]])) return false;   // v0.99.139 a Set: "destroy all nonwhite creatures" stopped with an error here
   }
   if (S.q) {
     let ok = true;
@@ -95,7 +95,7 @@ function massEffectOptions(tx, obj) {
     for (const c of hit) {
       if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } if (!noRegen && tryRegenerate(c, src)) continue; log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
       else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
-      else if (verb === 'tap') { if (!c.tapped) { toggleTap(c.id); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
+      else if (verb === 'tap') { if (!c.tapped) { tapByEffect(c.id, src); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
     }
     log(`${src}: ${word.toLowerCase()} ${n} permanent${n === 1 ? '' : 's'} (${set})`); render(); flushTriggers();
   } };

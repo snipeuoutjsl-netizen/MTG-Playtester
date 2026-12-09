@@ -120,7 +120,8 @@ function parseTriggers(c) {
     if (ko) out.push({ ev: 'etb-other', cond: cm[1], effect: cm[2], line: body, filter: 'another ' + ko[1], optional: mayOpt(cm[2]), special: null, extra: true });
     if (ev === 'etb-self' && /\band whenever an opponent draws a card/i.test(cond)) out.push({ ev: 'opp-draw', cond: cm[1], effect: cm[2], line: body, filter, optional: mayOpt(cm[2]), special: null, extra: true });
   }
-  if (/\bcascade\b/i.test(info.tx)) out.push({ ev: 'cast-self', cond: 'When you cast this spell', effect: 'Cascade: exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.', line: 'Cascade (keyword): exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it free.', filter: '', optional: true, special: 'cascade' });
+  // v0.99.139 CR 702.85: only a keyword line of the card itself gives it cascade, once for each time it is printed (702.85c). Plasma Cascade had it because of its own name.
+  for (let k = cascadeCount(info.tx); k > 0; k--) out.push({ ev: 'cast-self', cond: 'When you cast this spell', effect: 'Cascade: exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.', line: 'Cascade (keyword): exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it free.', filter: '', optional: true, special: 'cascade' });
   { const n = prowessCount(info.tx); for (let k = 0; k < n; k++) out.push({ ...PROWESS_TRIG }); }   // CR 702.108: each instance triggers separately
   for (const kt of kwTriggersFor(info)) out.push(kt);   // v0.96.1 keyword triggers (exalted, evolve, renown ...)
   TRIG_CACHE.set(key, out);
@@ -347,12 +348,16 @@ function openLegendRule(c, list) {
 // Modes are chosen as the spell is cast (or as the ability goes on the stack), BEFORE paying costs (rule 601.2b), and
 // the chosen modes resolve in the order they are printed (rule 700.2).
 // v0.99.115 entwine (CR 702.42): "Choose one —" modes plus "Entwine {N}": you may choose all the modes by paying the entwine cost as well
+function cascadeCount(tx) { return String(tx || '').replace(/\([^)]*\)/g, '').split('\n').map(l => l.trim().toLowerCase().split(/\s*,\s*/)).filter(L => L.includes('cascade') && L.every(w => /^[a-z][a-z' -]*$/.test(w) && w.split(' ').length < 4)).reduce((a, L) => a + L.filter(w => w === 'cascade').length, 0); }
 function parseModal(tx) {
-  const md = parseModal0(tx); const em = String(tx || '').match(/^Entwine\s+((?:\{[^}]+\})+)/im) || String(tx || '').match(/\bEntwine\s+((?:\{[^}]+\})+)/i);
+  const md0 = parseModal0(tx), md = md0 && !md0.spree && md0.modes ? Object.assign({}, md0, { modes: md0.modes.map(nameOfMode) }) : md0; const em = String(tx || '').match(/^Entwine\s+((?:\{[^}]+\})+)/im) || String(tx || '').match(/\bEntwine\s+((?:\{[^}]+\})+)/i);
   if (!md || !em || md.spree || md.repeat || !md.modes || md.modes.length < 2) return md;
   const modes = md.modes.map(mo => Object.assign({}, mo, { text: String(mo.text).replace(/\s*Entwine\s+(?:\{[^}]+\})+(?:\s*\([^)]*\))?\s*$/i, '').trim() }));
   return Object.assign({}, md, { modes, entwine: em[1], max: modes.length, label: `${md.max === 1 ? 'one' : md.max} (or all of them with entwine ${em[1]})`, entwineBase: md.max });
 }
+// v0.99.139 "• Charge Them — Creatures you control get +2/+0 until end of turn." (You See a Pair of Goblins): the words before the dash are the mode's name (flavor text, CR 207.2d),
+// not part of what it does. They were read with the effect, so nothing happened.
+function nameOfMode(mo) { const m = /^([A-Z][^.{}\u2014:\u2022"]{0,45}?) \u2014 (?=[A-Z~])/.exec(String(mo.text || '')); return m ? Object.assign({}, mo, { text: mo.text.slice(m[0].length), name: m[1] }) : mo; }
 function parseModal0(tx) {
   tx = String(tx || '').replace(/\s*\n\s*(?=[•‣])/g, ' ').replace(/,\n/g, ', ');
   let m;
@@ -453,7 +458,7 @@ function openModeChoice(name, md, cb, baseCost, onCancel) {
       minus.addEventListener('click', e => { e.preventDefault(); if (counts[i] > 0) counts[i]--; refresh(); }); plus.addEventListener('click', e => { e.preventDefault(); counts[i] = (counts[i] || 0) + 1; refresh(); });
       box.append(minus, num, plus); rows.push({ i, box, minus, plus, num }); }
     else { box.addEventListener('change', () => { if (box.checked) chosen.add(i); else chosen.delete(i); refresh(); }); rows.push({ i, box }); }
-    m.body.append(h('label', { class: 'mode-row' }, box, h('span', { class: 'mode-txt' }, h('b', { text: md.spree ? `+${mo.cost.replace(/[{}]/g, '')}  ` : `Mode ${i + 1}  ` }), mo.text, h('span', { class: 'muted small', text: eff.length ? `  — the app can apply: ${eff.join('; ')}` : '  — you apply this one by hand' }))));
+    m.body.append(h('label', { class: 'mode-row' }, box, h('span', { class: 'mode-txt' }, h('b', { text: md.spree ? `+${mo.cost.replace(/[{}]/g, '')}  ` : mo.name ? `${mo.name}  ` : `Mode ${i + 1}  ` }), mo.text, h('span', { class: 'muted small', text: eff.length ? `  — the app can apply: ${eff.join('; ')}` : '  — you apply this one by hand' }))));
   });
   m.body.prepend(info);
   m.body.append(total, teach('rulesHints') ? h('div', { class: 'muted small', text: 'Modes are chosen as you cast the spell, before you pay. You cannot pick the same mode twice, and the chosen modes happen in the order they are printed.' }) : null);
@@ -750,9 +755,11 @@ function effectOptions(tx, obj) {
       if (trig || !restS) return [{ full: true, covers: [String(tx)], label: `Does nothing: ${ii.cond} is not true now (CR 603.4)`, fn: () => log(`${(obj && obj.sourceName) || 'Ability'}: ${ii.cond} is not true, so it does nothing`) }];
       tx = restS; } }
   tx = String(tx).replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '');   // v0.99.113 reminder text is never an effect: Food's "(... Sacrifice this token: You gain 3 life.)" gave 3 life when a spell made a Food
+  { const ps = plainSequence(tx, obj); if (ps) return ps; }   // v0.99.139 plain sentences in the order printed, each with its own targets (src/86-plain-sentences.js)
   let res = effectOptionsInner(tx, obj); const seen = new Set();   // v0.94.7 an identical suggestion is never listed twice
   { const nm = obj && obj.sourceName ? String(obj.sourceName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null; const b2 = batch2Options(nm ? String(tx).replace(new RegExp(nm, 'gi'), '~') : tx, obj || {});   // v0.99.69 rules batch 2 (src/86)
     if (b2.out.length) { res = res.filter(o => !(o && o.label && b2.drop.some(r => r.test(o.label)))); for (const o of b2.out) { const same = res.find(r => r && r.label === o.label); if (same) { if (o.covers) same.covers = [...(same.covers || [])].concat(o.covers); } else res.push(o); } } }   // v0.99.77 an option offered twice keeps one copy, with what both say they carry out
+  if (!res.some(o => o && (o.excl || o.full || o.special || o.chain))) res = res.concat(plainExtras(tx, obj, res));   // v0.99.139
   if (res.some(o => o && o.excl)) res = res.filter(o => o && o.excl);   // v0.99.134 a reader that carries out the whole text in its own order (a clash and what depends on it) is the only one
   if (res.some(o => o && o.early)) res = res.filter(o => o && o.early).concat(res.filter(o => !(o && o.early)));   // v0.99.80 CR 614 a replacement the spell sets up ("exile it instead") is in place before its damage is dealt
   // v0.99.79 a "Remember …" note is only for a sentence nothing else carries out: when another option already does it, the note goes
@@ -980,7 +987,7 @@ function effectOptionsBase(tx, obj) {
   if (obj.sourceId && (mm = txs.match(/you may exile an? ([a-z]+) creature card other than ~ from your graveyard\. If you do, return ~ to the battlefield/i))) { const col = mm[1].toLowerCase(); opts.push({ label: `Exile a ${col} creature card from your graveyard to return ${src}`, fn: () => { const f = findCard(obj.sourceId); if (!f || f.zone !== 'graveyard') { toast('Not in graveyard', `${src} is no longer in your graveyard.`); return; } const cards = state.graveyard.filter(x => x.id !== f.card.id && descMatchesCard(col + ' creature', x.name)); if (!cards.length) { toast('Nothing to exile', `You need another ${col} creature card in your graveyard.`); return; } openPickCards({ title: `${src}: exile a ${col} creature card`, note: `Exile one to return ${src} to the battlefield.`, cards, max: 1, done: picked => { if (!picked.length) return; snap(); const x = picked[0], i = state.graveyard.findIndex(g => g.id === x.id); if (i >= 0) state.exile.push(...state.graveyard.splice(i, 1)); const f2 = findCard(obj.sourceId); if (f2 && f2.zone === 'graveyard') { state.graveyard.splice(f2.idx, 1); enterBattlefield(f2.card, { from: 'graveyard', logMsg: `${src}: exiled ${x.name} and returned to the battlefield` }); } render(); flushTriggers(); } }); } }); }
   // v0.63 generic effects
   { const se = searchEffect(tx, src, obj); if (se && !(/\{T\}, Sacrifice/i.test(tx))) opts.push(se);
-    const ge = graveReturnEffect(tx, src); if (ge && !bound.length) opts.push(ge);
+    const ge = graveReturnEffect(tx, src, obj); if (ge && !bound.length) opts.push(ge);
     opts.push(...rollOptionsFor(tx, src));   // v0.96.21 "roll a d20"
     if (/flip a coin/i.test(tx)) { const lm = tx.match(/if you lose the flip,[^.]*?deals? (\d+) damage to you/i); opts.push({ label: lm ? `Flip a coin (lose: take ${lm[1]} damage)` : 'Flip a coin', fn: () => { flipCoinUI(win => { log(`${src}: coin flip - you ${win ? 'win' : 'lose'} the flip`); toast('Coin flip', win ? 'You won the flip.' : 'You lost the flip.' + (lm ? ` ${src} deals ${lm[1]} damage to you.` : '')); if (!win && lm) changeLife(-+lm[1], true); }); } }); }
     else if ((mm = txs.match(/(?<!\w)(?:~|it) deals? (\d+) damage to you\b/i))) { const v = +mm[1], cond = /if ~ is tapped/i.test(txs); opts.push({ label: `${cond ? 'If tapped: ' : ''}take ${v} damage`, fn: () => { if (cond) { const f = obj.sourceId && findCard(obj.sourceId); if (f && !f.card.tapped) { toast('Not tapped', `${src} is untapped, so it deals no damage.`); return; } } changeLife(-preventDamage('you', v, src), true); } }); }

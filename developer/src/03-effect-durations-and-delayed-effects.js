@@ -147,7 +147,11 @@ function durationOptions(sentence, obj, targets) {
   if (who && /^if (?:that creature|it|that permanent|target creature|those creatures) would die this turn, exile (?:it|them) instead\.?$/i.test(s)) {
     out.push({ label: `If ${nameOf()} would die this turn, exile it instead`, fn: () => { for (const t of who) { const f = findCard(t.id); if (f && f.zone === 'battlefield') f.card.dieExileTurn = state.turn; } log(`${obj.sourceName || 'Effect'}: if ${nameOf()} would die this turn, it is exiled instead`); render(); } }); handled = true; }
   if (isDur && (who || group)) {
-    if ((m = s.match(/\bgets? ([+-]\d+)\/([+-]\d+)/i))) { const p = +m[1], t = +m[2]; out.push({ label: `${nameOf()} ${group ? 'get' : 'gets'} ${sgnN(p)}/${sgnN(t)} ${uw}`, fn: apply({ kind: 'pt', p, t }) }); handled = true; }
+    // v0.99.139 "Target creature gets +1/+1 until end of turn for each creature you control." (Might of the Masses): counted once, as it resolves (CR 608.2h, 611.2d)
+    const fe = /\bgets? ([+-]\d+)\/([+-]\d+) (?:until end of turn )?for each ([^.,]+?)(?: until end of turn)?\.?$/i.exec(s);
+    if (fe) { const now = () => eachQty(fe[3], obj), q0 = now(), sg = (v, like) => (v < 0 || /^-/.test(like) ? '-' : '+') + Math.abs(v);
+      if (q0 !== null && q0 !== undefined) { out.push({ label: `${nameOf()} ${group ? 'get' : 'gets'} ${fe[1]}/${fe[2]} ${uw} for each ${fe[3]} (counts when it happens; now ${q0})`, fn: () => { const q = now() || 0; log(`${obj.sourceName || 'Effect'}: ${fe[3]}: ${q}, so ${sg(+fe[1] * q, fe[1])}/${sg(+fe[2] * q, fe[2])}`); apply({ kind: 'pt', p: +fe[1] * q, t: +fe[2] * q })(); } }); handled = true; } }
+    else if ((m = s.match(/\bgets? ([+-]\d+)\/([+-]\d+)/i))) { const p = +m[1], t = +m[2]; out.push({ label: `${nameOf()} ${group ? 'get' : 'gets'} ${sgnN(p)}/${sgnN(t)} ${uw}`, fn: apply({ kind: 'pt', p, t }) }); handled = true; }
     if ((m = s.match(KW_LIST_RE))) for (const kw of kwsIn(m[1])) { out.push({ label: `${nameOf()} ${group ? 'gain' : 'gains'} ${kw} ${uw}`, fn: apply({ kind: 'kw', kw }) }); handled = true; }
   }
   const dl = delayedFromSentence(s);

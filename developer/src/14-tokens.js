@@ -48,7 +48,6 @@ function tokenDefsFromText(text, srcName) {
     const name = tokNamed || named || nameW.join(' ').trim(); if (!name) continue;
     const pre = TOKEN_PRE[name.toLowerCase()] || {};
     if (!pt && pre.pt) pt = pre.pt;
-    const off = officialToken(name, pt, col, '');
     const ty = types.length ? types : pre.types ? pre.types : pt ? ['Creature'] : ['Artifact'];
     if (pt && !ty.includes('Creature')) ty.unshift('Creature');
     const lines = [], tm = tail.match(/^\s*,?\s*(?:tapped(?: and attacking)?,?\s*)?with\s+(.*)$/i);
@@ -57,11 +56,12 @@ function tokenDefsFromText(text, srcName) {
       const kw = kwPart.split(/,|\band\b/).map(x => x.trim()).filter(x => x && !/counter|\bon it\b/i.test(x));
       for (const k of kw.reverse()) lines.unshift(k[0].toUpperCase() + k.slice(1)); }
     let tx = lines.join('\n'); if (!tx && pre.tx) tx = pre.tx;
+    const off = officialToken(name, pt, col, tx), said = !!pm && !pre.tx, kwOf = x => String(x || '').replace(/\([^)]*\)/g, '').toLowerCase().split(/\n|,/).map(y => y.trim().replace(/\.$/, '')).filter(Boolean).sort().join('|');   // v0.99.139 the effect that makes a token says what it is (CR 111.3): a 2/2 white Knight "with vigilance" got the first strike of another official 2/2 white Knight
     const subW = tokNamed ? [] : named ? nameW : name.split(/\s+/);
     const d = { name, pt, col, types: ty, subs: subW.map(x => x.toLowerCase()), tx, count, tapped, legendary: lg, type: `Token ${lg ? 'Legendary ' : ''}${ty.join(' ')}${subW.join(' ') || !tokNamed ? ' — ' + (subW.join(' ') || name) : ''}` };
     if (off) {   // v0.95.0 the official token card is the truth for its type line and rules text; what the card text said is the fallback
       d.type = off.t.replace(/^(?!Token)/, 'Token ');
-      d.official = true; if (off.tx && off.tx.replace(/\([^)]*\)/g, '').trim()) d.tx = off.tx.replace(/\([^)]*\)/g, '').replace(/\n{2,}/g, '\n').trim();
+      d.official = true; if (off.tx && off.tx.replace(/\([^)]*\)/g, '').trim() && (!said || kwOf(off.tx) === kwOf(tx))) d.tx = off.tx.replace(/\([^)]*\)/g, '').replace(/\n{2,}/g, '\n').trim();
       const tys = ['Creature', 'Artifact', 'Enchantment', 'Land'].filter(w => new RegExp('\\b' + w + '\\b').test(off.t.split('\u2014')[0])); if (tys.length) d.types = tys;
       if (/\bLegendary\b/.test(off.t)) d.legendary = true;
     }

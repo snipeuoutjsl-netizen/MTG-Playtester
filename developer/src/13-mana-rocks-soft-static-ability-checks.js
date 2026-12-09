@@ -267,6 +267,13 @@ function tapForMana(id) {
     render();
   });
 }
+// v0.99.139 an effect taps it ("Tap target land.", "Tap all lands you control."): that is not tapping it for mana (CR 106.12, 701.26a), so no mana is made.
+// "Whenever this land becomes tapped, ..." (City of Brass) still triggers: gramWatch (src/04-trigger-match.js) sees the change.
+function tapByEffect(id, src) {
+  const f = findCard(id); if (!f || f.zone !== 'battlefield' || f.card.tapped) return false; const c = f.card;
+  snap(); c.tapped = true; log(`${c.name}: tapped${src ? ` by ${src}` : ''}`);
+  render(); return true;
+}
 function toggleTap(id) {
   const f = findCard(id);
   if (!f || f.zone !== 'battlefield') return;

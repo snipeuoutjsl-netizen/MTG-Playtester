@@ -15,7 +15,7 @@ function landManaAbilities(c) {
   if ((bm = t.match(/Whenever ~ becomes tapped, it deals (\d+) damage to you/i))) becomes = +bm[1];
   for (const line of t.split('\n')) {
     const m = line.trim().replace(/^[A-Z][A-Za-z' ]+ \u2014 /, '').match(/^\{T\}(?:, Pay (\d+) life)?: (Add .*)$/i); if (!m) continue;
-    const sents = m[2].split(/(?<=\.)\s+/), ab = { fixed: null, choice: null, any: false, only: '', dmg: becomes, life: +m[1] || 0, alt: null, unread: [] };
+    const sents = m[2].split(/(?<=\.)\s+/), ab = { fixed: null, choice: null, any: false, only: '', dmg: 0, trig: becomes /* v0.99.139 City of Brass: its "becomes tapped" trigger deals the damage (603.2); it was dealt here as well, so twice */, life: +m[1] || 0, alt: null, unread: [] };
     const first = sents[0].replace(/\.$/, ''); let mm;
     if ((mm = first.match(/^Add (\{[WUBRGC]\}) for each (.+?)(?: you control| on the battlefield)?$/i))) ab.per = { col: mm[1][1], what: mm[2], ctrl: / you control$/i.test(first) };
     else if ((mm = first.match(/^Add ((?:\{[WUBRGC]\})+)$/i))) ab.fixed = [...mm[1].matchAll(/\{([WUBRGC])\}/g)].map(x => x[1]);
@@ -74,7 +74,7 @@ function abColors(ab) { if (ab.cmdId) return cmdIdentity(); if (ab.fixed) return
 function landColorAbility(c, col) {
   const abs = landManaAbilities(c).filter(ab => landAbUsable(ab, c) && (col == null || abColors(ab).includes(col)));
   if (!abs.length) return null;
-  const w = ab => (ab.dmg || 0) + (ab.life || 0) + (ab.noUntap ? 3 : 0) + (ab.oppGain ? 1 : 0);
+  const w = ab => (ab.dmg || 0) + (ab.trig || 0) + (ab.life || 0) + (ab.noUntap ? 3 : 0) + (ab.oppGain ? 1 : 0);
   return abs.slice().sort((a, b) => w(a) - w(b))[0];
 }
 function landColorCost(c, col) { const ab = landColorAbility(c, col); return ab ? { dmg: ab.dmg, life: ab.life, noUntap: ab.noUntap, oppGain: ab.oppGain } : landTapCost(c); }

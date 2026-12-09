@@ -103,7 +103,7 @@ function searchEffect(tx, src, obj) {
   } };
 }
 // "Return up to three target land cards from your graveyard to your hand."
-function graveReturnEffect(tx, src) {
+function graveReturnEffect(tx, src, obj) {
   const T = String(tx).replace(/\n/g, ' ');
   const m = T.match(/(?:return|put)s? (up to (\w+)|all\b|an?\b|one\b|two\b|three\b|\w+\b)? ?(?:target )?([a-z\- ]*?)cards?(?: at random)?(?: with mana value \d+(?: or (?:less|greater))?)? (?:from|in) (?:your|a|an|their|each|any) graveyards?(?: to| onto) (your hand|the battlefield)/i);
   if (!m) return null;
@@ -124,6 +124,7 @@ function graveReturnEffect(tx, src) {
     log(`${src}: returned ${picked.map(c => c.name).join(', ') || 'nothing'} from the graveyard`); render(); flushTriggers();
   };
   return { label: lbl, fn: () => {
+    { const gt = ((obj && obj.targets) || []).filter(t => t.kind === 'gy'); if (gt.length && /\btarget\b/i.test(m[0])) { move(gt.map(t => state.graveyard.find(c => c.id === t.id)).filter(Boolean)); return; } }   // v0.99.139 the card chosen as the target, not a new choice (601.2c, 608.2b)
     const cards = state.graveyard.filter(okCard);
     if (!cards.length) { toast('Nothing to return', `Your graveyard has no matching card.`); return; }
     if (all) { move(cards); return; }

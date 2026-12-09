@@ -316,7 +316,9 @@ function wildsStart(stop, cards, opts) {
   wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
   return D;
 }
-function wildsDraw(D) { if (!D.lib.length) { wildsEnd(D, false, 'You had to draw a card with none left in your library.'); return false; } D.hand.push(D.lib.shift()); return true; }
+// v0.99.139 in the Open World your cards are used up as you go, so an empty library doesn't end the fight: nothing is drawn and you play on with what you have (the owner, 9 December 2026)
+function wildsDraw(D) { if (!D.lib.length && D.stop && D.stop.world) { if (D.dryTurn !== D.turn) { D.dryTurn = D.turn; wildsLog(D, 'Your library is empty: no card to draw. Fight on with what you have.'); } return false; }
+  if (!D.lib.length) { wildsEnd(D, false, 'You had to draw a card with none left in your library.'); return false; } D.hand.push(D.lib.shift()); return true; }
 function wildsDeal(D, src, dst, n) {
   if (!dst || n <= 0) return; dst.dmg += n; D.hits.push({ id: dst.id, n });   // hits: the numbers shown on the battle scene once
   if (src && src.kw && wHas(src, 'deathtouch')) dst.dead = true;

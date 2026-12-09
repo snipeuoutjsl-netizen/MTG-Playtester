@@ -1,5 +1,6 @@
 // Runs every check, fast: the rules checks (cr-rules.js) split into SHARDS groups that run side by side, each in its own browser, and the phone checks
 // (mobile.js) beside them. The same tests as a plain run, in the same order in the report.   Run:  cd tests && python inject.py && node run-checks.js
+// The sample of the card-behaviour sweep (behaviour.js: real cards are played and what they do is compared with their text) runs after them (beside them it slowed the timed checks).
 // SHARDS=4 (default), BLOCK=6 (neighbouring tests kept together), NO_MOBILE=1 to skip the phone checks. Exit code 1 if anything fails.
 const { spawn } = require('child_process');
 const N = +(process.env.SHARDS || 4), dir = __dirname, t0 = Date.now();
@@ -7,7 +8,8 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
 (async () => {
   const jobs = []; for (let i = 0; i < N; i++) jobs.push(run(['cr-rules.js'], { SHARD: i + '/' + N }));
   if (!process.env.NO_MOBILE) jobs.push(run(['mobile.js'], {}));
-  const res = await Promise.all(jobs); let bad = 0;
+  const sample = require('fs').existsSync(require('path').join(dir, 'behaviour-sample.json')), sweep = () => sample ? run(['behaviour.js'], { SAMPLE: '1', SHARDS: '5', ONLY: '' }) : { code: 1, out: 'behaviour-sample.json is missing: run build-behaviour.py, then build-behaviour-sample.js (see README.md)' };
+  const res = await Promise.all(jobs), sw = await sweep(); let bad = 0;
   const tests = [];
   res.slice(0, N).forEach((r, i) => { const m = r.out.match(/^SHARDJSON (.*)$/m); if (!m) { bad++; console.log('Group ' + i + ' of the rules checks stopped:\n' + r.out.slice(-3000)); return; } tests.push(...JSON.parse(m[1])); for (const l of r.out.split('\n')) if (/PAGEERROR/.test(l)) console.log('group ' + i + ': ' + l); });
   tests.sort((a, b) => a.k - b.k);
@@ -19,6 +21,7 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
     if (miss.length) { bad++; console.log(`NOT RUN: ${miss.length} of the ${all} rules checks didn't run (test numbers ${miss.slice(0, 20).join(', ')}): move them above the SHARDJSON line in cr-rules.js`); } }
   console.log('\nSlowest tests:'); for (const t of tests.slice().sort((a, b) => b.ms - a.ms).slice(0, 12)) console.log('  ' + (t.ms / 1000).toFixed(1).padStart(5) + 's  ' + t.rule);
   if (!process.env.NO_MOBILE) { const m = res[N].out.split('\n').filter(l => /^(PASS|FAIL)|\d+\/\d+ pass/.test(l)); console.log('\nPHONE CHECKS\n' + m.filter(l => /^FAIL|pass$/.test(l)).join('\n')); if (!/^(\d+)\/\1 pass/m.test(res[N].out)) bad++; }
+  { const l = sw.out.split('\n').filter(x => x.trim()); console.log('\nCARD BEHAVIOUR (sample)\n' + (sw.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (sw.code) bad++; }
   console.log('\nWall time ' + Math.round((Date.now() - t0) / 1000) + 's (' + N + ' groups' + (process.env.NO_MOBILE ? '' : ' and the phone checks') + ' side by side)');
   process.exitCode = bad ? 1 : 0;
 })();

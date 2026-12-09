@@ -14,3 +14,18 @@ the number against the current Comprehensive Rules before relying on it.
 
 
 Note: `corpus.json` (mock cards for the tests) contains real card text. It is git-ignored and left out of the published packages. Recreate it locally from Scryfall data if you need to run the tests.
+
+## The card-behaviour sweep (`behaviour.js`)
+
+The rules checks test rules one by one. The sweep tests cards: it plays every real card whose wording has one clear meaning and compares the whole game
+before and after with what the text says. Its reader (`behaviour-reader.js`) is separate from the app's, so the app can't agree with its own mistake. A wording
+the reader doesn't know is left out, never guessed.
+
+    python build-behaviour.py C:/path/oracle-cards.jsonl.gz behaviour-cards.json    # once, or after a new card file
+    node build-behaviour-sample.js                                                  # the sample run-checks.js runs every time
+    python inject.py && SHARDS=6 TOP=200 node behaviour.js                          # every card (about 5 minutes)
+    LAST=1 node behaviour.js                                                        # only what failed last time
+    CARD='Tweeze|Sever Soul' node behaviour.js                                      # these cards, with details
+
+To cover more wordings, add a line to `RX` in `behaviour-reader.js`: a name, the sentence, and what it changes. `node behaviour-reader.js` counts the cards
+it judges. When a card fails, fix the engine for the wording, not for the card. The card files hold real card text, so they are git-ignored like `corpus.json`.

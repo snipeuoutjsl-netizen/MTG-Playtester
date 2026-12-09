@@ -919,7 +919,7 @@ function castSpell0(id,reopen=true,modes) {
         chooseTargets(f.card.name,specs,picked=>{ const g=findCard(id); if(!g||g.zone!=='hand') return;
           g.card.targets=picked; const gy=picked.find(t=>t.kind==='gy');
           if(gy&&RETURN_RE.test(cardText(g.card).replace(/\n/g,' '))) g.card.target={id:gy.id,name:gy.name}; else delete g.card.target;
-          targetChosenFor=id; castSpell(id,reopen,modes); },{srcId:null});
+          targetChosenFor=id; castSpell(id,reopen,modes); },{srcId:null,srcCard:f.card});
         return; }
       targetChosenFor=null;
     } else { delete f.card.targets; delete f.card.target; } }
