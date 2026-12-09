@@ -352,6 +352,8 @@ function recognizedEffects(tx) {
   if (r.length) return r;
   // effects on a chosen target are applied once the target is picked (targetedOptions), so they count as handled
   const t = String(tx).replace(/\([^)]*\)/g, '');
+  { const dm = /\bdeals? damage equal to (?:the number of )?(.+?) to (?:target|any target)\b/i.exec(t) || /\bdeals? damage to (?:target|any target)[^.]*?\bequal to (?:the number of )?([^.]+?)\.?$/i.exec(t);   // v0.99.135 Fling, Rite of Consumption, Corrupt
+    if (dm && (/^(?:the )?sacrificed (?:creature|artifact|permanent|land)'s (?:power|toughness|mana value)$/i.test(dm[1].trim()) || (() => { try { return eachQty(dm[1], null) != null; } catch (e) { return false; } })())) return ['applies to the target you pick']; }
   if (/\btarget\b/i.test(t) && /\b(?:destroy|exile|tap|untap|counter target|return [^.]*to (?:its|their) owner'?s hand|put (?:a|an|one|two|three|\d+) \+1\/\+1 counters? on|gains? \d+ life|loses? \d+ life|draws? (?:a|one|two|three|\d+) cards?|deals? \d+ damage)/i.test(t)) return ['applies to the target you pick'];
   return r;
 }

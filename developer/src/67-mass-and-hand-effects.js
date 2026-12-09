@@ -66,8 +66,10 @@ const MASS_TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker
 // ---- shared helpers
 function massRest(sents, from, obj) { const rest = sents.slice(from).join(' '); return rest ? effectOptionsBase(rest, obj).filter(o => typeof o.fn === 'function' && !o.hidden) : []; }
 function askNumber(title, note, def, cb) {
-  const m = modal(title, { width: 420, sticky: true, noClose: true }); const inp = h('input', { type: 'number', min: 0, value: def, style: 'width:80px' });
-  m.body.append(h('div', { class: 'psub', text: note }), inp); m.foot.append(h('button', { class: 'primary', text: 'OK', onclick: () => { const v = Math.max(0, parseInt(inp.value, 10) || 0); m.close(); cb(v); } }));
+  const m = modal(title, { width: 420, sticky: true, noClose: true }); const inp = h('input', { type: 'number', class: 'amt-num', min: 0, value: def });   // v0.99.135 the same stepper as the life chooser (askLifeAmount): one look for every number the app asks for
+  const step = d => { inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + d); }, ok = () => { const v = Math.max(0, parseInt(inp.value, 10) || 0); m.close(); cb(v); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  m.body.append(h('div', { class: 'psub', text: note }), h('div', { class: 'amt-step' }, h('button', { class: 'amt-btn', text: '−', title: 'One less', onclick: () => step(-1) }), inp, h('button', { class: 'amt-btn', text: '+', title: 'One more', onclick: () => step(1) }))); m.foot.append(h('button', { class: 'primary', text: 'OK', onclick: ok }));
 }
 function openOrderList(title, cards, onDone) {   // put these cards back in the order you want; the first one ends up on top
   const order = cards.map((c, i) => i); if (cards.length < 2) { onDone(cards.slice()); return; }
