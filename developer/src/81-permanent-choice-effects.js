@@ -3,6 +3,8 @@
 // on resolution, it is not targeted, and you must choose as many as you can (the permanent itself counts if it matches).
 // "Untap it." / "Tap that creature." in a triggered ability means the object the trigger event was about (CR 603.2 + 608.2c), kept as obj.otherId.
 const PCHOICE_TYPES = ['land', 'creature', 'artifact', 'enchantment', 'planeswalker', 'permanent', 'nonland permanent', 'battle'];
+// v0.99.137 a choice made as it resolves reports whether it was done, for an "If you do" after it (59-linked-effects.js)
+function pcDone(did) { if (state) state.pcLast = { seq: (state.pcSeq = (state.pcSeq || 0) + 1), did: !!did }; }
 function pcMatches(desc, c) {
   const d = String(desc).toLowerCase().replace(/s$/, '').trim(); if (d === 'permanent') return true;
   if (d === 'nonland permanent') return !isLandName(c.name);
@@ -79,16 +81,19 @@ function permChoiceOne(tx, obj) {
   if ((m = t.match(/^(?:you may )?play (an|one|two|three|\d+) additional lands? this turn\.?$/i))) { const n = wordN(m[1]);
     return [{ full: true, label: `You may play ${n === 1 ? 'an additional land' : n + ' additional lands'} this turn`, fn: () => { snap(); state.extraLandDrops = (state.extraLandDrops || 0) + n; log(`${src}: you may play ${n === 1 ? 'an additional land' : n + ' additional lands'} this turn (${landDropsAllowed()} in all)`); render(); } }];
   }
-  const verb = (m = t.match(/^(?:then )?(return|sacrifice) (a|an|one|two|three|four|five|\d+) ([a-z ,-]+?)(?: you control)?(?: to (?:its|their) owner'?s'? hands?)?\.?$/i));
+  const verb = (m = t.match(/^(?:then )?(?:(you may) )?(return|sacrifice) (a|an|one|two|three|four|five|\d+) ([a-z ,-]+?)(?: you control)?(?: to (?:its|their) owner'?s'? hands?)?\.?$/i));   // v0.99.137 "You may sacrifice a permanent" (Witherbloom Charm): optional, none allowed
+  if (verb) { const opt = !!m[1]; m.splice(1, 1); m.opt = opt; }
   if (verb && PCHOICE_TYPES.includes(m[3].toLowerCase().replace(/s$/, '')) && (m[1].toLowerCase() === 'sacrifice' || /to (?:its|their) owner/i.test(t))) {
-    const back = m[1].toLowerCase() === 'return', n = wordN(m[2]), desc = m[3];
-    return [{ full: true, label: `${back ? 'Return' : 'Sacrifice'} ${m[2]} ${desc} you control${back ? ' to your hand' : ''} (you choose as it resolves)`, fn: () => {
+    const back = m[1].toLowerCase() === 'return', n = wordN(m[2]), desc = m[3], may = !!m.opt;
+    return [{ full: true, reportsDone: true, label: `${may ? 'You may ' + (back ? 'return' : 'sacrifice') : back ? 'Return' : 'Sacrifice'} ${m[2]} ${desc} you control${back ? ' to your hand' : ''} (you choose as it resolves${may ? '; none is allowed' : ''})`, fn: () => {
       const cands = state.battlefield.filter(c => !c.opp && pcMatches(desc, c));
-      if (!cands.length) { log(`${src}: you control no ${desc}, so nothing is ${back ? 'returned' : 'sacrificed'}`); return; }
+      if (!cands.length) { log(`${src}: you control no ${desc}, so nothing is ${back ? 'returned' : 'sacrificed'}`); pcDone(false); return; }
       const need = Math.min(n, cands.length);
-      const act = picked => { if (!picked.length) return; snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (!f || f.zone !== 'battlefield') continue; log(`${src}: ${back ? 'returned' : 'sacrificed'} ${f.card.name}${back ? ' to your hand' : ''}`); asSacrifice(back ? null : f.card.id, () => leaveBattlefield(f.card, back ? 'hand' : 'graveyard')); } });
+      const act = picked => { pcDone(!!picked.length); if (!picked.length) return; snap(); simultaneously(() => { for (const p of picked) { const f = findCard(p.id); if (!f || f.zone !== 'battlefield') continue; log(`${src}: ${back ? 'returned' : 'sacrificed'} ${f.card.name}${back ? ' to your hand' : ''}`); asSacrifice(back ? null : f.card.id, () => leaveBattlefield(f.card, back ? 'hand' : 'graveyard')); } });
         render(); if (state.pendingTriggers.length) flushTriggers(); };
-      if (cands.length <= need && new Set(cands.map(c => c.name)).size <= 1 && cands.length === need) { act(cands); return; }   // no real choice
+      if (!may && cands.length <= need && new Set(cands.map(c => c.name)).size <= 1 && cands.length === need) { act(cands); return; }   // no real choice
+      if (may) { openPickCards({ title: `${src}: you may ${back ? 'return' : 'sacrifice'} ${need === 1 ? `a ${desc.replace(/s$/, '')}` : `${need} ${desc}`}`, cards: cands, min: 0, max: need, nothing: back ? 'Return nothing' : 'Sacrifice nothing',
+        note: `You may choose ${need === 1 ? 'one' : need} you control, or nothing (it is your choice as it resolves, CR 608.2d).`, done: picked => { if (!picked.length) { log(`${src}: you chose not to ${back ? 'return' : 'sacrifice'} anything`); pcDone(false); return; } act(picked.map(x => x && x.id !== undefined ? x : (findCard(x) || {}).card).filter(Boolean)); } }); return; }
       openPickCards({ title: `${src}: ${back ? 'return' : 'sacrifice'} ${need === 1 ? `a ${desc.replace(/s$/, '')}` : `${need} ${desc}`}`, cards: cands, min: need, max: need,
         note: `${back ? 'Choose' : 'Choose'} ${need} you control (it can be ${src} itself if it qualifies). This is not targeted, and you must choose ${need === 1 ? 'one' : 'that many'} if you can.`, done: act });
     } }];

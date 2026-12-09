@@ -32,9 +32,9 @@ await p.waitForTimeout(1200);
 { await ready(); const before = await p.evaluate(()=>__d.state.step + '/' + __d.state.turn);
   const m = await p.evaluate(()=>{ const r=document.querySelector('#zone-creatures').getBoundingClientRect(); return { x: r.right - 40, y: r.top + r.height/2 }; });
   const dg3 = await diag(m.x, m.y); await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:m.x,y:m.y}] });
-  for (let i=1;i<=8;i++){ await cdp.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{x:m.x-25*i,y:m.y+2}] }); await p.waitForTimeout(16); }
-  await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }); await p.waitForTimeout(500);
-  const after = await p.evaluate(()=>__d.state.step + '/' + __d.state.turn);
+  for (let i=1;i<=8;i++){ await cdp.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{x:m.x-25*i,y:m.y+2}] }); }   // v0.99.137 a quick swipe, so a busy machine doesn't make it look slow
+  await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+  let after = before; for (let k = 0; k < 40 && after === before; k++) { await p.waitForTimeout(50); after = await p.evaluate(()=>__d.state.step + '/' + __d.state.turn); }   // wait for the step to change, up to 2 s
   ok('upright: swiping the table left moves to the next step', before !== after, before + ' -> ' + after + ' ' + JSON.stringify(dg3)); }
 const up = await p.evaluate(()=>({ ui: document.documentElement.classList.contains('portrait-ui'), w: innerWidth, sw: document.documentElement.scrollWidth, col: getComputedStyle(document.getElementById('table')).gridTemplateColumns.split(' ').length, matCols: getComputedStyle(document.getElementById('mat')).gridTemplateColumns.split(' ').length, landsLeft: (()=>{ const a=document.getElementById('zone-lands').getBoundingClientRect(), b=document.getElementById('zone-noncreature').getBoundingClientRect(); return Math.abs(a.top-b.top)<4 && a.right<=b.left+1; })(), drawer: getComputedStyle(document.getElementById('btnSideDrawer')).display }));
 ok('upright phone gets the one-column table (lands left and other permanents right in one zone), no sideways scrolling', up.ui && up.w === 520 && up.sw <= up.w && up.col === 1 && up.matCols === 2 && up.landsLeft && up.drawer !== 'none', JSON.stringify(up));

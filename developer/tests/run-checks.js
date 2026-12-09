@@ -1,0 +1,21 @@
+// Runs every check, fast: the rules checks (cr-rules.js) split into SHARDS groups that run side by side, each in its own browser, and the phone checks
+// (mobile.js) beside them. The same tests as a plain run, in the same order in the report.   Run:  cd tests && python inject.py && node run-checks.js
+// SHARDS=4 (default), BLOCK=6 (neighbouring tests kept together), NO_MOBILE=1 to skip the phone checks. Exit code 1 if anything fails.
+const { spawn } = require('child_process');
+const N = +(process.env.SHARDS || 4), dir = __dirname, t0 = Date.now();
+const run = (args, env) => new Promise(res => { const p = spawn(process.execPath, args, { cwd: dir, env: Object.assign({}, process.env, env) }); let out = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; }); p.on('close', code => res({ code, out })); });
+(async () => {
+  const jobs = []; for (let i = 0; i < N; i++) jobs.push(run(['cr-rules.js'], { SHARD: i + '/' + N }));
+  if (!process.env.NO_MOBILE) jobs.push(run(['mobile.js'], {}));
+  const res = await Promise.all(jobs); let bad = 0;
+  const tests = [];
+  res.slice(0, N).forEach((r, i) => { const m = r.out.match(/^SHARDJSON (.*)$/m); if (!m) { bad++; console.log('Group ' + i + ' of the rules checks stopped:\n' + r.out.slice(-3000)); return; } tests.push(...JSON.parse(m[1])); for (const l of r.out.split('\n')) if (/PAGEERROR/.test(l)) console.log('group ' + i + ': ' + l); });
+  tests.sort((a, b) => a.k - b.k);
+  console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
+  for (const t of tests) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));
+  const pass = tests.filter(t => t.ok).length; console.log('\n' + pass + '/' + tests.length + ' pass'); if (pass !== tests.length) bad++;
+  console.log('\nSlowest tests:'); for (const t of tests.slice().sort((a, b) => b.ms - a.ms).slice(0, 12)) console.log('  ' + (t.ms / 1000).toFixed(1).padStart(5) + 's  ' + t.rule);
+  if (!process.env.NO_MOBILE) { const m = res[N].out.split('\n').filter(l => /^(PASS|FAIL)|\d+\/\d+ pass/.test(l)); console.log('\nPHONE CHECKS\n' + m.filter(l => /^FAIL|pass$/.test(l)).join('\n')); if (!/^(\d+)\/\1 pass/m.test(res[N].out)) bad++; }
+  console.log('\nWall time ' + Math.round((Date.now() - t0) / 1000) + 's (' + N + ' groups' + (process.env.NO_MOBILE ? '' : ' and the phone checks') + ' side by side)');
+  process.exitCode = bad ? 1 : 0;
+})();
