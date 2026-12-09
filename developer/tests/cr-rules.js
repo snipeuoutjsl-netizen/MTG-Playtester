@@ -2952,7 +2952,7 @@ const { setup } = require('./common.js');
       return out;
     });
     return { ok: r.gate === 'The Wilds at 25,7' && r.open && r.pins === 'open,locked,locked,locked,locked,locked,locked' && r.locked === 'Clear Forest edge first.' && /^Forest edge 2 Grizzly Bears block the way\. A win pays 30 coins\./.test(r.stop) && / sprites 2$/.test(r.stop) &&
-      r.decks === '13 rows, In your deck: 22 cards. 0' && r.minus === 'In your deck: 21 cards. 0 of 1 true / Your Wilds deck: 21 of your 22 Wilds cards' && r.plus === 'In your deck: 22 cards. true' &&
+      r.decks === '13 rows, In your deck: 22 of at most 28 cards. 0' && r.minus === 'In your deck: 21 of at most 28 cards. 0 of 1 true / Your Wilds deck: 21 of your 22 Wilds cards' && r.plus === 'In your deck: 22 of at most 28 cards. true' &&
       r.duel === '2 foes, 5 cards' && r.pick === 'Choose a creature for Lightning Bolt: 3 damage to any target. / targets 2' && r.bolted === '1 foe, mana 0, shown 3 on a fading 1' && r.sides === 'You ♥ 18' &&
       r.enemy === 'block, attacking 1, true' && r.t2 === 'turn 2, life 18, mana 2, pips 2' && r.cast === '1 creature, mana 1' && r.sickMsg === 'Savannah Lions just arrived: it can fight from your next turn (haste lets it fight at once).' && r.drew === 0 &&
       /^Victory! You cleared Forest edge\. \+30 coins\. The way to Goblin camp is open\./.test(r.win) && r.after === 'done,open,locked,locked,locked,locked,locked' && r.back === '24,7', why: JSON.stringify(r) }; });
@@ -3391,7 +3391,7 @@ const { setup } = require('./common.js');
       out.gaps = ["Death's Shadow", 'Bonehoard', "Runechanter's Pike", "Kagemaro's Clutch", 'Nighthowler', 'Rite of Consumption', 'Fling'].map(n => d.ruleGaps(d.newCard(n)).length).join('');
       return out;`);
     return { ok: r.ds5 === '8/8' && r.ds20 === 'dead' && r.bone === '4/4' && r.pike === '4/2' && r.clutch === '1/1' && r.night === '2/2' && r.rite === '14|26|false' && r.fling === 12 && r.necro === '18|2|0|true' && r.gaps === '0000000', why: JSON.stringify(r) }; });
-  await T('UI wilds 4', "The Open World (v0.99.136): the town's north gate is barred until every stop of the Wilds (the training grounds) is cleared, then it opens; every land and every dungeon door can be reached on foot from where you arrive; in each dungeon the boss and the chest can't be reached until its guards are beaten; a wild fight in the Deepwood uses its creatures and a win pays coins and goes back to the map; beating a guard opens the way on, the chest gives its card (Leatherback Baloth), the boss gives its land's emblem; losing inside a dungeon puts you outside its door; a Repel bought at the Card Shop (Supplies) keeps the tall grass quiet for its steps", async () => {
+  await T('UI wilds 4', "The Open World (v0.99.136): the town's north gate is barred until every stop of the Wilds (the training grounds) is cleared, then it opens; every land and every dungeon door can be reached on foot from where you arrive; in each dungeon the boss and the chest can't be reached until its guards are beaten; a wild fight in the Deepwood uses its creatures and a win pays coins and goes back to the map; beating a guard opens the way on, the chest gives its card (Leatherback Baloth), the boss gives its land's emblem; losing inside a dungeon wakes you by the campfire at the Crossroads, rested (v0.99.138); a Repel bought at the Card Shop (Supplies) keeps the tall grass quiet for its steps", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
       localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
       o.barred = !d.owUnlocked(); d.openTown(); await W(150); d.townWorldGate(); await W(60); o.barredText = /barred/.test((document.querySelector('#townRoot .town-dlg') || {}).innerText || '');
@@ -3409,7 +3409,7 @@ const { setup } = require('./common.js');
       d.owDuelEnd({ stop: { world: 'guard', land: 'G', k: 1, tier: 1, name: 'g', foes: ['Grizzly Bears'] }, log: [] }, true); o.guard = d.owState().guards.G;
       const own0 = X('wildsState')().own['Leatherback Baloth'] || 0; d.owChest('G'); o.chest = (X('wildsState')().own['Leatherback Baloth'] || 0) - own0; document.querySelectorAll('#wildsRoot .town-dlg').forEach(x => x.remove());
       d.owDuelEnd({ stop: { world: 'boss', land: 'G', tier: 1, name: 'The Hollow Oak', foes: ['Colossal Dreadmaw'] }, log: [] }, true); o.emblem = d.owState().bosses.join();
-      { const s = d.owState(); s.dg = { id: 'R' }; d.owSave(s); d.owDuelEnd({ stop: { world: 'guard', land: 'R', k: 1, tier: 2, name: 'x', foes: [] }, log: [] }, false, 'Beaten.'); const s2 = d.owState(), [dx, dy] = d.wwDoorAt('R'); o.lost = !s2.dg && s2.x === dx && s2.y === dy + 1; }
+      { const s = d.owState(); s.dg = { id: 'R' }; d.owSave(s); d.owDuelEnd({ stop: { world: 'guard', land: 'R', k: 1, tier: 2, name: 'x', foes: [] }, log: [] }, false, 'Beaten.'); const s2 = d.owState(); o.lost = !s2.dg && s2.x === d.WW_CAMP[0] && s2.y === d.WW_CAMP[1] && s2.life === X('owExp')(s2).max; }
       { const t = X('townState')(); t.coins = 100; X('townSave')(t); d.owBuyRepel(); const s = d.owState(); o.repel = s.bag.repel + ' ' + X('townState')().coins; s.bag.repel--; s.repel = 60; s.safe = 99; d.owSave(s); }
       d.owClose(false);
       { const s = d.owState(); s.dg = null; const g = d.owGrid(s); let wx = -1, wy = -1; for (let y = 16; y < 32 && wx < 0; y++) for (let x = 0; x < 22; x++) if (g.g[y][x] === ',') { wx = x; wy = y; break; } s.x = wx; s.y = wy; d.owSave(s); d.openWorld(); await W(200); document.querySelectorAll('#wildsRoot .town-dlg').forEach(x => x.remove());
@@ -3441,6 +3441,84 @@ const { setup } = require('./common.js');
       out.gaps = d.ruleGaps(d.newCard('Witherbloom Charm')).length;
       return out;`);
     return { ok: r.sac === 'Forest|Island,Swamp|Grizzly Bears,Witherbloom Charm' && r.none === 'Grizzly Bears|0' && r.gaps === 0, why: JSON.stringify(r) }; });
+  await T('UI wilds 6', "The Open World as an expedition (v0.99.138): the intro gives 2 Potions and an Elixir; a revival spring in each of the five lands, by a road you can walk to; a fight starts with 20 life and 1 mana, and after a win where Grizzly Bears survives and Shock is cast, Shock is used and Grizzly Bears is not, and life 14 and mana level 5 carry on (the next fight starts 14 life, 5 of 5 mana, with 21 cards); running keeps life, mana and what was used (Grizzly Bears that died); the spring brings every card back once and leaves life and mana; a Potion gives 10 life, an Elixir brings one card back; resting at the camp gives life 20, mana 1, every card back and the springs again; losing in a dungeon wakes you at the camp, rested, with its guards still beaten; levels (60 experience = level 2: life 22, capacity 36; a level up adds the life too); capacity costs 1, 2, 3 by price and 6 for the Power Nine, and a deck over capacity can't fight; a deck holds 28 at most (a card bought with a full deck stays in your cards); on the map the deck can only be looked at, at the camp it can be changed; Potions and Elixirs are sold at Supplies", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
+      const btn = re => { const b = [...document.querySelectorAll('#wildsRoot .town-dlg button, #townRoot .town-dlg button')].find(x => re.test(x.textContent.trim())); if (b) b.click(); return !!b; };
+      const dlgText = () => ((document.querySelector('#wildsRoot .town-dlg') || document.querySelector('#townRoot .town-dlg') || {}).innerText || '').replace(/\s+/g, ' ');
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws);
+      d.openWorld(); await W(150); btn(/^Let/); await W(60); o.intro = /An expedition/.test(dlgText()) && JSON.stringify(d.owState().bag); btn(/^Got it/);
+      const W0 = X('wwWorld')(), st0 = d.owState(), G = d.owGrid(st0), key = (x, y) => y * G.w + x, seen = new Set([key(d.WW_ARRIVE[0], d.WW_ARRIVE[1])]), q = [d.WW_ARRIVE.slice()];
+      while (q.length) { const [x, y] = q.shift(); for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || seen.has(k) || d.owSolid(G, st0, nx, ny)) continue; seen.add(k); q.push([nx, ny]); } }
+      o.springs = Object.entries(W0.springs).map(([id, [x, y]]) => id + (G.g[y][x] === 'V' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, ay]) => seen.has(key(x + ax, y + ay))) ? '+' : '-')).sort().join(' ');
+      const deep = d.WILDS_REGIONS.find(x => x.id === 'G'); d.owEncounter(deep); await W(700); let D = X('wildsDuel');
+      o.start = D ? `${D.life}/${D.maxLife} ${D.mana}/${D.max} ${D.lib.length + D.hand.length}` : 'no fight';
+      D.foes.push(X('wildsFoeUnit')('Kalonian Tusker')); D.hand = ['Grizzly Bears', 'Shock']; D.mana = 10; X('wildsCast')(0); X('wildsCast')(0, [D.foes[0].id]); D.life = 14; D.max = 5; X('wildsEnd')(D, true);
+      let s = d.owState(); o.won = `life ${s.life} mana ${s.mana} xp ${s.xp} used ${JSON.stringify(s.used)}`; d.owView(); await W(60);
+      d.owEncounter(deep); await W(700); D = X('wildsDuel'); o.next = D ? `${D.life} ${D.mana}/${D.max} ${D.lib.length + D.hand.length}` : 'no fight';
+      D.hand = ['Grizzly Bears']; D.mana = 10; X('wildsCast')(0); D.mine[D.mine.length - 1].dead = true; X('wildsSweep')(D); D.life = 9; D.max = 6;
+      X('wildsFlee')(); await W(40); btn(/^Run$/); await W(80); s = d.owState(); o.fled = `life ${s.life} mana ${s.mana} used ${JSON.stringify(s.used)}`;
+      X('owSpringDlg')('G'); await W(40); btn(/^Drink/); s = d.owState(); o.spring = `life ${s.life} mana ${s.mana} used ${JSON.stringify(s.used)} revived ${s.revived.join()}`;
+      X('owSpringDlg')('G'); await W(40); o.dry = /still/.test(dlgText()); btn(/^Leave/);
+      const p0 = d.owState().bag.potion; X('owItems')(); await W(40); btn(/^Drink a Potion/); s = d.owState(); o.potion = `life ${s.life} potions ${p0 - s.bag.potion}`;
+      s.used = { 'Shock': 2 }; d.owSave(s); const e0 = s.bag.elixir; X('owElixirDlg')(); await W(40); btn(/^Shock/); s = d.owState(); o.elixir = `used ${JSON.stringify(s.used)} elixirs ${e0 - s.bag.elixir}`;
+      s.used = { 'Shock': 1 }; s.revived = ['G']; s.life = 7; s.mana = 4; d.owSave(s); X('owCampDlg')(); await W(40); btn(/^Rest by the fire/); s = d.owState(); o.rest = `life ${s.life} mana ${s.mana} used ${JSON.stringify(s.used)} revived ${s.revived.length}`;
+      s.dg = { id: 'G' }; s.guards.G = 1; s.life = 4; s.used = { 'Shock': 1 }; d.owSave(s); d.owDuelEnd({ stop: { world: 'guard', land: 'G', k: 2, tier: 1, name: 'g', foes: ['Grizzly Bears'] }, log: [] }, false, 'Beaten.');
+      s = d.owState(); o.lost = !s.dg && s.x === d.WW_CAMP[0] && s.y === d.WW_CAMP[1] && `life ${s.life} used ${JSON.stringify(s.used)} guards ${s.guards.G}`;
+      o.levels = [0, 59, 60, 150, 1900, 5000].map(x => X('owLevel')(x)).join() + ' ' + X('owMaxLife')(2) + ' ' + X('owCapacity')(2);
+      s.xp = 55; s.life = 15; d.owSave(s); const Dx = { stop: { world: 'wild', land: 'G', tier: 1, name: 'The Deepwood', foes: ['Grizzly Bears'] }, log: [], gy: [], life: 15, max: 3 }; d.owDuelEnd(Dx, true); s = d.owState(); o.up = `${Dx.reward.up} life ${s.life} xp ${s.xp}`;
+      o.cost = ['Grizzly Bears', 'Lightning Bolt', 'Serra Angel', 'Black Lotus'].map(n => X('owCardCost')(n)).join();
+      s.xp = 0; d.owSave(s); { const w = X('wildsState')(); w.own['Black Lotus'] = 1; w.deck['Black Lotus'] = 1; X('wildsSave')(w); }
+      o.over = /capacity/.test(X('owDeckWhy')()); d.owView(); await W(60); d.owEncounter(deep); await W(700); o.noFight = !X('wildsDuel') && /capacity/.test((document.getElementById('wildsSay') || {}).textContent || '');
+      { const w = X('wildsState')(); delete w.deck['Black Lotus']; for (const [n] of X('WILDS_SHOP').filter(([n]) => !X('WILDS_POWER9').has(n)).slice(0, 12)) w.own[n] = 4; X('wildsSave')(w); }
+      for (const [n] of X('WILDS_SHOP').slice(0, 12)) for (let k = 0; k < 4; k++) X('wildsDeckSet')(n, 1);
+      o.max = X('wildsDeckCards')().length + ' ' + X('wildsDeckSet')('Shock', 1);
+      { const t = X('townState')(); t.coins = 1000; X('townSave')(t); const w = X('wildsState')(), n = X('WILDS_SHOP').map(x => x[0]).find(n => !w.own[n] && !X('WILDS_POWER9').has(n) && X('wildsRead')(n).ok); X('wildsBuy')(n); const w2 = X('wildsState')(); o.buyFull = `${w2.own[n]} ${w2.deck[n] || 0} ${X('wildsDeckCards')().length}`; }
+      X('wildsDeckDlg')(X('OW_DECK_LOCK')); await W(40); o.locked = document.querySelectorAll('#wildsRoot .town-dlg .wm-plus').length;
+      X('owCampDlg')(); await W(40); btn(/^Change your deck/); await W(40); o.unlocked = document.querySelectorAll('#wildsRoot .town-dlg .wm-plus').length > 0;
+      d.owClose(false); X('openTown')(); await W(150); X('townSupplies')(); await W(40); const pp = d.owState().bag.potion, c0 = X('townState')().coins;
+      o.supplies = /Potion/.test(dlgText()) && /Elixir/.test(dlgText()); btn(/^Buy a Potion/); await W(40); o.bought = `${d.owState().bag.potion - pp} ${c0 - X('townState')().coins}`;
+      X('closeTown')(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
+      return o; });
+    return { ok: r.intro === '{"repel":0,"potion":2,"elixir":1}' && r.springs === 'B+ G+ R+ U+ W+' && r.start === '20/20 1/1 22' && r.won === 'life 14 mana 5 xp 5 used {"Shock":1}' && r.next === '14 5/5 21'
+      && r.fled === 'life 9 mana 6 used {"Shock":1,"Grizzly Bears":1}' && r.spring === 'life 9 mana 6 used {} revived G' && r.dry && r.potion === 'life 19 potions 1' && r.elixir === 'used {} elixirs 1'
+      && r.rest === 'life 20 mana 1 used {} revived 0' && r.lost === 'life 20 used {} guards 1' && r.levels === '1,1,2,3,10,10 22 36' && r.up === '2 life 17 xp 60' && r.cost === '1,2,3,6'
+      && r.over && r.noFight && r.max === '28 false' && r.buyFull === '1 0 28' && r.locked === 0 && r.unlocked && r.supplies && r.bought === '1 20', why: JSON.stringify(r) }; });
+  await T('UI wilds 7', "Blocking and playing with no mouse (v0.99.138): when the enemies attack, a panel lists each attacker with a button for each of your creatures; Grizzly Bears can't block the flying Wind Drake (greyed out, says why) but Giant Spider (reach) can; pressing a button blocks, pressing it again takes the block back, choosing a creature for another attacker moves it; a creature that can block only one attacker blocks it with one press; the arrow keys move the focus, E finishes blocking, the next turn puts the focus on a card, a controller's A casts Shock and picks its target, B (Escape) with nothing to drop asks whether to flee; on the Open World map a controller's d-pad walks", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
+      localStorage.removeItem('mtgpt.wilds'); d.openWilds(); await W(150);
+      const D = X('wildsStart')({ id: 't', name: 'Test', foes: ['Wind Drake', 'Grizzly Bears'], scene: 0 }, [], { hand: ['Shock'], lib: ['Shock', 'Shock', 'Shock'] }); X('wildsDuelView')();
+      const mk = n => { const rd = X('wildsRead')(n), u = X('wildsUnit')({ name: n, p: rd.p, t: rd.t, kw: rd.kw.slice(), ty: rd.ty, col: rd.col.slice() }); D.mine.push(u); return u; };
+      const spider = mk('Giant Spider'), bears = mk('Grizzly Bears'), drake = D.foes[0], gb = D.foes[1];
+      X('wildsEndTurn')(); X('wildsRender')(); await W(30);
+      const chip = (c, a) => document.querySelector(`.wd-chip[data-chip="${c.id}-${a.id}"]`);
+      o.panel = `${D.phase} rows ${document.querySelectorAll('.wd-brow').length} chips ${document.querySelectorAll('.wd-chip').length}`;
+      o.flyer = `${chip(spider, drake).disabled} ${chip(bears, drake).disabled} ${/flying/.test(chip(bears, drake).title)}`;
+      chip(spider, drake).click(); o.b1 = JSON.stringify(D.blocks[drake.id]) === JSON.stringify([spider.id]) && /blocked by Giant Spider/.test(document.querySelector('.wd-brow').textContent);
+      chip(spider, drake).click(); o.b2 = (D.blocks[drake.id] || []).length;
+      chip(spider, drake).click(); chip(spider, gb).click(); o.b3 = `${(D.blocks[drake.id] || []).length} ${(D.blocks[gb.id] || []).join() === String(spider.id)}`;
+      chip(spider, gb).click(); X('wildsUnitClick')(bears.id); o.onePress = (D.blocks[gb.id] || []).join() === String(bears.id) && !D.sel;
+      X('wildsUnitClick')(spider.id); o.twoChoices = D.sel === spider.id; D.sel = null; X('wildsRender')();
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); o.arrow = !!(document.activeElement && document.getElementById('wdBox').closest('#wildsRoot').contains(document.activeElement) && document.activeElement !== document.body);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true })); await W(30);
+      o.turn2 = `${D.phase} ${D.turn} ${(document.activeElement || {}).className || ''}`.replace(/ c-\w+/, '');
+      D.foes.push(X('wildsFoeUnit')('Hill Giant')); X('wildsRender')(); await W(20);
+      X('sgPadDown')('Enter'); await W(30); o.pend = !!D.pend && (document.activeElement || {}).classList && document.activeElement.classList.contains('tgt');
+      const tgt = +document.activeElement.dataset.id, hp0 = X('wildsFind')(D, tgt) ? X('wHP')(X('wildsFind')(D, tgt)) : -1; X('sgPadDown')('Enter'); await W(30);
+      const after = X('wildsFind')(D, tgt); o.shock = `${!D.pend} ${after ? hp0 - X('wHP')(after) : 'gone'}`;
+      X('sgPadDown')('Escape'); await W(40); o.flee = (document.querySelector('#wildsRoot .town-dlg b') || {}).textContent || 'none'; X('sgPadDown')('Escape'); await W(30); o.fleeClosed = !document.querySelector('#wildsRoot .town-dlg');
+      X('closeWilds')(false);
+      // a controller's d-pad on the Open World map
+      const gp0 = navigator.getGamepads; const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); localStorage.removeItem('mtgpt.world');
+      d.openWorld(); await W(150); document.querySelectorAll('#wildsRoot .town-dlg').forEach(x => x.remove());
+      window.__pad = { axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }; navigator.getGamepads = () => [window.__pad]; window.dispatchEvent(new Event('gamepadconnected'));
+      const run = X('owRun'), p0 = run.x + ',' + run.y; window.__pad.buttons[12] = { pressed: true }; await W(450); window.__pad.buttons[12] = { pressed: false }; await W(250);
+      o.padWalk = p0 !== X('owRun').x + ',' + X('owRun').y;
+      navigator.getGamepads = gp0; delete window.__pad; d.owClose(false); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && r.turn2 === 'main 2 wd-card' && r.pend && r.shock === 'true gone' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
+  // every test goes above this line: a group of a parallel run stops here (run-checks.js prints the report, and fails if any test didn't run)
   if (SH) { console.log('SHARDJSON ' + JSON.stringify(out)); await b.close(); return; }   // one group of a parallel run: run-checks.js prints the report
   console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
   for (const t of out) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));

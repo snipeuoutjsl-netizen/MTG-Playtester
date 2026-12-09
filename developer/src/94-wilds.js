@@ -13,7 +13,9 @@
 //  - v0.99.129 The Wilds has its own cards, apart from your decks and the Archive: you start with the starter deck's cards and buy more for coins at
 //    the Card Shop in town (WILDS_SHOP, up to 4 of each); your Wilds deck is built from them. The duel is a side view: the enemies on the left, your
 //    creatures in front of you, and you on the right.
-const WILDS_KEY = 'mtgpt.wilds', WILDS_MIN_DECK = 15;
+const WILDS_KEY = 'mtgpt.wilds', WILDS_MIN_DECK = 15, WILDS_DECK_MAX = 28;   // v0.99.138 a Wilds deck holds 15 to 28 cards
+// why a Wilds deck can't fight ('' = it can)
+const wildsDeckShort = n => n < WILDS_MIN_DECK ? `A deck needs ${WILDS_MIN_DECK} cards (yours has ${n})` : n > WILDS_DECK_MAX ? `A deck holds at most ${WILDS_DECK_MAX} cards (yours has ${n}): take some out in Deck` : '';
 const WILDS_KW = ['flying', 'reach', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'haste', 'defender', 'menace', 'flash'];
 // The creatures met on the trail with their real power, toughness, keywords, type line and colours (the rules suite checks them against the card
 // data), so the Wilds works before any card data is loaded.
@@ -276,14 +278,15 @@ function wildsBuy(name) {
   if ((st.own[name] || 0) >= wildsCap(name)) return `you have ${wildsCap(name)} ${name} already, the most a deck can use`;
   if (t.coins < price) return `you need ${price - t.coins} more coins`;
   t.coins -= price; t.log.unshift({ at: Date.now(), text: `-${price} coins: bought ${name} for the Wilds` }); townSave(t);
-  st.own[name] = (st.own[name] || 0) + 1; st.deck[name] = (st.deck[name] || 0) + 1; wildsSave(st);
+  st.own[name] = (st.own[name] || 0) + 1; if (wildsDeckCards(st).length < WILDS_DECK_MAX) st.deck[name] = (st.deck[name] || 0) + 1; wildsSave(st);   // v0.99.138 a full deck (28) leaves it in your cards
   try { townHud(); } catch (e) { /* no town */ }
   return '';
 }
 // put one more copy of a card you own in the deck (d = 1), or take one out (d = -1)
 function wildsDeckSet(name, d) {
   const st = wildsState(), have = st.own[name] || 0, now = st.deck[name] || 0, next = Math.max(0, Math.min(have, now + d));
-  if (next === now) return false; if (next) st.deck[name] = next; else delete st.deck[name]; wildsSave(st); return true;
+  if (next === now) return false; if (d > 0 && wildsDeckCards(st).length >= WILDS_DECK_MAX) return false;   // v0.99.138 the deck is full
+  if (next) st.deck[name] = next; else delete st.deck[name]; wildsSave(st); return true;
 }
 // ---- the duel
 let wildsDuel = null, wildsUidN = 0;
@@ -308,6 +311,7 @@ function wildsStart(stop, cards, opts) {
   opts = opts || {}; const S = wildsStopOf(stop); if (!S) return null;
   const D = wildsDuel = { stop, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: S.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? S.lives : 1)), mine: [],
     phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '', relics: [], extra: 0 };
+  if (opts.life) D.life = opts.life; if (opts.maxLife) D.maxLife = opts.maxLife; if (opts.max) D.max = D.mana = Math.max(1, Math.min(10, opts.max));   // v0.99.138 the Open World's expedition
   if (opts.hand) D.hand = opts.hand.slice(); else for (let i = 0; i < 5 && D.lib.length; i++) D.hand.push(D.lib.shift());
   wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
   return D;
@@ -493,6 +497,7 @@ function wildsRelicsTurn(D) {
   if (wRelic('jet') && D.phase === 'main') { for (const c of D.foes) if (!wDead(c)) { c.dmg += 1; D.hits.push({ id: c.id, n: 1 }); } wildsLog(D, 'Mox Jet: each enemy loses 1 HP.'); wildsSweep(D); }
 }
 function wildsEnd(D, won, why) {
+  if (D.phase === 'won' || D.phase === 'lost') return;   // v0.99.138 a fight ends once (its rewards and costs count once)
   D.phase = won ? 'won' : 'lost'; D.pend = null; D.sel = null;
   if (D.stop && typeof D.stop === 'object' && D.stop.world) { owDuelEnd(D, won, why); return; }   // v0.99.136 a fight in the Open World
   const st = wildsState(), S = WILDS_TRAIL[D.stop];
@@ -574,7 +579,7 @@ function wildsDialog(title, lines, buttons, extra, noLeave) {
   const dlg = h('div', { class: 'town-dlg wm-dlg', role: 'dialog', 'aria-label': title, 'data-stay': noLeave ? '1' : null }, h('div', { class: 'town-box' },
     h('div', { class: 'town-box-head' }, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))), extra || null,
     h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), noLeave ? null : h('button', { class: 'town-btn', text: 'Close', onclick: close }))));
-  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
+  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn:not([disabled])'); if (f) f.focus(); }, 30);   // v0.99.138 never a greyed-out button
   return dlg;
 }
 function wildsMapView() {
@@ -598,28 +603,31 @@ function wildsFoeCard(name, lives) {
 function wildsStopDlg(i) {
   const S = WILDS_TRAIL[i], st = wildsState(); if (!S) return;
   if (!wildsOpenAt(st, i)) { wildsSay(`Clear ${WILDS_TRAIL[i - 1].name} first.`); return; }
-  const n = wildsDeckCards(st).length, first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (i + 1) : 10, short = n < WILDS_MIN_DECK;
-  wildsDialog(S.name, [`${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way.`, S.boss ? `A boss: ${S.foes[0]} has ${S.lives} lives. Each time it falls it rises again with no damage.` : '', `A win pays ${coins} coins${first && S.boss ? ' and a pack' : ''}${first ? '' : ' (you cleared it before)'}.`, `Your Wilds deck: ${n} cards${short ? `, and it needs ${WILDS_MIN_DECK}` : ''}.`].filter(Boolean),
-    [{ text: 'Fight!', primary: true, disabled: short, title: short ? `A deck needs ${WILDS_MIN_DECK} cards` : '', fn: () => wildsBegin(i) }, { text: 'Deck', fn: wildsDeckDlg }],
+  const n = wildsDeckCards(st).length, first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (i + 1) : 10, short = wildsDeckShort(n);
+  wildsDialog(S.name, [`${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way.`, S.boss ? `A boss: ${S.foes[0]} has ${S.lives} lives. Each time it falls it rises again with no damage.` : '', `A win pays ${coins} coins${first && S.boss ? ' and a pack' : ''}${first ? '' : ' (you cleared it before)'}.`, `Your Wilds deck: ${n} cards.${short ? ' ' + short + '.' : ''}`].filter(Boolean),
+    [{ text: 'Fight!', primary: true, disabled: !!short, title: short, fn: () => wildsBegin(i) }, { text: 'Deck', fn: () => wildsDeckDlg() }],
     h('div', { class: 'wm-foes' }, ...S.foes.map((n, k) => wildsFoeCard(n, k === 0 ? S.lives || 1 : 1))));
 }
-function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${n < WILDS_MIN_DECK ? ` (a deck needs ${WILDS_MIN_DECK})` : ''}. ${st.cleared.length} of ${WILDS_TRAIL.length} stops cleared.`; }
+function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${wildsDeckShort(n) ? ` (${wildsDeckShort(n).replace(/^A/, 'a')})` : ''}. ${st.cleared.length} of ${WILDS_TRAIL.length} stops cleared.`; }
 // the colour class of a card's frame: one colour, M for two or more, C for colourless
 const wildsColCls = r => 'c-' + (r.col && r.col.length === 1 ? r.col[0] : r.col && r.col.length ? 'M' : 'C');
 // the deck builder: every Wilds card you own, with how many copies are in the deck; - and + take one out or put one in
-function wildsDeckDlg() {
-  const st0 = wildsState(), order = WILDS_SHOP.map(x => x[0]), names = Object.keys(st0.own).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+// lock: why the deck can't be changed here ('' or nothing = it can); in the Open World the capacity line shows (v0.99.138)
+function wildsDeckDlg(lock) {
+  lock = typeof lock === 'string' ? lock : '';   // an onclick passes its event
+  const st0 = wildsState(), world = !!document.querySelector('#wildsRoot[data-ow]'), order = WILDS_SHOP.map(x => x[0]), names = Object.keys(st0.own).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const count = h('p', { class: 'wm-count', 'aria-live': 'polite' }), list = h('div', { class: 'wm-coll' });
   const row = n => { const st = wildsState(), r = wildsRead(n), have = st.own[n] || 0, inD = st.deck[n] || 0;
     return h('div', { class: 'wm-row ' + wildsColCls(r), 'data-card': n }, h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('span', { class: 'wm-ct' }, h('b', { text: n }), h('span', { text: wildsCardText(r) })),
-      h('span', { class: 'wm-qty' }, h('button', { class: 'town-btn wm-minus', text: '−', 'aria-label': `Take a ${n} out of the deck`, disabled: !inD, onclick: () => upd(n, -1) }), h('span', { class: 'wm-n', text: `${inD} of ${have}` }), h('button', { class: 'town-btn wm-plus', text: '+', 'aria-label': `Put a ${n} in the deck`, disabled: inD >= have, onclick: () => upd(n, 1) }))); };
-  const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} card${k === 1 ? '' : 's'}${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.`; const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
-  const upd = (n, d) => { wildsDeckSet(n, d); const old = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`), nw = row(n); if (old) old.replaceWith(nw); say(); const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
+      lock ? h('span', { class: 'wm-qty' }, h('span', { class: 'wm-n', text: `${inD} of ${have}` }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)
+        : h('span', { class: 'wm-qty' }, h('button', { class: 'town-btn wm-minus', text: '−', 'aria-label': `Take a ${n} out of the deck`, disabled: !inD, onclick: () => upd(n, -1) }), h('span', { class: 'wm-n', text: `${inD} of ${have}` }), h('button', { class: 'town-btn wm-plus', text: '+', 'aria-label': `Put a ${n} in the deck`, disabled: inD >= have || wildsDeckCards(st).length >= WILDS_DECK_MAX, title: wildsDeckCards(st).length >= WILDS_DECK_MAX ? `The deck is full (${WILDS_DECK_MAX})` : '', onclick: () => upd(n, 1) }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)); };
+  const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} of at most ${WILDS_DECK_MAX} cards${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.` + (world ? (() => { const e = owExp(owState()); return ` Capacity ${e.cost} of ${e.cap} (level ${e.L})${e.cost > e.cap ? ': too much to fight, take some cards out' : ''}.`; })() : ''); const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
+  const upd = (n, d) => { wildsDeckSet(n, d); for (const r of [...list.querySelectorAll('.wm-row')]) r.replaceWith(row(r.dataset.card)); const nw = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`); say(); if (world) try { owHud(); } catch (e) { /* no world */ } const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
   list.replaceChildren(...names.map(row)); say();
-  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. Up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`], [], h('div', null, count, list));
+  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. ${WILDS_MIN_DECK} to ${WILDS_DECK_MAX} cards, up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`, world ? `In the Open World each card takes deck capacity (◆): 1, 2 or 3 by how strong it is, a Power Nine card 6. Levels raise your capacity.` : '', lock || ''].filter(Boolean), [], h('div', null, count, list));
 }
 function wildsBegin(i) {
-  const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) return;
+  const cards = wildsDeckCards(); if (wildsDeckShort(cards.length)) return;
   wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView();
 }
 // ---- the Wilds counter at the Card Shop in town: real cards the Wilds reads, for coins (src/93-town.js's townShop opens it)
@@ -639,6 +647,42 @@ function wildsShopDlg(pick) {
   fill();
   townDialog('Cards for the Wilds', townKeeperArt(), ['"These are for the Wilds past the east gate. They stay in your Wilds deck: they never go in your decks or the Archive."', `Up to ${WILDS_MAX_COPIES} of each card; the Power Nine, 1,000 coins each, one of each.`],
     [{ text: 'Back to the counter', close: false, fn: townShop }], h('div', { class: 'ws-body' }, coinsP, chips, list));
+}
+// v0.99.138 choosing blockers in one place: each attacker with a button for each of your creatures. Press one to block that attacker with it, press it
+// again to take the block back; a creature blocks one attacker, so choosing it for another moves it. A creature that can't block that attacker is
+// greyed out with the reason (tapped, or the attacker flies).
+function wildsBlockPanel(D) {
+  const mine = D.mine.filter(c => !wDead(c)), rows = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(Boolean); if (!rows.length) return null;
+  const up = t => t.charAt(0).toUpperCase() + t.slice(1);
+  return h('div', { class: 'wd-blockp', role: 'group', 'aria-label': 'Choose blockers' }, ...rows.map(a => {
+    const bl = D.blocks[a.id] || [], st = bl.length ? `blocked by ${wildsList(bl.map(id => (D.mine.find(c => c.id === id) || {}).name || ''))}` : `hits you for ${wP(a)}`;
+    return h('div', { class: 'wd-brow' + (bl.length ? ' blocked' : '') }, h('span', { class: 'wd-batk' }, h('b', { text: `${a.name} ${wP(a)}/${wT(a)}${wHas(a, 'flying') ? ' (flying)' : ''}` }), h('span', { text: st })),
+      h('span', { class: 'wd-bchips' }, ...(mine.length ? mine.map(c => { const on = bl.includes(c.id), why = on ? '' : wildsCanBlock(D, c, a), other = !on && wildsBlockOf(D, c.id);
+        return h('button', { class: 'wd-chip' + (on ? ' on' : ''), 'data-chip': c.id + '-' + a.id, 'aria-pressed': on ? 'true' : 'false', disabled: !!why, title: why ? up(why) : on ? `${c.name} blocks ${a.name}: press again to take the block back` : other ? `${c.name} blocks another attacker now: press to block ${a.name} instead` : `Block ${a.name} with ${c.name}`,
+          text: `${on ? '\u2713 ' : ''}${c.name} ${wP(c)}/${wT(c)}${other ? ' \u21bb' : ''}`, onclick: () => { wildsBlock(c.id, a.id); D.sel = null; wildsRender(); } }); }) : [h('span', { class: 'wd-bnone', text: 'You have no creature to block with.' })])));
+  }));
+}
+// keyboard and controller play (src/95-wilds-controls.js): after each drawing the focus goes back to the same card, creature or button, or on to
+// where the next choice is (a target, an enemy to fight, a blocker)
+let wildsKeyNav = false;
+document.addEventListener('pointerdown', () => { wildsKeyNav = false; }, true);
+function wildsFocusKey(el) {
+  if (!el || !el.closest || !el.closest('#wdBox')) return null;
+  if (el.dataset.chip) return `[data-chip="${el.dataset.chip}"]`;
+  if (el.classList.contains('wd-unit')) return `.wd-unit[data-id="${el.dataset.id}"]`;
+  if (el.classList.contains('wd-card')) return { hand: +el.dataset.i };
+  return el.id ? '#' + el.id : null;
+}
+function wildsRefocus(D, key) {
+  if (!wildsKeyNav || document.querySelector('#wildsRoot .town-dlg')) return; const box = document.getElementById('wdBox'); if (!box) return;
+  const q = x => box.querySelector(x), turned = D.focusPhase !== D.phase; D.focusPhase = D.phase; let el = null;   // a new phase: its first choice, not the old focus
+  if (turned) key = null;
+  if (D.pend) el = q('.wd-unit.tgt');
+  else if (D.phase === 'main' && D.sel) el = q('.wd-unit.foe');
+  if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
+  if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
+  if (!el) el = q('.wd-card:not(.no)') || q('#wdEnd') || q('#wdDone');
+  if (el && el !== document.activeElement) el.focus();
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
@@ -755,28 +799,30 @@ function wildsPrompt(D) {
   const nm = id => ((wildsFind(D, id) || {}).name || '');
   if (D.pend) return `Choose ${WILDS_TGT[D.pend.fx[D.pend.got.length].tg] === 'any target' ? 'a creature' : WILDS_TGT[D.pend.fx[D.pend.got.length].tg]} for ${D.pend.name}: ${wildsFxText(D.pend.fx[D.pend.got.length])}.`;
   if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: tap an enemy to fight it.` : `Your turn ${D.turn}: cast cards from your hand, or tap one of your creatures and then an enemy to fight it. End your turn when you are done.`;
-  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Tap one of your untapped creatures, then the attacker it blocks. Instants work now too. Then press Done blocking.';
+  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers below (or let them through), then press Done blocking. Instants work now too.';
   return D.phase === 'won' ? 'You win!' : D.endWhy || 'You were beaten.';
 }
 function wildsRender() {
-  const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return;
+  const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
   const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
   const acts = [];
   if (D.pend && D.pend.spell) acts.push(h('button', { class: 'town-btn', text: 'Cancel', onclick: () => { D.pend = null; wildsRender(); } }));
   else if (D.phase === 'main') acts.push(h('button', { class: 'town-btn primary', id: 'wdEnd', text: 'End turn', disabled: !!D.pend, onclick: () => { wildsEndTurn(); wildsRender(); } }));
   else if (D.phase === 'block') acts.push(h('button', { class: 'town-btn primary', id: 'wdDone', text: 'Done blocking', disabled: !!D.pend, onclick: () => { wildsDoneBlocking(); wildsRender(); } }));
+  if (D.stop && D.stop.world && !D.pend && (D.phase === 'main' || D.phase === 'block')) { const np = owState().bag.potion;   // v0.99.138 a Potion in an Open World fight
+    acts.unshift(h('button', { class: 'town-btn', id: 'wdPotion', text: `Potion ×${np}`, disabled: !np || D.life >= (D.maxLife || 20), title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= (D.maxLife || 20) ? 'Your life is full' : `+${OW_POTION_LIFE} life, up to ${D.maxLife || 20}`, onclick: owBattlePotion })); }
   const stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
   box.replaceChildren(stage,
     h('div', { class: 'wd-cmd' },
       h('div', { class: 'wd-log', 'aria-live': 'polite' }, ...D.log.slice(0, 3).map(s => h('p', { text: s }))),
       h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
-      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null),
+      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null, D.phase === 'block' && !D.pend ? wildsBlockPanel(D) : null),
     h('div', { class: 'wd-hand' }, ...D.hand.map((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
       return h('button', { class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
         h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) })); })),
     h('div', { class: 'wd-acts' }, ...acts));
-  wildsStage(D, stage);
+  wildsStage(D, stage); wildsRefocus(D, fk);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
@@ -801,7 +847,8 @@ function wildsUnitClick(id) {
     else if (D.sel) { wildsFight(D.sel, c.id); D.sel = null; }
     else D.why = `${c.name}: ${wP(c)}/${wT(c)}, HP ${Math.max(0, wHP(c))}${c.kw.length ? ', ' + c.kw.join(', ') : ''}. Tap one of your ready creatures first, then this enemy, to fight it.`;
   } else if (D.phase === 'block') {
-    if (!c.foe) { const b = wildsBlockOf(D, c.id); if (b) { wildsBlock(c.id, b); D.sel = null; } else if (c.tapped) D.why = `${c.name} is tapped and can't block.`; else D.sel = D.sel === c.id ? null : c.id; }
+    if (!c.foe) { const b = wildsBlockOf(D, c.id), can = D.attackers.filter(id => !wildsCanBlock(D, c, D.foes.find(x => x.id === id)));
+      if (b) { wildsBlock(c.id, b); D.sel = null; } else if (c.tapped) D.why = `${c.name} is tapped and can't block.`; else if (can.length === 1 && D.sel !== c.id) { wildsBlock(c.id, can[0]); D.sel = null; } else D.sel = D.sel === c.id ? null : c.id; }   // v0.99.138 one attacker it can block: it blocks that one
     else if (D.sel) { if (wildsBlock(D.sel, c.id)) D.sel = null; }
     else D.why = D.attackers.includes(c.id) ? `Tap one of your untapped creatures first, then ${c.name}, to block it.` : `${c.name} is not attacking.`;
   }
@@ -820,7 +867,7 @@ document.addEventListener('keydown', e => {
   if (unit && e.target === unit) { e.preventDefault(); wildsUnitClick(+unit.dataset.id); return; }   // a creature tile is a div (it holds the mana button)
   if (e.key !== 'Escape') return; e.preventDefault();
   const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
-  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else D.sel = null; wildsRender(); return; }
+  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
   if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
   closeWilds(true);
 }, true);

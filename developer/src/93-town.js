@@ -244,7 +244,7 @@ function townDialog(title, art, lines, buttons, extra) {
   const dlg = h('div', { class: 'town-dlg' + (extra ? ' town-dlg-big' : ''), role: 'dialog', 'aria-label': title }, h('div', { class: 'town-box' },
     h('div', { class: 'town-box-head' }, art || null, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))), extra || null,
     h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), h('button', { class: 'town-btn', text: 'Leave', onclick: close }))));
-  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
+  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn:not([disabled])'); if (f) f.focus(); }, 30);   // v0.99.138 never a greyed-out button
   return dlg;
 }
 function townKeeperArt() { const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.className = 'town-keeper'; const ctx = c.getContext('2d'); townSprite(ctx, TOWN_KEEPER, TOWN_KEEPER_PAL, 0, 0, 4); return c; }
@@ -270,10 +270,13 @@ function townShop() {
 }
 // v0.99.136 Supplies: things to use, bought with coins (bait for the pier)
 function townSupplies() {
-  const t = townState(), can = t.coins >= TOWN_BAIT_PRICE, canR = t.coins >= OW_REPEL_PRICE, reps = (() => { try { return owState().bag.repel; } catch (e) { return 0; } })();
-  townDialog('Supplies', townKeeperArt(), [`"Bait for the pier: ${TOWN_BAIT_PACK} for ${TOWN_BAIT_PRICE} coins. Each cast uses one. And Repels for the Open World: ${OW_REPEL_PACK} for ${OW_REPEL_PRICE} coins. One keeps wild creatures away for ${OW_REPEL_STEPS} steps."`, `You have ${t.bait} bait, ${reps} Repel${reps === 1 ? '' : 's'} and ${t.coins} coins.`],
+  const t = townState(), can = t.coins >= TOWN_BAIT_PRICE, canR = t.coins >= OW_REPEL_PRICE, bag = (() => { try { return owState().bag; } catch (e) { return { repel: 0, potion: 0, elixir: 0 }; } })(), reps = bag.repel;
+  const canP = t.coins >= OW_POTION_PRICE, canE = t.coins >= OW_ELIXIR_PRICE, world = owUnlocked();   // v0.99.138 Potions and Elixirs for the Open World
+  townDialog('Supplies', townKeeperArt(), [`"Bait for the pier: ${TOWN_BAIT_PACK} for ${TOWN_BAIT_PRICE} coins. Each cast uses one. And Repels for the Open World: ${OW_REPEL_PACK} for ${OW_REPEL_PRICE} coins. One keeps wild creatures away for ${OW_REPEL_STEPS} steps.${world ? ` A Potion, ${OW_POTION_PRICE} coins, gives back ${OW_POTION_LIFE} life; an Elixir, ${OW_ELIXIR_PRICE}, brings back every use of one card.` : ''}"`, `You have ${t.bait} bait, ${reps} Repel${reps === 1 ? '' : 's'}${world ? `, ${bag.potion} Potion${bag.potion === 1 ? '' : 's'}, ${bag.elixir} Elixir${bag.elixir === 1 ? '' : 's'}` : ''} and ${t.coins} coins.`],
     [{ text: `Buy ${TOWN_BAIT_PACK} bait (${TOWN_BAIT_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_BAIT_PRICE - t.coins} more coins`, close: false, fn: () => { const u = townState(); if (u.coins < TOWN_BAIT_PRICE) return; u.coins -= TOWN_BAIT_PRICE; u.bait += TOWN_BAIT_PACK; u.log.unshift({ at: Date.now(), text: `Bought ${TOWN_BAIT_PACK} bait (-${TOWN_BAIT_PRICE} coins)` }); townSave(u); townHud(); townSay(`${TOWN_BAIT_PACK} bait: you have ${u.bait} now.`); townSupplies(); } },
       { text: `Buy ${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: !canR, title: canR ? '' : `You need ${OW_REPEL_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyRepel()) { townHud(); townSay(`${OW_REPEL_PACK} Repels: use them from Items in the Open World.`); townSupplies(); } } },
+      ...(world ? [{ text: `Buy a Potion (${OW_POTION_PRICE})`, disabled: !canP, title: canP ? '' : `You need ${OW_POTION_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyItem('potion')) { townHud(); townSay('A Potion: drink it from Items in the Open World, or in a fight.'); townSupplies(); } } },
+        { text: `Buy an Elixir (${OW_ELIXIR_PRICE})`, disabled: !canE, title: canE ? '' : `You need ${OW_ELIXIR_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyItem('elixir')) { townHud(); townSay('An Elixir: use it from Items in the Open World.'); townSupplies(); } } }] : []),
       { text: 'Back to the shop', close: false, fn: townShop }]);
 }
 // ---- the outfit rack at the Card Shop: buy an outfit once, then wear any outfit you have

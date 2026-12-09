@@ -14,6 +14,9 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
   console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
   for (const t of tests) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));
   const pass = tests.filter(t => t.ok).length; console.log('\n' + pass + '/' + tests.length + ' pass'); if (pass !== tests.length) bad++;
+  // every test must have run: a test placed below the groups' stop line in cr-rules.js would be skipped without this (v0.99.138)
+  if (!process.env.ONLY) { const all = (require('fs').readFileSync(require('path').join(dir, 'cr-rules.js'), 'utf8').match(/^  await T\(/gm) || []).length, ran = new Set(tests.map(t => t.k)), miss = []; for (let k = 0; k < all; k++) if (!ran.has(k)) miss.push(k);
+    if (miss.length) { bad++; console.log(`NOT RUN: ${miss.length} of the ${all} rules checks didn't run (test numbers ${miss.slice(0, 20).join(', ')}): move them above the SHARDJSON line in cr-rules.js`); } }
   console.log('\nSlowest tests:'); for (const t of tests.slice().sort((a, b) => b.ms - a.ms).slice(0, 12)) console.log('  ' + (t.ms / 1000).toFixed(1).padStart(5) + 's  ' + t.rule);
   if (!process.env.NO_MOBILE) { const m = res[N].out.split('\n').filter(l => /^(PASS|FAIL)|\d+\/\d+ pass/.test(l)); console.log('\nPHONE CHECKS\n' + m.filter(l => /^FAIL|pass$/.test(l)).join('\n')); if (!/^(\d+)\/\1 pass/m.test(res[N].out)) bad++; }
   console.log('\nWall time ' + Math.round((Date.now() - t0) / 1000) + 's (' + N + ' groups' + (process.env.NO_MOBILE ? '' : ' and the phone checks') + ' side by side)');

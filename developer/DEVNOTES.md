@@ -1,5 +1,29 @@
 
 
+## v0.99.138
+- The owner's RPG design (9 December 2026), Open World only: src/95-world-expedition.js.
+  - The save ('mtgpt.world') gains life (null = full), mana (the level), used (card -> copies used since the last rest), revived (lands whose spring was used), xp, exp (intro seen), bag.potion and bag.elixir. owXpSeed gives a save from before experience for its wins and bosses.
+  - owFight builds the library from owAvailable (deck less used) and starts wildsStart with opts life / maxLife / max (src/94-wilds.js).
+  - owSpend: used = the fight's graveyard plus the Power Nine floating round you, so creatures still standing come back. Timetwister's graveyard shuffle counts as coming back.
+  - owDuelEnd (win) saves life (capped at max) and mana level, adds experience (OW_XP: wild 5, guard 12, boss 50 a danger star, shrine 300) and drops (owDrops). A level up adds the life gained. owFlee keeps the same costs.
+  - A loss: owRest at the camp. Guards, chests, bosses and emblems stay.
+  - Revival springs: owPlaceSprings puts a 'V' tile by a road near each land's hub (wwBuild returns springs).
+- Levels: OW_LEVELS (10 levels). owMaxLife = 20 + 2 a level; owCapacity = 32 + 4 a level.
+  - owCardCost by Wilds price: under 50 -> 1, 50-99 -> 2, 100 and up -> 3; Power Nine 6. owDeckWhy blocks a fight over capacity or outside 15-28 cards.
+  - On the map the deck opens read-only (OW_DECK_LOCK); the camp's "Change your deck" opens it fully.
+- WILDS_DECK_MAX 28 for every Wilds deck: wildsDeckSet stops at 28, wildsBuy keeps a card out of a full deck, wildsDeckShort words the 15-28 rule.
+- Potions: Items, the battle's Potion button (owBattlePotion, up to D.maxLife). Elixirs: owElixirDlg. Both sold at Supplies (owBuyItem).
+- Blocking: wildsBlockPanel in the command box during the block phase, one button per creature and attacker (wildsBlock; disabled with wildsCanBlock's reason). wildsUnitClick blocks at once when a creature can block only one attacker.
+- No-mouse play: src/95-wilds-controls.js.
+  - sgMove moves the focus to the nearest control in the arrow's direction (a cone), within the open window, a battle or the trail map.
+  - Shortcuts E / P (battle), I / C (Open World map).
+  - Gamepad API polling while the side game is open: d-pad or stick = arrows (repeating in menus), A = Enter (presses the focused button), B = Escape, X / Y = the shortcuts.
+  - wildsRender keeps the focus (wildsFocusKey / wildsRefocus). A new phase focuses its first choice; a pending target focuses the first target; a chosen attacker focuses an enemy.
+  - Escape in a battle with nothing to drop asks whether to run. wildsDialog and townDialog never focus a disabled button.
+- wildsEnd returns if the fight already ended (it could run twice when the last enemy died and wildsEnd was called again).
+- Parallel checks: the groups' stop line (`if (SH) ... SHARDJSON`) sat above the last tests, so tests added at the end were skipped in parallel runs while the report still said all passed. It now sits right above the RULES CHECK report, marked 'every test goes above this line'. run-checks.js counts the tests in cr-rules.js and fails with NOT RUN if any number is missing.
+- Tests: 'UI wilds 6' (the expedition) and 'UI wilds 7' (blocking, keyboard, controller). 'UI wilds 4' now expects waking at the camp after a loss in a dungeon; 'UI wilds 2' expects the new deck wording.
+
 ## v0.99.137
 - Witherbloom Charm (owner report): permChoiceOptions (src/81) reads "(You may) sacrifice / return N X": with "you may" the pick allows none (openPickCards min 0, "Sacrifice nothing"). ifYouDoOptions (src/59) asks permChoiceOptions when effectOptionsBase can't read the first part. The choice reports whether it was done (pcDone -> state.pcLast; the option has reportsDone), and "if you do" uses that instead of stateSig: the resolving spell moving to the graveyard while the pick window was open counted as "done".
 - Faster checks: tests/run-checks.js runs cr-rules.js as SHARDS (default 4) groups side by side, plus mobile.js, and prints one report in the suite's order, the slowest tests, and the wall time (about 230 s; it was about 15 minutes in a row). A group is one stretch of the suite (SHARD=i/N: tests k with floor(k*N/total) = i), run in its own order, so a test that relies on the one before it still runs after it. Interleaved groups broke about 20 tests that depend on what earlier tests leave behind (settings, turn state). Every test is timed (ms in the result; "Slowest tests" at the end of a plain run).
