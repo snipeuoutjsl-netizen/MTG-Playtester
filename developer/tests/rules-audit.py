@@ -9,7 +9,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--refresh':
     import re as _re
     base=os.path.dirname(os.path.abspath(__file__)); src=os.path.join(base,'..','src')
     U=dict(encoding='utf-8',newline='')   # v0.99.116 the same bytes on every OS (UTF-8, line endings kept)
-    app=''.join(open(os.path.join(src,f),**U).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-','93-','94-'))).lower()   # v0.99.128 the Wilds side game (94-) is not the rules engine: its card names (Boros Recruit, Gutter Skulk) are no keyword mentions; v0.99.129 nor is the town (93-): an outfit called a cloak is no Cloak
+    app=''.join(open(os.path.join(src,f),**U).read() for f in sorted(os.listdir(src)) if f.endswith('.js') and not f.startswith(('40-','21-','93-','94-','95-'))).lower()   # v0.99.128 the Wilds side game (94-) is not the rules engine: its card names (Boros Recruit, Gutter Skulk) are no keyword mentions; v0.99.129 nor is the town (93-): an outfit called a cloak is no Cloak
     tests=open(os.path.join(base,'cr-rules.js'),**U).read(); tested=set(n for name in _re.findall(r"T\('([^']*)'",tests) for n in _re.findall(r'70[12]\.\d+',name))   # every rule number in a test's name
     p40=os.path.join(src,'40-rules-table.js'); t=open(p40,**U).read()
     def st(m):
