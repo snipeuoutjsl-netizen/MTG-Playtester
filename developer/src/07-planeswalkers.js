@@ -126,15 +126,24 @@ function eachQty(phrase, obj) {
   if (src) { const nm = src.name.split(' // ')[0]; if (nm) p = p.split(nm).join('~'); }
   const m = p.match(/^(?:(\+1\/\+1|[\u2212-]1\/[\u2212-]1|[a-z][a-z'-]*) )?counters?(?: of any kind)? on (~|it|this [a-z]+|that [a-z]+)$/i);
   if (m) { if (!src) return 0; const kind = m[1] && !/^(?:a|an|the|each)$/i.test(m[1]) ? m[1] : ''; return counterCount(src, kind); }
-  return countForEach(p);
+  return countForEach(p, src);
+}
+// v0.99.139 "for each colorless creature you control", "for each other creature you control with power 4 or greater": the whole phrase is counted, not just its card type
+// (Tomb of the Spirit Dragon counted every creature). undefined = not a phrase of this form, null = a part of it can't be checked.
+function nphCount(phrase, src) {
+  const p = ' ' + String(phrase || '').trim().replace(/^(?:each|an?) /i, '').replace(/ on the battlefield$/i, ''), f = nphScan(p); if (!f || f.alts.some(a => a.player)) return undefined;
+  if (f.len < p.length) return undefined; if (f.unread) return null; if (f.ctrl !== 'you' && !/ on the battlefield$/i.test(String(phrase).trim())) return f.ctrl === 'opp' ? null : undefined;
+  const other = f.other || f.alts.some(a => a.adj.some(g => g.includes('other') || g.includes('another'))); if (other && !src) return undefined;
+  return state.battlefield.filter(c => !c.opp && !(other && c.id === src.id) && nphMatch(c, f)).length;
 }
 // "draw a card for each ..." / "you lose 1 life for each ..." -> { n: per-step amount, what, total }
 function forEachAmount(tx, verbRe, obj) {
   const m = String(tx || '').match(new RegExp('\\b' + verbRe + '\\s+(a|an|one|two|three|four|five|\\d+)\\s+(?:cards?|life)\\s+for each ([^.,;]+)', 'i')); if (!m) return null;
   const per = wnum(m[1]) || 1; return { per, what: m[2].trim(), now: () => { const q = eachQty(m[2], obj); return q === null ? null : per * q; } };
 }
-function countForEach(phrase) {
+function countForEach(phrase, src) {
   if (!state) return 0;
+  { const n = nphCount(phrase, src); if (n !== undefined) return n; }
   const t = phrase.toLowerCase();
   const bf = state.battlefield;
   const typeOf = c => (c.token ? permTypeLine(c) : (() => { const i = cardInfo(c.name); return i && i.t ? i.t.split(' // ')[0] : ''; })());   // v0.95.0 a token counts as what it is (an artifact creature token is an artifact)

@@ -21,10 +21,15 @@ function parseTargetSpecs(text) {
     else if ((cm = before.match(/\b(one|two|three|four|five|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
-    const p = phrase.toLowerCase();
+    const np = isAny ? null : nphScan(rest), p = (np && np.text.length > phrase.length && np.alts.every(a => !a.player) ? np.core : phrase).toLowerCase(); let gm;   // v0.99.139 "artifact, creature, or enchantment": the list goes on after the comma
     if (isAny) { sp.kind = 'any'; sp.types = ['creature', 'planeswalker', 'battle']; sp.player = true; sp.label = 'any target'; }   // v0.99.121 CR 115.4: "any target" is the whole phrase (a creature, player, planeswalker or battle); nothing after it narrows it
+    else if ((gm = /^\s+((?:(?!\btarget\b)[^.;])*?)\bcards?\b((?:\s+with\s+(?:(?!\btarget\b)[^.;])*?)?)\s+(?:in|from) (your|a|any|an opponent's|target (?:player|opponent)'s|that player's|their|defending player's) graveyards?/i.exec(rest)) && !/\b(?:to|and|then|from|from your|until)\b/i.test(gm[1].replace(/\band\/or\b/gi, ''))) {   // v0.99.139 "instant or sorcery card", "creature card with mana value 3 or less from your graveyard"
+      const gp = gm[1].trim().toLowerCase() + ' card', whose = gm[3].toLowerCase(); sp.kind = 'gy'; sp.words = gm[1].toLowerCase().replace(/,/g, ' ').trim().split(/\s+/).filter(Boolean); sp.gyf = gyPhrase(gm[1], gm[2]); sp.unread = sp.gyf.unread; sp.qual = '';
+      sp.ctrl = /opponent/.test(whose) ? 'opp' : /^(?:a|any|target player's|that player's|their|defending player's)$/.test(whose) ? 'any' : 'you';
+      sp.label = ('target ' + gp + gm[2].toLowerCase() + ' in ' + (sp.ctrl === 'you' ? 'your' : 'a') + ' graveyard').replace(/\s+/g, ' ');
+    }
     else if (/\bcards?\b/.test(p) && (/^\s+(?:in|from) (?:your|a|any|an opponent's|target player's|their) graveyard/i.test(after) || /graveyard/.test(p))) {
-      sp.kind = 'gy'; sp.words = p.split(/\bcards?\b/)[0].trim().split(/\s+/).filter(Boolean);
+      sp.kind = 'gy'; sp.words = p.split(/\bcards?\b/)[0].trim().split(/\s+/).filter(Boolean); sp.gyf = gyPhrase(p.split(/\bcards?\b/)[0], '');
       sp.ctrl = /opponent's/.test(after + p) ? 'opp' : /\ba graveyard|any graveyard/i.test(after + p) ? 'any' : 'you';
       sp.label = `target ${p}${/graveyard/.test(p) ? '' : ' in ' + (sp.ctrl === 'you' ? 'your' : 'a') + ' graveyard'}`;
     }
@@ -45,7 +50,10 @@ function parseTargetSpecs(text) {
       sp.mods = (p.match(/\b(?:non)?legendary|nonland|noncreature|nonartifact|nonbasic|basic|nontoken|token|tapped|untapped|attacking|blocking|other\b/g) || []);
       if (/\b(?:an)?other\s*$/i.test(before) && !sp.mods.includes('other')) sp.mods.push('other');   // v0.99.116 "another target creature" / "one other target creature": never the source itself (Reconfigure, Backup's wording on other cards)
       if (/\byou control\b/.test(p)) sp.ctrl = 'you'; else if (/\b(?:an opponent controls|you don't control|your opponents? controls?|opponents? control)\b/.test(p)) sp.ctrl = 'opp';
-      sp.label = 'target ' + (sp.kind === 'player' ? p.replace(/(?:'s?|s')\s.*$/, '') : p);   // v0.99.131 "the top card of target player's library" (Mishra's Bauble): the target is the player (CR 115.1), so the window says "Target player"
+      if (np) {   // v0.99.139 the whole phrase: colours, subtypes, "with power 3 or less" ... (src/09-target-phrases.js)
+        const perm = np.alts.filter(a => !a.player); if (perm.length) { sp.kind = 'perm'; sp.flt = np; sp.unread = np.unread; if (np.other && !sp.mods.includes('other')) sp.mods.push('other'); sp.types = [...new Set(perm.flatMap(a => (a.nouns.length ? a.nouns : ['permanent'])))]; if (np.alts.some(a => a.player)) { sp.player = true; sp.pctrl = np.alts.some(a => a.player === 'opponent') && !np.alts.some(a => a.player === 'player') ? 'opp' : 'any'; } if (np.ctrl !== 'any') sp.ctrl = np.ctrl; sp.qual = ''; }
+      }
+      sp.label = np && sp.flt ? 'target ' + np.text.toLowerCase() : 'target ' + (sp.kind === 'player' ? p.replace(/(?:'s?|s')\s.*$/, '') : p);   // v0.99.131 "the top card of target player's library" (Mishra's Bauble): the target is the player (CR 115.1), so the window says "Target player"
     }
     if (sp.qual) sp.label += ' ' + sp.qual;
     sp.label = sp.label.replace(/\s+/g, ' ').trim();
@@ -73,9 +81,10 @@ function colorWordOk(word, colors) {   // "colorless", "one or more colors", "mu
 }
 function permMatchesSpec(c, sp, ctx) {
   const tl = permTypeLine(c);
-  if (sp.colorWord && !colorWordOk(sp.colorWord, cardColorSet(c))) return false;
-  if (sp.types.length && !sp.types.includes('permanent') && !sp.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl))) return false;
-  for (const md of sp.mods) {
+  if (sp.flt) { if (!nphMatch(c, sp.flt)) return false; if (sp.mods.includes('other') && ctx && ctx.srcId === c.id) return false; }
+  if (!sp.flt && sp.colorWord && !colorWordOk(sp.colorWord, cardColorSet(c))) return false;
+  if (!sp.flt && sp.types.length && !sp.types.includes('permanent') && !sp.types.some(w => new RegExp('\\b' + w + '\\b', 'i').test(tl))) return false;
+  if (!sp.flt) for (const md of sp.mods) {
     if (md === 'legendary' && !/Legendary/i.test(tl)) return false;
     if (md === 'nonlegendary' && /Legendary/i.test(tl)) return false;
     if (md === 'nonland' && /\bLand\b/.test(tl)) return false;
@@ -96,7 +105,7 @@ function permMatchesSpec(c, sp, ctx) {
 }
 function legalTargets(sp, ctx) {
   ctx = ctx || {}; const out = [];
-  const typeLabel = sp.types.length && !sp.types.includes('permanent') ? sp.types.join(' or ') : 'permanent';
+  const typeLabel = sp.flt ? sp.flt.alts.filter(a => !a.player).map(a => [...a.adj.map(g => g.join(' or ')), ...a.subs.map(x => x[0].toUpperCase() + x.slice(1)), ...a.nouns].join(' ')).join(' or ') || 'permanent' : sp.types.length && !sp.types.includes('permanent') ? sp.types.join(' or ') : 'permanent';
   if (sp.kind === 'player' || sp.player) {
     if (sp.pctrl !== 'opp') out.push({ kind: 'player', id: 'you', name: 'You' });
     out.push({ kind: 'player', id: 'opp', name: 'Opponent' });
@@ -104,14 +113,14 @@ function legalTargets(sp, ctx) {
   if (sp.kind === 'perm' || sp.kind === 'any') {
     if (sp.types.length || sp.kind === 'any') {
       if (sp.ctrl !== 'opp') for (const c of state.battlefield) if (permMatchesSpec(c, sp, ctx)) out.push({ kind: 'perm', id: c.id, name: c.name, card: c });
-      if (sp.ctrl !== 'you') out.push({ kind: 'opp', id: 'opp-perm', name: `A ${typeLabel} your opponent controls (not tracked here)` });
+      if (sp.ctrl !== 'you') out.push({ kind: 'opp', id: 'opp-perm', name: `${/^[aeiou]/i.test(typeLabel) ? 'An' : 'A'} ${typeLabel} your opponent controls (not tracked here)` });
     } else if (sp.kind === 'perm') {
       if (sp.ctrl !== 'opp') for (const c of state.battlefield) if (permMatchesSpec(c, sp, ctx)) out.push({ kind: 'perm', id: c.id, name: c.name, card: c });
       if (sp.ctrl !== 'you') out.push({ kind: 'opp', id: 'opp-perm', name: 'A permanent your opponent controls (not tracked here)' });
     }
   }
   if (sp.kind === 'gy') {
-    if (sp.ctrl !== 'opp') for (const c of state.graveyard) if (matchesGraveSpec(c, { words: sp.words || [] })) out.push({ kind: 'gy', id: c.id, name: c.name, card: c });
+    if (sp.ctrl !== 'opp') for (const c of state.graveyard) if (c.id !== ctx.srcId && (sp.gyf ? gyPhraseOk(c, sp.gyf) : matchesGraveSpec(c, { words: sp.words || [] }))) out.push({ kind: 'gy', id: c.id, name: c.name, card: c });
     if (sp.ctrl !== 'you') out.push({ kind: 'opp', id: 'opp-gy', name: `A ${(sp.words || []).join(' ') || ''} card in an opponent's graveyard (not tracked here)`.replace('  ', ' ') });
   }
   if (sp.kind === 'spell' || sp.kind === 'ability') {
@@ -161,6 +170,7 @@ function chooseTargets(title, specs, done, o) {
       const need = sp.min === 0 ? `up to ${sp.max === 99 ? 'any number' : sp.max}` : sp.max > 1 ? `choose ${sp.max}` : 'choose one';
       m.body.append(h('div', { class: 'tg-head' }, h('b', { text: sp.label[0].toUpperCase() + sp.label.slice(1) }), h('span', { class: 'muted small', text: ` — ${need}` })));
       if (sp.clause) m.body.append(h('div', { class: 'tg-for muted small', text: `For: ${sp.clause}` }));
+      if (sp.unread) m.body.append(h('div', { class: 'tg-for muted small', text: `The app cannot check "${sp.unread}": choose one it is true for.` }));
       if (!lists[i].length) m.body.append(h('div', { class: 'muted small', text: 'Nothing legal to target (that is fine: this target is optional).' }));
       for (const t of lists[i]) {
         const on = picks[i].some(x => x.id === t.id), info = t.card && !t.card.ability && !t.card.opp ? cardInfo(t.card.name) : null;
@@ -240,7 +250,7 @@ function targetedOptions(tx, obj) {
       else if (t.kind === 'spell') { const i = state.stack.findIndex(x => x.id === t.id); if (i >= 0) { snap(); const [x] = state.stack.splice(i, 1); if (!state.stack.length) state.priority = { active: false, passed: false }; if (x.opp) log(`${src}: opponent's ${x.name} returned to its owner's hand`); else { delete x.target; delete x.targets; delete x.modes; delete x.modeTexts; restoreHalf(x); state.hand.push(x); log(`${src}: ${x.name} returned to your hand`); } render(); } }
     }, t => `Return ${t.name} to its owner's hand`);
     else if (/\buntap\b/i.test(s)) each((t, c) => { if (c && c.tapped) untapByEffect(c.id); }, t => `Untap ${t.name}`);
-    else if (/\btap\b/i.test(s) && /\btap target/i.test(s)) each((t, c) => { if (c && !c.tapped) toggleTap(c.id); }, t => `Tap ${t.name}`);
+    else if (/\btap\b/i.test(s) && /\btap target/i.test(s)) each((t, c) => { if (c && !c.tapped) tapByEffect(c.id, src); }, t => `Tap ${t.name}`);
     else if ((mm = s.match(/put (a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on/i))) { const n = wnum(mm[1]); each((t, c) => { if (c) addCounter(c.id, n, 'plus'); }, t => `Put ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${t.name}`); }
     else if (/\bcounter\b/i.test(s) && /\bcounter target\b/i.test(s)) { const cdest = (m0 => m0 ? (/hand/.test(m0[1]) ? 'hand' : /top of/.test(m0[1]) ? 'top' : 'exile') : null)(tx.replace(/\u2019/g, "'").match(/countered this way, ((?:put it into its owner's hand|put it on top of its owner's library|exile it))/i));
       const soft = s.match(/\bunless (?:its controller|that player|they|its owner|you) pays? (.+?)\.?$/i);   // CR 608.2c / 701.6: a "soft" counter: only counters if the cost is NOT paid
@@ -361,12 +371,15 @@ function resolveTopOfStack() {
       const modeList=md0&&Array.isArray(c.modes)&&c.modes.length>1&&!c.overloaded?c.modes.map(i=>md0.modes[i]&&md0.modes[i].text).filter(Boolean):null;   // v0.99.119 several chosen modes resolve one after another, in the order printed (CR 608.2c)
       if(c.overloaded){ baseTx=overloadText(baseTx); delete c.overloaded; log(`${c.name}: overloaded, so every "target" is "each"`); } delete c.modes; delete c.modeTexts; delete c.splicedTx;
       baseTx=String(baseTx||'').split('\n').filter(l=>!/^(?:As an additional cost to cast this spell\b|This spell costs\b[^.]*\b(?:less|more) to cast\b)/i.test(l.trim()) && !/\brather than pay (?:this spell's|its) mana cost\b/i.test(l.replace(/\u2019/g,"'")) && !/^You may cast (?:this spell|~|it) as though it had flash\b/i.test(l.trim())).join('\n');   /* v0.99.113 an alternative cost (Soul Spike: "you may exile two black cards ... rather than pay") was chosen as it was cast: it is no question when it resolves */   // v0.99.75 CR 601.2f/601.2b: costs were paid as it was cast; they are not effects of the resolving spell (Lightning Axe asked about "discard a card or pay {5}")
+      baseTx=resolvingText(baseTx);   // v0.99.139 "Convoke" / "This spell can't be countered." are no part of what it does as it resolves
       baseTx=kwActionExpand(baseTx,false);   // v0.99.118 "support N" on an instant or sorcery (701.41a)
       baseTx=cleaveText(baseTx,!!c.cleaved); if(c.cleaved) log(`${nm0}: its cleave cost was paid, so the words in square brackets are removed (CR 702.148a)`); delete c.cleaved;   // v0.99.119
       { const gi=giftInfo(c); if(gi){ if(c.giftPromised) giftGive(c,gi); baseTx=giftText(baseTx,!!c.giftPromised); delete c.giftPromised; } }   // v0.99.119 CR 702.174j: the gift happens before the spell's other effects
       if(/^Ascend\b/im.test(baseTx)){ ascendCheck(nm0); baseTx=baseTx.split('\n').filter(l=>!/^Ascend\b/i.test(l.trim())).join('\n'); }   // v0.99.118 ascend on an instant or sorcery is a spell ability, done in text order (702.131a)
       let stx=applyKickedInstead(b4bPaidText(baseTx,c),op0).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X').replace(/\b1 cards\b/g,'1 card');
-      if(c.target) stx=applyGraveReturn(c,stx);
+      if(c.target && plainSequence(stx,{sourceName:c.name,sourceId:null,targets:c.targets,spellCard:c})) delete c.target;   // v0.99.139 every sentence is read: they happen in the order printed, each with its own targets
+      if(c.target){ const gk=(c.targets||[]).find(t=>t.kind==='gy'&&t.id===c.target.id), was=stx; stx=applyGraveReturn(c,stx);
+        if(gk&&gk.spec!==undefined&&stx!==was) c.targets=c.targets.filter(t=>t!==gk).map(t=>t.spec>gk.spec?Object.assign({},t,{spec:t.spec-1}):t); }   // the sentence it carried out is gone from the text, so the targets after it move up by one
       if(stx && (c.xValue!==undefined || effectOptions(stx,{sourceName:c.name,sourceId:null,targets:c.targets,spellCard:c}).length)) eff={ability:true,id:0,name:c.name,sourceName:c.name,sourceId:null,spellCard:c,text:stx,targets:c.targets,_tgtAsked:true,castFrom:cf0,optPaid:op0};
       if(eff&&modeList&&modeList.length>1) eff.modeSteps=modeList.map(t=>kwActionExpand(applyKickedInstead(t,op0),false).replace(/\bX\b/g,c.xValue!==undefined?String(c.xValue):'X'));
       delete c.targets; }

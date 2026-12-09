@@ -1,5 +1,14 @@
 
 
+## v0.99.139
+- The card-behaviour sweep: tests/behaviour.js plays real cards and compares the whole game with their text; its reader (tests/behaviour-reader.js) is separate from the app's. See tests/README.md. run-checks.js runs a sample (behaviour-sample.json, git-ignored, made by build-behaviour-sample.js) after the other checks.
+- src/09-target-phrases.js: nphScan / nphMatch read a whole target phrase; gyPhrase does the same for graveyard cards. parseTargetSpecs (src/09-targeting.js) uses them (sp.flt, sp.gyf, sp.unread). countForEach (src/07-planeswalkers.js) counts "for each ... you control" with them (nphCount).
+- src/86-plain-sentences.js: plainSequence runs a text sentence by sentence, each with its own targets. PLS_GAP = sentences nothing else did; PLS_DEP = sentences about the target just before (last-known information in ctx.lki, 608.2h); plsMay = "You may X. If you do, Y." A sacrifice keeps its own chooser (src/59-linked-effects.js).
+- tapByEffect (src/13-...): an effect taps a permanent without making mana; toggleTap stays for the player's own tap. City of Brass: the land reader no longer deals the damage (ab.trig is only a weight for automatic payment); its "becomes tapped" trigger does.
+- parseModal: nameOfMode takes the mode's name off its text (mo.name). cascadeCount reads only keyword lines.
+- src/37-card-problem-report.js: openCardProblem / cardProblemText, from the card menu.
+- Open World: wildsDraw doesn't end a world fight on an empty library; openWorld always starts at WW_ARRIVE.
+
 ## v0.99.138
 - The owner's RPG design (9 December 2026), Open World only: src/95-world-expedition.js.
   - The save ('mtgpt.world') gains life (null = full), mana (the level), used (card -> copies used since the last rest), revived (lands whose spring was used), xp, exp (intro seen), bag.potion and bag.elixir. owXpSeed gives a save from before experience for its wins and bosses.

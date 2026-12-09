@@ -274,6 +274,8 @@ body.blocked #gamebar .chip, body.blocked #gamebar .gbtns button { pointer-event
 .modal .mbody { padding: 12px 14px; overflow: auto; }
 .modal footer { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .modal textarea { width: 100%; height: 280px; font-family: Consolas, "Courier New", monospace; font-size: 12px; resize: vertical; }
+.modal textarea.cp-note { height: auto; min-height: 76px; margin: 8px 0 10px; font-family: inherit; font-size: 14px; }   /* v0.99.139 the card report */
+.cp-what summary { cursor: pointer; }
 .modal input[type=text] { width: 100%; }
 .modal .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .modal .row .nm { flex: 1; min-width: 160px; }
@@ -3229,3 +3231,5 @@ html.portrait-ui .wd-card { width: auto; min-width: 0; min-height: 72px; }
 .wd-relic.lotus { background: radial-gradient(circle, #ffd447 0 25%, #1a1424 30%); color: #ff9ad8; border-radius: 40% 0; }
 @keyframes wdOrbit { 0% { transform: rotate(0deg) translateX(calc(var(--s, 48px) * 0.78)) rotate(45deg); } 100% { transform: rotate(360deg) translateX(calc(var(--s, 48px) * 0.78)) rotate(45deg); } }
 .ow-stage.up { aspect-ratio: 11 / 15; width: min(100%, calc((100vh - 190px) * 11 / 15)); }
+/* v0.99.139 a narrow desktop window: the top bar goes on to a second row instead of running off the side (phones have their own layout, .portrait-ui) */
+@media (max-width: 1060px) and (hover: hover) and (pointer: fine) { html:not(.portrait-ui) #topbar { flex-wrap: wrap; row-gap: 6px; } html:not(.portrait-ui) #topbar .sep { display: none; } }
