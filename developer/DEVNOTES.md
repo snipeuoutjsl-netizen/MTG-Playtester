@@ -1,5 +1,12 @@
 
 
+## v0.99.137
+- Witherbloom Charm (owner report): permChoiceOptions (src/81) reads "(You may) sacrifice / return N X": with "you may" the pick allows none (openPickCards min 0, "Sacrifice nothing"). ifYouDoOptions (src/59) asks permChoiceOptions when effectOptionsBase can't read the first part. The choice reports whether it was done (pcDone -> state.pcLast; the option has reportsDone), and "if you do" uses that instead of stateSig: the resolving spell moving to the graveyard while the pick window was open counted as "done".
+- Faster checks: tests/run-checks.js runs cr-rules.js as SHARDS (default 4) groups side by side, plus mobile.js, and prints one report in the suite's order, the slowest tests, and the wall time (about 230 s; it was about 15 minutes in a row). A group is one stretch of the suite (SHARD=i/N: tests k with floor(k*N/total) = i), run in its own order, so a test that relies on the one before it still runs after it. Interleaved groups broke about 20 tests that depend on what earlier tests leave behind (settings, turn state). Every test is timed (ms in the result; "Slowest tests" at the end of a plain run).
+- Test fixes: '608.2c' "If you do" now uses Witherbloom Charm's real text (the made-up "Sacrifice an artifact. If you do, you gain 3 life." is read for real now, and tests use only real cards). The phone swipe check sends a quick swipe and waits for the step to change (under load it looked too slow to be a swipe).
+- Release flow: `cd developer/tests && python inject.py && node run-checks.js` is the one full run per release (exit code 1 if anything fails).
+- Tests: '701.21a + 608.2c + 608.2d' (Witherbloom Charm, Grizzly Bears).
+
 ## v0.99.136
 - src/95-open-world.js: the Open World, built on the other session's draft of 3 December (branch claude/blissful-hamilton-bp8gl8: WILDS_REGIONS, WW_LINKS, WILDS_DUNGEONS, WILDS_SHRINE, wwBuild). The draft replaced the Wilds trail; here the trail stays as the training grounds and owUnlocked() (every WILDS_TRAIL stop cleared) opens the town's north gate (TOWN_PLACES 'world', x 17 y 0, north: true; townWorldGate; the town background is redrawn when the gate opens).
 - State 'mtgpt.world' (owState): x, y, dir, dg (inside a dungeon), safe, repel, bag.repel, bosses (emblems; 'S' = the Shrine), chests, guards (per land, how many beaten), seen. owGrid gives the world or a dungeon grid; owSolid / owTile / owBump (signs, the Shrine, the camp, guards, bosses) / owArrive (doors, the way to town, chests, tall grass: after 3 safe steps 1 in 8, unless a Repel is on).

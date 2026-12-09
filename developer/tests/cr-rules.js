@@ -5,7 +5,10 @@ const { setup } = require('./common.js');
   const { b, p } = await setup();
   const out = [];
   await p.evaluate(() => { window.__noGameEnd = true; });
-  const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; const T = async (rule, name, fn) => { if (ONLY && !ONLY.test(rule + ' ' + name)) return; let r; try { r = await fn(); } catch (e) { r = { ok: false, why: 'threw: ' + String(e.message).split('\n')[0] }; } out.push({ rule, name, ok: !!r.ok, why: r.why || '' }); };
+  // SHARD=i/N runs only group i of N (run-checks.js starts all N side by side): each group is one stretch of the suite, run in its own order, so a test that
+  // relies on the one before it (707.10a after 702.40a) runs with it. Every test is timed.
+  const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, SH = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || ''), SH_I = SH ? +SH[1] : 0, SH_N = SH ? +SH[2] : 1, BLOCK = +(process.env.BLOCK || 6); let tk = 0; const T_ALL = (require("fs").readFileSync(__filename, "utf8").match(/^  await T\(/gm) || []).length;
+  const T = async (rule, name, fn) => { const k = tk++; if (ONLY && !ONLY.test(rule + ' ' + name)) return; if (SH && Math.floor(k * SH_N / T_ALL) !== SH_I) return; const t0 = Date.now(); let r; try { r = await fn(); } catch (e) { r = { ok: false, why: 'threw: ' + String(e.message).split('\n')[0] }; } out.push({ k, rule, name, ok: !!r.ok, why: r.why || '', ms: Date.now() - t0 }); };
   const reset = () => p.evaluate(() => { document.querySelectorAll('.backdrop, .rngstage, .lethal').forEach(x => x.remove()); const s = __d.state; s.stack = []; s.battlefield = []; s.graveyard = []; s.exile = []; s.hand = []; s.resolving = null; s.resolvingAb = null; s.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }; s.step = 3; s.discarding = 0; s.pendingTriggers = []; s.spellsCast = { turn: s.turn, n: 0 }; __d.render(); });
   const ev = (f, a) => p.evaluate(f, a);
   await T('103.8a', 'the player who goes first skips the draw on turn 1 (opening hand stays at 7)', async () => { for (let k = 0; k < 20 && !(await ev(() => __d.state.log.some(l => /No draw \(on the play\)/.test(l)))); k++) await p.waitForTimeout(100); const r = await ev(() => ({ hand: __d.state.hand.length, onPlay: __d.state.onPlay, noDraw: __d.state.log.some(l => /No draw \(on the play\)/.test(l)) || __d.state.skipDraw === true })); return { ok: r.hand === 7 && r.onPlay && r.noDraw, why: JSON.stringify(r) }; });
@@ -629,10 +632,15 @@ const { setup } = require('./common.js');
       const n2 = run([{ kind: 'opp', id: 'opp-perm', name: 'Their permanent', spec: 0 }]); const t2 = tok();
       return { n0, t0, n1, t1, gone, n2, t2 }; });
     return { ok: r.n0 === 1 && r.t0 === 0 && r.n1 === 1 && r.t1 === 1 && r.gone && r.n2 === 1 && r.t2 === 1, why: JSON.stringify(r) }; });
-  await T('608.2c', '"If you do": a first part the app cannot do for you asks whether you did it; the second part only happens then', async () => { await reset();
-    const r = await ev(() => { const s = __d.state; const o = __d.effectOptions('Sacrifice an artifact. If you do, you gain 3 life.', { sourceName: 'X', ability: true }); const l0 = s.life; o[0].fn(); const btn = t => [...document.querySelectorAll('.backdrop button')].find(x => x.textContent === t);
-      btn("I didn't").click(); const l1 = s.life; o[0].fn(); btn('I did it').click(); return { n: o.length, l0, l1, l2: s.life }; });
-    return { ok: r.n === 1 && r.l1 === r.l0 && r.l2 === r.l0 + 3, why: JSON.stringify(r) }; });
+  await T('608.2c', '"If you do" with a real card: Witherbloom Charm\'s "You may sacrifice a permanent. If you do, draw two cards." asks which permanent; sacrificing nothing draws nothing, sacrificing Grizzly Bears draws two (the second part happens only if the first was done)', async () => { await reset();
+    const r = await ev(async () => { const s = __d.state, W = ms => new Promise(r => setTimeout(r, ms)), tx = __d.cardInfo('Witherbloom Charm').tx.split(String.fromCharCode(10)).find(l => /sacrifice a permanent/.test(l)).replace(/^\u2022\s*/, '');
+      const bd = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop(), click = re => { const el = [...bd().querySelectorAll('button, .frow')].find(x => re.test(x.textContent.trim())); if (el) el.click(); return !!el; };
+      const bear = Object.assign(__d.newCard('Grizzly Bears'), { id: s.nextId++ }); s.battlefield.push(bear); while (s.library.length < 4) s.library.push(Object.assign(__d.newCard('Forest'), { id: s.nextId++ }));
+      const o = __d.effectOptions(tx, { sourceName: 'Witherbloom Charm', ability: true }), h0 = s.hand.length;
+      o[0].fn(); await W(150); const none = click(/^Sacrifice nothing$/); await W(500); const h1 = s.hand.length;
+      o[0].fn(); await W(150); click(/Grizzly Bears/); await W(60); click(/^Confirm/); await W(700);
+      return { n: o.length, label: o[0].label, none, drewNone: h1 - h0, drewAfter: s.hand.length - h1, bearGone: !s.battlefield.some(c => c.id === bear.id) }; });
+    return { ok: r.none && r.drewNone === 0 && r.drewAfter === 2 && r.bearGone, why: JSON.stringify(r) }; });
   await T('106.6 + 111.10', 'tokens: a Powerstone token is a mana source whose mana cannot pay for a nonartifact spell (but can for an artifact spell); Treasure glows when activatable; Junk/Shard/Lander tokens exist', async () => { await reset();
     const r = await ev(() => { const s = __d.state; const ps = Object.assign(__d.newCard('Powerstone', { token: true, tk: { pt: '', subs: ['powerstone'], col: [], types: ['Artifact'], type: 'Token Artifact \u2014 Powerstone', tx: __d.TOKEN_PRE.powerstone.tx } }), { id: s.nextId++ }); s.battlefield.push(ps);
       const bear = Object.assign(__d.newCard('Grizzly Bears'), { id: s.nextId++ }); const rock = Object.assign(__d.newCard('Mind Stone'), { id: s.nextId++ });
@@ -3426,8 +3434,17 @@ const { setup } = require('./common.js');
       D.mana = 10; play('Timetwister'); o.twister = D.hand.length + ' ' + D.gy.join(',');
       localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town'); return o; });
     return { ok: r.read === 'relic,relic,relic,relic,relic,relic,instant,sorcery,sorcery' && r.buy === 'true true 11000' && r.ruby === '3/3 true ok 3/3,3/3' && r.emerald === '3/3 6/5' && r.lotus === 3 && r.relics === 6 && r.ancestral === 2 && r.tw === 'main 2 5 2 2 1,1' && r.twister === '7 Timetwister', why: JSON.stringify(r) }; });
+  await T('701.21a + 608.2c + 608.2d', "An optional sacrifice chosen as it resolves, with a real card: Witherbloom Charm's first mode (\"You may sacrifice a permanent. If you do, draw two cards.\") lets you choose any permanent you control; sacrificing Grizzly Bears draws two cards, and choosing nothing draws none (the spell going to the graveyard while you choose doesn't count as doing it); the card is read in full", async () => {
+    const r = await kb3(`const out = {}; const seq = a => { let i = 0; return { test: t => { if (i < a.length && a[i].test(t)) { i++; return true; } return false; } }; }; const lib = n => { s.library = n.map(x => Object.assign(d.newCard(x), { id: s.nextId++ })); };
+      reset({ B: 1, G: 1 }); lib(['Island', 'Swamp', 'Forest']); { mk('Grizzly Bears', s.battlefield); mk('Forest', s.battlefield); const c = mk('Witherbloom Charm'); d.castSpell(c.id, true, [0]); await drive(seq([/^You may sacrifice/, /Grizzly Bears/])); await W(700); out.sac = [s.battlefield.map(x => x.name).join(','), s.hand.map(x => x.name).join(','), s.graveyard.map(x => x.name).sort().join(',')].join('|'); }
+      reset({ B: 1, G: 1 }); lib(['Island', 'Swamp', 'Forest']); { mk('Grizzly Bears', s.battlefield); const c = mk('Witherbloom Charm'); d.castSpell(c.id, true, [0]); await drive(seq([/^You may sacrifice/, /^Sacrifice nothing$/])); await W(700); out.none = s.battlefield.map(x => x.name).join(',') + '|' + s.hand.length; }
+      out.gaps = d.ruleGaps(d.newCard('Witherbloom Charm')).length;
+      return out;`);
+    return { ok: r.sac === 'Forest|Island,Swamp|Grizzly Bears,Witherbloom Charm' && r.none === 'Grizzly Bears|0' && r.gaps === 0, why: JSON.stringify(r) }; });
+  if (SH) { console.log('SHARDJSON ' + JSON.stringify(out)); await b.close(); return; }   // one group of a parallel run: run-checks.js prints the report
   console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
   for (const t of out) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));
   console.log(`\n${out.filter(t => t.ok).length}/${out.length} pass`);
+  console.log('\nSlowest tests:'); for (const t of out.slice().sort((a, c) => c.ms - a.ms).slice(0, 12)) console.log(`  ${(t.ms / 1000).toFixed(1).padStart(5)}s  ${t.rule}`); console.log(`Test time ${(out.reduce((a, t) => a + t.ms, 0) / 1000).toFixed(0)}s`);
   await b.close();
 })();

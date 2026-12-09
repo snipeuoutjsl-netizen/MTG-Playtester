@@ -57,7 +57,8 @@ function ifYouDoOptions(tx, obj) {
   const A = sents.slice(0, j).join(' '), B = sents[j].replace(IFDO_RE, ''), rest = sents.slice(j + 1).join(' ');
   const B1 = B[0].toUpperCase() + B.slice(1);
   if (!rest && /^you may pay (?:\{[^}]+\})+\.?$/i.test(A) && typeof mayPayOptions === 'function' && mayPayOptions([A, sents[j]], obj)) return null;   // v0.99.72 a mana / energy payment is made by the payment reader, not asked about
-  const aO = effectOptionsBase(A, obj).filter(o => typeof o.fn === 'function' && !o.hidden), bO = effectOptionsBase(B1, obj).filter(o => typeof o.fn === 'function' && !o.hidden);
+  let aO0 = effectOptionsBase(A, obj).filter(o => typeof o.fn === 'function' && !o.hidden); if (!aO0.length && typeof permChoiceOptions === 'function') { try { aO0 = (permChoiceOptions(A, obj) || []).filter(o => typeof o.fn === 'function' && !o.hidden); } catch (e) { aO0 = []; } }   // v0.99.137 Witherbloom Charm: "You may sacrifice a permanent."
+  const aO = aO0, bO = effectOptionsBase(B1, obj).filter(o => typeof o.fn === 'function' && !o.hidden);
   if (aO.length === 0 && bO.length === 1) {   // the first part is something the app cannot do for you (sacrifice, behold ...): do it by hand, then say whether you did
     const b = bO[0], src0 = (obj && obj.sourceName) || 'Ability', aTxt = A.replace(/\.$/, '');
     return [{ full: true, label: `If you ${(t0 => t0[0].toLowerCase() + t0.slice(1))(aTxt.replace(/^you may /i, ''))}: ${String(b.label).replace(/^./, c => c.toLowerCase())}`, fn: () => {
@@ -69,6 +70,7 @@ function ifYouDoOptions(tx, obj) {
   // v0.99.85 several effects after "if you do" (Creeping Chill: damage AND life) are one result of the choice, not separate buttons
   const a = aO[0], b = bO.length === 1 ? bO[0] : { label: bO.map((o, k) => k ? String(o.label).replace(/^./, c => c.toLowerCase()) : o.label).join(' and '), fn: () => { for (const o of bO) o.fn(); } }, src = (obj && obj.sourceName) || 'Ability';
   const full = { full: true, final: true, label: `${a.label}. If you do: ${String(b.label).replace(/^./, c => c.toLowerCase())}`, fn: () => {
+    if (a.reportsDone) { const mark = (state && state.pcSeq) || 0; a.fn(); afterSettled(() => { const r = state && state.pcLast; if (!r || r.seq <= mark || !r.did) { log(`${src}: you didn't do the first part, so "if you do" does nothing (CR 608.2c)`); return; } b.fn(); }); return; }   // v0.99.137 the first part says whether it was done
     const before = stateSig(); a.fn();
     afterSettled(() => { if (stateSig() === before) { log(`${src}: you didn't do the first part, so "if you do" does nothing (CR 608.2c)`); toast(`${src}`, `The first part was not done, so the "if you do" part does not happen.`); return; } b.fn(); });
   } };
