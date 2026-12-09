@@ -64,6 +64,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
+  if (c.fd) fdLeave(c);   // v0.99.135 a face-down permanent is revealed and is its real card in the new zone (708.9)
   if (c.faceOf) { c.name = c.faceOf; delete c.faceOf; delete c.face; }   // a transformed card is its front face again in any other zone (rule 712.6a)
   if (c.origName) { c.name = c.origName; delete c.origName; }
   const _mp = c.mutParts ? c : null;

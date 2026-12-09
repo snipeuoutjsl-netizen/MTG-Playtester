@@ -417,11 +417,12 @@ function gatherCosts(src, comps, cb) {
 let snapMuted = false, costHold = false;
 // Do the payments. One undo step covers the whole cast; triggers they cause wait until the spell is on the stack.
 function applyPicks(src, picks) {
+  if (src && picks.some(p => p.comp && p.comp.k === 'sac')) src.sacLki = [];   // v0.99.135 this payment's sacrificed permanents (608.2h)
   for (const p of picks) for (const id of p.ids) {
     const f = findCard(id); if (!f) continue;
     const nm = f.card.name;
     switch (p.comp.k) {
-      case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); asSacrifice(id, () => moveCard(id, 'graveyard')); break;
+      case 'sac': log(`${src.name}: sacrificed ${nm} as a cost`); { let lk = null; try { const pc = ptCalc(f.card); lk = { name: nm, p: pc.p, t: pc.t, mv: f.card.token ? 0 : ((cardInfo(f.card.name) || {}).cmc || 0) }; } catch (e) { lk = null; } if (lk && src) (src.sacLki = src.sacLki || []).push(lk); } asSacrifice(id, () => moveCard(id, 'graveyard')); break;
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
       case 'exile': log(`${src.name}: exiled ${nm} ${p.comp.zone === 'battlefield' ? '(a permanent you controlled)' : 'from your ' + p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;

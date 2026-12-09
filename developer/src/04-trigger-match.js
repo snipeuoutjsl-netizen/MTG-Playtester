@@ -18,7 +18,7 @@ function tgCoreOk(core, c, src) {
     if (a === 'historic' && !(ti.legendary || ti.types.has('artifact') || ti.subs.has('saga'))) return false;   // CR 700.6
     if (a === 'modified' && !(counterCount(c) > 0 || att().some(x => { const s = permTypeInfo(x).subs; return s.has('equipment') || (s.has('aura') && !x.opp); }))) return false;   // CR 700.9
     if (a === 'attacking' && !(c._wasAttacking || (state.combat && (state.combat.attackers || []).some(x => (x && x.id !== undefined ? x.id : x) === c.id)))) return false;
-    if (a === 'blocking' || a === 'face-down') return false;
+    if (a === 'blocking') return false; if (a === 'face-down' && !c.fd) return false;   // v0.99.135 face-down permanents (src/79-facedown.js)
     if (a === 'tapped' && !c.tapped) return false; if (a === 'untapped' && c.tapped) return false;
     if (a === 'equipped' && !att().some(x => permTypeInfo(x).subs.has('equipment'))) return false;
     if (a === 'enchanted' && !att().some(x => permTypeInfo(x).subs.has('aura'))) return false;
@@ -62,7 +62,7 @@ function gramTriggers(g, card) {
   }
   return g.verbs.map((vb, i) => Object.assign(mk(tgVerbTrigger(g, vb, card)), { extra: i > 0 }));
 }
-const TG_PAST = { enter: 'entered', die: 'died', leave: 'left the battlefield', 'to-gy': 'was put into your graveyard', 'leave-gy': 'left your graveyard', tapped: 'became tapped', untapped: 'became untapped', blocked: 'became blocked', 'tap-mana': 'was tapped for mana', 'dealt-damage': 'was dealt damage', 'deal-damage': 'dealt combat damage' };
+const TG_PAST = { 'face-up': 'was turned face up', enter: 'entered', die: 'died', leave: 'left the battlefield', 'to-gy': 'was put into your graveyard', 'leave-gy': 'left your graveyard', tapped: 'became tapped', untapped: 'became untapped', blocked: 'became blocked', 'tap-mana': 'was tapped for mana', 'dealt-damage': 'was dealt damage', 'deal-damage': 'dealt combat damage' };
 // one verb of an event condition -> { ev, on, match, batch, lookBack, gNote | gPart }
 function tgVerbTrigger(g, vb, card) {
   const subj = g.subj, mods = g.mods, v = vb.v, players = subj.filter(s => s.kind === 'player'), objs = subj.filter(s => s.kind !== 'player');
@@ -93,6 +93,7 @@ function tgVerbTrigger(g, vb, card) {
     }
     case 'leave-gy': if (vb.whose !== 'your' || players.length) return none("your opponent's graveyard is not followed card by card here"); return objEvent('gyleave');
     case 'tapped': case 'untapped': if (players.length) return none(); return objEvent(v);
+    case 'face-up': if (players.length) return none(); return objEvent('faceup');   // v0.99.135 "When this creature is turned face up" (708.8)
     case 'blocked': {
       if (players.length) return none();
       let by = null; if (vb.by) { by = tgAlts(vb.by, card); if (!by) return none(`blocked by "${vb.by}" is a description the app does not read yet`); }

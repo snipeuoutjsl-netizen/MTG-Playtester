@@ -57,6 +57,7 @@ function compact(o) {
 // every face as its own record. A permanent that is turned over takes the back face's name (c.faceOf remembers the real one), so every
 // lookup by name - type, power/toughness, abilities, triggers - sees the face that is actually up (rule 712).
 // Split, aftermath and adventure cards keep the old combined reading for now (their halves are cast separately; see the changelog).
+const FD_RECS = new Map();   // v0.99.135 the stand-in card records of face-down permanents (708.2, src/79-facedown.js)
 const FACES = new Map();   // normalized back-face name -> face record
 function regFaces(c) { if (c && c.fc) { faceFix(c); for (const fr of c.fc) if (fr.fi >= 1 || (fr.half && fr.fi === 0)) FACES.set(norm(fr.name), fr); } return c; }
 // v0.99.102 each face is read as its own card (rule 712.6: each face of a double-faced card has its own set of characteristics). Runs on every load, so card data
@@ -214,7 +215,7 @@ function setMeta(card, asked) {
   if (!cardCount) updateDbStatus();
 }
 function deckMetaCount() { return new Set([...META.values()].map(c => c.name)).size; }
-function cardInfo(name) { const k = norm(name), F = FACES.get(k); if (F) { const full = [CARDS.get(k), META.get(k)].find(x => x && norm(x.name) === k); if (full) return full; } return F || CARDS.get(k) || META.get(k) || null; }   // v0.99.116 a card whose own name it is wins over another card's face of that name (Lightning Bolt, not Emeritus of Conflict's prepared Lightning Bolt)
+function cardInfo(name) { const k = norm(name), F = FACES.get(k); { const fd = FD_RECS.get(k); if (fd) return fd; } if (F) { const full = [CARDS.get(k), META.get(k)].find(x => x && norm(x.name) === k); if (full) return full; } return F || CARDS.get(k) || META.get(k) || null; }   // v0.99.116 a card whose own name it is wins over another card's face of that name (Lightning Bolt, not Emeritus of Conflict's prepared Lightning Bolt)
 
 function resolve(name) {
   let k = norm(name);
@@ -430,7 +431,7 @@ function parseLookDistribute(tx, inner) {
         const um = /\bup to (a|one|two|three|four|five|\d+)\b/.exec(c); if (um) max = numOf(um[1]);
         const fm = /\b(?:put|puts) (?:up to (?:a|one|two|three|four|five|\d+) |any number of |an? |one |two |three |\d+ )?([a-z ]+?) cards?\b(?: with mana value (x|\d+) or (less|greater))?/.exec(c);
         if (fm) fm[1] = fm[1].replace(/,/g, ' ');
-        if (fm) { const words = fm[1].trim().split(/\s+/).filter(w => w && w !== 'or' && w !== 'and'), mvn = fm[2] ? (fm[2] === 'x' ? numOf(m0[1]) : +fm[2]) : null, op = fm[3];
+        if (fm && !/^of\b|\b(?:those|these|them)$/i.test(fm[1].trim())) { const words = fm[1].trim().split(/\s+/).filter(w => w && w !== 'or' && w !== 'and'), mvn = fm[2] ? (fm[2] === 'x' ? numOf(m0[1]) : +fm[2]) : null, op = fm[3];
           const okWord = w => /^(?:creature|land|artifact|enchantment|planeswalker|permanent|nonland|noncreature|instant|sorcery|colorless)$/.test(w);
           // v0.99.62 subtypes too ("an Elf, Warrior, or Tyvar card"): a word that is not a card type is matched against the subtypes (changelings count)
           if (!words.every(okWord) && words.every(w => okWord(w) || /^[a-z][a-z'-]*$/.test(w))) { const subs = words.filter(w => !okWord(w)), types = words.filter(okWord);
@@ -626,6 +627,13 @@ function parseSubject(raw, g) {
   if (!noun && !sub && !conds.length) return null;
   return { self: false, test: c => !(other && c.id === g.id) && conds.every(f => f(c)) };
 }
+// v0.99.135 "gets +X/+X, where X is [amount]" / "-X/-X" / "+X/+0": X is counted continually, the way a characteristic-defining */* is (countExpr). A count the app
+// can't work out is unknown, never 0 (ptCalc), so it never kills a creature by mistake.
+function xPtSpec(x) {
+  const q = /^gets? ([+-])(X|0)\/([+-])(X|0),? where X is (.+?)\.?$/i.exec(String(x || '').trim()); if (!q || (q[2] === '0' && q[4] === '0')) return null;
+  const sg = (sn, v) => v === '0' ? 0 : (sn === '-' ? -1 : 1), phrase = q[5].trim();
+  return { p: sg(q[1], q[2]), t: sg(q[3], q[4]), xPhrase: phrase, perFn: () => { const r = countExpr(phrase); return r ? r.n : null; }, perText: 'X, where X is ' + phrase };
+}
 // Parse the rules text of every permanent on the battlefield into effect records (cached by battlefield contents).
 let _stx = { sig: '', list: [] };
 function parseStaticCard(g) {
@@ -654,8 +662,9 @@ function parseStaticCard(g) {
       { const l = raw.trim().replace(/\.$/, '').replace(/,?\s*"[^"]*"/g, '').trim(), am = l.match(/^(equipped|enchanted) (creature|permanent|land|artifact)(?: you control)? (.+)$/i);   // attachment bonuses (v0.64)
         if (am) {
           const subj = { self: false, attach: true, test: c => g.att === c.id };
-          for (const part of am[3].split(/\s+and\s+(?=gets?\b|has\b|have\b)/i)) {
+          for (const part of am[3].split(/\s+and\s+(?=gets?\b|has\b|have\b|can't be blocked\b)/i)) {   // v0.99.135 "gets +1/+0 and can't be blocked" (Cryptic Coat): the bonus applies; "can't be blocked" is read by the blocking rules (src/79-batch4a-named.js)
             const x = part.trim(); let q;
+            { const xs = xPtSpec(x); if (xs) { list.push(Object.assign({ line: l, kind: 'pt', g, subj }, xs)); continue; } }   // v0.99.135
             if ((q = x.match(/^gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+))?$/i))) { const per = q[3]; list.push({ line: l, kind: 'pt', g, subj, p: +q[1], t: +q[2], perFn: per ? () => countEachMulti(per) : null, perText: per || '' }); }
             else if ((q = x.match(/^can't (attack(?: or block)?|block)$/i))) { list.push({ line: l, kind: 'cant', g, subj, attack: /attack/i.test(q[1]), block: /block/i.test(q[1]) }); }
             else if ((q = x.match(/^(?:has|have) (.+)$/i))) { const kws = q[1].toLowerCase().split(/\s*(?:,|\band\b)\s*/).map(k => k.trim()).filter(k => GRANTABLE.includes(k)); if (kws.length) list.push({ line: l, kind: 'kw', g, subj, items: [{ kws, cond: null }] }); }
@@ -691,6 +700,12 @@ function parseStaticCard(g) {
       }
       // v0.90.9 "~ gets +1/+1 for each green mana you have." (Omnath, Locus of Mana)
       if ((m = line.match(/^~ gets? ([+-]\d+)\/([+-]\d+) for each (.+)$/i)) && /\bmana\b/i.test(m[3])) { const per = m[3]; list.push({ line, kind: 'pt', g, subj: { self: true, test: c => c.id === g.id }, p: +m[1], t: +m[2], perFn: () => countEachMulti(per), perText: per }); continue; }
+      { const xm = line.match(/^(.+?) (gets?|each get) ([+-](?:X|0)\/[+-](?:X|0),? where X is .+)$/i), xs = xm && xPtSpec('gets ' + xm[3]);   // v0.99.135 Death's Shadow: "This creature gets -X/-X, where X is your life total."
+        if (xs) { const who = xm[1].trim(), selfRe = /^(?:~|this (?:creature|permanent|vehicle|artifact))$/i; const subs = [];
+          if (selfRe.test(who)) subs.push({ self: true, test: c => c.id === g.id });
+          else if (/^(?:~|this (?:creature|permanent)) and (?:enchanted|equipped) creature$/i.test(who)) { subs.push({ self: true, test: c => c.id === g.id }, { self: false, attach: true, test: c => g.att === c.id }); }
+          else { const sj = parseSubject(who, g); if (sj) subs.push(sj); }
+          if (subs.length) { for (const subj of subs) list.push(Object.assign({ line, kind: 'pt', g, subj }, xs)); continue; } } }
       // power / toughness: "Other Dragons you control get +1/+1."
       if ((m = line.match(/^(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+))?$/i))) {
         const per = m[4] || '';   // v0.95.0 "~ gets +1/+1 for each artifact you control" (the Construct token from Urza's Saga) and other "for each" bonuses, on itself or on others
@@ -833,6 +848,10 @@ function countExpr(expr) {
   if (/basic land types? among lands you control/i.test(expr)) { const l = domainTypeList(); return { n: l.length, why: `${l.length} basic land type${l.length === 1 ? '' : 's'} among your lands${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
   if (/card types? among cards in (?:all graveyards|your graveyard)/i.test(expr)) { const l = graveyardTypes(); return { n: l.length, why: `${l.length} card type${l.length === 1 ? '' : 's'} in graveyards${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
   if (/^cards? (?:you own )?in exile$|^cards? in exile that you own$/i.test(expr) || /^cards? you own in exile$/i.test(expr)) { const n = state.exile.length; return { n, why: `${n} card${n === 1 ? '' : 's'} you own in exile` }; }
+  if ((m = expr.match(/^(instant|sorcery|creature|land|artifact|enchantment) (?:and|or|and\/or) (instant|sorcery|creature|land|artifact|enchantment) cards? in (your|all) graveyards?$/i))) {   // v0.99.135 Runechanter's Pike: a card of either type counts once
+    const a = m[1].toLowerCase(), b = m[2].toLowerCase(), n = state.graveyard.filter(x => !x.token && new RegExp('\\b(?:' + a + '|' + b + ')\\b', 'i').test(frontType(x))).length;
+    return { n, why: `${n} ${a} and ${b} card${n === 1 ? '' : 's'} in your graveyard${m[3].toLowerCase() === 'all' ? " (only yours is tracked)" : ''}` };
+  }
   if ((m = expr.match(/^(creature|land|artifact|enchantment|planeswalker|instant|sorcery) cards? in (your|all) graveyards?$/i))) {
     const t = m[1].toLowerCase(), n = state.graveyard.filter(x => !x.token && new RegExp('\\b' + t + '\\b', 'i').test(frontType(x))).length;
     return { n, why: `${n} ${t} card${n === 1 ? '' : 's'} in your graveyard` };
@@ -900,7 +919,7 @@ function ptCalc(c) {
     // v0.96.10 CR 604.1/613: a "for each" static whose count the app cannot read is UNKNOWN, never zero (a zero would put the creature at toughness 0 and the state-based action of CR 704.5f would wrongly destroy it).
     let mul = e.perFn ? e.perFn() : 1; if (mul == null) { out.unknown = true; out.why.push(`${e.g.name}: "for each ${e.perText}" cannot be read, so the count is unknown (not treated as 0)`); continue; }
     const ep = e.p * mul, et = e.t * mul;
-    out.p += ep; out.t += et; out.modified = true; out.why.push(`${ep >= 0 ? '+' : ''}${ep}/${et >= 0 ? '+' : ''}${et} from ${e.g.name}${e.perFn ? ' (' + mul + ' × ' + (e.p >= 0 ? '+' : '') + e.p + '/' + (e.t >= 0 ? '+' : '') + e.t + ' for each ' + e.perText + ')' : ''}`);
+    out.p += ep; out.t += et; out.modified = true; out.why.push(`${ep >= 0 ? '+' : ''}${ep}/${et >= 0 ? '+' : ''}${et} from ${e.g.name}${e.perFn ? ' (' + (e.xPhrase ? 'X = ' + mul + ', ' + e.xPhrase : mul + ' × ' + (e.p >= 0 ? '+' : '') + e.p + '/' + (e.t >= 0 ? '+' : '') + e.t + ' for each ' + e.perText) + ')' : ''}`);
   }
   if (state && onBattlefield(c)) for (const e of statics()) {
     if (e.kind === 'cs' && e.g.id === c.id && (e.p || e.t)) { const st = csState(e); if (!st.known) { out.unknown = true; out.why.push(`"${e.line}": the app cannot read this condition, so the power/toughness is unknown`); } else if (st.on) { out.p += e.p * st.mult; out.t += e.t * st.mult; out.modified = true; out.why.push(`${e.p * st.mult >= 0 ? '+' : ''}${e.p * st.mult}/${e.t * st.mult >= 0 ? '+' : ''}${e.t * st.mult} from "${e.line}"`); } continue; }

@@ -3194,3 +3194,11 @@ html.portrait-ui .wd-stage { flex: 1 1 0; height: auto; min-height: 220px; }
 html.portrait-ui .wd-hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); grid-auto-rows: max-content; max-height: 36vh; overflow-x: hidden; overflow-y: auto; }
 html.portrait-ui .wd-card { width: auto; min-width: 0; min-height: 72px; }
 .card.harnessed::after { content: 'HARNESSED'; position: absolute; top: 4px; right: 4px; z-index: 6; padding: 1px 5px; border-radius: 4px; font: 700 8px/12px var(--font, system-ui); letter-spacing: .08em; color: #f4ecff; background: linear-gradient(180deg, #8a5cd8, #4b2a8f); box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
+.card.facedown { background: radial-gradient(circle at 50% 50%, #8e2f2f 0 13%, #d9b25a 14% 17%, transparent 18%), repeating-linear-gradient(45deg, #6d4a24 0 6px, #583a1b 6px 12px) !important; border-color: #2a1a0a; color: #f3e6c8; }
+.card.facedown .cname, .card.facedown .ctype { color: #f3e6c8; text-shadow: 0 1px 2px #000; }
+.amt-step { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 14px 0 8px; }
+.amt-btn { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; font-weight: 700; line-height: 1; padding: 0; }
+.amt-num { width: 96px; font-size: 30px; font-weight: 700; text-align: center; padding: 4px 6px; }
+.amt-range { display: block; width: 100%; margin: 6px 0 4px; accent-color: var(--accent); }
+.amt-line { text-align: center; font-weight: 600; margin: 6px 0 2px; }
+.modal .amt-num { font-size: 26px; font-weight: 700; width: 84px; height: 44px; text-align: center; }

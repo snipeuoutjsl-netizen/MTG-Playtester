@@ -117,8 +117,11 @@ function countPermsOf(what) {
 // Returns a number, or null when the wording is not understood (callers then say so instead of guessing 1).
 function counterKey(k) { k = String(k || '').toLowerCase().replace(/\u2212/g, '-'); return k === '+1/+1' ? 'plus' : k === '-1/-1' ? 'minus' : k; }
 function counterCount(c, kind) { if (!c) return 0; const cc = typeof c.counters === 'number' ? { plus: c.counters } : (c.counters || {}); if (!kind) return Object.values(cc).reduce((a, b) => a + (+b || 0), 0) + (c.loyalty || 0) * 0; return cc[counterKey(kind)] || 0; }
+// v0.99.135 what a spell's or ability's cost sacrificed, as it last existed on the battlefield (608.2h): the spell card or the ability object keeps it
+function sacLkiOf(obj) { const a = (obj && obj.spellCard && obj.spellCard.sacLki) || (obj && obj.sacLki) || null; return a && a.length ? a[0] : null; }
 function eachQty(phrase, obj) {
   let p = String(phrase || '').trim().replace(/[.,;]+$/, '').replace(/\u2019/g, "'");
+  { const sm = /^(?:the )?sacrificed (?:creature|artifact|permanent|land)'s (power|toughness|mana value)$/i.exec(p); if (sm) { const l = sacLkiOf(obj); return l ? (/power/i.test(sm[1]) ? l.p : /toughness/i.test(sm[1]) ? l.t : l.mv) : null; } }   // v0.99.135 608.2h
   const src = obj && obj.sourceId ? (findCard(obj.sourceId) || {}).card : null;
   if (src) { const nm = src.name.split(' // ')[0]; if (nm) p = p.split(nm).join('~'); }
   const m = p.match(/^(?:(\+1\/\+1|[\u2212-]1\/[\u2212-]1|[a-z][a-z'-]*) )?counters?(?: of any kind)? on (~|it|this [a-z]+|that [a-z]+)$/i);
@@ -137,7 +140,8 @@ function countForEach(phrase) {
   const typeOf = c => (c.token ? permTypeLine(c) : (() => { const i = cardInfo(c.name); return i && i.t ? i.t.split(' // ')[0] : ''; })());   // v0.95.0 a token counts as what it is (an artifact creature token is an artifact)
   { const mm = t.match(/\b(white|blue|black|red|green|colorless) mana (?:in your (?:mana )?pool|you have)\b/); if (mm) return (state.manaPool || {})[{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]] || 0; if (/\bmana in your (?:mana )?pool\b/.test(t)) return manaTotal(); }   // Omnath, Locus of Mana
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage) this turn$/.test(t.trim())) return state.oppLifeLostTurn === state.turn ? 1 : 0;   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
-  if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;   // v0.99.111 Fumigate
+  if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;
+  if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? sacrificed this way$/.test(t.trim())) return state.waySacrificed || 0;   // v0.99.135 Plunge into Darkness (src/79-any-amount.js)   // v0.99.111 Fumigate
   if (/basic land type/.test(t)) return domainCount();
   if (/^(?:the number of )?(?:attacking creatures|creatures attacking)(?: you control)?$/.test(t.trim())) { const ids = new Set(((state.combat && state.combat.attackers) || []).map(a => a && a.id !== undefined ? a.id : a)); return bf.filter(c => ids.has(c.id)).length; }   // v0.99.124 Mishra, Claimed by Gix: "where X is the number of attacking creatures"
   { const cd = t.trim().match(/^(?:each )?cards? you(?:'ve| have) (cycled or discarded|cycled|discarded) this turn$/); if (cd) return memCount(cd[1] === 'cycled' ? 'cycled' : 'discarded'); }   // v0.99.121 Hollow One (a cycled card is also discarded, 702.29a)
