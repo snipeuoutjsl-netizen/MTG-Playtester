@@ -8007,8 +8007,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.137';
+const APP_VERSION = '0.99.138';
 const CHANGELOG = [
+  { v: '0.99.138', title: 'The Open World expedition, items, levels, and no-mouse play', notes: ["NEW: The Open World is now an expedition. Your life and your mana carry on from fight to fight: a fight that ends at 5 mana means the next one starts with 5 (full), still growing by 1 a turn.", "NEW: Each card can be cast as many times as you have it in your deck, then it is used up until you rest. Creatures still standing when a fight ends come back; ones that died stay used. The map shows your level, life, cards left and mana.", "NEW: Rest at the camp by the campfire: life full, every card back, mana back to 1. Dungeon progress stays (guards, chests, bosses, emblems). Losing a fight wakes you at the camp, rested.", "NEW: A revival spring in each land brings every used card back but leaves your life and mana as they are. Each works once until you rest.", "NEW: Potions (+10 life, also in a fight) and Elixirs (one card's uses back) at the Card Shop (Supplies), and enemies drop them. A wild fight can drop a card of its land.", "NEW: Levels. Wins give experience; each level adds 2 life and 4 deck capacity. Each card takes 1, 2 or 3 capacity by how strong it is (a Power Nine card 6). Out on the map you can look at your deck; change it at the camp or in town.", "NEW: A Wilds deck holds 15 to 28 cards. A card bought with a full deck stays in your Wilds cards.", "NEW: Blocking in one place: when the enemies attack, each attacker gets a button for each of your creatures. Press one to block, press it again to take it back. A creature that can only block one attacker blocks it with one tap.", "NEW: Play the town, the Wilds and the Open World with no mouse. Arrow keys walk and move between buttons, cards and creatures; Enter or Space presses; Escape goes back; E ends your turn or finishes blocking; P drinks a Potion; I opens Items; C opens your deck. A game controller works too: the d-pad or stick moves, A presses, B goes back, X and Y are the shortcuts.", "FIX: A fight that has ended can't end a second time, so its rewards and costs count once.", "TESTS: the parallel checks now fail if any test didn't run (two new tests had been skipped there). 394 rules checks and 18 phone checks."] },
   { v: '0.99.137', title: 'Witherbloom Charm, and faster checks', notes: ["FIX: Witherbloom Charm. 'You may sacrifice a permanent. If you do, draw two cards.' now lets you choose the permanent (or nothing). You draw two only if you sacrificed one. The same goes for every card worded 'You may sacrifice a ...' or 'You may return a ...'.", "FIX: 'If you do' after a choice made as a spell resolves no longer counts the spell going to the graveyard as 'doing it', so choosing nothing really does nothing.", "TESTS: the full checks now run in four groups side by side with the phone checks, in about 4 minutes instead of about 15. Every test still runs, in its own order, and each one is timed. 392 rules checks and 18 phone checks."] },
   { v: '0.99.136', title: 'The Open World, the Power Nine, and better fishing', notes: ["NEW: The Open World. Clear every stop of the Wilds (now the training grounds) and the north gate in town opens. Past it lie five lands, one for each colour of Magic, round the Crossroads. Roads are safe; in the tall grass wild creatures can attack. Each land has a dungeon with guards, a chest and a boss; a boss gives its land's emblem, and with all five the Shrine at the Crossroads calls the Spirit Dragon. Losing a fight wakes you at the camp (or outside the dungeon) with nothing lost. Walk with the arrow keys or WASD, tap where to go, or use the pad on a phone.", "NEW: Repels at the Card Shop (Supplies): 3 for 30 coins. Use one from Items in the Open World to keep wild creatures away for 60 steps.", "NEW: The Power Nine in the Wilds shop: 1,000 coins each, one of each in a deck. Black Lotus and the Moxen float round your hero for the rest of the fight: Lotus +3 mana every turn, Pearl 2 life each turn, Sapphire an extra card each turn, Jet 1 HP off each enemy each turn, Ruby haste and +1/+1 for your creatures, Emerald +3/+3 for your smallest creature. Ancestral Recall draws three, Time Walk gives you another turn, Timetwister reloads your hand.", "FIX: Fishing feels fairer. The button says Waiting until a fish bites, you have longer to hook it, the reel needle is slower with a wider green zone, and each reel pauses a moment so you see where it stopped. Space or Enter plays it.", "CHANGE: Bait is bought at the Card Shop (Supplies): 5 for 15 coins. You keep the bait you have; there is no daily refill now. The town's day now follows your local clock.", "TESTS: 391 rules checks and 18 phone checks."] },
   { v: '0.99.135', title: 'Face-down cards, Death\'s Shadow, and choosing amounts', notes: ["NEW: Face-down cards. Cloak (Cryptic Coat, Hide in Plain Sight, Become Anonymous, Ransom Note, Vannifar) puts a card onto the battlefield face down as a 2/2 creature with ward {2}, no name, no creature types and no color. It shows as a card back; hover over it to see which card it is (only you can, as the rules say).", "NEW: Turn a face-down creature face up by right-clicking it. Pay its mana cost if it's a creature card, or its morph, megamorph or disguise cost if it has one. A land or other non-creature card can't be turned face up this way. It stays the same permanent, with its counters and equipment, and 'When this creature is turned face up' abilities trigger.", "NEW: Manifest (Soul Summons) and manifest dread (Innocuous Rat, Hauntwoods Shrieker) use the same face-down cards, without ward.", "RULES: When a face-down creature leaves the battlefield it is revealed. Its own 'When this creature dies' ability doesn't trigger, because the face-down creature had no abilities.", "FIX: 'Equipped creature gets +1/+0 and can't be blocked' (Cryptic Coat) now gives the bonus. Before, the whole line was skipped.", "FIX: Death's Shadow shows and uses its real size: 'gets -X/-X, where X is your life total' is read, so at 20 life it is -7/-7 and dies, at 5 life it is 8/8. Every card whose power and toughness change by an X is read the same way, on itself, its equipment or its Aura (The Last Ride, Bonehoard, Exoskeletal Armor, Kagemaro's Clutch, Runechanter's Pike, Nighthowler). The card shows the changed P/T, and hovering it explains the X.", "FIX: Plunge into Darkness. 'Sacrifice any number of creatures' lets you choose which (none is allowed), and 'for each creature sacrificed this way' counts them. 'Pay any amount of life, then look at that many cards' asks the amount, then shows that many cards. Choosing 'one of those cards' for your hand works again for every card that looks at the top of your library.", "FIX: Rite of Consumption, Fling and Thud deal damage equal to the sacrificed creature's power, as it last was on the battlefield (counters included). 'You gain life equal to the damage dealt this way' then gains that much.", "UI: Paying any amount of life (Necrodominance, Plunge into Darkness) uses a clean chooser in the app's style: minus and plus buttons, a slider, a line that says what happens ('Life 14 → 10 · draw 4 cards'), and 'Pay nothing' / 'Pay 4 life' buttons. Necrodominance asks only once. Other number questions use the same minus and plus buttons.", "TESTS: 389 rules checks and 18 phone checks."] },
@@ -18544,7 +18545,7 @@ function townDialog(title, art, lines, buttons, extra) {
   const dlg = h('div', { class: 'town-dlg' + (extra ? ' town-dlg-big' : ''), role: 'dialog', 'aria-label': title }, h('div', { class: 'town-box' },
     h('div', { class: 'town-box-head' }, art || null, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))), extra || null,
     h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), h('button', { class: 'town-btn', text: 'Leave', onclick: close }))));
-  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
+  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn:not([disabled])'); if (f) f.focus(); }, 30);   // v0.99.138 never a greyed-out button
   return dlg;
 }
 function townKeeperArt() { const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.className = 'town-keeper'; const ctx = c.getContext('2d'); townSprite(ctx, TOWN_KEEPER, TOWN_KEEPER_PAL, 0, 0, 4); return c; }
@@ -18570,10 +18571,13 @@ function townShop() {
 }
 // v0.99.136 Supplies: things to use, bought with coins (bait for the pier)
 function townSupplies() {
-  const t = townState(), can = t.coins >= TOWN_BAIT_PRICE, canR = t.coins >= OW_REPEL_PRICE, reps = (() => { try { return owState().bag.repel; } catch (e) { return 0; } })();
-  townDialog('Supplies', townKeeperArt(), [`"Bait for the pier: ${TOWN_BAIT_PACK} for ${TOWN_BAIT_PRICE} coins. Each cast uses one. And Repels for the Open World: ${OW_REPEL_PACK} for ${OW_REPEL_PRICE} coins. One keeps wild creatures away for ${OW_REPEL_STEPS} steps."`, `You have ${t.bait} bait, ${reps} Repel${reps === 1 ? '' : 's'} and ${t.coins} coins.`],
+  const t = townState(), can = t.coins >= TOWN_BAIT_PRICE, canR = t.coins >= OW_REPEL_PRICE, bag = (() => { try { return owState().bag; } catch (e) { return { repel: 0, potion: 0, elixir: 0 }; } })(), reps = bag.repel;
+  const canP = t.coins >= OW_POTION_PRICE, canE = t.coins >= OW_ELIXIR_PRICE, world = owUnlocked();   // v0.99.138 Potions and Elixirs for the Open World
+  townDialog('Supplies', townKeeperArt(), [`"Bait for the pier: ${TOWN_BAIT_PACK} for ${TOWN_BAIT_PRICE} coins. Each cast uses one. And Repels for the Open World: ${OW_REPEL_PACK} for ${OW_REPEL_PRICE} coins. One keeps wild creatures away for ${OW_REPEL_STEPS} steps.${world ? ` A Potion, ${OW_POTION_PRICE} coins, gives back ${OW_POTION_LIFE} life; an Elixir, ${OW_ELIXIR_PRICE}, brings back every use of one card.` : ''}"`, `You have ${t.bait} bait, ${reps} Repel${reps === 1 ? '' : 's'}${world ? `, ${bag.potion} Potion${bag.potion === 1 ? '' : 's'}, ${bag.elixir} Elixir${bag.elixir === 1 ? '' : 's'}` : ''} and ${t.coins} coins.`],
     [{ text: `Buy ${TOWN_BAIT_PACK} bait (${TOWN_BAIT_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${TOWN_BAIT_PRICE - t.coins} more coins`, close: false, fn: () => { const u = townState(); if (u.coins < TOWN_BAIT_PRICE) return; u.coins -= TOWN_BAIT_PRICE; u.bait += TOWN_BAIT_PACK; u.log.unshift({ at: Date.now(), text: `Bought ${TOWN_BAIT_PACK} bait (-${TOWN_BAIT_PRICE} coins)` }); townSave(u); townHud(); townSay(`${TOWN_BAIT_PACK} bait: you have ${u.bait} now.`); townSupplies(); } },
       { text: `Buy ${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: !canR, title: canR ? '' : `You need ${OW_REPEL_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyRepel()) { townHud(); townSay(`${OW_REPEL_PACK} Repels: use them from Items in the Open World.`); townSupplies(); } } },
+      ...(world ? [{ text: `Buy a Potion (${OW_POTION_PRICE})`, disabled: !canP, title: canP ? '' : `You need ${OW_POTION_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyItem('potion')) { townHud(); townSay('A Potion: drink it from Items in the Open World, or in a fight.'); townSupplies(); } } },
+        { text: `Buy an Elixir (${OW_ELIXIR_PRICE})`, disabled: !canE, title: canE ? '' : `You need ${OW_ELIXIR_PRICE - t.coins} more coins`, close: false, fn: () => { if (owBuyItem('elixir')) { townHud(); townSay('An Elixir: use it from Items in the Open World.'); townSupplies(); } } }] : []),
       { text: 'Back to the shop', close: false, fn: townShop }]);
 }
 // ---- the outfit rack at the Card Shop: buy an outfit once, then wear any outfit you have
@@ -18906,7 +18910,9 @@ function getDeckByName(n) { const all = loadDecks(); if (!all[n]) return null; c
 //  - v0.99.129 The Wilds has its own cards, apart from your decks and the Archive: you start with the starter deck's cards and buy more for coins at
 //    the Card Shop in town (WILDS_SHOP, up to 4 of each); your Wilds deck is built from them. The duel is a side view: the enemies on the left, your
 //    creatures in front of you, and you on the right.
-const WILDS_KEY = 'mtgpt.wilds', WILDS_MIN_DECK = 15;
+const WILDS_KEY = 'mtgpt.wilds', WILDS_MIN_DECK = 15, WILDS_DECK_MAX = 28;   // v0.99.138 a Wilds deck holds 15 to 28 cards
+// why a Wilds deck can't fight ('' = it can)
+const wildsDeckShort = n => n < WILDS_MIN_DECK ? `A deck needs ${WILDS_MIN_DECK} cards (yours has ${n})` : n > WILDS_DECK_MAX ? `A deck holds at most ${WILDS_DECK_MAX} cards (yours has ${n}): take some out in Deck` : '';
 const WILDS_KW = ['flying', 'reach', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'haste', 'defender', 'menace', 'flash'];
 // The creatures met on the trail with their real power, toughness, keywords, type line and colours (the rules suite checks them against the card
 // data), so the Wilds works before any card data is loaded.
@@ -19169,14 +19175,15 @@ function wildsBuy(name) {
   if ((st.own[name] || 0) >= wildsCap(name)) return `you have ${wildsCap(name)} ${name} already, the most a deck can use`;
   if (t.coins < price) return `you need ${price - t.coins} more coins`;
   t.coins -= price; t.log.unshift({ at: Date.now(), text: `-${price} coins: bought ${name} for the Wilds` }); townSave(t);
-  st.own[name] = (st.own[name] || 0) + 1; st.deck[name] = (st.deck[name] || 0) + 1; wildsSave(st);
+  st.own[name] = (st.own[name] || 0) + 1; if (wildsDeckCards(st).length < WILDS_DECK_MAX) st.deck[name] = (st.deck[name] || 0) + 1; wildsSave(st);   // v0.99.138 a full deck (28) leaves it in your cards
   try { townHud(); } catch (e) { /* no town */ }
   return '';
 }
 // put one more copy of a card you own in the deck (d = 1), or take one out (d = -1)
 function wildsDeckSet(name, d) {
   const st = wildsState(), have = st.own[name] || 0, now = st.deck[name] || 0, next = Math.max(0, Math.min(have, now + d));
-  if (next === now) return false; if (next) st.deck[name] = next; else delete st.deck[name]; wildsSave(st); return true;
+  if (next === now) return false; if (d > 0 && wildsDeckCards(st).length >= WILDS_DECK_MAX) return false;   // v0.99.138 the deck is full
+  if (next) st.deck[name] = next; else delete st.deck[name]; wildsSave(st); return true;
 }
 // ---- the duel
 let wildsDuel = null, wildsUidN = 0;
@@ -19201,6 +19208,7 @@ function wildsStart(stop, cards, opts) {
   opts = opts || {}; const S = wildsStopOf(stop); if (!S) return null;
   const D = wildsDuel = { stop, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: S.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? S.lives : 1)), mine: [],
     phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '', relics: [], extra: 0 };
+  if (opts.life) D.life = opts.life; if (opts.maxLife) D.maxLife = opts.maxLife; if (opts.max) D.max = D.mana = Math.max(1, Math.min(10, opts.max));   // v0.99.138 the Open World's expedition
   if (opts.hand) D.hand = opts.hand.slice(); else for (let i = 0; i < 5 && D.lib.length; i++) D.hand.push(D.lib.shift());
   wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
   return D;
@@ -19386,6 +19394,7 @@ function wildsRelicsTurn(D) {
   if (wRelic('jet') && D.phase === 'main') { for (const c of D.foes) if (!wDead(c)) { c.dmg += 1; D.hits.push({ id: c.id, n: 1 }); } wildsLog(D, 'Mox Jet: each enemy loses 1 HP.'); wildsSweep(D); }
 }
 function wildsEnd(D, won, why) {
+  if (D.phase === 'won' || D.phase === 'lost') return;   // v0.99.138 a fight ends once (its rewards and costs count once)
   D.phase = won ? 'won' : 'lost'; D.pend = null; D.sel = null;
   if (D.stop && typeof D.stop === 'object' && D.stop.world) { owDuelEnd(D, won, why); return; }   // v0.99.136 a fight in the Open World
   const st = wildsState(), S = WILDS_TRAIL[D.stop];
@@ -19467,7 +19476,7 @@ function wildsDialog(title, lines, buttons, extra, noLeave) {
   const dlg = h('div', { class: 'town-dlg wm-dlg', role: 'dialog', 'aria-label': title, 'data-stay': noLeave ? '1' : null }, h('div', { class: 'town-box' },
     h('div', { class: 'town-box-head' }, h('div', null, h('b', { text: title }), ...lines.map(l => h('p', { text: l })))), extra || null,
     h('div', { class: 'town-box-btns' }, ...buttons.map(b => h('button', { class: 'town-btn' + (b.primary ? ' primary' : ''), text: b.text, disabled: !!b.disabled, title: b.title || '', onclick: () => { if (b.close !== false) close(); b.fn && b.fn(); } })), noLeave ? null : h('button', { class: 'town-btn', text: 'Close', onclick: close }))));
-  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn'); if (f) f.focus(); }, 30);
+  root.append(dlg); setTimeout(() => { const f = dlg.querySelector('.town-btn.primary:not([disabled])') || dlg.querySelector('.town-btn:not([disabled])'); if (f) f.focus(); }, 30);   // v0.99.138 never a greyed-out button
   return dlg;
 }
 function wildsMapView() {
@@ -19491,28 +19500,31 @@ function wildsFoeCard(name, lives) {
 function wildsStopDlg(i) {
   const S = WILDS_TRAIL[i], st = wildsState(); if (!S) return;
   if (!wildsOpenAt(st, i)) { wildsSay(`Clear ${WILDS_TRAIL[i - 1].name} first.`); return; }
-  const n = wildsDeckCards(st).length, first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (i + 1) : 10, short = n < WILDS_MIN_DECK;
-  wildsDialog(S.name, [`${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way.`, S.boss ? `A boss: ${S.foes[0]} has ${S.lives} lives. Each time it falls it rises again with no damage.` : '', `A win pays ${coins} coins${first && S.boss ? ' and a pack' : ''}${first ? '' : ' (you cleared it before)'}.`, `Your Wilds deck: ${n} cards${short ? `, and it needs ${WILDS_MIN_DECK}` : ''}.`].filter(Boolean),
-    [{ text: 'Fight!', primary: true, disabled: short, title: short ? `A deck needs ${WILDS_MIN_DECK} cards` : '', fn: () => wildsBegin(i) }, { text: 'Deck', fn: wildsDeckDlg }],
+  const n = wildsDeckCards(st).length, first = !st.cleared.includes(S.id), coins = first ? 20 + 10 * (i + 1) : 10, short = wildsDeckShort(n);
+  wildsDialog(S.name, [`${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way.`, S.boss ? `A boss: ${S.foes[0]} has ${S.lives} lives. Each time it falls it rises again with no damage.` : '', `A win pays ${coins} coins${first && S.boss ? ' and a pack' : ''}${first ? '' : ' (you cleared it before)'}.`, `Your Wilds deck: ${n} cards.${short ? ' ' + short + '.' : ''}`].filter(Boolean),
+    [{ text: 'Fight!', primary: true, disabled: !!short, title: short, fn: () => wildsBegin(i) }, { text: 'Deck', fn: () => wildsDeckDlg() }],
     h('div', { class: 'wm-foes' }, ...S.foes.map((n, k) => wildsFoeCard(n, k === 0 ? S.lives || 1 : 1))));
 }
-function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${n < WILDS_MIN_DECK ? ` (a deck needs ${WILDS_MIN_DECK})` : ''}. ${st.cleared.length} of ${WILDS_TRAIL.length} stops cleared.`; }
+function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(st).length, own = Object.values(st.own).reduce((a, b) => a + b, 0); return `Your Wilds deck: ${n} of your ${own} Wilds cards${wildsDeckShort(n) ? ` (${wildsDeckShort(n).replace(/^A/, 'a')})` : ''}. ${st.cleared.length} of ${WILDS_TRAIL.length} stops cleared.`; }
 // the colour class of a card's frame: one colour, M for two or more, C for colourless
 const wildsColCls = r => 'c-' + (r.col && r.col.length === 1 ? r.col[0] : r.col && r.col.length ? 'M' : 'C');
 // the deck builder: every Wilds card you own, with how many copies are in the deck; - and + take one out or put one in
-function wildsDeckDlg() {
-  const st0 = wildsState(), order = WILDS_SHOP.map(x => x[0]), names = Object.keys(st0.own).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+// lock: why the deck can't be changed here ('' or nothing = it can); in the Open World the capacity line shows (v0.99.138)
+function wildsDeckDlg(lock) {
+  lock = typeof lock === 'string' ? lock : '';   // an onclick passes its event
+  const st0 = wildsState(), world = !!document.querySelector('#wildsRoot[data-ow]'), order = WILDS_SHOP.map(x => x[0]), names = Object.keys(st0.own).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const count = h('p', { class: 'wm-count', 'aria-live': 'polite' }), list = h('div', { class: 'wm-coll' });
   const row = n => { const st = wildsState(), r = wildsRead(n), have = st.own[n] || 0, inD = st.deck[n] || 0;
     return h('div', { class: 'wm-row ' + wildsColCls(r), 'data-card': n }, h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('span', { class: 'wm-ct' }, h('b', { text: n }), h('span', { text: wildsCardText(r) })),
-      h('span', { class: 'wm-qty' }, h('button', { class: 'town-btn wm-minus', text: '−', 'aria-label': `Take a ${n} out of the deck`, disabled: !inD, onclick: () => upd(n, -1) }), h('span', { class: 'wm-n', text: `${inD} of ${have}` }), h('button', { class: 'town-btn wm-plus', text: '+', 'aria-label': `Put a ${n} in the deck`, disabled: inD >= have, onclick: () => upd(n, 1) }))); };
-  const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} card${k === 1 ? '' : 's'}${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.`; const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
-  const upd = (n, d) => { wildsDeckSet(n, d); const old = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`), nw = row(n); if (old) old.replaceWith(nw); say(); const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
+      lock ? h('span', { class: 'wm-qty' }, h('span', { class: 'wm-n', text: `${inD} of ${have}` }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)
+        : h('span', { class: 'wm-qty' }, h('button', { class: 'town-btn wm-minus', text: '−', 'aria-label': `Take a ${n} out of the deck`, disabled: !inD, onclick: () => upd(n, -1) }), h('span', { class: 'wm-n', text: `${inD} of ${have}` }), h('button', { class: 'town-btn wm-plus', text: '+', 'aria-label': `Put a ${n} in the deck`, disabled: inD >= have || wildsDeckCards(st).length >= WILDS_DECK_MAX, title: wildsDeckCards(st).length >= WILDS_DECK_MAX ? `The deck is full (${WILDS_DECK_MAX})` : '', onclick: () => upd(n, 1) }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)); };
+  const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} of at most ${WILDS_DECK_MAX} cards${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.` + (world ? (() => { const e = owExp(owState()); return ` Capacity ${e.cost} of ${e.cap} (level ${e.L})${e.cost > e.cap ? ': too much to fight, take some cards out' : ''}.`; })() : ''); const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
+  const upd = (n, d) => { wildsDeckSet(n, d); for (const r of [...list.querySelectorAll('.wm-row')]) r.replaceWith(row(r.dataset.card)); const nw = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`); say(); if (world) try { owHud(); } catch (e) { /* no world */ } const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
   list.replaceChildren(...names.map(row)); say();
-  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. Up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`], [], h('div', null, count, list));
+  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. ${WILDS_MIN_DECK} to ${WILDS_DECK_MAX} cards, up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`, world ? `In the Open World each card takes deck capacity (◆): 1, 2 or 3 by how strong it is, a Power Nine card 6. Levels raise your capacity.` : '', lock || ''].filter(Boolean), [], h('div', null, count, list));
 }
 function wildsBegin(i) {
-  const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) return;
+  const cards = wildsDeckCards(); if (wildsDeckShort(cards.length)) return;
   wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView();
 }
 // ---- the Wilds counter at the Card Shop in town: real cards the Wilds reads, for coins (src/93-town.js's townShop opens it)
@@ -19532,6 +19544,42 @@ function wildsShopDlg(pick) {
   fill();
   townDialog('Cards for the Wilds', townKeeperArt(), ['"These are for the Wilds past the east gate. They stay in your Wilds deck: they never go in your decks or the Archive."', `Up to ${WILDS_MAX_COPIES} of each card; the Power Nine, 1,000 coins each, one of each.`],
     [{ text: 'Back to the counter', close: false, fn: townShop }], h('div', { class: 'ws-body' }, coinsP, chips, list));
+}
+// v0.99.138 choosing blockers in one place: each attacker with a button for each of your creatures. Press one to block that attacker with it, press it
+// again to take the block back; a creature blocks one attacker, so choosing it for another moves it. A creature that can't block that attacker is
+// greyed out with the reason (tapped, or the attacker flies).
+function wildsBlockPanel(D) {
+  const mine = D.mine.filter(c => !wDead(c)), rows = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(Boolean); if (!rows.length) return null;
+  const up = t => t.charAt(0).toUpperCase() + t.slice(1);
+  return h('div', { class: 'wd-blockp', role: 'group', 'aria-label': 'Choose blockers' }, ...rows.map(a => {
+    const bl = D.blocks[a.id] || [], st = bl.length ? `blocked by ${wildsList(bl.map(id => (D.mine.find(c => c.id === id) || {}).name || ''))}` : `hits you for ${wP(a)}`;
+    return h('div', { class: 'wd-brow' + (bl.length ? ' blocked' : '') }, h('span', { class: 'wd-batk' }, h('b', { text: `${a.name} ${wP(a)}/${wT(a)}${wHas(a, 'flying') ? ' (flying)' : ''}` }), h('span', { text: st })),
+      h('span', { class: 'wd-bchips' }, ...(mine.length ? mine.map(c => { const on = bl.includes(c.id), why = on ? '' : wildsCanBlock(D, c, a), other = !on && wildsBlockOf(D, c.id);
+        return h('button', { class: 'wd-chip' + (on ? ' on' : ''), 'data-chip': c.id + '-' + a.id, 'aria-pressed': on ? 'true' : 'false', disabled: !!why, title: why ? up(why) : on ? `${c.name} blocks ${a.name}: press again to take the block back` : other ? `${c.name} blocks another attacker now: press to block ${a.name} instead` : `Block ${a.name} with ${c.name}`,
+          text: `${on ? '\u2713 ' : ''}${c.name} ${wP(c)}/${wT(c)}${other ? ' \u21bb' : ''}`, onclick: () => { wildsBlock(c.id, a.id); D.sel = null; wildsRender(); } }); }) : [h('span', { class: 'wd-bnone', text: 'You have no creature to block with.' })])));
+  }));
+}
+// keyboard and controller play (src/95-wilds-controls.js): after each drawing the focus goes back to the same card, creature or button, or on to
+// where the next choice is (a target, an enemy to fight, a blocker)
+let wildsKeyNav = false;
+document.addEventListener('pointerdown', () => { wildsKeyNav = false; }, true);
+function wildsFocusKey(el) {
+  if (!el || !el.closest || !el.closest('#wdBox')) return null;
+  if (el.dataset.chip) return `[data-chip="${el.dataset.chip}"]`;
+  if (el.classList.contains('wd-unit')) return `.wd-unit[data-id="${el.dataset.id}"]`;
+  if (el.classList.contains('wd-card')) return { hand: +el.dataset.i };
+  return el.id ? '#' + el.id : null;
+}
+function wildsRefocus(D, key) {
+  if (!wildsKeyNav || document.querySelector('#wildsRoot .town-dlg')) return; const box = document.getElementById('wdBox'); if (!box) return;
+  const q = x => box.querySelector(x), turned = D.focusPhase !== D.phase; D.focusPhase = D.phase; let el = null;   // a new phase: its first choice, not the old focus
+  if (turned) key = null;
+  if (D.pend) el = q('.wd-unit.tgt');
+  else if (D.phase === 'main' && D.sel) el = q('.wd-unit.foe');
+  if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
+  if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
+  if (!el) el = q('.wd-card:not(.no)') || q('#wdEnd') || q('#wdDone');
+  if (el && el !== document.activeElement) el.focus();
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
@@ -19648,28 +19696,30 @@ function wildsPrompt(D) {
   const nm = id => ((wildsFind(D, id) || {}).name || '');
   if (D.pend) return `Choose ${WILDS_TGT[D.pend.fx[D.pend.got.length].tg] === 'any target' ? 'a creature' : WILDS_TGT[D.pend.fx[D.pend.got.length].tg]} for ${D.pend.name}: ${wildsFxText(D.pend.fx[D.pend.got.length])}.`;
   if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: tap an enemy to fight it.` : `Your turn ${D.turn}: cast cards from your hand, or tap one of your creatures and then an enemy to fight it. End your turn when you are done.`;
-  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Tap one of your untapped creatures, then the attacker it blocks. Instants work now too. Then press Done blocking.';
+  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers below (or let them through), then press Done blocking. Instants work now too.';
   return D.phase === 'won' ? 'You win!' : D.endWhy || 'You were beaten.';
 }
 function wildsRender() {
-  const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return;
+  const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
   const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
   const acts = [];
   if (D.pend && D.pend.spell) acts.push(h('button', { class: 'town-btn', text: 'Cancel', onclick: () => { D.pend = null; wildsRender(); } }));
   else if (D.phase === 'main') acts.push(h('button', { class: 'town-btn primary', id: 'wdEnd', text: 'End turn', disabled: !!D.pend, onclick: () => { wildsEndTurn(); wildsRender(); } }));
   else if (D.phase === 'block') acts.push(h('button', { class: 'town-btn primary', id: 'wdDone', text: 'Done blocking', disabled: !!D.pend, onclick: () => { wildsDoneBlocking(); wildsRender(); } }));
+  if (D.stop && D.stop.world && !D.pend && (D.phase === 'main' || D.phase === 'block')) { const np = owState().bag.potion;   // v0.99.138 a Potion in an Open World fight
+    acts.unshift(h('button', { class: 'town-btn', id: 'wdPotion', text: `Potion ×${np}`, disabled: !np || D.life >= (D.maxLife || 20), title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= (D.maxLife || 20) ? 'Your life is full' : `+${OW_POTION_LIFE} life, up to ${D.maxLife || 20}`, onclick: owBattlePotion })); }
   const stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
   box.replaceChildren(stage,
     h('div', { class: 'wd-cmd' },
       h('div', { class: 'wd-log', 'aria-live': 'polite' }, ...D.log.slice(0, 3).map(s => h('p', { text: s }))),
       h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
-      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null),
+      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null, D.phase === 'block' && !D.pend ? wildsBlockPanel(D) : null),
     h('div', { class: 'wd-hand' }, ...D.hand.map((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
       return h('button', { class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
         h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) })); })),
     h('div', { class: 'wd-acts' }, ...acts));
-  wildsStage(D, stage);
+  wildsStage(D, stage); wildsRefocus(D, fk);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
@@ -19694,7 +19744,8 @@ function wildsUnitClick(id) {
     else if (D.sel) { wildsFight(D.sel, c.id); D.sel = null; }
     else D.why = `${c.name}: ${wP(c)}/${wT(c)}, HP ${Math.max(0, wHP(c))}${c.kw.length ? ', ' + c.kw.join(', ') : ''}. Tap one of your ready creatures first, then this enemy, to fight it.`;
   } else if (D.phase === 'block') {
-    if (!c.foe) { const b = wildsBlockOf(D, c.id); if (b) { wildsBlock(c.id, b); D.sel = null; } else if (c.tapped) D.why = `${c.name} is tapped and can't block.`; else D.sel = D.sel === c.id ? null : c.id; }
+    if (!c.foe) { const b = wildsBlockOf(D, c.id), can = D.attackers.filter(id => !wildsCanBlock(D, c, D.foes.find(x => x.id === id)));
+      if (b) { wildsBlock(c.id, b); D.sel = null; } else if (c.tapped) D.why = `${c.name} is tapped and can't block.`; else if (can.length === 1 && D.sel !== c.id) { wildsBlock(c.id, can[0]); D.sel = null; } else D.sel = D.sel === c.id ? null : c.id; }   // v0.99.138 one attacker it can block: it blocks that one
     else if (D.sel) { if (wildsBlock(D.sel, c.id)) D.sel = null; }
     else D.why = D.attackers.includes(c.id) ? `Tap one of your untapped creatures first, then ${c.name}, to block it.` : `${c.name} is not attacking.`;
   }
@@ -19713,7 +19764,7 @@ document.addEventListener('keydown', e => {
   if (unit && e.target === unit) { e.preventDefault(); wildsUnitClick(+unit.dataset.id); return; }   // a creature tile is a div (it holds the mana button)
   if (e.key !== 'Escape') return; e.preventDefault();
   const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
-  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else D.sel = null; wildsRender(); return; }
+  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
   if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
   closeWilds(true);
 }, true);
@@ -19776,7 +19827,8 @@ function recapListEl(name) {
 //    green, then red, white, black and blue. A Repel (Supplies at the Card Shop) keeps them away for a number of steps.
 //  - Each land has a dungeon: guards block its halls (2 or 3 fights), a chest holds a card of its colour, and its boss waits at the back. A boss's
 //    first defeat gives the land's emblem; with all five the shrine at the Crossroads calls the Spirit Dragon.
-//  - Losing a fight sends you back to the camp at the Crossroads (in a dungeon: back outside its door). Nothing else is lost.
+//  - v0.99.138 an expedition (src/95-world-expedition.js): life, mana level and used cards carry over between fights; the camp rests you; a revival
+//    spring in each land brings used cards back. Losing a fight: you wake at the camp, rested. Nothing else is lost.
 //  - Walk with the arrow keys or WASD, the touch pad, a tap (you walk there along the shortest way) or a game controller (src: wwPad).
 const WW_RW = 22, WW_RH = 16, WW_W = WW_RW * 3, WW_H = WW_RH * 2;
 // tier: how hard the land's creatures are (and what a win there pays); hub: where its roads meet; door: its dungeon's door (the door faces down);
@@ -19846,7 +19898,8 @@ function wwBuild() {
       const c = g[y][x]; g[y][x] = d ? (c === '~' ? '~' : '.') : (c === '~' ? 'B' : '=');
     }
   }
-  return { g, signs };
+  const springs = owPlaceSprings(g);   // v0.99.138 a revival spring in each land
+  return { g, signs, springs };
 }
 function wwBuildLand(g, reg, signs) {
   const rnd = wwRng(reg.seed), x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, id = reg.id, isle = id === 'U';
@@ -19911,10 +19964,14 @@ const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: 
 const owNum = (v, d) => Number.isFinite(+v) ? +v : d;
 function owState() {
   const v = lsGet(OW_KEY, null) || {}, lands = WILDS_REGIONS.filter(r => r.door).map(r => r.id), list = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(ok))] : [];
-  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null;
-  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: Math.max(0, owNum(v.bag && v.bag.repel, 0)) },
+  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
+  const used = {}; if (v.used && typeof v.used === 'object') for (const [n, k] of Object.entries(v.used)) if (WILDS_CARDS[n] && Math.floor(+k) > 0) used[n] = Math.floor(+k);
+  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
     bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), guards: Object.fromEntries(lands.map(id => [id, Math.max(0, owNum(v.guards && v.guards[id], 0))])),
-    wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)) };
+    wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)),
+    // v0.99.138 the expedition: life (null = full), mana level, used cards, springs used since the last rest, experience, the intro seen
+    life: v.life == null || !Number.isFinite(+v.life) ? null : Math.max(0, Math.floor(+v.life)), mana: Math.max(1, Math.min(10, Math.floor(owNum(v.mana, 1)))), used, revived: list(v.revived, id => lands.includes(id)),
+    xp: v.xp == null ? owXpSeed(v) : Math.max(0, Math.floor(owNum(v.xp, 0))), exp: !!v.exp };
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -19930,7 +19987,7 @@ const owGuardDown = (st, id, k) => (st.guards[id] || 0) >= k;
 function owSolid(G, st, x, y) {
   const t = owTile(G, x, y);
   if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
-  return 'T~KSCHFb'.includes(t);
+  return 'T~KSCHFbV'.includes(t);
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -19942,7 +19999,8 @@ function openWorld() {
   try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
   document.body.append(h('div', { id: 'wildsRoot', class: 'town wilds ow', 'data-ow': '1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Open World' })); document.body.classList.add('wilds-on');
   owView();
-  const st = owState(); if (!st.seen.length) { st.seen.push('X'); owSave(st); wildsDialog('The Open World', ['Five lands lie round the Crossroads, one for each colour of Magic. Roads are safe; in the tall grass wild creatures can attack.', 'Each land has a dungeon with guards, a chest and a boss. A boss you beat gives its land’s emblem; with all five, the Shrine at the Crossroads calls the Spirit Dragon.', 'Losing a fight is no disaster: you wake at the camp (or outside the dungeon), with nothing lost. A Repel from the Card Shop (Supplies) keeps wild creatures away for a while.'], [{ text: 'Let’s go', primary: true }]); }
+  const st = owState(); if (!st.seen.length) { st.seen.push('X'); owSave(st); wildsDialog('The Open World', ['Five lands lie round the Crossroads, one for each colour of Magic. Roads are safe; in the tall grass wild creatures can attack.', 'Each land has a dungeon with guards, a chest and a boss. A boss you beat gives its land’s emblem; with all five, the Shrine at the Crossroads calls the Spirit Dragon.', 'Losing a fight is no disaster: you wake at the camp (or outside the dungeon), with nothing lost. A Repel from the Card Shop (Supplies) keeps wild creatures away for a while.'], [{ text: 'Let’s go', primary: true, fn: owExpIntro }]); return; }
+  owExpIntro();
 }
 // leaving puts you back in town just inside the north gate
 function owClose(toTown) {
@@ -19955,6 +20013,7 @@ function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; retu
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
   if (t) t.textContent = owPlaceName(st); if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
+  const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
 }
 function owView() {
   const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
@@ -19963,8 +20022,8 @@ function owView() {
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(
-    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }),
-      h('button', { class: 'town-btn', text: 'Items', onclick: owItems }), h('button', { class: 'town-btn', text: 'Deck', onclick: () => wildsDeckDlg() }), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
+    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }), h('span', { class: 'town-day ow-stat', id: 'owStat' }),
+      h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), h('button', { class: 'town-btn', text: 'Deck', onclick: () => wildsDeckDlg(OW_DECK_LOCK) }), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
@@ -20002,16 +20061,17 @@ function owWalkTo(tx, ty) {
     for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
-  r.path = path; r.held = null; r.after = use && 'SHCFb123B'.includes(owTile(G, use[0], use[1])) ? use : null;
+  r.path = path; r.held = null; r.after = use && 'SHCFbV123B'.includes(owTile(G, use[0], use[1])) ? use : null;
 }
-function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, the camp, a guard or a boss to use it.'); }
+function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, the camp, a spring, a guard or a boss to use it.'); }
 // the tile in front of you: signs, the shrine, the camp, the broken bridge; in a dungeon its guards and boss
 function owBump(x, y) {
   const st = owState(), G = owRun ? owRun.G : owGrid(st), t = owTile(G, x, y);
   if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
   if (t === 'S') { owSay(G.signs[x + ',' + y] || 'A weathered signpost.'); return true; }
   if (t === 'H') { owShrineDlg(); return true; }
-  if (t === 'C' || t === 'F') { wildsDialog('The camp', ['A tent and a campfire at the Crossroads: if you lose a fight out here, you wake up by this fire.', `Wild fights won: ${st.wins}. Emblems: ${owEmblems(st)}/5.`], [{ text: 'Rest a moment', primary: true, fn: () => owSay('You rest by the fire. The road goes on.') }]); return true; }
+  if (t === 'C' || t === 'F') { owCampDlg(); return true; }
+  if (t === 'V') { owSpringDlg(wwRegionAt(x, y).id); return true; }
   if (t === 'b') { owSay('The bridge is out. The far shore is the Tidewater Isles: go round by the Sunlit Plains or the Gloomfen.'); return true; }
   return false;
 }
@@ -20044,10 +20104,11 @@ function owEncounter(reg) {
   owFight({ id: 'wild-' + reg.id, name: reg.name, foes, world: 'wild', land: reg.id, tier: reg.tier, scene: OW_SCENE[reg.id] });
 }
 function owFight(S) {
-  const cards = wildsDeckCards(); if (cards.length < WILDS_MIN_DECK) { owSay(`Your Wilds deck needs ${WILDS_MIN_DECK} cards to fight: build it from Deck.`); return; }
+  const why = owDeckWhy(); if (why) { owSay(why.charAt(0).toUpperCase() + why.slice(1) + '. Change it at the camp (or in town).'); return; }
+  const st = owState(), e = owExp(st), cards = owAvailable(st);   // v0.99.138 only the cards not used since you last rested
   owStop(); const root = document.getElementById('wildsRoot'); if (!root) return;
   const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; wildsStart(S, cards); wildsDuelView(); }, 520);
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
 }
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
 function owGuardDlg(id, k) {
@@ -20082,34 +20143,34 @@ function owCardEl(name) { const c = WILDS_CARDS[name] || {}, r = wildsRead(name)
 // called by wildsEnd (src/94-wilds.js) when a fight out here ends
 function owDuelEnd(D, won, why) {
   const S = D.stop, st = owState();
-  if (!won) {
+  if (!won) {   // v0.99.138 you wake at the camp, rested (dungeon progress stays)
     st.losses++; D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy);
-    if (st.dg) { const [dx, dy] = wwDoorAt(st.dg.id); D.owWake = `You come to outside ${WILDS_DUNGEONS[st.dg.id].name}.`; st.dg = null; st.x = dx; st.y = dy + 1; st.dir = 'down'; }
-    else { D.owWake = 'You wake up by the campfire at the Crossroads.'; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; }
-    st.safe = 0; owSave(st); return;
+    D.owWake = st.dg ? `You come to by the campfire at the Crossroads, far from ${WILDS_DUNGEONS[st.dg.id].name}. Its guards stay beaten.` : 'You wake up by the campfire at the Crossroads.';
+    st.dg = null; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; st.safe = 0; owSave(st); owRest(); return;
   }
-  st.wins++; let coins = 0, pack = 0, extra = '';
+  st.wins++; const before = owExp(st); let coins = 0, pack = 0, extra = '';
   if (S.world === 'wild') coins = 6 + 4 * S.tier;
   else if (S.world === 'guard') { coins = 15 + 5 * S.tier; st.guards[S.land] = Math.max(st.guards[S.land] || 0, S.k); extra = S.k < WILDS_DUNGEONS[S.land].guards.length ? 'The way on is open.' : 'The way to the boss is open.'; }
   else if (S.world === 'boss') { const first = !st.bosses.includes(S.land); if (first) { st.bosses.push(S.land); coins = 60 + 20 * S.tier; pack = 1; extra = `You won the ${wwLand(S.land).colour} emblem: ${owEmblems(st)} of 5.${owEmblems(st) === 5 ? ' Take all five to the Shrine at the Crossroads.' : ''}`; } else coins = 20; }
   else if (S.world === 'shrine') { const first = !st.bosses.includes('S'); if (first) { st.bosses.push('S'); coins = 300; pack = 2; extra = 'The Spirit Dragon is beaten: you are the Champion of the Open World!'; } else coins = 50; }
-  owSave(st); D.reward = { coins, pack, extra };
+  // v0.99.138 the expedition: life and mana level carry on, the cards cast are used (creatures still standing come back), experience, drops
+  owSpend(D, st); if (Number.isFinite(D.life)) st.life = Math.max(1, Math.min(before.max, D.life)); if (Number.isFinite(D.max)) st.mana = Math.max(1, Math.min(10, D.max));
+  const xp = (OW_XP[S.world] || OW_XP.wild)(S.tier || 1), L0 = before.L; st.xp += xp; const L1 = owLevel(st.xp), drops = owDrops(S, st);
+  if (L1 > L0) st.life = Math.min(owMaxLife(L1), (st.life == null ? before.max : st.life) + owMaxLife(L1) - owMaxLife(L0));
+  owSave(st); D.reward = { coins, pack, extra, xp, drops, up: L1 > L0 ? L1 : 0 };
   try { townEarn(coins, `won a fight in ${S.name} (the Open World)`); } catch (e) { /* no town */ }
   for (let k = 0; k < pack; k++) try { earnPack(`beat ${S.foes[0]} in the Open World`); } catch (e) { /* no packs */ }
   try { townQuest('wilds'); } catch (e) { /* no quests */ }
   wildsLog(D, `You win! +${coins} coins${pack ? ` and ${pack === 1 ? 'a pack' : pack + ' packs'}` : ''}.`);
 }
 function owEndDlg(D) {
-  if (D.phase === 'won') wildsDialog('Victory!', [`+${D.reward.coins} coins${D.reward.pack ? ` and ${D.reward.pack === 1 ? 'a pack' : D.reward.pack + ' packs'}: open ${D.reward.pack === 1 ? 'it' : 'them'} at the Card Shop in town` : ''}.`, D.reward.extra].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
-  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'Nothing is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+  const R = D.reward || {}, e = owExp(owState());
+  if (D.phase === 'won') wildsDialog('Victory!', [`+${R.coins} coins${R.pack ? ` and ${R.pack === 1 ? 'a pack' : R.pack + ' packs'}: open ${R.pack === 1 ? 'it' : 'them'} at the Card Shop in town` : ''}. +${R.xp || 0} experience.`, R.drops && R.drops.length ? `Dropped: ${wildsList(R.drops)}.` : '', R.extra,
+    R.up ? `Level up! Level ${R.up}: life up to ${owMaxLife(R.up)}, deck capacity ${owCapacity(R.up)}.` : '', `Life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.`].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'You rested: life full, every card back, mana 1. Nothing else is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
 }
-function owFlee() { wildsDialog('Run away?', ['You get away safely. Nothing is lost; this fight is over.'], [{ text: 'Run', primary: true, fn: owView }]); }
-// ---- Items: Repels (bought at the Card Shop, Supplies)
-function owItems() {
-  const st = owState();
-  wildsDialog('Items', [`Repel: ${st.bag.repel}. Each one keeps wild creatures away for ${OW_REPEL_STEPS} steps in the tall grass.${st.repel ? ` A Repel is working now: ${st.repel} steps left.` : ''}`, 'Buy Repels at the Card Shop in town (Supplies).'],
-    [{ text: st.repel ? 'Use another (adds to it)' : 'Use a Repel', primary: true, disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } }]);
-}
+// running keeps what the fight cost: your life, your mana level, and the cards you cast (creatures still standing come back) (v0.99.138)
+function owFlee() { wildsDialog('Run away?', ['You get away safely and this fight is over. Your life and mana stay as they are now, and the cards you cast stay used (creatures still standing come back).'], [{ text: 'Run', primary: true, fn: () => { const D = wildsDuel; if (D && D.stop && D.stop.world && D.phase !== 'won' && D.phase !== 'lost') { const st = owState(), e = owExp(st); owSpend(D, st); st.life = Math.max(1, Math.min(e.max, D.life)); st.mana = Math.max(1, Math.min(10, D.max)); owSave(st); } owView(); } }]); }
 function owBuyRepel() { const t = townState(); if (t.coins < OW_REPEL_PRICE) return false; t.coins -= OW_REPEL_PRICE; t.log.unshift({ at: Date.now(), text: `Bought ${OW_REPEL_PACK} Repels (-${OW_REPEL_PRICE} coins)` }); townSave(t); const s = owState(); s.bag.repel += OW_REPEL_PACK; owSave(s); return true; }
 // ---- the town's north gate (src/93-town.js)
 function townWorldGate() {
@@ -20152,6 +20213,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   if (t === 'D') { rect('#5a5660', 0, 0, 16, 16); rect('#141018', 3, 3, 10, 13); rect('#141018', 4, 2, 8, 1); rect('#2a2430', 4, 4, 8, 12); rect('#ffd447', 7, 9, 2, 2); return; }
   if (t === 'C') { ground(); rect('#a83a3a', 2, 4, 12, 11); rect('#c85a4a', 4, 2, 8, 3); rect('#3a1a14', 7, 8, 3, 7); return; }
   if (t === 'F') { ground(); rect('#5a3a24', 3, 12, 10, 2); const f = Math.floor(ts / 160) % 2; rect('#ff8a3a', 5, 7 + f, 6, 5 - f); rect('#ffd447', 7, 5 + f, 2, 5); return; }
+  if (t === 'V') { ground(); const dry = (st.revived || []).includes(reg.id), f = Math.floor(ts / 300 + R(7) * 3) % 3; rect('#7a7a86', 2, 6, 12, 9); rect('#9a9aa6', 3, 5, 10, 2); rect(dry ? '#4a4a56' : '#3f9fe0', 4, 7, 8, 5); if (!dry) { rect('#bfe8ff', 5 + f * 2, 8, 2, 1); rect('#e8fbff', 7, 2 + f, 2, 2); } return; }
   if (t === 'H') { ground(); rect('#8a8a96', 2, 6, 12, 10); rect('#b8b8c4', 3, 4, 10, 3); WILDS_REGIONS.filter(rr => rr.door).forEach((rr, k) => rect(st.bosses.includes(rr.id) ? ({ W: '#fff4d6', U: '#5a9ae0', B: '#9a7ac0', R: '#ff6a3a', G: '#5ad04a' })[rr.id] : '#3a3a44', 3 + k * 2, 9, 2, 2)); return; }
   ground();
 }
@@ -20176,6 +20238,204 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); owUse(); }
 }, true);
 document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && owRun.held === map[e.key]) owRun.held = null; }, true);
+// ---- v0.99.138 keyboard and game controller for the side game (Alexandria Town, the Wilds, the Open World): no mouse needed.
+//  - Walking (town and Open World): the arrow keys or WASD; Enter or Space looks at or uses what is in front of you (src/93-town.js, src/95-open-world.js).
+//  - Windows, menus, the Wilds trail and battles: the arrow keys move to the nearest button, card or creature that way; Enter or Space presses it;
+//    Escape goes back (closes a window, drops a choice; in a battle with nothing to drop it asks whether to run).
+//  - Battles: E ends your turn (or finishes blocking), P drinks a Potion (Open World). On the Open World map: I opens Items, C your deck.
+//  - A game controller (the browser's Gamepad API, standard layout): the d-pad or left stick is the arrow keys, A is Enter, B is Escape,
+//    X is E in a battle (I on the map), Y is P in a battle (C on the map). Holding a direction repeats it in menus.
+const SG_FOCUS = 'button:not([disabled]), [tabindex="0"], input:not([disabled]), select:not([disabled])';
+const sgRoot = () => document.getElementById('wildsRoot') || document.getElementById('townRoot');
+// where the arrow keys move the focus: an open window, a battle, or the Wilds trail map (null = the arrows walk instead)
+function sgScope() {
+  const root = sgRoot(); if (!root) return null;
+  const dlg = [...root.querySelectorAll('.town-dlg')].pop(); if (dlg) return dlg;
+  if (root.id === 'wildsRoot' && (wildsDuel || !root.dataset.ow)) return root;
+  return null;
+}
+const sgSeen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+// move the focus to the nearest control in a direction (by where they are on screen)
+function sgMove(dir) {
+  const scope = sgScope(); if (!scope) return false;
+  const all = [...scope.querySelectorAll(SG_FOCUS)].filter(sgSeen); if (!all.length) return true;
+  const a = document.activeElement, cur = a && a !== scope && scope.contains(a) && sgSeen(a) ? a : null;
+  if (!cur) { const f = scope.querySelector('.town-btn.primary:not([disabled])') || all[0]; f.focus(); return true; }
+  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = Infinity;
+  for (const el of all) {
+    if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const main = dir === 'right' ? dx : dir === 'left' ? -dx : dir === 'down' ? dy : -dy, side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+    if (main <= 2) continue;
+    if (dir === 'left' || dir === 'right' ? side > main * 1.2 + Math.max(c.height, r.height) / 2 : side > main * 3 + Math.max(c.width, r.width) / 2) continue;   // only what lies that way
+    const sc = main + side * 2.5; if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) { best.focus(); try { best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* old browser */ } }
+  return true;
+}
+const SG_DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const sgClick = sel => { const b = document.querySelector(sel); if (b && !b.disabled) { b.click(); return true; } return false; };
+document.addEventListener('keydown', e => {
+  const root = sgRoot(); if (!root) return;
+  if (e.key !== 'Escape' && e.key !== 'Tab') try { wildsKeyNav = true; } catch (x) { /* no Wilds */ }
+  const t = e.target, typing = t && t.matches && t.matches('input, select, textarea');
+  const scope = sgScope(), battle = !!(root.id === 'wildsRoot' && wildsDuel && document.getElementById('wdBox')), dlg = scope && scope.classList.contains('town-dlg');
+  if (SG_DIRS[e.key] && scope && !typing) { e.preventDefault(); sgMove(SG_DIRS[e.key]); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && scope && !typing && !(t && t !== document.body && scope.contains(t))) { e.preventDefault(); sgMove('down'); return; }   // nothing chosen yet: choose the first
+  if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : '';
+  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); sgClick('#wdPotion'); } return; }
+  if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(OW_DECK_LOCK); } }
+}, true);
+// ---- the game controller: polled while the side game is open
+const SG_PAD = { held: {}, next: {}, raf: 0 };
+function sgSend(key, type) {
+  // a key from the controller goes to what has the focus, or to the page when nothing in the side game has it (so A on the map uses what is in front of you)
+  const a = document.activeElement, root = sgRoot(), on = a && a !== document.body && root && root.contains(a) && sgScope() && sgScope().contains(a);
+  (on ? a : document).dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
+}
+function sgPadDown(k) {
+  try { wildsKeyNav = true; } catch (x) { /* no Wilds */ }
+  const battle = !!(wildsDuel && document.getElementById('wdBox'));
+  if (k === 'X' || k === 'Y') { sgSend(battle ? (k === 'X' ? 'e' : 'p') : (k === 'X' ? 'i' : 'c')); return; }
+  if (k === 'Enter') {   // a key event made in code doesn't press a button by itself
+    const a = document.activeElement, scope = sgScope();
+    if (scope && a && scope.contains(a) && a.tagName === 'BUTTON') { a.click(); return; }
+  }
+  sgSend(k);
+}
+function sgPadLoop() {
+  SG_PAD.raf = 0; if (!sgRoot()) { SG_PAD.held = {}; return; }
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (gp) {
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), now = performance.now();
+    const st = { ArrowUp: b(12) || ay < -0.5, ArrowDown: b(13) || ay > 0.5, ArrowLeft: b(14) || ax < -0.5, ArrowRight: b(15) || ax > 0.5, Enter: b(0), Escape: b(1), X: b(2), Y: b(3) };
+    for (const [k, on] of Object.entries(st)) {
+      const was = SG_PAD.held[k], dir = !!SG_DIRS[k];
+      if (on && !was) { SG_PAD.held[k] = true; SG_PAD.next[k] = now + 380; sgPadDown(k); }
+      else if (on && dir && sgScope() && now >= SG_PAD.next[k]) { SG_PAD.next[k] = now + 150; sgPadDown(k); }
+      else if (!on && was) { SG_PAD.held[k] = false; if (dir) sgSend(k, 'keyup'); }
+    }
+  }
+  SG_PAD.raf = requestAnimationFrame(sgPadLoop);
+}
+const sgPadStart = () => { if (!SG_PAD.raf && sgRoot() && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) SG_PAD.raf = requestAnimationFrame(sgPadLoop); };
+window.addEventListener('gamepadconnected', sgPadStart);
+setInterval(sgPadStart, 1000);
+// ---- v0.99.138 The Open World as an expedition (the owner's design, 9 December 2026). Only out here: the Wilds trail stays fresh training.
+//  - Your life carries over from fight to fight, and so does your mana level: a fight that ends at 5 mana means the next starts at 5 (full), still
+//    growing by 1 a turn.
+//  - Each card can be cast as many times as you have it in your deck, then it is used up. A creature that survives a fight comes back; one that
+//    dies, and every spell cast, stays used.
+//  - Campfires (the camp at the Crossroads) are permanent: resting there brings your life to full, every card back, mana back to 1, and fills the
+//    revival springs again ("the world returns to its natural state"). Dungeon progress stays: guards, chests, bosses and emblems.
+//  - Revival springs, one in each land, bring every used card back but leave your life and mana as they are. Each works once until you rest.
+//  - Potions (+10 life) and Elixirs (one card's uses back) are sold at the Card Shop (Supplies) and dropped by enemies; a card can drop too.
+//  - Wins give experience. Each level adds 2 to your maximum life and 4 to your deck capacity: a card costs 1, 2 or 3 capacity by how strong it is
+//    (its price), a Power Nine card 6. A Wilds deck holds at most 28 cards (WILDS_DECK_MAX, src/94-wilds.js).
+//  - Losing a fight: you wake at the camp, rested. Nothing else is lost.
+const OW_LEVELS = [0, 60, 150, 280, 450, 660, 910, 1200, 1530, 1900];   // the experience for levels 1 to 10
+const OW_POTION_LIFE = 10, OW_POTION_PRICE = 20, OW_ELIXIR_PRICE = 40;
+function owLevel(xp) { let L = 1; for (let i = 1; i < OW_LEVELS.length; i++) if ((xp || 0) >= OW_LEVELS[i]) L = i + 1; return L; }
+const owMaxLife = L => 20 + 2 * (L - 1), owCapacity = L => 32 + 4 * (L - 1);
+function owCardCost(n) { if (WILDS_POWER9.has(n)) return 6; const p = wildsPrice(n); return p >= 100 ? 3 : p >= 50 ? 2 : 1; }
+function owDeckCost(ws) { ws = ws || wildsState(); return Object.entries(ws.deck).reduce((a, [n, k]) => a + k * owCardCost(n), 0); }
+// the expedition's numbers, with what is missing from an older save filled in
+function owExp(st) {
+  const L = owLevel(st.xp), max = owMaxLife(L), ws = wildsState(), deckN = wildsDeckCards(ws).length;
+  const used = Object.entries(st.used || {}).reduce((a, [n, k]) => a + Math.min(k, ws.deck[n] || 0), 0);
+  return { L, max, life: st.life == null ? max : Math.max(1, Math.min(max, st.life)), mana: Math.max(1, Math.min(10, st.mana || 1)), deckN, avail: deckN - used, cap: owCapacity(L), cost: owDeckCost(ws), next: OW_LEVELS[L] || null };
+}
+// the cards left for a fight: your deck less the ones used since you last rested
+function owAvailable(st) { const ws = wildsState(), out = []; for (const n of Object.keys(ws.deck)) { const k = Math.max(0, ws.deck[n] - ((st.used || {})[n] || 0)); for (let i = 0; i < k; i++) out.push(n); } return wildsShuffle(out); }
+function owRest() { const st = owState(), L = owLevel(st.xp); st.life = owMaxLife(L); st.mana = 1; st.used = {}; st.revived = []; owSave(st); return st; }
+// why your Wilds deck can't go into a fight out here ('' = it can)
+function owDeckWhy() {
+  const ws = wildsState(), n = wildsDeckCards(ws).length, st = owState(), e = owExp(st);
+  if (n < WILDS_MIN_DECK) return `your Wilds deck needs at least ${WILDS_MIN_DECK} cards (it has ${n})`;
+  if (n > WILDS_DECK_MAX) return `your Wilds deck holds at most ${WILDS_DECK_MAX} cards (it has ${n})`;
+  if (e.cost > e.cap) return `your deck costs ${e.cost} capacity and at level ${e.L} you have ${e.cap}: take some cards out (stronger cards cost more)`;
+  return '';
+}
+// ---- the camp, the springs, the items
+function owCampDlg() {
+  const st = owState(), e = owExp(st), ws = wildsState();
+  const usedList = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]).map(([n, k]) => `${n} ×${Math.min(k, ws.deck[n])}`);
+  wildsDialog('The camp', ['A campfire at the Crossroads. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.', `Now: life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
+    [{ text: 'Rest by the fire', primary: true, fn: () => { owRest(); owHud(); owSay('You rest by the fire. Life full, every card back, mana 1, and the springs flow again.'); } },
+     { text: 'Change your deck', fn: () => wildsDeckDlg('') }]);
+}
+function owSpringDlg(id) {
+  const st = owState(), land = wwLand(id) || { name: 'this land' }, e = owExp(st);
+  if ((st.revived || []).includes(id)) { wildsDialog('A revival spring', ['The spring is still. It flows again after you rest at a campfire.'], [{ text: 'Leave it', primary: true }]); return; }
+  wildsDialog('A revival spring', [`The spring of ${land.name.replace(/^The /, 'the ')}: every card you have used comes back to your deck. Your life (${e.life}/${e.max}) and mana (${e.mana}) stay as they are.`, 'It works once until you rest at a campfire.'],
+    [{ text: e.avail < e.deckN ? `Drink (${e.deckN - e.avail} card${e.deckN - e.avail === 1 ? '' : 's'} back)` : 'Drink (no card is used yet)', primary: true, disabled: e.avail >= e.deckN, fn: () => { const s = owState(); s.used = {}; (s.revived = s.revived || []).push(id); owSave(s); owHud(); owSay('The spring glows: every card is back in your deck.'); } }]);
+}
+function owItems() {
+  const st = owState(), e = owExp(st), ws = wildsState(), used = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]);
+  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`, 'Buy more at the Card Shop in town (Supplies). Enemies drop them too.'];
+  const btns = [{ text: `Drink a Potion`, primary: true, disabled: !st.bag.potion || e.life >= e.max, fn: () => { const s = owState(), x = owExp(s); if (!s.bag.potion) return; s.bag.potion--; s.life = Math.min(x.max, x.life + OW_POTION_LIFE); owSave(s); owHud(); owSay(`A Potion: life ${s.life}/${x.max}.`); } },
+    { text: 'Use an Elixir…', disabled: !st.bag.elixir || !used.length, close: false, fn: owElixirDlg },
+    { text: st.repel ? 'Use another Repel' : 'Use a Repel', disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } }];
+  wildsDialog('Items', lines, btns);
+}
+function owElixirDlg() {
+  const st = owState(), ws = wildsState(), used = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]);
+  wildsDialog('Use an Elixir', ['Choose a card: all of its uses come back to your deck.'], used.map(([n, k]) => ({ text: `${n} (${Math.min(k, ws.deck[n])} used)`, fn: () => { const s = owState(); if (!s.bag.elixir) return; s.bag.elixir--; delete s.used[n]; owSave(s); owHud(); owSay(`An Elixir: ${n} is back in your deck.`); } })));
+}
+// a Potion in a fight (Open World fights only): no mana, no turn
+function owBattlePotion() {
+  const D = wildsDuel, st = owState(); if (!D || !D.stop || !D.stop.world || !st.bag.potion || D.phase === 'won' || D.phase === 'lost') return;
+  const max = D.maxLife || 20; if (D.life >= max) { D.why = `Your life is full (${D.life}).`; wildsRender(); return; }
+  st.bag.potion--; owSave(st); const was = D.life; D.life = Math.min(max, D.life + OW_POTION_LIFE); D.hits.push({ id: 'you', t: '+' + (D.life - was), heal: true }); wildsLog(D, `You drink a Potion: +${D.life - was} life.`); wildsRender();
+}
+// ---- after a fight: experience, drops, what was used
+const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300 };
+function owDrops(S, st) {
+  const R = Math.random, got = [];
+  const add = (k, n) => { st.bag[k] = (st.bag[k] || 0) + n; got.push(`${n > 1 ? n + ' ' : 'a '}${k === 'potion' ? 'Potion' : 'Elixir'}${n > 1 ? 's' : ''}`); };
+  if (S.world === 'wild') { if (R() < 0.25) add('potion', 1); if (R() < 0.08) add('elixir', 1);
+    if (R() < 0.05) { const land = wwLand(S.land), col = land && WW_COLOUR[land.id], ws = wildsState(), pool = WILDS_SHOP.filter(([n, pr]) => pr <= 30 + 15 * (S.tier || 1) && !WILDS_POWER9.has(n) && (ws.own[n] || 0) < wildsCap(n) && (WILDS_CARDS[n] || {}).col && WILDS_CARDS[n].col.length === 1 && WILDS_CARDS[n].col[0] === col);
+      if (pool.length) { const n = pool[Math.floor(R() * pool.length)][0]; ws.own[n] = (ws.own[n] || 0) + 1; wildsSave(ws); got.push(`a ${n} card (add it from Deck)`); } } }
+  else if (S.world === 'guard') { if (R() < 0.5) add('potion', 1); if (R() < 0.2) add('elixir', 1); }
+  else if (S.world === 'boss') { add('potion', 1); add('elixir', 1); }
+  else if (S.world === 'shrine') { add('potion', 2); add('elixir', 2); }
+  return got;
+}
+// what this fight used: the cards in its graveyard (spells cast, creatures that died) and the Power Nine floating round you. A creature still
+// standing, a card still in hand or library, comes back. (Timetwister shuffles the graveyard back into the library: those come back too.)
+function owSpend(D, st) {
+  const ws = wildsState(); st.used = st.used || {};
+  for (const n of (D.gy || []).concat(D.relics || [])) if (ws.deck[n]) st.used[n] = Math.min(ws.deck[n], (st.used[n] || 0) + 1);
+}
+// ---- the revival springs, one in each land: a tile by the road near the land's hub (placed when the world is built)
+function owPlaceSprings(g) {
+  const springs = {};
+  for (const reg of WILDS_REGIONS) { if (!reg.door) continue; const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, [hx, hy] = reg.hub; let best = null;
+    for (let r = 2; r < 9 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r && !best; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = x0 + hx + dx, y = y0 + hy + dy;
+      if (x <= x0 || y <= y0 || x >= x0 + WW_RW - 1 || y >= y0 + WW_RH - 1 || g[y][x] !== '.') continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, ay]) => g[y + ay][x + ax] === '=')) best = [x, y]; }
+    if (best) { g[best[1]][best[0]] = 'V'; springs[reg.id] = best; } }
+  return springs;
+}
+// a save from before the expedition: experience for what was already done (5 a win, a boss 50 a danger star, the shrine 300)
+function owXpSeed(v) { const bosses = Array.isArray(v.bosses) ? v.bosses : []; return 5 * Math.max(0, Math.floor(+v.wins || 0)) + bosses.reduce((a, id) => a + (id === 'S' ? 300 : 50 * ((wwLand(id) || {}).tier || 0)), 0); }
+// out on the map the deck can be looked at; it is changed at the camp (or in town), so a used card can't be swapped for a fresh one
+const OW_DECK_LOCK = 'Out here you can look at your deck. Change it at the camp at the Crossroads, or in town.';
+// the expedition, told once (a new save, or one from before it), with two Potions and an Elixir to start
+function owExpIntro() {
+  const st = owState(); if (st.exp) return; st.exp = true; st.bag.potion += 2; st.bag.elixir += 1; owSave(st); owHud();
+  const e = owExp(st);
+  wildsDialog('An expedition', ['Out here your life and your mana carry on from fight to fight: a fight that ends at 5 mana means the next starts with 5.', 'Each card can be cast as many times as you have it in your deck, then it is used up. Creatures still standing when a fight ends come back.',
+    'Rest at the camp by the campfire: life full, every card back, mana back to 1. A revival spring in each land brings every used card back once, until you rest.', `Wins give experience: each level adds life and deck capacity (stronger cards take more). You are level ${e.L}: life ${e.max}, capacity ${e.cap}.`, 'To start: 2 Potions (+10 life) and an Elixir (one card back). More at the Card Shop in town (Supplies), and enemies drop them.'],
+    [{ text: 'Got it', primary: true }]);
+}
+// buying a Potion or an Elixir at the Card Shop (Supplies, src/93-town.js)
+function owBuyItem(k) {
+  const price = k === 'potion' ? OW_POTION_PRICE : OW_ELIXIR_PRICE, t = townState(); if (t.coins < price) return false;
+  t.coins -= price; t.log.unshift({ at: Date.now(), text: `Bought ${k === 'potion' ? 'a Potion' : 'an Elixir'} (-${price} coins)` }); townSave(t);
+  const s = owState(); s.bag[k] = (s.bag[k] || 0) + 1; owSave(s); return true;
+}
 // ---- v0.99.90 Puzzles: "win this turn". A puzzle is a frozen moment: your hand, your battlefield, the graveyard, both life totals,
 // the turn and your Main phase 1. Solve it before the turn ends (the opponent reaches 0 life). Built-in puzzles use real cards the
 // rules engine plays out; "Save this moment as a puzzle" (Game tools) freezes any position of your own games, tokens and counters included.

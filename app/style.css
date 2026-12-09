@@ -3157,6 +3157,19 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wd-card.c-W { border-color: #e8dcb8; } .wd-card.c-U { border-color: #4a88d0; } .wd-card.c-B { border-color: #8a7aaa; } .wd-card.c-R { border-color: #d9774a; } .wd-card.c-G { border-color: #5aa04a; } .wd-card.c-M { border-color: #ffd447; } .wd-card.c-C { border-color: #a8a8b8; }
 .wd-acts { display: flex; justify-content: center; gap: 10px; flex: none; padding-bottom: 4px; }
 .wd-acts .town-btn { min-width: 160px; min-height: 42px; }
+/* v0.99.138 choosing blockers: each attacker with a button for each of your creatures */
+.wd-blockp { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow-y: auto; }
+.wd-brow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 6px; border: 2px solid #d9774a; background: #2a1c24; }
+.wd-brow.blocked { border-color: #5aa04a; background: #1c2a24; }
+.wd-batk { display: flex; flex-direction: column; min-width: 140px; font-size: 12px; line-height: 1.25; } .wd-batk b { color: #fff4d6; } .wd-batk span { color: #ffb08a; } .wd-brow.blocked .wd-batk span { color: #9fe08a; }
+.wd-bchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wd-chip { min-height: 32px; padding: 3px 9px; border: 2px solid #f4ecd8; border-radius: 0; background: #2a2440; color: #fff4d6; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 2px 2px 0 #000; }
+.wd-chip.on { border-color: #ffd447; background: #4a3a10; color: #ffd447; font-weight: bold; }
+.wd-chip[disabled] { opacity: .4; cursor: not-allowed; box-shadow: none; }
+.wd-chip:focus-visible, .wd-card:focus-visible { outline: 3px solid #ffd447; outline-offset: 1px; }
+.wd-bnone { font-size: 12px; color: #c9c2e0; }
+.wm-capc { margin-left: 6px; color: #6fc3ff; font-size: 11px; font-weight: bold; }
+.ow-stat { color: #fff4d6; }
 @media (prefers-reduced-motion: reduce) {
   .wd-spr, .wd-unit .wd-body, .wd-unit .wd-body::before, .wd-stage.attack::after, .wd-ghost, .wd-pop { animation: none !important; }
   .wd-ghost { opacity: .3; } .wd-pop { transform: translate(-50%, -12px); }
