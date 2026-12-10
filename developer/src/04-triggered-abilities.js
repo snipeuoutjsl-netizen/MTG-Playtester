@@ -177,6 +177,7 @@ function subtypeFilterOk(f, card, t) {
   const alts = m[1].split(/\s+or\s+|,\s*(?:or\s+)?/).map(part => part.split(/\s+/).map(w => singularWord(w.replace(/[^a-z'-]/g, ''))).filter(w => w && (_ctLower.has(w) || OTHER_SUBTYPES.has(w))));
   if (!alts.some(a => a.length)) return true;
   const subs = new Set(((String(t || '').split(' // ')[0].split('\u2014')[1]) || '').toLowerCase().split(/\s+/).filter(Boolean)); if (card && card.token && card.tk && card.tk.subs) for (const x of card.tk.subs) subs.add(String(x).toLowerCase());
+  if (card) try { for (const x of permTypeInfo(card).subs) subs.add(x); } catch (e) { /* not a permanent */ }   // v0.99.140 the types it has now, not only the printed ones (a Metallic Mimic that named Elf)
   const chg = !!(card && /\bChangeling\b/i.test(cardText(card) || ''));
   return alts.some(a => !a.length || a.every(w => subs.has(w) || (chg && _ctLower.has(w))));
 }
@@ -187,10 +188,12 @@ function fireTrigger(ev, ctx = {}) {
   if (state && ev === 'step' && ctx.id === 'main1') openingRevealTriggers('main1');
   if (!state) return;   // v0.99.69 triggered abilities are rules, not a teaching aid: they always trigger (the prompt setting only skips the ordering window)
   if ((ev === 'etb' || ev === 'enters') && ctx.card && torporOrbOn(ctx.card)) { log(`Creatures entering don't cause abilities to trigger: ${ctx.card.name}'s enter-the-battlefield abilities are skipped`); return; }
+  if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
+  if (ev === 'cast' || ev === 'loyalty') nextCastFire(ev, ctx);   // v0.99.140 "When you next cast an instant or sorcery spell this turn, copy that spell"
   const inGy = x => state.graveyard.some(g => g.id === x.id);
   // CR 603.2d style "triggers an additional time" (Roaming Throne): another permanent you control says a triggered ability of a creature of the chosen type triggers an additional time
   const extraTimes = src => { let n = 0; if (!src || !state || !/\bCreature\b/.test(permTypeLine(src))) return 0; for (const g of state.battlefield) { if (g.id === src.id || !g.chosen) continue; if (!/If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time/i.test(cardText(g) || '')) continue; if (permTypeInfo(src).subs.has(String(g.chosen).toLowerCase()) || permTypeInfo(src).changeling) n++; } return n; };
-  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ state.pendingTriggers.push({ kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
   const add = (src, t, why, lb) => { { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
     const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) { const x = extraTimes(src); for (let k = 0; k < x; k++) { const q = Object.assign({}, state.pendingTriggers[state.pendingTriggers.length - 1]); q.why = (q.why || '') + ' It triggers an additional time (' + 'a permanent you control says so).'; state.pendingTriggers.push(q); } } };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
@@ -308,14 +311,15 @@ function simultaneously(fn) { if (!state) return fn(); state.trigHold = (state.t
 function permanentEntered(c) {
   if (!state || !c) return;
   c.enteredTurn = state.turn;
-  if (isPlaneswalker(c) && c.loyalty === undefined) {
+  if (isPlaneswalker(c) && c.loyalty === undefined) {   // v0.99.140 306.5b: it enters with its loyalty as counters, an effect that Doubling Season doubles
     const info = cardInfo(c.name), m = info && info.pt && String(info.pt).match(/(\d+)/);
-    c.loyalty = m ? +m[1] : 0;
+    c.loyalty = m ? adjustCounterAdd(c, 'loyalty', +m[1] + (c.xLoy || 0), true) : 0; delete c.xLoy;   // (Oath of Gideon: src/87-enters-with.js)
     log(`${c.name} entered with ${c.loyalty} loyalty counters`);
   }
   const dup = legendDuplicates(c);
   c._tw = !!c.tapped; delete c._wasAttacking;   // v0.99.127 entering tapped is not "becoming tapped" (gramWatch)
   fireTrigger('etb', { card: c });   // triggers still happen even if the new permanent is about to be put into the graveyard
+  if (isPlaneswalker(c) && c.loyalty > 0) fireTrigger('counters', { card: c, type: 'loyalty', n: c.loyalty, before: 0 });   // v0.99.140 122.6, as below
   if (c.counters && typeof c.counters === 'object') for (const [k, n] of Object.entries(c.counters)) if (n > 0) fireTrigger('counters', { card: c, type: k, n, before: 0 });   // CR 122.6: entering with counters is having them put on it
   if (dup.length) openLegendRule(c, dup);
 }
@@ -529,7 +533,7 @@ function openTriggerBatch(batch) {
   };
   const pushWith = (t, text, picked) => {
     remaining.splice(remaining.indexOf(t), 1); t._picked = picked; t._text = text;
-    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
+    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text: t.lim ? limText(text) : text, lim: t.lim, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
       tfAt: (() => { const f = t.cardId != null ? findCard(t.cardId) : null; return f && f.zone === 'battlefield' ? (f.card.tfN || 0) : undefined; })() };   // v0.99.120 CR 701.27g: how often its source had transformed when it went on the stack
     if (picked) { obj.targets = picked; obj._tgtAsked = true; if (picked[0] && picked[0].kind === 'player') obj.target = picked[0].id; }
     state.stack.push(obj);
@@ -538,7 +542,8 @@ function openTriggerBatch(batch) {
     log(`${t.cardName}: triggered ability put on the stack${t._auto ? ' (always yield \u2014 turn it off in \u2699 \u2192 Always yield)' : ''}`);
     if (!remaining.length) finish(); else draw();
   };
-  const skip = t => { remaining.splice(remaining.indexOf(t), 1); log(`${t.cardName}: trigger ${t.optional ? 'declined' : 'did not apply'}`); if (!remaining.length) finish(); else draw(); };
+  const skip = t => { remaining.splice(remaining.indexOf(t), 1); if (t.lim && !t.lim.act && !t.optional) { const f = findCard(t.cardId); if (f) limCount(f.card, t.lim, -1); }   // it did not apply, so it did not trigger
+    log(`${t.cardName}: trigger ${t.optional ? 'declined' : 'did not apply'}`); if (!remaining.length) finish(); else draw(); };
   const draw = () => {
     if (!remaining.length) return;
     if (!teach('triggerPrompts')) { put(remaining[0]); return; }   // v0.99.69 prompts off: each goes on the stack in the order it triggered (targets and modes are still chosen)
@@ -687,7 +692,7 @@ function parseDrawDiscard(tx) {
   const NUM = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\\d+|that many)';
   const re = new RegExp('\\b(draw|discard)s?\\s+' + NUM + '\\s+cards?\\b', 'gi');
   for (let i = 0; i < sents.length; i++) {
-    let seg = sents[i];
+    let seg = sents[i].replace(/^(?:then )?you may (?=draws? )/i, '');   // v0.99.140 "you may draw a card, then discard a card": the "may" is asked before either step (Stadium Tidalmage)
     if (!/\b(?:draws?|discards?)\b/i.test(seg)) continue;
     while (i + 1 < sents.length && /^(?:Then|If you do,|If you can,)\s+(?:you\s+)?(?:draw|discard)/i.test(sents[i + 1])) seg += ' ' + sents[++i];
     if (/\bat random\b/i.test(seg.replace(/\bdiscards? \w+ cards? at random\b/gi, ''))) continue;   // v0.99.132 only a discard may be at random here (701.9b, Goblin Lore)
@@ -727,8 +732,9 @@ function runChain(steps, src, baseModals) {
     if (i >= steps.length) { render(); flushTriggers(); return; }
     const st = steps[i++];
     if (st.needs && !prev) { log(`${src}: "${st.text.slice(0, 60)}\u2026" skipped, the step before did nothing (rule: "if you do")`); next(); return; }
-    const before = chainSig(); st.opt.fn();
-    const judge = () => { prev = chainSig() !== before; next(); };
+    const before = chainSig(), judge = () => { prev = chainSig() !== before; next(); };
+    if (typeof st.opt.then === 'function') { st.opt.then(judge); return; }   // v0.99.140 it says itself when it is done ("Scry 2, then draw a card"): the next step follows at once
+    st.opt.fn();
     if (chainBusy(baseModals)) { let t = 0; const iv = setInterval(() => { if (!chainBusy(baseModals) || ++t > 400) { clearInterval(iv); judge(); } }, 150); } else judge();
   };
   next();
@@ -742,11 +748,15 @@ function visibleOptions(all) {
   return all.filter(o => o === ch || (!o.hidden && !ch.covers.has(o.label)));
 }
 function effectOptions(tx, obj) {
+  if (!(obj && obj._may) && /\byou may\b/i.test(tx)) { const t2 = mayStrip(tx); if (t2 !== tx) { const o2 = Object.assign({}, obj, { _may: true }), a = effectOptions(tx, o2), b = effectOptions(t2, o2); return mayBetter(a, b); } }   // v0.99.140 "you may destroy target artifact" is "destroy target artifact" once you say yes (src/87-trigger-limits.js)
+  if (LIM_RE.test(tx)) tx = limText(tx);   // v0.99.140 src/87-trigger-limits.js
   if (hasRawQuote(tx)) { const res = effectOptions(maskQuotes(tx), obj); return res.map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o); }   // quoted text is another object's ability
   tx = kwActionExpand(tx, !!(obj && obj.sourceId != null));   // v0.99.118 "support N" (701.41a): "other" on a permanent's ability
   tx = applyKickedInstead(tx, !!(obj && obj.optPaid));
   tx = applyCondInstead(tx);   // "... deals 4 damage instead if you control three or more artifacts"
+  { const was = tx; tx = applyColorCount(tx, obj); const z = colorZeroOptions(tx, was, obj && obj.sourceName); if (z) return z; }   // v0.99.140 "a card for each color among other artifacts you control" (src/87-colors.js)
   tx = applyWhereX(tx, obj);   // "...where X is your devotion to blue" / "the number of Elves you control"
+  if (/\byou may\b/i.test(tx)) tx = mayPlain(tx);   // v0.99.140 "you may gain 1 life", "you may draw a card. If you do, discard a card."
   { const g0 = obj && obj.sourceId != null ? (findCard(obj.sourceId) || {}).card : null, ii = interveningIf(tx, g0 || null);   // v0.99.81 CR 603.4 / 608.2c a leading "if <condition>," read from what happened (src/88)
     { const dropped = []; tx = String(tx).replace(/(^|\.\s+)([^.]*?) unless ([^.]+?)\./g, (all, pre, body, cond) => { let v = null; try { v = evalCond(cond, g0 || null); } catch (e) { v = null; } if (v === true) { dropped.push(`${body.replace(/^then /i, '')} (${cond})`); return pre; } if (v === false) return pre + body + '.'; return all; }).trim();   // v0.99.84 "Then discard a card unless you attacked this turn" (Chart a Course)
       if (dropped.length) log(`${(obj && obj.sourceName) || 'Effect'}: not done: ${dropped.join('; ')}`); }
@@ -853,13 +863,13 @@ function effectOptionsBase(tx, obj) {
   function linkedExileText(t, name) { const nm = String(name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /\bthe exiled cards?\b/i.test(t) || new RegExp('\\bexiled with (?:~|this (?:artifact|land|creature|enchantment|permanent|card)' + (nm ? '|' + nm : '') + ')(?![\\w\'])', 'i').test(t); }
   { const im = tx.match(/\bexile (?:an?|one) ([a-z, \-]*?)card(?: with mana value (\d+) or (greater|less))? from your hand\b/i); if (im && obj.sourceId && linkedExileText(cardText((findCard(obj.sourceId) || {}).card || {}) || '', obj.sourceName)) {   // v0.99.117 the link is CR 607.2a, not the word "Imprint" (an ability word, CR 207.2c, with no rules meaning)
     const words = im[1].toLowerCase().split(/[ ,]+/).filter(Boolean), srcN = obj.sourceName;
-    const okType = c => { const t = frontType(c), inf = cardInfo(c.name) || {}; if (im[2] && (im[3].toLowerCase() === 'greater' ? (inf.cmc || 0) < +im[2] : (inf.cmc || 0) > +im[2])) return false; return words.every(w => w === 'colorless' ? !((inf.col || []).length) :  /^non(.+)$/.test(w) ? !new RegExp('\\b' + w.slice(3) + '\\b', 'i').test(t) : new RegExp('\\b' + w + '\\b', 'i').test(t)); };   // v0.96.30 "colorless" and "with mana value N or greater/less" (Ugin's Labyrinth)
+    const okType = c => { const t = frontType(c), inf = cardInfo(c.name) || {}; if (im[2] && (im[3].toLowerCase() === 'greater' ? (inf.cmc || 0) < +im[2] : (inf.cmc || 0) > +im[2])) return false; return words.every(w => w === 'colorless' ? !effColors(c).length :  /^non(.+)$/.test(w) ? !new RegExp('\\b' + w.slice(3) + '\\b', 'i').test(t) : new RegExp('\\b' + w + '\\b', 'i').test(t)); };   // v0.96.30 "colorless" and "with mana value N or greater/less" (Ugin's Labyrinth)
     opts.push({ full: true, label: `Imprint: exile ${im[1].trim() ? 'a ' + im[1].trim() + ' ' : 'a '}card from your hand`, fn: () => {
       const cands = state.hand.filter(okType);
       if (!cands.length) { toast('Nothing to imprint', `You have no ${im[1].trim() || ''} card in hand to exile, so ${srcN} stays without an imprinted card.`); return; }
       pickFromHand({ n: 1, title: srcN, verb: 'exile', choose: true, ok: okType, note: `Choose the card to exile with ${srcN} (imprint). Its colours are the colours of mana ${srcN} can make.`, done: ids => {
         const c = state.hand.find(x => x.id === ids[0]), src = findCard(obj.sourceId); if (!c || !src) return;
-        const cols = ((cardInfo(c.name) || {}).col || []).filter(k => 'WUBRG'.includes(k)); snap(); moveCard(c.id, 'exile');
+        const cols = effColors(c); snap(); moveCard(c.id, 'exile');
         src.card.imprint = { name: c.name, cols }; log(`${srcN}: imprinted ${c.name}${cols.length ? ' (' + cols.join('') + ')' : ' (colourless: no mana)'}`); render(); } });
     } });
   } }
@@ -952,7 +962,7 @@ function effectOptionsBase(tx, obj) {
   if ((mm = txs.match(/put (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) \+1\/\+1 counters? on (?:~|this \w+\b|it\b)/i)) && obj.sourceId && !(/^it$/i.test(mm[0].split(' ').pop()) && /\btarget\b/i.test(txs))) { const v = wnum(mm[1]); opts.push({ label: v === 1 ? 'Add a +1/+1 counter' : `Add ${v} +1/+1 counters`, fn: () => addCounter(obj.sourceId, v, 'plus') }); }
   { const sp0 = parseTargetSpecs(tx);
     for (const d of tokenDefsFromText(tx, src)) {
-      if (d.amassOnly) continue;
+      if (d.amassOnly || d.empowerOnly) continue;
       if (obj.sourceId && /\byou may exile (?:it|~)(?!\w)[^.]*\.\s*If you do, create\b/i.test(txs)) continue;   // offered together with the exile option
       const lbl = (n) => `Create ${n === 'X' ? 'X' : n} ${d.pt ? d.pt + ' ' : ''}${d.name} token${n === 1 ? '' : 's'}`;
       const ix = sp0.findIndex(sp => sp.kind === 'player'), tgt = ix >= 0 && /\btarget (?:player|opponent) creates?\b/i.test(tx) ? (obj.targets || []).find(t => t.spec === ix) : null;
@@ -1000,6 +1010,7 @@ function effectOptionsBase(tx, obj) {
 }
 let resolvingObj = null;   // v0.90.5 the stack object whose effect is being applied, so a hand pick can show it in the centre
 function openAbilityEffect(obj, done) {
+  if (obj && obj.lim) { const r = limResolve(obj, done); if (!r.ok) { log(`${obj.sourceName}: you have already done this this turn, so it does nothing (rule 603.2h)`); log(`Resolved: ${obj.name}`); render(); if (done) done(); return; } done = r.done; }   // v0.99.140
   if (obj && Array.isArray(obj.modeSteps) && obj.modeSteps.length > 1) {   // v0.99.119 the chosen modes, one after another in the order printed (CR 608.2c); each keeps the targets chosen for it
     const steps = obj.modeSteps, all = obj.targets || []; let k = 0, off = 0;
     const next = () => { if (k >= steps.length) { if (done) done(); return; }
@@ -1040,10 +1051,10 @@ function openAbilityEffect(obj, done) {
       const what = untracked ? obj.targets.map(t => t.name.replace(/ \(not tracked here\)$/, '')).join(', ') : '';
       const sents = tx.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().split(/(?<=\.)\s+/), keep = []; let lastT = false;
       for (const se of sents) { const t = /\btarget\b/i.test(se) || (lastT && /^(?:it|that \w+|they|those \w+|its)\b/i.test(se)); lastT = t; if (!t) keep.push(se); else { const yc = /,?\s+(?:and|then)\s+(you\s+(?:gain|lose|draw|create|scry|surveil|mill|put|investigate)\b[^.]*\.?)$/i.exec(se); if (yc) keep.push(yc[1].replace(/^./, ch => ch.toUpperCase()).replace(/([^.])$/, '$1.')); } }   // v0.99.113 Deadly Riposte: "... target tapped creature and you gain 2 life": the part about you still happens
-      if (!keep.length) { const said = sents.join(' ').replace(/^(?:it|this \w+)\b/i, obj.sourceName || 'It').replace(/\btarget ([^.,;]+?) (?:an opponent controls|you don't control|your opponent controls)\b/gi, "the $1 you chose on your opponent's side").replace(/\btarget ([a-z ]+?)(?=[.,;]| and\b)/gi, 'the $1 you chose'); const msg = untracked ? `${said} Your opponent's permanents are not on this table, so apply it to the real card (mark the damage or remove it there).` : 'No target was chosen, so it does nothing.'; log(`${obj.sourceName || obj.name}: ${untracked ? msg : 'no target was chosen, so it does nothing'}`); log(`Resolved: ${obj.name}`);
+      if (!keep.length) { const said = applyWhereX(applyColorCount(sents.join(' '), obj), obj).replace(/^(?:it|this \w+)\b/i, obj.sourceName || 'It').replace(/\btarget ([^.,;]+?) (?:an opponent controls|you don't control|your opponent controls)\b/gi, "the $1 you chose on your opponent's side").replace(/\btarget ([a-z ]+?)(?=[.,;]| and\b)/gi, 'the $1 you chose'); const msg = untracked ? `${said} Your opponent's permanents are not on this table, so apply it to the real card (mark the damage or remove it there).` : 'No target was chosen, so it does nothing.'; log(`${obj.sourceName || obj.name}: ${untracked ? msg : 'no target was chosen, so it does nothing'}`); log(`Resolved: ${obj.name}`);
         // v0.99.82 no window for it any more: the stack panel's "What the app did" and the log already say what to do on the real table
         toast(`${obj.sourceName || 'Ability'} resolves`, msg); render(); if (done) done(); return; }
-      if (keep.length < sents.length) { if (untracked) log(`${obj.sourceName || obj.name}: the part about ${what} is applied on the real table (the opponent's permanents are not tracked)`); const o2 = Object.assign({}, obj, { text: keep.join(' '), targets: undefined, _tgtAsked: true }); openAbilityEffect(o2, done); return; }
+      if (keep.length < sents.length) { if (untracked) log(`${obj.sourceName || obj.name}: the part about ${what} is applied on the real table (the opponent's permanents are not tracked)`); const o2 = Object.assign({}, obj, { text: keep.join(' '), targets: undefined, _all: obj.targets, _tgtAsked: true }); openAbilityEffect(o2, done); return; }
     }
   }
   if (!obj.special && obj.sourceName) {   // always yield: apply the effect you picked the first time
@@ -1154,6 +1165,7 @@ function openCascade(obj, done) {
 function gapCovered(clause, opts) {
   const N = { a: '1', an: '1', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7' };
   const norm = t => String(t || '').toLowerCase().replace(/[~.,;:()]/g, ' ').replace(/\b(a|an|one|two|three|four|five|six|seven)\b/g, w => N[w]).replace(/\bcards\b/g, 'card').replace(/\s+/g, ' ').trim();
+  if (/^reveal (?:it|them|that card|those cards), put (?:it|them|that card|those cards) into your hand, then shuffle\.?$/i.test(String(clause).trim()) && (opts || []).some(o => o && /→ hand, then shuffle/.test(o.label || ''))) return true;   // v0.99.140 Prismatic Undercurrents: the search already does it
   const c = norm(clause).replace(/^(?:then|you) /, '').split(' ').slice(0, 3).join(' ');
   return !!c && (opts || []).some(o => o && o.label && norm(o.label).includes(c));
 }

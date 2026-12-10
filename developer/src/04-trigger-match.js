@@ -195,6 +195,11 @@ function tgVerbTrigger(g, vb, card) {
         const msg = `${ctx.n} ${cn.ctype || ''} counter${ctx.n === 1 ? '' : 's'} put on ${ctx.card.name}.`.replace(/\s+/g, ' ');
         return cn.batch || cn.nth || !cn.ctype ? [msg] : Array.from({ length: ctx.n }, () => msg); } };   // "a +1/+1 counter is put on" triggers once per counter
     }
+    case 'loyalty': {   // v0.99.140 "Whenever you activate a loyalty ability [of a Chandra planeswalker / of enchanted planeswalker]"
+      if (objs.length || !players.every(p => p.who === 'you' || p.who === 'any')) return none("your opponent's loyalty abilities are not followed here");
+      const ob = vb.obj ? tgAlts(vb.obj, card) : null; if (vb.obj && !ob) return none(`a loyalty ability of "${vb.obj}" is a description the app does not read yet`);
+      return { ev: 'g:loyalty', on: ['loyalty'], match: (src, ev, ctx) => ctx.card && (!ob || ob.some(np => tgObjOk(np, src, ctx.card))) && turnOk() && first(src, v) ? [`You activated a loyalty ability of ${ctx.card.name}.`] : null };
+    }
     case 'exploit': return { ev: 'g:exploit', handled: 'Exploit (CR 702.110b): the app puts this on the stack when the creature exploits a creature' };
     case 'unlock': return { ev: 'g:unlock', handled: 'Room (CR 709.5): the app puts this on the stack when the door unlocks' };
   }

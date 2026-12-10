@@ -20,18 +20,20 @@ function openPackScreen() {
   ov.append(h('button', { class: 'pk-x', type: 'button', text: '✕', title: 'Close (Esc)', 'aria-label': 'Close', onclick: close }), head, stage, foot, zoom);
   document.body.append(ov); pkOpenNow = { ov, close };
   const setSel = h('select', { class: 'pk-set', 'aria-label': 'Which set' }, h('option', { value: 'random', text: 'Random set' }));
-  packSets().then(list => { for (const s of list) setSel.append(h('option', { value: s.code, text: `${s.name} (${s.date.slice(0, 4)})` })); const last = packState().lastSet; if (last && [...setSel.options].some(o => o.value === last)) setSel.value = last; upd(); }).catch(() => {});
+  packSets().then(list => { const old = h('optgroup', { label: 'The first sets (1993)' }), now = h('optgroup', { label: 'Newest first' }); setSel.append(now); if (list.some(s => PACK_OLD[s.code])) setSel.insertBefore(old, now);
+    for (const s of list) (PACK_OLD[s.code] ? old : now).append(h('option', { value: s.code, text: `${s.name} (${s.date.slice(0, 4)})` })); const last = packState().lastSet; if (last && [...setSel.options].some(o => o.value === last)) setSel.value = last; upd(); }).catch(() => {});
   const wrapLabel = h('span', { class: 'pk-wrap-set' });
-  const upd = () => { const o = setSel.options[setSel.selectedIndex]; wrapLabel.textContent = o ? o.textContent.replace(/ \(\d{4}\)$/, '') : 'Random set'; };
-  setSel.addEventListener('change', upd); upd();
+  const upd = () => { const o = setSel.options[setSel.selectedIndex]; wrapLabel.textContent = o ? o.textContent.replace(/ \(\d{4}\)$/, '') : 'Random set'; const sub = document.getElementById('pkSub'); if (sub && packsToOpen()) sub.textContent = pkWhat(); };
+  setSel.addEventListener('change', upd); setTimeout(upd, 0);
   const wrapper = () => h('button', { class: 'pk-pack', type: 'button', title: 'Tear it open', 'aria-label': 'Tear the pack open' },
     h('i', { class: 'pk-strip' }, h('i', { class: 'pk-notch' })),
     h('div', { class: 'pk-face' }, pkSvg('pk-logo', HALL_LOGO), wrapLabel),   // the wrapper is the logo alone (and the set it is from)
     h('i', { class: 'pk-crimp' }));
+  const pkWhat = () => PACK_OLD[setSel.value] ? 'A pack as it was in 1993: 11 commons, 3 uncommons and a rare. No foils, and basic lands were printed among them all, so even the rare can be an Island.' : 'Choose a set, then tear the pack open. Each pack holds 10 commons, 3 uncommons, a rare (sometimes a mythic) and a basic land; about one in three has a foil.';
   const choose = () => {
     const n = packsToOpen(); ov.classList.remove('revealing');
     head.replaceChildren(h('div', { class: 'lib-cap', text: 'Packs' }), h('h2', { text: n ? `You have ${n} pack${n === 1 ? '' : 's'} to open` : 'No packs to open' }),
-      h('p', { class: 'pk-sub', text: n ? 'Choose a set, then tear the pack open. Each pack holds 10 commons, 3 uncommons, a rare (sometimes a mythic) and a basic land; about one in three has a foil.' : 'Win a game, or solve a puzzle for the first time, to earn a pack. Your opened cards are in the Archive.' }));
+      h('p', { class: 'pk-sub', id: 'pkSub', text: n ? pkWhat() : 'Win a game, or solve a puzzle for the first time, to earn a pack. Your opened cards are in the Archive.' }));
     if (!n) { stage.replaceChildren(h('div', { class: 'pk-empty', text: '0' })); foot.replaceChildren(h('button', { class: 'lib-btn ghost', text: 'View the Archive', onclick: () => { close(); openCollection(); } }), h('button', { class: 'lib-btn ghost', text: 'Close', onclick: close })); return; }
     const pack = wrapper(); pack.addEventListener('click', () => tear(pack));
     stage.replaceChildren(h('div', { class: 'pk-packwrap' }, pack, h('div', { class: 'pk-hint', text: 'Click the pack to tear it open' })));

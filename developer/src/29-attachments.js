@@ -61,9 +61,9 @@ function livingWeapon(c) {
   g.id = state.nextId++; c.att = g.id;
   enterBattlefield(g, { from: 'effect', logMsg: `${c.name}: living weapon - created a 0/0 black Phyrexian Germ token and attached ${c.name} to it` });
 }
-function countEachMulti(per) {
+function countEachMulti(per, g) {
   const t = String(per).toLowerCase();
   if (/\band\/or\b/.test(t)) { const ws = t.replace(/\s+you control.*$/, '').split(/\s+and\/or\s+/).map(w => w.trim().replace(/s$/, '')); return state.battlefield.filter(c => ws.some(w => permTypeInfo(c).types.has(w))).length; }
-  return countForEach(t);
+  return countForEach(t, /^colou?rs? among\b/.test(t) ? g : undefined);   // v0.99.140 "for each color among other legendary permanents you control"
 }
 

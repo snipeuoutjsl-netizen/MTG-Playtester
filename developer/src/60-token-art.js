@@ -92,7 +92,7 @@ function genericIconFor(name, subs, types) {
     ['soldier|knight|human|warrior|cleric|monk|samurai|citizen|army|dwarf|noble', 'shield'], ['elemental|devil|imp|demon|hellion|fire|lava', 'flame'], ['saproling|plant|treefolk|elf|druid|insect|fungus|ent', 'leaf'],
     ['beast|wolf|cat|dog|bear|boar|squirrel|rhino|snake|lizard|ape|elephant|spider|goblin|ogre|kavu|hydra|wurm|worm|fish|crab|turtle', 'paw'], ['servo|construct|golem|myr|robot|assembly|vehicle|powerstone|clue|dinosaur', 'cog']];
   for (const [re, ic] of T) if (new RegExp('\\b(?:' + re + ')\\b').test(w)) return ic;
-  return (types || []).includes('Creature') ? 'bust' : 'gem';
+  return (types || []).some(t => t === 'Creature' || t === 'Planeswalker') ? 'bust' : 'gem';
 }
 const xmlEsc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function genericTokenArt(d) {

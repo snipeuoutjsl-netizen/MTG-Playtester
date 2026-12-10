@@ -6,5 +6,7 @@ developer/tests/corpus.json
 developer/tests/behaviour-cards.json
 developer/tests/behaviour-sample.json
 developer/tests/behaviour-result.json
+developer/tests/lords-cards.json
+developer/tests/lords-cards.tmp.json
 release-*/
 release-*-files.zip

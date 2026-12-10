@@ -106,6 +106,12 @@ if (typeof window !== 'undefined') setTimeout(portraitUiSetup, 0);
     swipeCue(b.textContent.trim()); b.click();
   }, true);
   document.addEventListener('pointercancel', () => { sw = null; }, true);
+  // v0.99.140 the table claims a sideways swipe: left to the browser, a quick one starts a scroll glide and the player's next tap is spent on stopping it
+  // (the tap did nothing about half the time). Up and down still scrolls.
+  document.addEventListener('touchstart', () => {}, { capture: true, passive: false });   // the browser asks about a finger's moves only where its touch is listened to
+  let side = false;
+  document.addEventListener('touchmove', e => { const t = sw && e.cancelable && e.touches.length === 1 && e.touches[0]; if (t && Math.abs(t.clientX - sw.x) > Math.abs(t.clientY - sw.y)) { side = true; e.preventDefault(); } }, { capture: true, passive: false });
+  document.addEventListener('touchend', e => { if (side && e.cancelable) e.preventDefault(); side = false; }, { capture: true, passive: false }); document.addEventListener('touchcancel', () => { side = false; }, true);
 })();
 function swipeCue(label) {
   const mat = document.getElementById('mat'); if (!mat) return;

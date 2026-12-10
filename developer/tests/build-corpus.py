@@ -13,7 +13,7 @@ scan += [os.path.join(sdir, f) for f in sorted(os.listdir(sdir)) if 'puzzle' in 
 for tp in scan:
     if os.path.exists(tp):
         tsrc = open(tp, encoding="utf-8").read()
-        for q in re.findall(r"'((?:[^'\\\n]|\\')+)'|\"([^\"\n]+)\"|`([^`\n]+)`", tsrc):
+        for q in re.findall(r"'((?:[^'\\\n]|\\')*)'|\"([^\"\n]+)\"|`([^`\n]+)`", tsrc):
             for x in q:
                 x = x.replace("\\'", "'").replace('’', "'").strip()
                 for part in [x] + re.split(r'[,|]|\\n', x):

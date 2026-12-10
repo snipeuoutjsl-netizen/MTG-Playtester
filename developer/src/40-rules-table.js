@@ -70,7 +70,7 @@ const RULES_TABLE = [
   ['701.68', 'Blight', 'action', 'tested'],
   ['701.69', 'Heal', 'action', 'tested'],
   ['701.70', 'Recruit', 'action', 'none'],
-  ['701.71', 'Empower Jace', 'action', 'none'],
+  ['701.71', 'Empower Jace', 'action', 'tested'],
   ['701.72', 'Assimilate', 'action', 'tested'],
   ['702.2', 'Deathtouch', 'ability', 'tested'],
   ['702.3', 'Defender', 'ability', 'tested'],

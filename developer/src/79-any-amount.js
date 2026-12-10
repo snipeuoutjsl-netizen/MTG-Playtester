@@ -24,7 +24,7 @@ function anySacEffect(tx, srcN, obj) {
 function anySacOptions(tx, obj) {
   if (!state || !obj) return null;
   const t = String(tx || '').replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '').replace(/\s+/g, ' ').trim(), sents = t.split(/(?<=[.!?])\s+/).filter(Boolean);
-  if (sents.length < 2 || sents.slice(1).some(x => /that many/i.test(x))) return null;   // a later "that many" needs the count: its own reader does it (Scapeshift, src/81)
+  if (sents.length < 2 || sents.slice(1).some(x => /\bthat many\b/i.test(x))) return null;   // a later "that many" needs the count: its own reader does it (Scapeshift, src/81)
   const a = anySacEffect(sents[0], obj.sourceName, obj); if (!a) return null;
   const restText = sents.slice(1).join(' '); let rest = [];
   try { rest = visibleOptions(effectOptions(restText, Object.assign({}, obj, { _noRemCheck: true }))).filter(o => o && (typeof o.fn === 'function' || o.special)); } catch (e) { rest = []; }

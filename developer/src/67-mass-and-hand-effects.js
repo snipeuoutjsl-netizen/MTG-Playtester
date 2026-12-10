@@ -94,7 +94,7 @@ function massEffectOptions(tx, obj) {
     if (S.none) log(`${src}: affects only permanents you do not control; the opponent's board is not tracked here, so apply it at the table`);
     for (const c of hit) {
       if (verb === 'destroy') { if (hasKw(c, 'indestructible')) { log(`${src}: ${c.name} is indestructible`); continue; } if (!noRegen && tryRegenerate(c, src)) continue; log(`${src}: destroyed ${c.name}`); state.wayDestroyed = (state.wayDestroyed || 0) + 1; leaveBattlefield(c, 'graveyard'); n++; }
-      else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
+      else if (verb === 'exile') { moveCard(c.id, 'exile'); n++; state.wayExiled = (state.wayExiled || 0) + 1; } else if (verb === 'bounce') { moveCard(c.id, 'hand'); n++; }
       else if (verb === 'tap') { if (!c.tapped) { tapByEffect(c.id, src); n++; } } else if (verb === 'untap') { if (c.tapped) { untapByEffect(c.id); n++; } }
     }
     log(`${src}: ${word.toLowerCase()} ${n} permanent${n === 1 ? '' : 's'} (${set})`); render(); flushTriggers();

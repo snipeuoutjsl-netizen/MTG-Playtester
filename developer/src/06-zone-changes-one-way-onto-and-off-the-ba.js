@@ -26,9 +26,10 @@ function enterBattlefield(c, o = {}) {
   if (o.logMsg) log(o.logMsg);
   const et = o.tapped !== undefined ? { tapped: !!o.tapped, why: o.why || '' } : (c.token ? { tapped: false, why: '' } : etbTapped(c));
   if (et.tapped && o.tapped === undefined && landsEnterUntapped(c)) { et.tapped = false; et.why = ''; }
-  state.battlefield.push(c);
+  c.ts = clrStamp(); state.battlefield.push(c);   // v0.99.140 its timestamp (613.7d)
   applyEtbTapped(c, et);
-  etbCounters(c);
+  const ask = entryChoice(c);   // v0.99.140 chosen before anything else looks at it (614.12a)
+  etbCounters(c, !!ask);
   if (isSaga(c)) { try { sagaAdvance(c, true); } catch (e) { console.error(e); } }
   { const nr = riotCount(c); for (let k = 0; k < nr; k++) queueTrigger({ kind: 'riot', cardId: c.id }); }   // v0.99.116 CR 702.136a-b riot: a choice made as it enters for each instance, not a trigger (living weapon is a trigger now: src/79)
   for (const n of tributeNs(c)) queueTrigger({ kind: 'tribute', cardId: c.id, n });   // v0.99.130 CR 702.104a tribute: the opponent's choice as it enters, made before its "when this enters" abilities are checked (src/79-batch3d)
@@ -36,10 +37,12 @@ function enterBattlefield(c, o = {}) {
   if (isAuraCard(c) && !c.att && o.from !== 'effect') queueTrigger({ kind: 'attach', cardId: c.id });
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
     if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
-    else if ((cm = tx0.match(/^As .+? enters(?: the battlefield)?(?: tapped)?, choose an? ([^.\n]+)\./im)) && !/\bfrom among\b/i.test(cm[1])) queueTrigger({ kind: 'choose', cardId: c.id, what: cm[1].trim().toLowerCase() }); }
+ }
+  if (ask) queueTrigger({ kind: 'choose', cardId: c.id, what: ask });
   memNote('entered', c);
   if (o.afterPlace) o.afterPlace(c);
   if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 723.3c
+  if (ask) { c.enteredTurn = state.turn; c.entryWait = { hand: o.from === 'hand' }; return c; }   // the rest follows the choice (finishEntry)
   landEntryTriggers(c, o.from !== 'hand');   // a land you played can be taken back; one put there by an effect cannot
   permanentEntered(c);
   return c;
@@ -60,7 +63,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   fxOnLeave(c);
   c._hostOf = state.battlefield.filter(x => x.att === c.id).map(x => x.id);   // what was attached to it, for "whenever equipped creature dies"
   detachFrom(c);
-  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid', 'harnessed']) delete c[k];
+  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'gained', 'exiledWith', 'tributePaid', 'harnessed', 'colFx', 'ts', 'trigN', 'entryWait', 'xLoy']) delete c[k];
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;
@@ -94,7 +97,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
 // Every card going to the graveyard goes through here so replacement effects can apply.
 let discardHow = null, silentGy = false;
 function gyPush(c, from) {
-  if (c) delete c.splicedTx;
+  if (c) { delete c.splicedTx; delete c.colFx; }
   if (c.gyExile) { delete c.gyExile; state.exile.push(c); log(`${c.faceOf || c.name} was cast from the graveyard, so it is exiled instead of going anywhere else`); if (from === 'battlefield') fireTrigger('leaves', { card: c }); if (c.half && from !== 'stack') restoreHalf(c); return 'exile'; }
   if (c.half && from !== 'stack') restoreHalf(c);
   if (c.exileInstead && from === 'battlefield') { delete c.exileInstead; delete c.exileAtEnd; state.exile.push(c); log(`${c.name} would leave the battlefield, so it is exiled instead`); fireTrigger('leaves', { card: c }); return 'exile'; }   // (leaveBattlefield normally handles this first)

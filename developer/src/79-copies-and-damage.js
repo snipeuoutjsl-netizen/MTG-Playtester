@@ -44,7 +44,7 @@ function dmgReps() {
   return out;
 }
 const DMG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-function dmgSrcColors(s) { try { return s.card ? (onBattlefield(s.card) ? effColors(s.card) : printedColors(s.card)) : s.name ? printedColors({ name: s.name }) : []; } catch (e) { return []; } }
+function dmgSrcColors(s) { try { return s.card ? effColors(s.card) : s.name ? effColors({ name: s.name }) : []; } catch (e) { return []; } }
 function dmgAdjOk(adj, s) {
   let a = adj.trim(); if (!a) return true;
   if (/\bnoncreature\b/.test(a)) { if (s.creature) return false; a = a.replace(/\bnoncreature\b/, '').trim(); }

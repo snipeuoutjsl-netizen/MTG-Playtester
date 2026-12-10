@@ -27,5 +27,8 @@ the reader doesn't know is left out, never guessed.
     LAST=1 node behaviour.js                                                        # only what failed last time
     CARD='Tweeze|Sever Soul' node behaviour.js                                      # these cards, with details
 
+`node lords.js` checks every card that gives a group a bonus ("Other Zombies you control get +1/+1") against real creatures in and out of the group, in a few
+seconds; `FULL=1 node lords.js` reads all cards and rebuilds `lords-cards.json`, which run-checks.js uses.
+
 To cover more wordings, add a line to `RX` in `behaviour-reader.js`: a name, the sentence, and what it changes. `node behaviour-reader.js` counts the cards
 it judges. When a card fails, fix the engine for the wording, not for the card. The card files hold real card text, so they are git-ignored like `corpus.json`.

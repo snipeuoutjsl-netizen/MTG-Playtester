@@ -1,0 +1,16 @@
+// ---- v0.99.140 "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy." (Doublecast, Teach by Example, Galvanic
+// Iteration, Way of the Cryomancer's loyalty ability): a delayed triggered ability made as the effect resolves (603.7). It triggers once, on the next such spell you cast this turn,
+// and its copies are put on the stack above that spell (707.10). Nothing read it before. Effects made one after another each trigger on the same spell (603.7c).
+const NEXT_CAST = /^When you next cast (?:(an instant spell, cast a sorcery spell, or activate a loyalty ability)|an? ((?:instant or sorcery|instant|sorcery|creature|artifact|enchantment|noncreature|[A-Z][a-z]+)) spell)(?: with mana value (\d+) or less)? this turn, copy (?:that spell(?: or ability)?|it)(?: (twice|three times|\d+ times|an additional time))?(?:(?: and|\.) you may choose new targets for the cop(?:y|ies))?$/i;
+PLS_GAP.push({ re: NEXT_CAST, make: (m, src) => { const n = !m[4] || /additional/i.test(m[4]) ? 1 : /twice/i.test(m[4]) ? 2 : /three/i.test(m[4]) ? 3 : parseInt(m[4], 10), what = (m[1] ? 'instant or sorcery' : m[2]).toLowerCase(), mv = m[3] === undefined ? null : +m[3];
+  return { label: `When you next cast ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${m[1] ? 'instant or sorcery spell or activate a loyalty ability' : what + ' spell'}${mv === null ? '' : ` with mana value ${mv} or less`} this turn, copy it${n === 1 ? '' : n === 2 ? ' twice' : ` ${n} times`}`, run: next => { snap(); (state.nextCast = (state.nextCast || []).filter(x => x.turn === state.turn)).push({ turn: state.turn, what, mv, n, src, loyalty: !!m[1] }); log(`${src}: the next ${what} spell you cast this turn${mv === null ? '' : ` with mana value ${mv} or less`} is copied${n === 1 ? '' : ` ${n} times`}`); render(); next(); } }; } });
+function nextCastMatches(x, c) {
+  const i = cardInfo(c.name), t = String(permTypeLine(c) || (i && i.t) || ''), words = x.what.split(' or '); if (x.mv !== null && (c.token ? 0 : (i && i.cmc) || 0) + (c.x > 0 && /\{X\}/.test((i && i.mc) || '') ? c.x : 0) > x.mv) return false;
+  return words.some(w => (w === 'noncreature' ? !/\bCreature\b/.test(t) : new RegExp('\\b' + w + '\\b', 'i').test(t)));
+}
+// fireTrigger asks here as you cast a spell or activate a loyalty ability
+function nextCastFire(ev, ctx) {
+  const L = (state && state.nextCast) || []; if (!L.length || !ctx.card) return; const hit = L.filter(x => x.turn === state.turn && (ev === 'loyalty' ? x.loyalty : nextCastMatches(x, ctx.card))); if (!hit.length) return;
+  state.nextCast = L.filter(x => x.turn === state.turn && !hit.includes(x)); const sp = ev === 'loyalty' ? [...state.stack].reverse().find(x => x.pw && x.sourceId === ctx.card.id) : state.stack.find(x => x.id === ctx.card.id); if (!sp) return;
+  for (const x of hit) { state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${x.src} — copy`, sourceId: sp.id, sourceName: x.src, spellId: sp.id, n: x.n, text: `Copy ${sp.name}${x.n === 1 ? '' : ` ${x.n} times`}. You may choose new targets for the cop${x.n === 1 ? 'y' : 'ies'}.` }); log(`${x.src}: triggers on ${sp.name}, it will be copied${x.n === 1 ? '' : ` ${x.n} times`} (603.7)`); }
+}

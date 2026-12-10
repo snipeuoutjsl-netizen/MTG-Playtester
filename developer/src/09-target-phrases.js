@@ -70,7 +70,7 @@ function nphAdjOk(c, w, ti) {
     default: { const r = nphNon(w); if (!r) return true; if (NPH_TYPES.has(r)) return !ti.types.has(r); if (r === 'token') return !c.token; if (NPH_COLOR.test(r)) return !colorWordOk(r, nphColors(c)); if (/^(?:basic|legendary|snow)$/.test(r)) return !new RegExp('\\b' + r + '\\b', 'i').test(permTypeLine(c)); return !nphSub(ti, r); }
   }
 }
-function nphColors(c) { const ov = ovrOf(c); if (c.token || c.prototyped || (ov && ov.colors)) return cardColorSet(c); try { return new Set(effColors(c)); } catch (e) { return cardColorSet(c); } }
+const nphColors = c => cardColorSet(c);   // v0.99.140 one colour reader (src/87-colors.js)
 function nphSub(ti, w) { return ti.subs.has(w) || (ti.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w)); }
 function nphAttached(c, sub) { return !!state && state.battlefield.some(a => a.att === c.id && permTypeInfo(a).subs.has(sub)); }
 function nphCounter(c, kind) { const k = c.counters && typeof c.counters === 'object' ? c.counters : { plus: +c.counters || 0 }; if (kind === '+1/+1') return (k.plus || 0) > 0; if (kind === '-1/-1') return (k.minus || 0) > 0; if (kind) return (k[kind] || 0) > 0; return Object.entries(k).some(([a, v]) => a !== 'minusApplied' && typeof v === 'number' && v > 0) || (c.loyalty || 0) > 0; }

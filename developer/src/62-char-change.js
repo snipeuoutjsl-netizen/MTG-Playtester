@@ -81,7 +81,7 @@ function charChangeEffect(tx, src, obj) {
   const bits = [p.lose ? 'loses all abilities' : '', p.loseKws.length ? 'loses ' + p.loseKws.join(', ') : '', p.subs && p.subs.length ? 'is a ' + (p.colors && p.colors.length ? p.colors.map(x => Object.keys(CC_COLORS).find(k => CC_COLORS[k] === x)).join(' ') + ' ' : '') + p.subs.join(' ') : '', p.pt ? 'base P/T ' + p.pt : ''].filter(Boolean).join(', ');
   const label = `${selfTok ? 'It' : 'Target ' + phrase}: ${bits}${dur ? (dur === 'upkeep' ? ' until your next turn' : ' until end of turn') : ''}`;
   const apply = c => {
-    snap(); c.ovr = Object.assign({}, c.ovr || {}, p, { grant: (c.ovr && c.ovr.grant || []).concat(p.grant || []), loseKws: (c.ovr && c.ovr.loseKws || []).concat(p.loseKws) });
+    snap(); c.ovr = Object.assign({}, c.ovr || {}, p, { ts: clrStamp(), src, grant: (c.ovr && c.ovr.grant || []).concat(p.grant || []), loseKws: (c.ovr && c.ovr.loseKws || []).concat(p.loseKws) });
     if (dur) addFx({ kind: 'delayed', when: dur, action: 'unovr', targetId: c.id, targetName: c.name, text: `${c.name}: the effect ends.`, srcName: src });
     log(`${src}: ${c.name} ${bits}${dur ? (dur === 'upkeep' ? ' until your next turn' : ' until end of turn') : ''} (CR 613)`); render(); flushTriggers();
   };

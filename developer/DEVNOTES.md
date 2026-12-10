@@ -1,5 +1,20 @@
 
 
+## v0.99.140
+- src/87-loyalty.js: Empower Jace (701.71), planeswalker tokens, loyalty abilities given by other permanents, when and how often they can be activated (606.3).
+- src/87-colors.js: one color reader. effColors(c) = baseColors (mana cost, indicator, token, devoid, "is all colors") and then every color effect in timestamp order (colorFx: statics, Auras, c.ovr, c.colFx). cardColorSet, nphColors and printedColors all use it. colorsAmong(group, src) answers "colors among ..."; applyColorCount puts the number into a sentence before the other readers see it; manaAmong = mana abilities that look the colors up as they are used. c.ts = a permanent's timestamp.
+- src/87-trigger-limits.js: "triggers only once each turn" and "Do this only once each turn" (603.2h), counted per object in c.trigN; mayPlain / mayStrip: "you may X" is X once you say yes (603.5).
+- src/87-split-effects.js: one sentence with several recipients or targets. src/87-next-cast.js: "When you next cast ...".
+- runChain uses st.opt.then, so the next step follows at once. build-src.js stops on a raw control character in the sources (a '\b' that became a backspace never matches).
+- The sweep (tests/behaviour-reader.js) also judges "you may" triggers, colors, and upkeep / combat / end step / "another creature enters" triggers: 2,661 cards and modes.
+- Side game: src/95-open-world-lands.js (hand-drawn maps, caches, legends, gates), src/95-open-world-map.js (drawing, the Map, waystones), src/95-wilds-deck.js (the Deck screen, three decks).
+- Packs: lea, leb and 2ed are built from their 1993 sheets (src/99-packs.js).
+- **Paying costs** (`src/87-mana-match.js`): all symbols of a cost are matched with the floating mana and the sources at once (`matchCost`, an augmenting-path matching). Hybrid symbols used to settle on their first colour any land could make. A Phyrexian symbol takes life where the mana is missing or needed elsewhere; `{S}` needs a snow source (`state.poolSnow` for floating mana); `convokeReduce` picks the symbol each creature pays so that the rest can be paid.
+- **Entering** (`src/87-enters-with.js`): "As ~ enters, choose a ..." is asked first (614.12a): `enterBattlefield` stops at `c.entryWait` and `finishEntry` does the rest (other permanents' additional counters, entering triggers, landfall) once the choice is made. `XC_LINE` reads "[Each other X you control] enters with an additional ... counter", counted or conditional; additional counters go on together with its own, so Hardened Scales applies once.
+- **Groups** (`parseSubject`): plurals come from the rules' list of creature types (`typePlurals`), lists of types, "non-Human", "that's a Wolf or a Werewolf", and two card types ("artifact creatures") are read. Triggers look at the types a permanent has now.
+- **New check** `tests/lords.js` (in run-checks.js): every real card that gives a group a bonus, against real creatures in and out of the group. `FULL=1 node lords.js` reads all cards and rebuilds `lords-cards.json` (card text: local only).
+- **Phones**: the table takes a sideways swipe for itself (`preventDefault` on touchmove and touchend), so the browser starts no fling and the next tap is not used to stop it.
+
 ## v0.99.139
 - The card-behaviour sweep: tests/behaviour.js plays real cards and compares the whole game with their text; its reader (tests/behaviour-reader.js) is separate from the app's. See tests/README.md. run-checks.js runs a sample (behaviour-sample.json, git-ignored, made by build-behaviour-sample.js) after the other checks.
 - src/09-target-phrases.js: nphScan / nphMatch read a whole target phrase; gyPhrase does the same for graveyard cards. parseTargetSpecs (src/09-targeting.js) uses them (sp.flt, sp.gyf, sp.unread). countForEach (src/07-planeswalkers.js) counts "for each ... you control" with them (nphCount).
