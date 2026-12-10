@@ -15,25 +15,35 @@
 const WW_RW = 30, WW_RH = 20;
 // tier: how hard the land's creatures are (and what a win there pays); group: how many creatures a wild fight has; pool: the creatures and how often
 // each comes. colour: one of the five emblem lands. prize (the lands that open later): the card its boss gives the first time, and what else.
+// night: the same after dark (src/95-open-world-night.js): the day's strongest creatures, and some that come out only then. ground: what the wild
+// ground is there, for where a bounty was last seen (src/95-open-world-bounties.js).
 const WILDS_REGIONS = [
   { id: 'X', name: 'The Crossroads', cell: [1, 2], tier: 0 },
   { id: 'G', name: 'The Deepwood', colour: 'green', cell: [0, 2], tier: 1, group: [1, 2],
-    pool: [['Grizzly Bears', 4], ['Giant Spider', 2], ['Centaur Courser', 2], ['Kalonian Tusker', 1]] },
+    pool: [['Grizzly Bears', 4], ['Giant Spider', 2], ['Centaur Courser', 2], ['Kalonian Tusker', 1]],
+    ground: 'ferns', night: { group: [2, 2], pool: [['Centaur Courser', 3], ['Kalonian Tusker', 3], ['Giant Spider', 2], ['Ambush Viper', 3], ['Bounding Wolf', 3]] } },
   { id: 'R', name: 'The Ember Peaks', colour: 'red', cell: [2, 2], tier: 2, group: [2, 3],
-    pool: [['Raging Goblin', 3], ['Goblin Trailblazer', 3], ['Gray Ogre', 2], ['Boggart Brute', 2], ['Hill Giant', 2], ['Spike Jester', 1], ['Lightning Elemental', 1]] },
+    pool: [['Raging Goblin', 3], ['Goblin Trailblazer', 3], ['Gray Ogre', 2], ['Boggart Brute', 2], ['Hill Giant', 2], ['Spike Jester', 1], ['Lightning Elemental', 1]],
+    ground: 'ash', night: { group: [2, 3], pool: [['Hill Giant', 3], ['Boggart Brute', 3], ['Spike Jester', 2], ['Lightning Elemental', 2], ['Lightning Hounds', 3], ['Raging Poltergeist', 3]] } },
   { id: 'W', name: 'The Sunlit Plains', colour: 'white', cell: [0, 1], tier: 3, group: [2, 3],
-    pool: [['Savannah Lions', 3], ['Elite Vanguard', 3], ['Glory Seeker', 2], ['Tundra Wolves', 2], ['Youthful Knight', 2], ['Mesa Unicorn', 2], ['Knight of Meadowgrain', 1]] },
+    pool: [['Savannah Lions', 3], ['Elite Vanguard', 3], ['Glory Seeker', 2], ['Tundra Wolves', 2], ['Youthful Knight', 2], ['Mesa Unicorn', 2], ['Knight of Meadowgrain', 1]],
+    ground: 'wheat', night: { group: [2, 3], pool: [['Knight of Meadowgrain', 3], ['Mesa Unicorn', 3], ['Youthful Knight', 2], ['Ghostly Sentinel', 3], ['Starlit Angel', 3]] } },
   { id: 'B', name: 'The Gloomfen', colour: 'black', cell: [2, 1], tier: 4, group: [2, 3],
-    pool: [['Walking Corpse', 3], ['Gutter Skulk', 3], ['Bog Imp', 2], ['Child of Night', 2], ['Typhoid Rats', 2], ['Deathgaze Cockatrice', 1]] },
+    pool: [['Walking Corpse', 3], ['Gutter Skulk', 3], ['Bog Imp', 2], ['Child of Night', 2], ['Typhoid Rats', 2], ['Deathgaze Cockatrice', 1]],
+    ground: 'bog grass', night: { group: [2, 3], pool: [['Deathgaze Cockatrice', 3], ['Child of Night', 2], ['Typhoid Rats', 2], ['Arrogant Vampire', 3], ['Douser of Lights', 3]] } },
   { id: 'U', name: 'The Tidewater Isles', colour: 'blue', cell: [1, 1], tier: 5, group: [2, 3],
-    pool: [['Coral Merfolk', 3], ['Storm Crow', 3], ['Tolarian Scholar', 2], ['Wind Drake', 2], ['Moon Heron', 2], ['Air Elemental', 1]] },
+    pool: [['Coral Merfolk', 3], ['Storm Crow', 3], ['Tolarian Scholar', 2], ['Wind Drake', 2], ['Moon Heron', 2], ['Air Elemental', 1]],
+    ground: 'reeds', night: { group: [2, 3], pool: [['Air Elemental', 2], ['Moon Heron', 3], ['Wind Drake', 2], ['Phantom Monster', 3], ['Stormrider Spirit', 3]] } },
   // v0.99.140 three lands that open as you go
   { id: 'F', name: 'The Frostfang Heights', cell: [0, 0], tier: 4, group: [2, 3], opens: 'past the Sunlit Plains, once the red emblem can melt the ice in the pass', prize: { card: 'The Lady of the Mountain', life: 6, text: 'The Heart of the Mountain is yours: +6 maximum life, for good.' },
-    pool: [['Balduvian Bears', 3], ['Balduvian Barbarians', 3], ['Icehide Golem', 2], ['Voiceless Spirit', 2], ['Summit Prowler', 2], ['Frost Ogre', 1], ['Thornhide Wolves', 1]] },
+    pool: [['Balduvian Bears', 3], ['Balduvian Barbarians', 3], ['Icehide Golem', 2], ['Voiceless Spirit', 2], ['Summit Prowler', 2], ['Frost Ogre', 1], ['Thornhide Wolves', 1]],
+    ground: 'snow', night: { group: [2, 3], pool: [['Summit Prowler', 3], ['Frost Ogre', 3], ['Thornhide Wolves', 2], ['Russet Wolves', 3], ['Bonebreaker Giant', 3]] } },
   { id: 'A', name: 'The Iron Barrens', cell: [2, 0], tier: 6, group: [2, 3], opens: 'past the Gloomfen, through the iron gate, for anyone with four emblems', prize: { card: 'Iron Giant', cap: 8, text: 'The core of the Foundry is yours: +8 deck capacity, for good.' },
-    pool: [['Bronze Sable', 2], ['Coiled Tinviper', 2], ['Yotian Soldier', 3], ['Snare Thopter', 2], ['Glass Golem', 2], ['Stone Golem', 2], ['Phyrexian Hulk', 1]] },
+    pool: [['Bronze Sable', 2], ['Coiled Tinviper', 2], ['Yotian Soldier', 3], ['Snare Thopter', 2], ['Glass Golem', 2], ['Stone Golem', 2], ['Phyrexian Hulk', 1]],
+    ground: 'scrap', night: { group: [2, 3], pool: [['Stone Golem', 3], ['Phyrexian Hulk', 3], ['Glass Golem', 2], ['Lumengrid Gargoyle', 3], ['Pilgrim of the Fires', 3]] } },
   { id: 'Z', name: 'The Elder Rift', cell: [1, 0], tier: 7, group: [1, 2], opens: 'past the Tidewater Isles, once the Spirit Dragon at the Shrine is beaten', prize: { card: 'Fusion Elemental', text: 'The Rift is still. You have gone further than anyone in Alexandria.' },
-    pool: [['Nether Horror', 3], ['Kederekt Creeper', 3], ['Djinn of the Lamp', 2], ['Angel of Retribution', 1], ['Brimstone Dragon', 1], ['Duskdale Wurm', 1], ['Vorstclaw', 1]] },
+    pool: [['Nether Horror', 3], ['Kederekt Creeper', 3], ['Djinn of the Lamp', 2], ['Angel of Retribution', 1], ['Brimstone Dragon', 1], ['Duskdale Wurm', 1], ['Vorstclaw', 1]],
+    ground: 'shards', night: { group: [1, 2], pool: [['Brimstone Dragon', 2], ['Angel of Retribution', 2], ['Duskdale Wurm', 2], ['Vorstclaw', 2], ['Feral Abomination', 3], ['Eldrazi Devastator', 3]] } },
 ];
 // What each emblem does out on the map: a gift, like the ways a hero of an old role-playing game learns to cross the world
 const WW_GIFTS = {
@@ -41,7 +51,8 @@ const WW_GIFTS = {
   W: { name: 'Daylight', tiles: 'x', text: 'walls of shadow fade' }, B: { name: 'Whisper', tiles: 'g', text: 'grave gates open to you' }, U: { name: 'Low Tide', tiles: 'sb', text: 'the water drops: sunken stones show, and the broken bridge can be crossed' },
 };
 // map: the land; signs and npcs: what they say, in the order they come (left to right, top to bottom); caches: what is in each chest; legend: the legend
-// who waits there (a real legendary creature, with lives and company): beat it and its card is yours
+// who waits there (a real legendary creature, with lives and company): beat it and its card is yours; hunts: who the quest board in town posts bounties
+// for there (night: it comes out only after dark)
 const WW_LANDS = {
   X: { map: [
     '~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~',
@@ -91,7 +102,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'],
     signs: ['North: the Sunlit Plains, the white land. Danger ★★★☆☆.', 'The Deepwood, the green land. Danger ★☆☆☆☆. The Hollow Oak stands in the west, over the stream.'],
     npcs: [{ name: 'A forester', lines: ['"Those thorns grew in one night. There is a glade behind them, and Jasmine Boreal waits in it for someone who can get through."', '"And mind the trees in the north-east. Not all of them are trees."'] }],
-    caches: { 1: { potion: 2 }, 2: { card: 'Duskdale Wurm' } }, legend: { name: 'Jasmine Boreal', lives: 2, escort: ['Grizzly Bears', 'Centaur Courser'] } },
+    caches: { 1: { potion: 2 }, 2: { card: 'Duskdale Wurm' } }, legend: { name: 'Jasmine Boreal', lives: 2, escort: ['Grizzly Bears', 'Centaur Courser'] },
+    hunts: [{ name: 'Greater Basilisk', lives: 2, escort: [] }, { name: 'Terrian, World Tyrant', lives: 1, escort: [] }] },
   R: { map: [
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
     'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
@@ -115,7 +127,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'],
     signs: ['North: the Gloomfen, the black land. Danger ★★★★☆.', 'The Ember Peaks, the red land. Danger ★★☆☆☆. The Cinder Forge burns at the end of the road, over the lava.'],
     npcs: [{ name: 'A miner', lines: ['"The rock east of here is cracked right through. A bit of heat and it would come down, if you had the red emblem."', '"Barktooth Warbeard went in there. He did not come out, and nobody has gone to ask him why."'] }],
-    caches: { 1: { potion: 1, repel: 1 }, 2: { coins: 50 } }, legend: { name: 'Barktooth Warbeard', lives: 2, escort: ['Boggart Brute', 'Spike Jester'] } },
+    caches: { 1: { potion: 1, repel: 1 }, 2: { coins: 50 } }, legend: { name: 'Barktooth Warbeard', lives: 2, escort: ['Boggart Brute', 'Spike Jester'] },
+    hunts: [{ name: 'Tyrox, Saurid Tyrant', lives: 3, escort: ['Gray Ogre', 'Hill Giant'] }, { name: 'Ripscale Predator', lives: 2, escort: [], night: true }] },
   W: { map: [
     'TTTTTTTTTTTTTTiiTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
@@ -139,7 +152,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
     signs: ['North: the pass to the Frostfang Heights. It is closed by ice. Danger ★★★★☆.', 'East: the Tidewater Isles, the blue land, over the piers. Danger ★★★★★.', 'The Sunlit Plains, the white land. Danger ★★★☆☆. Sunspire Keep stands in the north-west.'],
     npcs: [{ name: 'A farmer', lines: ['"The old graves in the south-east are shut. The dead open that gate, not the living. You would want the black emblem."', '"They say Tobias Andrion still holds his watch there. And the walled garden opposite is all thorns now."'] }],
-    caches: { 1: { elixir: 1, coins: 40 }, 2: { potion: 1 } }, legend: { name: 'Tobias Andrion', lives: 3, escort: ['Youthful Knight', 'Mesa Unicorn'] } },
+    caches: { 1: { elixir: 1, coins: 40 }, 2: { potion: 1 } }, legend: { name: 'Tobias Andrion', lives: 3, escort: ['Youthful Knight', 'Mesa Unicorn'] },
+    hunts: [{ name: 'Sundial, Dawn Tyrant', lives: 3, escort: ['Glory Seeker', 'Knight of Meadowgrain'] }, { name: 'Jhovall Queen', lives: 2, escort: ['Savannah Lions'] }] },
   B: { map: [
     'TTTTTTTTTTTTTTIITTTTTTTTTTTTTT',
     'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
@@ -163,7 +177,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
     signs: ['North: the iron gate, and the Iron Barrens past it. It opens for anyone with four emblems.', 'West: the Tidewater Isles, the blue land. Danger ★★★★★.', 'The Gloomfen, the black land. Danger ★★★★☆. Keep to the causeways. The Gloom Crypt lies among the graves in the north-east.'],
     npcs: [{ name: 'A ferryman', lines: ['"There is a shadow over the hollow in the south-east that no lamp gets through. Only daylight would shift it, and we get none."', '"Sivitri Scarzam likes it that way. She keeps to it." He looks at the water. "I do not row over there."'] }],
-    caches: { 1: { potion: 2 }, 2: { elixir: 2 } }, legend: { name: 'Sivitri Scarzam', lives: 3, escort: ['Deathgaze Cockatrice', 'Child of Night'] } },
+    caches: { 1: { potion: 2 }, 2: { elixir: 2 } }, legend: { name: 'Sivitri Scarzam', lives: 3, escort: ['Deathgaze Cockatrice', 'Child of Night'] },
+    hunts: [{ name: 'Kalakscion, Hunger Tyrant', lives: 3, escort: ['Gutter Skulk'], night: true }, { name: 'Yargle, Glutton of Urborg', lives: 2, escort: ['Typhoid Rats'] }] },
   U: { map: [
     '~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~',
     '~~~~~~~~~~~~~.rr.~~~~~~~~~~~~~',
@@ -187,7 +202,8 @@ const WW_LANDS = {
     '~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~'],
     signs: ['North: a sealed rift in the air, humming. Danger beyond counting.', 'The Tidewater Isles, the blue land. Danger ★★★★★. The Tidal Grotto is on the north-east island. West: the Sunlit Plains. East: the Gloomfen.', 'The bridge south to the Crossroads is out. At low tide you could cross on what is left of it.'],
     npcs: [{ name: 'A fisher', lines: ['"At low tide there are stones out past the southern islands. You could walk to the little ones, if the sea ever went down for you."', '"Ramirez DePietro anchors off the south-west one. He counts his treasure when he thinks nobody can reach him."'] }],
-    caches: { 1: { coins: 80 }, 2: { card: 'Snare Thopter' } }, legend: { name: 'Ramirez DePietro', lives: 3, escort: ['Moon Heron', 'Coral Merfolk'] } },
+    caches: { 1: { coins: 80 }, 2: { card: 'Snare Thopter' } }, legend: { name: 'Ramirez DePietro', lives: 3, escort: ['Moon Heron', 'Coral Merfolk'] },
+    hunts: [{ name: 'Caelorna, Coral Tyrant', lives: 2, escort: ['Air Elemental', 'Wind Drake'], night: true }, { name: 'Serra Sphinx', lives: 3, escort: ['Storm Crow'] }] },
   F: { map: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'TTTTTTTTTTTKKKKKKKTTTTTTTTTTTT',
@@ -211,7 +227,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
     signs: ['The Frostfang Heights. Danger ★★★★☆. Two paths go up round the frozen lake, and both lead to the Frozen Hall.'],
     npcs: [{ name: 'A trapper', lines: ['"Both paths go up. The snow is deep on the last stretch, and things live in it."', '"There are tracks by the trees east of here that go straight into the branches. Kasimir is called the Lone Wolf for a reason."'] }],
-    caches: { 1: { card: 'Thornhide Wolves' }, 2: { coins: 90 } }, legend: { name: 'Kasimir the Lone Wolf', lives: 4, escort: ['Balduvian Barbarians'] } },
+    caches: { 1: { card: 'Thornhide Wolves' }, 2: { coins: 90 } }, legend: { name: 'Kasimir the Lone Wolf', lives: 4, escort: ['Balduvian Barbarians'] },
+    hunts: [{ name: 'Galewind Moose', lives: 2, escort: [], night: true }, { name: 'Trained Orgg', lives: 2, escort: ['Balduvian Barbarians'] }] },
   A: { map: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'TTTTTTTTTTKKKKKKKKKKTTTTTTTTTT',
@@ -235,7 +252,8 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
     signs: ['The Iron Barrens. Danger beyond the five stars. The Silent Foundry is straight on, over the oil.'],
     npcs: [{ name: 'A tinker', lines: ['"Everything in this yard was made, and most of it still works. That is the trouble."', '"There is a spring behind the cracked wall to the west. A cat-man from the desert found it first: Jedit Ojanen. He is polite, but he will not move."'] }],
-    caches: { 1: { elixir: 1, potion: 1 }, 2: { card: 'Memnite', coins: 60 } }, legend: { name: 'Jedit Ojanen', lives: 4, escort: ['Savannah Lions', 'Savannah Lions'] } },
+    caches: { 1: { elixir: 1, potion: 1 }, 2: { card: 'Memnite', coins: 60 } }, legend: { name: 'Jedit Ojanen', lives: 4, escort: ['Savannah Lions', 'Savannah Lions'] },
+    hunts: [{ name: 'Razorfield Thresher', lives: 3, escort: ['Coiled Tinviper', 'Bronze Sable'] }, { name: 'Hexplate Golem', lives: 2, escort: ['Snare Thopter'], night: true }] },
   Z: { map: [
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     '~~~~~~~~~~~KKKKKKK~~~~~~~~~~~~',
@@ -259,9 +277,15 @@ const WW_LANDS = {
     '~~~~~~~~~~~~~~==~~~~~~~~~~~~~~'],
     signs: ['No hand wrote this sign. It says: five colours met here once, and did not part.'],
     npcs: [{ name: 'A voice', lines: ['"You beat the dragon, so the door let you in. What is at the top of these stairs is older than the dragon."', '"If you only want to see something very large, the stones to the east lead to it. It is a frog. Do not laugh."'] }],
-    caches: { 1: { card: 'Archangel' }, 2: { card: 'Rorix Bladewing' } }, legend: { name: 'Yargle and Multani', lives: 3, escort: [] } },
+    caches: { 1: { card: 'Archangel' }, 2: { card: 'Rorix Bladewing' } }, legend: { name: 'Yargle and Multani', lives: 3, escort: [] },
+    hunts: [{ name: 'Quakestrider Ceratops', lives: 2, escort: [] }, { name: 'Risen Sanctuary', lives: 3, escort: ['Nether Horror'] }] },
 };
 const WW_STARS = t => t > 5 ? 'beyond the five stars' : '★'.repeat(t) + '☆'.repeat(5 - t);
 // ---- cards that are found, not sold: what they are worth (for the deck's capacity cost and "Build it for me")
 const WILDS_FOUND = { 'Jasmine Boreal': 110, 'Barktooth Warbeard': 120, 'Tobias Andrion': 110, 'Sivitri Scarzam': 120, 'Ramirez DePietro': 110, 'Kasimir the Lone Wolf': 110, 'Jedit Ojanen': 120, 'Yargle and Multani': 240,
-  'The Lady of the Mountain': 120, 'Iron Giant': 150, 'Fusion Elemental': 220, 'Isamaru, Hound of Konda': 60, 'Memnite': 45, 'Snare Thopter': 70, 'Gold-Forged Sentinel': 90, 'Thornhide Wolves': 90, 'Frost Ogre': 80, 'Duskdale Wurm': 120, 'Archangel': 150, 'Goliath Sphinx': 160, 'Rorix Bladewing': 180 };
+  'The Lady of the Mountain': 120, 'Iron Giant': 150, 'Fusion Elemental': 220, 'Isamaru, Hound of Konda': 60, 'Memnite': 45, 'Snare Thopter': 70, 'Gold-Forged Sentinel': 90, 'Thornhide Wolves': 90, 'Frost Ogre': 80, 'Duskdale Wurm': 120, 'Archangel': 150, 'Goliath Sphinx': 160, 'Rorix Bladewing': 180,
+  // from the creatures of the night and the bounties
+  'Ambush Viper': 45, 'Bounding Wolf': 40, 'Lightning Hounds': 45, 'Raging Poltergeist': 50, 'Ghostly Sentinel': 70, 'Starlit Angel': 80, 'Arrogant Vampire': 90, 'Douser of Lights': 80, 'Phantom Monster': 60, 'Stormrider Spirit': 60,
+  'Russet Wolves': 35, 'Bonebreaker Giant': 60, 'Lumengrid Gargoyle': 80, 'Pilgrim of the Fires': 110, 'Feral Abomination': 110, 'Eldrazi Devastator': 190,
+  'Greater Basilisk': 90, 'Terrian, World Tyrant': 220, 'Tyrox, Saurid Tyrant': 60, 'Ripscale Predator': 120, 'Sundial, Dawn Tyrant': 60, 'Jhovall Queen': 110, 'Kalakscion, Hunger Tyrant': 130, 'Yargle, Glutton of Urborg': 130,
+  'Caelorna, Coral Tyrant': 50, 'Serra Sphinx': 120, 'Galewind Moose': 160, 'Trained Orgg': 110, 'Razorfield Thresher': 90, 'Hexplate Golem': 110, 'Quakestrider Ceratops': 240, 'Risen Sanctuary': 200 };

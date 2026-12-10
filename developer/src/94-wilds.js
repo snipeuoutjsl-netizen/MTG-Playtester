@@ -103,6 +103,39 @@ const WILDS_FOES = {
   'Kasimir the Lone Wolf': { p: 5, t: 3, kw: [], ty: 'Legendary Creature — Human Warrior', col: ['W', 'U'] },
   'Jedit Ojanen': { p: 5, t: 5, kw: [], ty: 'Legendary Creature — Cat Warrior', col: ['W', 'U'] },
   'Yargle and Multani': { p: 18, t: 6, kw: [], ty: 'Legendary Creature — Frog Spirit Elemental', col: ['B', 'G'] },
+  // the creatures that come out at night, and the ones bounties are posted for (src/95-open-world-lands.js: night and hunts)
+  'Ambush Viper': { p: 2, t: 1, kw: ['flash', 'deathtouch'], ty: 'Creature — Snake', col: ['G'] },
+  'Bounding Wolf': { p: 3, t: 2, kw: ['flash', 'reach'], ty: 'Creature — Wolf', col: ['G'] },
+  'Lightning Hounds': { p: 3, t: 2, kw: ['first strike'], ty: 'Creature — Dog', col: ['R'] },
+  'Raging Poltergeist': { p: 6, t: 1, kw: [], ty: 'Creature — Spirit', col: ['R'] },
+  'Ghostly Sentinel': { p: 3, t: 3, kw: ['flying', 'vigilance'], ty: 'Creature — Kor Spirit', col: ['W'] },
+  'Starlit Angel': { p: 3, t: 4, kw: ['flying'], ty: 'Creature — Angel', col: ['W'] },
+  'Arrogant Vampire': { p: 4, t: 3, kw: ['flying'], ty: 'Creature — Vampire', col: ['B'] },
+  'Douser of Lights': { p: 4, t: 5, kw: [], ty: 'Creature — Horror', col: ['B'] },
+  'Phantom Monster': { p: 3, t: 3, kw: ['flying'], ty: 'Creature — Illusion', col: ['U'] },
+  'Stormrider Spirit': { p: 3, t: 3, kw: ['flash', 'flying'], ty: 'Creature — Spirit', col: ['U'] },
+  'Russet Wolves': { p: 3, t: 3, kw: [], ty: 'Creature — Wolf', col: ['R'] },
+  'Bonebreaker Giant': { p: 4, t: 4, kw: [], ty: 'Creature — Giant', col: ['R'] },
+  'Lumengrid Gargoyle': { p: 4, t: 4, kw: ['flying'], ty: 'Artifact Creature — Gargoyle', col: [] },
+  'Pilgrim of the Fires': { p: 6, t: 4, kw: ['first strike', 'trample'], ty: 'Artifact Creature — Golem', col: [] },
+  'Feral Abomination': { p: 5, t: 5, kw: ['deathtouch'], ty: 'Creature — Thrull', col: ['B'] },
+  'Eldrazi Devastator': { p: 8, t: 9, kw: ['trample'], ty: 'Creature — Eldrazi', col: [] },
+  'Greater Basilisk': { p: 3, t: 5, kw: ['deathtouch'], ty: 'Creature — Basilisk', col: ['G'] },
+  'Terrian, World Tyrant': { p: 9, t: 7, kw: [], ty: 'Legendary Creature — Dinosaur Ooze', col: ['G'] },
+  'Tyrox, Saurid Tyrant': { p: 4, t: 1, kw: [], ty: 'Legendary Creature — Dinosaur Warrior', col: ['R'] },
+  'Ripscale Predator': { p: 6, t: 5, kw: ['menace'], ty: 'Creature — Dinosaur', col: ['R'] },
+  'Sundial, Dawn Tyrant': { p: 3, t: 3, kw: [], ty: 'Legendary Artifact Creature — Construct', col: ['W'] },
+  'Jhovall Queen': { p: 4, t: 7, kw: ['vigilance'], ty: 'Creature — Cat Rebel', col: ['W'] },
+  'Kalakscion, Hunger Tyrant': { p: 7, t: 2, kw: [], ty: 'Legendary Creature — Crocodile', col: ['B'] },
+  'Yargle, Glutton of Urborg': { p: 9, t: 3, kw: [], ty: 'Legendary Creature — Frog Spirit', col: ['B'] },
+  'Caelorna, Coral Tyrant': { p: 0, t: 8, kw: [], ty: 'Legendary Creature — Octopus', col: ['U'] },
+  'Serra Sphinx': { p: 4, t: 4, kw: ['flying', 'vigilance'], ty: 'Creature — Sphinx', col: ['U'] },
+  'Galewind Moose': { p: 6, t: 6, kw: ['flash', 'reach', 'vigilance', 'trample'], ty: 'Creature — Elemental Elk', col: ['G'] },
+  'Trained Orgg': { p: 6, t: 6, kw: [], ty: 'Creature — Orgg', col: ['R'] },
+  'Razorfield Thresher': { p: 6, t: 4, kw: [], ty: 'Artifact Creature — Construct', col: [] },
+  'Hexplate Golem': { p: 5, t: 7, kw: [], ty: 'Artifact Creature — Golem', col: [] },
+  'Quakestrider Ceratops': { p: 12, t: 8, kw: [], ty: 'Creature — Dinosaur', col: ['G'] },
+  'Risen Sanctuary': { p: 8, t: 8, kw: ['vigilance'], ty: 'Creature — Elemental', col: ['W', 'G'] },
 };
 // The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
 // at: where the stop sits on the 20 x 12 trail map.
@@ -215,6 +248,39 @@ const WILDS_CARDS = {
   'Archangel': { t: 'Creature — Angel', mc: '{5}{W}{W}', cmc: 7, pt: '5/5', tx: 'Flying, vigilance', col: ['W'] },
   'Goliath Sphinx': { t: 'Creature — Sphinx', mc: '{5}{U}{U}', cmc: 7, pt: '8/7', tx: 'Flying', col: ['U'] },
   'Rorix Bladewing': { t: 'Legendary Creature — Dragon', mc: '{3}{R}{R}{R}', cmc: 6, pt: '6/5', tx: 'Flying, haste', col: ['R'] },
+  // found at night and on bounties in the Open World (src/95-open-world-night.js, src/95-open-world-bounties.js)
+  'Ambush Viper': { t: 'Creature — Snake', mc: '{1}{G}', cmc: 2, pt: '2/1', tx: 'Flash\nDeathtouch', col: ['G'] },
+  'Bounding Wolf': { t: 'Creature — Wolf', mc: '{2}{G}', cmc: 3, pt: '3/2', tx: 'Flash\nReach', col: ['G'] },
+  'Lightning Hounds': { t: 'Creature — Dog', mc: '{2}{R}{R}', cmc: 4, pt: '3/2', tx: 'First strike', col: ['R'] },
+  'Raging Poltergeist': { t: 'Creature — Spirit', mc: '{4}{R}', cmc: 5, pt: '6/1', tx: '', col: ['R'] },
+  'Ghostly Sentinel': { t: 'Creature — Kor Spirit', mc: '{4}{W}', cmc: 5, pt: '3/3', tx: 'Flying, vigilance', col: ['W'] },
+  'Starlit Angel': { t: 'Creature — Angel', mc: '{3}{W}{W}', cmc: 5, pt: '3/4', tx: 'Flying', col: ['W'] },
+  'Arrogant Vampire': { t: 'Creature — Vampire', mc: '{3}{B}{B}', cmc: 5, pt: '4/3', tx: 'Flying', col: ['B'] },
+  'Douser of Lights': { t: 'Creature — Horror', mc: '{4}{B}', cmc: 5, pt: '4/5', tx: '', col: ['B'] },
+  'Phantom Monster': { t: 'Creature — Illusion', mc: '{3}{U}', cmc: 4, pt: '3/3', tx: 'Flying', col: ['U'] },
+  'Stormrider Spirit': { t: 'Creature — Spirit', mc: '{4}{U}', cmc: 5, pt: '3/3', tx: 'Flash\nFlying', col: ['U'] },
+  'Russet Wolves': { t: 'Creature — Wolf', mc: '{3}{R}', cmc: 4, pt: '3/3', tx: '', col: ['R'] },
+  'Bonebreaker Giant': { t: 'Creature — Giant', mc: '{4}{R}', cmc: 5, pt: '4/4', tx: '', col: ['R'] },
+  'Lumengrid Gargoyle': { t: 'Artifact Creature — Gargoyle', mc: '{6}', cmc: 6, pt: '4/4', tx: 'Flying', col: [] },
+  'Pilgrim of the Fires': { t: 'Artifact Creature — Golem', mc: '{7}', cmc: 7, pt: '6/4', tx: 'First strike, trample', col: [] },
+  'Feral Abomination': { t: 'Creature — Thrull', mc: '{5}{B}', cmc: 6, pt: '5/5', tx: 'Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)', col: ['B'] },
+  'Eldrazi Devastator': { t: 'Creature — Eldrazi', mc: '{8}', cmc: 8, pt: '8/9', tx: 'Trample', col: [] },
+  'Greater Basilisk': { t: 'Creature — Basilisk', mc: '{3}{G}{G}', cmc: 5, pt: '3/5', tx: 'Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)', col: ['G'] },
+  'Terrian, World Tyrant': { t: 'Legendary Creature — Dinosaur Ooze', mc: '{2}{G}{G}{G}', cmc: 5, pt: '9/7', tx: '', col: ['G'] },
+  'Tyrox, Saurid Tyrant': { t: 'Legendary Creature — Dinosaur Warrior', mc: '{1}{R}', cmc: 2, pt: '4/1', tx: '', col: ['R'] },
+  'Ripscale Predator': { t: 'Creature — Dinosaur', mc: '{4}{R}{R}', cmc: 6, pt: '6/5', tx: 'Menace (This creature can\'t be blocked except by two or more creatures.)', col: ['R'] },
+  'Sundial, Dawn Tyrant': { t: 'Legendary Artifact Creature — Construct', mc: '{1}{W}', cmc: 2, pt: '3/3', tx: '', col: ['W'] },
+  'Jhovall Queen': { t: 'Creature — Cat Rebel', mc: '{4}{W}{W}', cmc: 6, pt: '4/7', tx: 'Vigilance', col: ['W'] },
+  'Kalakscion, Hunger Tyrant': { t: 'Legendary Creature — Crocodile', mc: '{1}{B}{B}', cmc: 3, pt: '7/2', tx: '', col: ['B'] },
+  'Yargle, Glutton of Urborg': { t: 'Legendary Creature — Frog Spirit', mc: '{4}{B}', cmc: 5, pt: '9/3', tx: '', col: ['B'] },
+  'Caelorna, Coral Tyrant': { t: 'Legendary Creature — Octopus', mc: '{1}{U}', cmc: 2, pt: '0/8', tx: '', col: ['U'] },
+  'Serra Sphinx': { t: 'Creature — Sphinx', mc: '{3}{U}{U}', cmc: 5, pt: '4/4', tx: 'Flying, vigilance', col: ['U'] },
+  'Galewind Moose': { t: 'Creature — Elemental Elk', mc: '{4}{G}{G}', cmc: 6, pt: '6/6', tx: 'Flash\nReach, vigilance, trample', col: ['G'] },
+  'Trained Orgg': { t: 'Creature — Orgg', mc: '{6}{R}', cmc: 7, pt: '6/6', tx: '', col: ['R'] },
+  'Razorfield Thresher': { t: 'Artifact Creature — Construct', mc: '{7}', cmc: 7, pt: '6/4', tx: '', col: [] },
+  'Hexplate Golem': { t: 'Artifact Creature — Golem', mc: '{7}', cmc: 7, pt: '5/7', tx: '', col: [] },
+  'Quakestrider Ceratops': { t: 'Creature — Dinosaur', mc: '{3}{G}{G}{G}', cmc: 6, pt: '12/8', tx: '', col: ['G'] },
+  'Risen Sanctuary': { t: 'Creature — Elemental', mc: '{5}{G}{W}', cmc: 7, pt: '8/8', tx: 'Vigilance', col: ['W', 'G'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -591,9 +657,12 @@ const WILDS_SPRITES = {
   angel: ['.....yyyyyy.....', '................', '......oooo......', 'ww...offffo...ww', 'www..okffko..www', 'wwww.offffo.wwww', '.wwwwobbbbowwww.', '...wobbbbbbow...', '....obbbbbbo....', '....obbbbbbo....', '...obbbbbbbbo...', '...obbbbbbbbo...', '..obbbbbbbbbbo..', '..oooooooooooo..', '................', '................'],
   spider: ['................', '................', '................', '................', 'o..o........o..o', '.o..o......o..o.', '..o..oooooo..o..', '...oobbbbbboo...', 'oooobkbbbbkboooo', '...obbbbbbbbo...', '..o.obbllbbo.o..', '.o..obbbbbbo..o.', 'o..o.oooooo.o..o', '...o........o...', '................', '................'],
   wurm: ['................', '................', '....oooo........', '...obbbbo.......', '..obkbbbbo......', '..obbbbbbo......', '...obbbbo.......', '....obbbo..oooo.', '....obbbooobbbbo', '...obbbbbbbbllbo', '..obbllbbbbbbbo.', '.obbllbbooobbbo.', '.obbbbbo..obbo..', '..ooooo....oo...', '................', '................'],
+  lizard: ['................', '................', '................', '................', '..........ooo...', '.........obkbo..', 'oo..o.o.obbbbooo', 'oboododobbbbbbbo', '.obbbbbbbbbwbwbo', '.obdbbbbbbboooo.', '..obbdbbdbbbbbbo', '..obbllllllbooo.', '...obboooobbo...', '...obbo..obbo...', '...oooo..oooo...', '................'],
+  squid: ['................', '.....oooooo.....', '....obbbbbbo....', '...obbllbbbbo...', '...obblbbbbbo...', '...obbbbbbbbo...', '...obkbbbbkbo...', '...obbbbbbbbo...', '..oobbbddbbboo..', '.obobbbbbbbbobo.', '.obbobobbobobbo.', '..oobobbbbobooo.', '.obo.obobobo.obo', '.obo.obo.obo.obo', '..o..oo...oo..o.', '................'],
+  ghost: ['................', '.....oooooo.....', '....obbbbbbo....', '...obblbbbbbo...', '...obkbbbbkbo...', '...obbbbbbbbo...', '...obbboobbbo...', '..oobbbbbbbboo..', '.obbbbbbbbbbbbo.', '.oboobbbbbboobo.', '..o.obbbbbbo.o..', '....obbbbbbo....', '....obbdbbbo....', '....obo.obbo....', '.....o...oo.....', '................'],
   blob: ['................', '................', '................', '................', '................', '................', '.....oooooo.....', '....obbbbbbo....', '...obbbbbbbbo...', '..obbkbbbbkbbo..', '..obbbbbbbbbbo..', '.obbbbllllbbbbo.', '.obbbbbbbbbbbbo.', 'oobbbbbbbbbbbboo', 'oooooooooooooooo', '................'],
 };
-const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice)\b/, 'wing'], [/\b(?:Spider|Insect)\b/, 'spider'],
+const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice|Sphinx|Gargoyle)\b/, 'wing'], [/\b(?:Crocodile|Basilisk|Frog)\b/, 'lizard'], [/\b(?:Octopus|Eldrazi)\b/, 'squid'], [/\b(?:Spirit|Illusion)\b/, 'ghost'], [/\b(?:Spider|Insect)\b/, 'spider'],
   [/\b(?:Wurm|Serpent|Snake|Leviathan)\b/, 'wurm'], [/\b(?:Rat|Mouse|Squirrel)\b/, 'rat'], [/\b(?:Goblin|Kobold)\b/, 'goblin'],
   [/\b(?:Bear|Wolf|Cat|Dog|Hound|Beast|Dinosaur|Boar|Elk|Ox|Fox|Hyena|Lizard|Lion|Ape|Unicorn|Centaur|Kavu)\b/, 'beast'], [/\b(?:Ooze|Elemental|Horror|Slug|Wall)\b/, 'blob']];
 const WILDS_COL = { W: '#e8dcb8', U: '#4a88d0', B: '#6a5a8a', R: '#c8553a', G: '#4f9a3a', '': '#a8a8b8' };
@@ -835,7 +904,7 @@ function wildsHeroEl(D, at) {
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
 function wildsStage(D, stage) {
   const W = stage.clientWidth || 360, H = stage.clientHeight || 240;
-  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.stop && typeof D.stop === 'object' ? (D.stop.scene || 0) : D.stop);
+  const cv = h('canvas', { class: 'wd-bg', width: Math.max(80, Math.round(W / 3)), height: Math.max(50, Math.round(H / 3)), 'aria-hidden': 'true' }); wildsDrawScene(cv, D.stop && typeof D.stop === 'object' ? (D.stop.scene || 0) : D.stop); if (D.stop && D.stop.night) owNightScene(cv);   // the Open World after dark (src/95-open-world-night.js)
   const list = (L, foe) => { const out = L.map(c => [c, false]); for (const f of (D.fell || []).filter(f => !!f.c.foe === foe).sort((a, b) => a.at - b.at)) out.splice(Math.min(f.at, out.length), 0, [f.c, true]); return out; };
   const foes = list(D.foes, true), mine = list(D.mine, false), y0 = H * 0.24, y1 = H * 0.97, fx1 = W * 0.5, kids = [cv]; let fx0 = W * 0.02;
   if (foes.length && foes[0][0].boss) {   // a boss stands at the back, larger, with the rest in front of it
