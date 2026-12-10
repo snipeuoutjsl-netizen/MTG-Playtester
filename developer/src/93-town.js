@@ -157,7 +157,7 @@ function openTown() {
     h('button', { class: 'town-pb act', 'aria-label': 'Go in', text: 'A', onclick: () => townUse() }));
   const root = h('div', { id: 'townRoot', class: 'town', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Alexandria Town' },
     h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: 'Alexandria Town' }), h('span', { class: 'town-coins', id: 'townCoins' }), h('span', { class: 'town-day', id: 'townDay' }),
-      h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
+      dkTab(), h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };

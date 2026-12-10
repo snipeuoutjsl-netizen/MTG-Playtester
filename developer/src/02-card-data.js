@@ -563,8 +563,19 @@ const COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }
 const COLOR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 const SUBJECT_TYPES = ['creature', 'permanent', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 const SINGULAR_ENDS_S = new Set(['plains', 'cyclops', 'xenagos']);   // v0.99.132 subtypes whose singular ends in "s" (CR 205.3): "a Plains" is one Plains (the Verge lands' "if you control a Plains or a Swamp")
-function singularWord(w) { w = w.toLowerCase(); if (SINGULAR_ENDS_S.has(w) || /(?:us|is)$/.test(w)) return w; if (w === 'elves') return 'elf'; if (/ves$/.test(w)) return w.replace(/ves$/, 'f'); if (/ies$/.test(w)) return w.replace(/ies$/, 'y'); if (/s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1); return w; }
-function printedColors(c) { const i = c && !c.token ? cardInfo(c.name) : null; return (i && i.col) || []; }
+// v0.99.140 the plural of every creature type in the rules (205.3m), so "Zombies" is Zombie and not "zomby", "Heroes" is Hero, "Mice" is Mouse: spelling rules alone got
+// these wrong, and Lord of the Accursed or a count of Zombies found none
+let _plurals = null;
+function typePlurals() {
+  const m = new Map(), odd = { mouse: 'mice', ox: 'oxen', child: 'children', dwarf: 'dwarves', kithkin: 'kithkin' };
+  for (const t0 of CREATURE_TYPES.concat(['Treasure', 'Clue', 'Food', 'Vehicle', 'Aura', 'Shrine', 'Curse', 'Saga', 'Gate', 'Cave', 'Locus', 'Desert', 'Sphere', 'Equipment', 'Map', 'Blood', 'Powerstone', 'Lesson'])) { const t = t0.toLowerCase();
+    for (const p of [t + 's', t + 'es', t.replace(/y$/, 'ies'), t.replace(/fe?$/, 'ves'), t.replace(/us$/, 'i'), odd[t]]) if (p && p !== t && !m.has(p)) m.set(p, t); }
+  for (const t of CREATURE_TYPES) m.set(t.toLowerCase(), t.toLowerCase());
+  return m;
+}
+const isCreatureTypeName = w => { singularWord('x'); return !!_plurals && _plurals.get(w) === w; };
+function singularWord(w) { w = w.toLowerCase(); if (!_plurals) { try { _plurals = typePlurals(); } catch (e) { _plurals = null; } } if (_plurals && _plurals.has(w)) return _plurals.get(w); if (SINGULAR_ENDS_S.has(w) || /(?:us|is)$/.test(w)) return w; if (w === 'elves') return 'elf'; if (/ves$/.test(w)) return w.replace(/ves$/, 'f'); if (/ies$/.test(w)) return w.replace(/ies$/, 'y'); if (/s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1); return w; }
+const printedColors = c => effColors(c);   // v0.99.140 one colour reader for every zone (src/87-colors.js)
 function permTypeInfo(c) {   // lowercase type words and subtypes of a permanent
   if (c.token) return { types: new Set(c.tk && c.tk.types ? [...c.tk.types.map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.type ? [...String(c.tk.type).split('\u2014')[0].split(/\s+/).filter(w => w && !/^token$/i.test(w)).map(x => x.toLowerCase()), 'permanent'] : c.tk && c.tk.pt ? ['creature', 'permanent'] : ['artifact', 'permanent']), subs: new Set([...((c.tk && c.tk.subs) || []), ...(c.addSubs || [])]), legendary: !!(c.tk && c.tk.legendary), basic: false, changeling: false };
   const t = frontType(c), parts = t.split('—');   // (frontType already includes a type-changing 'becomes')
@@ -588,12 +599,17 @@ function parseSubject(raw, g) {
       if ((q = s.match(/^(.+?)\s+with (?:a|an|one or more)?\s*\+1\/\+1 counters? on (?:it|them)(\s+you control)?$/))) { s = q[1] + (q[2] || ''); quals.push(c => ((c.counters && c.counters.plus) || 0) > 0); again = true; }
       else if ((q = s.match(/^(.+?)\s+with (?:a |one or more )?counters? on (?:it|them)(\s+you control)?$/))) { s = q[1] + (q[2] || ''); quals.push(c => Object.entries(c.counters || {}).some(([k, v]) => k !== 'minusApplied' && (v || 0) > 0)); again = true; }
       else if ((q = s.match(/^(.+?)\s+(with|without) ([a-z ]+?)(\s+you control)?$/)) && GRANTABLE.includes(q[3])) { const kw = q[3], neg = q[2] === 'without'; s = q[1] + (q[4] || ''); quals.push(c => { const has = !!kwLine(cardText(c), kw) || !!(state && state.fx && state.fx.some(e => e.kind === 'kw' && e.targetId === c.id && e.kw === kw)); return neg ? !has : has; }); again = true; }   // printed or gained keywords only (a grant that depends on itself would loop)
+      else if ((q = s.match(/^(.+?) that(?:'s| is| are) ((?:an? )?[a-z'-]+(?:(?:, (?:and |or )?| or | and | and\/or )(?:an? )?[a-z'-]+)*)$/)) && q[2].split(/, (?:and |or )?| or | and | and\/or /).every(x => { const k = singularWord(x.replace(/^an? /, '')); return isCreatureTypeName(k) || SUBJECT_TYPES.includes(k); })) {   // v0.99.140 "each creature you control that's a Wolf or a Werewolf"
+        const ks = q[2].split(/, (?:and |or )?| or | and | and\/or /).map(x => singularWord(x.replace(/^an? /, ''))); s = q[1]; quals.push(c => { const p = permTypeInfo(c); return ks.some(k => p.types.has(k) || p.subs.has(k) || (p.changeling && p.types.has('creature') && isCreatureTypeName(k))); }); again = true; }
       else if ((q = s.match(/^(.+?) you control that are enchanted$/))) { s = q[1] + ' you control'; quals.push(c => !!(state && state.battlefield.some(a => a.att === c.id && /\bAura\b/.test(permTypeLine(a) || '')))); again = true; }
       else if ((q = s.match(/^(.+?) you control of the chosen (type|color)$/)) || (q = s.match(/^(.+?) of the chosen (type|color)$/))) { const kind = q[2]; s = q[1] + (/you control/.test(q[0]) ? ' you control' : ''); quals.push(c => { const ch = String(g.chosen || g.chosenColor || '').toLowerCase(); if (!ch) return false; if (kind === 'color' || COLOR_LETTER[ch]) return effColors(c).includes(COLOR_LETTER[ch]); const p = permTypeInfo(c); return p.subs.has(singularWord(ch)) || (p.changeling && p.types.has('creature')); }); again = true; }
     } }
   if (quals.length) { const base = parseSubject(s, g); if (!base) return null; return { self: false, test: c => base.test(c) && quals.every(f => f(c)) }; }
   if (/opponent/.test(s) || /\b(that|with|target|enchanted|equipped|attached|named|who|whose|which|dealt|not)\b/.test(s)) return null;
   { const yc = /\s+you control$/.test(s), body = s.replace(/\s+you control$/, ''), parts = body.split(/\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|and\/or)\s+/).filter(Boolean);   // v0.99.75 a list of types: "Artifacts, creatures, enchantments, and lands you control" (Elspeth's emblem)
+    // v0.99.140 a list of creature types: "Other Wolves and Werewolves you control", "Mounts and Vehicles you control", "Each other Vehicle and creature you control"
+    { const ps = parts.map(x => /^(?:(?:each|all|every)\s+)?(other\s+)?([a-z'-]+)( creatures?)?(?:\s+you control)?$/.exec(x)); if (yc && parts.length > 1 && ps.every(Boolean) && ps.some(x => !SUBJECT_TYPES.includes(singularWord(x[2])))) {   // Death Baron: "Skeletons you control and other Zombies you control"
+      const subs = ps.map(x => parseSubject(`each ${x[1] || ps[0][1] ? 'other ' : ''}${x[2]}${x[3] || ''} you control`, g)); if (subs.every(Boolean)) return { self: false, test: c => subs.some(q => q.test(c)) }; } }
     if (parts.length > 1 && parts.every(x => SUBJECT_TYPES.includes(singularWord(x.replace(/^(?:each|all|other)\s+/, ''))) && !/\s/.test(x.replace(/^(?:each|all|other)\s+/, '')))) {
       const subs = parts.map(x => parseSubject(x + (yc ? ' you control' : ''), g)); if (subs.every(Boolean)) return { self: false, test: c => subs.some(q => q.test(c)) };
     } }
@@ -611,6 +627,7 @@ function parseSubject(raw, g) {
     if (w === 'monocolored') { conds.push(c => effColors(c).length === 1); continue; }
     if (w === 'colorless') { conds.push(c => effColors(c).length === 0); continue; }
     if ((m = w.match(/^non(land|creature|artifact|enchantment|basic|token|legendary)$/))) { const k = m[1]; conds.push(c => k === 'token' ? !c.token : k === 'basic' ? !permTypeInfo(c).basic : k === 'legendary' ? !permTypeInfo(c).legendary : !permTypeInfo(c).types.has(k)); continue; }
+    if ((m = w.match(/^non-([a-z'-]+)$/))) { const k = singularWord(m[1]); conds.push(c => { const p = permTypeInfo(c); return !p.subs.has(k) && !p.types.has(k) && !(p.changeling && p.types.has('creature')); }); continue; }   // v0.99.140 "non-Human" (it was looked up as a creature type called non-human, so it matched nothing)
     if (w === 'legendary') { conds.push(c => permTypeInfo(c).legendary); continue; }
     if (w === 'basic') { conds.push(c => permTypeInfo(c).basic); continue; }
     if (w === 'tapped') { conds.push(c => !!c.tapped); continue; }
@@ -618,7 +635,7 @@ function parseSubject(raw, g) {
     if (w === 'attacking') { conds.push(c => !!(state && state.combat && state.combat.attackers && state.combat.attackers.some(a => (a.id ?? a) === c.id))); continue; }
     const sg = singularWord(w);
     if (sg === 'token') { conds.push(c => !!c.token); continue; }   // "Creature tokens you control"
-    if (SUBJECT_TYPES.includes(sg)) { if (noun) conds.push(c => permTypeInfo(c).types.has(noun)); noun = sg; continue; }
+    if (SUBJECT_TYPES.includes(sg)) { if (noun) { const n0 = noun; conds.push(c => permTypeInfo(c).types.has(n0)); } noun = sg; continue; }   // v0.99.140 "artifact creatures" are both (it forgot "artifact", so Tempered Steel helped every creature)
     if (sub) { const s1 = sub; conds.push(c => { const p = permTypeInfo(c); return p.subs.has(s1) || (p.changeling && p.types.has('creature')); }); }   // v0.99.75 two subtypes: "Eldrazi Spawn creatures"
     sub = sg;
   }
@@ -642,8 +659,9 @@ function parseStaticCard(g) {
     const info = rulesInfo(g); if (!info || !info.tx) return list;   // v0.95.0 tokens are read like cards (their rules text is on the token itself)
     const nm = g.name.split(' // ')[0];
     const tx = info.tx.replace(/,\n/g, ', ').replace(/’/g, "'").replace(selfNameRe(g.token ? '\u0000' : nm.replace(/’/g, "'")), '~').replace(/\([^)]*\)/g, '');
-    const txLines = tx.split('\n').flatMap(l => { const m = l.trim().match(/^((?:other |each |all )?[A-Za-z' ]+?(?: you control)?) (gets? [+-]\d+\/[+-]\d+) and (has|have) (.+)$/i); return m && !/^(~|equipped|enchanted)(?!\w)/i.test(m[1]) && !/\bif\b|\bas long as\b|"/i.test(l) ? [m[1] + ' ' + m[2], m[1] + ' ' + m[3] + ' ' + m[4]] : [l]; });   // "Other Merfolk get +1/+1 and have islandwalk" is two static effects (CR 611.3)
+    const txLines = tx.split('\n').flatMap(l => { const m = l.trim().match(/^((?:other |each |all )?[A-Za-z', -]+?(?: you control)?) (gets? [+-]\d+\/[+-]\d+) and (has|have) (.+)$/i); return m && !/^(~|equipped|enchanted)(?!\w)/i.test(m[1]) && !/\bif\b|\bas long as\b|"/i.test(l) ? [m[1] + ' ' + m[2], m[1] + ' ' + m[3] + ' ' + m[4]] : [l]; });   // "Other Merfolk get +1/+1 and have islandwalk" is two static effects (CR 611.3)
     for (const raw of txLines) {
+      list.push(...colorStaticsOf(raw, g));   // v0.99.140 colour-setting parts of longer lines (src/87-colors.js)
       { const l0 = raw.trim().replace(/\.$/, ''), hadD = /^delirium\s*[\u2014-]/i.test(l0), l1 = l0.replace(/^delirium\s*[\u2014-]\s*/i, ''), dm = l1.match(/^(?:as long as there are (\w+) or more card types among cards in your graveyard,\s*)?~\s+(.+)$/i);
         if (dm && !dm[1] && !hadD) { /* not a delirium line */ } else
         if (dm) {
@@ -662,10 +680,10 @@ function parseStaticCard(g) {
       { const l = raw.trim().replace(/\.$/, '').replace(/,?\s*"[^"]*"/g, '').trim(), am = l.match(/^(equipped|enchanted) (creature|permanent|land|artifact)(?: you control)? (.+)$/i);   // attachment bonuses (v0.64)
         if (am) {
           const subj = { self: false, attach: true, test: c => g.att === c.id };
-          for (const part of am[3].split(/\s+and\s+(?=gets?\b|has\b|have\b|can't be blocked\b)/i)) {   // v0.99.135 "gets +1/+0 and can't be blocked" (Cryptic Coat): the bonus applies; "can't be blocked" is read by the blocking rules (src/79-batch4a-named.js)
+          for (const part of am[3].split(/\s+and\s+(?=gets?\b|has\b|have\b|is\b|can't be blocked\b)/i)) {   // v0.99.135 "gets +1/+0 and can't be blocked" (Cryptic Coat): the bonus applies; "can't be blocked" is read by the blocking rules (src/79-batch4a-named.js)
             const x = part.trim(); let q;
             { const xs = xPtSpec(x); if (xs) { list.push(Object.assign({ line: l, kind: 'pt', g, subj }, xs)); continue; } }   // v0.99.135
-            if ((q = x.match(/^gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+))?$/i))) { const per = q[3]; list.push({ line: l, kind: 'pt', g, subj, p: +q[1], t: +q[2], perFn: per ? () => countEachMulti(per) : null, perText: per || '' }); }
+            if ((q = x.match(/^gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+))?$/i))) { const per = q[3]; list.push({ line: l, kind: 'pt', g, subj, p: +q[1], t: +q[2], perFn: per ? () => countEachMulti(per, g) : null, perText: per || '' }); }
             else if ((q = x.match(/^can't (attack(?: or block)?|block)$/i))) { list.push({ line: l, kind: 'cant', g, subj, attack: /attack/i.test(q[1]), block: /block/i.test(q[1]) }); }
             else if ((q = x.match(/^(?:has|have) (.+)$/i))) { const kws = q[1].toLowerCase().split(/\s*(?:,|\band\b)\s*/).map(k => k.trim()).filter(k => GRANTABLE.includes(k)); if (kws.length) list.push({ line: l, kind: 'kw', g, subj, items: [{ kws, cond: null }] }); }
           }
@@ -699,7 +717,7 @@ function parseStaticCard(g) {
         }
       }
       // v0.90.9 "~ gets +1/+1 for each green mana you have." (Omnath, Locus of Mana)
-      if ((m = line.match(/^~ gets? ([+-]\d+)\/([+-]\d+) for each (.+)$/i)) && /\bmana\b/i.test(m[3])) { const per = m[3]; list.push({ line, kind: 'pt', g, subj: { self: true, test: c => c.id === g.id }, p: +m[1], t: +m[2], perFn: () => countEachMulti(per), perText: per }); continue; }
+      if ((m = line.match(/^~ gets? ([+-]\d+)\/([+-]\d+) for each (.+)$/i)) && /\bmana\b/i.test(m[3])) { const per = m[3]; list.push({ line, kind: 'pt', g, subj: { self: true, test: c => c.id === g.id }, p: +m[1], t: +m[2], perFn: () => countEachMulti(per, g), perText: per }); continue; }
       { const xm = line.match(/^(.+?) (gets?|each get) ([+-](?:X|0)\/[+-](?:X|0),? where X is .+)$/i), xs = xm && xPtSpec('gets ' + xm[3]);   // v0.99.135 Death's Shadow: "This creature gets -X/-X, where X is your life total."
         if (xs) { const who = xm[1].trim(), selfRe = /^(?:~|this (?:creature|permanent|vehicle|artifact))$/i; const subs = [];
           if (selfRe.test(who)) subs.push({ self: true, test: c => c.id === g.id });
@@ -710,7 +728,7 @@ function parseStaticCard(g) {
       if ((m = line.match(/^(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: for each (.+))?$/i))) {
         const per = m[4] || '';   // v0.95.0 "~ gets +1/+1 for each artifact you control" (the Construct token from Urza's Saga) and other "for each" bonuses, on itself or on others
         const subj = m[1].trim() === '~' ? (per ? { self: true, test: c => c.id === g.id } : null) : parseSubject(m[1], g);
-        if (subj && (!subj.self || per)) { list.push({ line, kind: 'pt', g, subj, p: +m[2], t: +m[3], perFn: per ? () => countEachMulti(per) : null, perText: per }); continue; }
+        if (subj && (!subj.self || per)) { list.push({ line, kind: 'pt', g, subj, p: +m[2], t: +m[3], perFn: per ? () => countEachMulti(per, g) : null, perText: per }); continue; }
       }
     }
   }
@@ -737,20 +755,6 @@ function condHolds(cond, c) {
   if (cond === 'colorless') return cols.length === 0;
   if ((m = cond.match(/^(?:an?\s+)?([a-z]+)$/))) { const p = permTypeInfo(c), sg = singularWord(m[1]); return p.subs.has(sg) || p.types.has(sg) || (p.changeling && p.types.has('creature')); }
   return false;
-}
-function colorEffectsFor(c) {   // [{g, cols, add}] of colour effects that currently apply to c
-  if (!state || inColorEval || !onBattlefield(c)) return [];
-  inColorEval = true;
-  try { return statics().filter(e => e.kind === 'color' && e.subj.test(c)); } finally { inColorEval = false; }
-}
-function effColors(c) {
-  if (c && /^Devoid\b/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, ''))) return [];   // CR 702.114a: a characteristic-defining ability, this object is colorless
-  const base = printedColors(c);
-  const fx = colorEffectsFor(c);
-  if (!fx.length) return base;
-  let cols = new Set(base);
-  for (const e of fx) { if (!e.add) cols = new Set(); for (const x of e.cols) cols.add(x); }
-  return ['W', 'U', 'B', 'R', 'G'].filter(x => cols.has(x));
 }
 // Which permanent (if any) grants `kw` to creature c through a static ability such as
 // "Each creature you control has vigilance if it's white." Conditions use the creature's CURRENT colours and types.
@@ -797,7 +801,7 @@ function grantedKeywords(c) {
 function staticNote(c) {
   if (!state || !c || !state.battlefield.some(x => x.id === c.id)) return null;
   const rows = [];
-  { const fx = colorEffectsFor(c); if (fx.length) { const cols = effColors(c); rows.push(h('div', { text: `Colours: ${cols.length === 5 ? 'all five' : cols.length ? cols.map(x => COLOR_NAME[x]).join(', ') : 'colourless'} (from ${[...new Set(fx.map(e => e.g.name))].join(', ')}).` })); } }
+  { const fx = colorFx(c); if (fx.length) { const cols = effColors(c); rows.push(h('div', { text: `Colours: ${cols.length === 5 ? 'all five' : cols.length ? cols.map(x => COLOR_NAME[x]).join(', ') : 'colourless'} (from ${[...new Set(fx.map(e => e.from))].join(', ')}).` })); } }
   const g = grantedKeywords(c), by = new Map();
   for (const x of g) by.set(x.from, [...(by.get(x.from) || []), x.kw]);
   for (const [from, kws] of by) rows.push(h('div', { text: `Gains ${kws.join(', ')} (from ${from}).` }));
@@ -841,10 +845,12 @@ function graveyardTypes() {
   }
   return [...out].sort();
 }
-function countExpr(expr) {
+function countExpr(expr, g) {
   if (!state) return null;
   expr = String(expr).trim().replace(/\.$/, '').replace(/^(?:the )?number of\s+/i, '');
   let m;
+  if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(expr))) { const cs = [m[1], m[2]].filter(Boolean).map(x => DEV_COLORS[x.toLowerCase()]), n = devotionTo(cs); return { n, why: `${n} devotion to ${[m[1], m[2]].filter(Boolean).join(' and ')}` }; }   // v0.99.140 Renata, Daxos, Anax, Callaphe, Tymaret (700.5)
+  if ((m = /^(?:a )?colou?rs? among (.+)$/i.exec(expr))) { const r = colorsAmong(m[1], g); return r && { n: r.length, why: `${r.length} color${r.length === 1 ? '' : 's'} among ${m[1]}${r.length ? ' (' + clrSay(r) + ')' : ''}` }; }   // v0.99.140
   if (/basic land types? among lands you control/i.test(expr)) { const l = domainTypeList(); return { n: l.length, why: `${l.length} basic land type${l.length === 1 ? '' : 's'} among your lands${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
   if (/card types? among cards in (?:all graveyards|your graveyard)/i.test(expr)) { const l = graveyardTypes(); return { n: l.length, why: `${l.length} card type${l.length === 1 ? '' : 's'} in graveyards${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
   if (/^cards? (?:you own )?in exile$|^cards? in exile that you own$/i.test(expr) || /^cards? you own in exile$/i.test(expr)) { const n = state.exile.length; return { n, why: `${n} card${n === 1 ? '' : 's'} you own in exile` }; }

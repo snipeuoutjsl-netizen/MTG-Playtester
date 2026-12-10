@@ -68,6 +68,7 @@ function tokenDefsFromText(text, srcName) {
     mk(d);
   }
   let am = t.match(/\bamass ([A-Z][a-z]+)/); if (am) { const ty = singularWord(am[1]), tn = ty[0].toUpperCase() + ty.slice(1); mk({ name: `${tn} Army`, pt: '0/0', col: ['B'], types: ['Creature'], subs: [ty, 'army'], tx: '', count: 1, type: `Token Creature — ${tn} Army`, amassOnly: true }); }
+  { const ej = /\bempower Jace (\d+|X)/i.exec(t); if (ej) mk(Object.assign({}, JACE_TOKEN, { count: 1, empowerOnly: true, loyalty: /\d/.test(ej[1]) ? +ej[1] : 1 })); }   // v0.99.140 the token tray: as if empowered once (the effect itself makes it with 0, src/87-loyalty.js)
   if (/\binvestigate\b/i.test(t)) mk({ name: 'Clue', pt: '', col: [], types: ['Artifact'], subs: ['clue'], tx: TOKEN_PRE.clue.tx, count: 1, type: 'Token Artifact — Clue' });
   if (/\bafterlife (\d+)/i.test(t)) mk({ name: 'Spirit', pt: '1/1', col: ['W', 'B'], types: ['Creature'], subs: ['spirit'], tx: 'Flying', count: +t.match(/\bafterlife (\d+)/i)[1], type: 'Token Creature — Spirit' });
   // v0.99.68 "Create a 4/4 Zombie token. It gains haste until end of turn." / "They gain haste": the tokens just created get haste
@@ -93,6 +94,7 @@ function makeTokensFromDef(d, n, src) {
   for (let i = 0; i < n; i++) {
     const c = newCard(d.name, { token: true, tk: { pt: d.pt, subs: [...d.subs], col: [...d.col], tx: d.tx, types: [...d.types], type: d.type, legendary: !!d.legendary } });
     c.id = state.nextId++;
+    if (d.loyalty !== undefined) c.loyalty = d.loyalty;   // v0.99.140 a planeswalker token says what loyalty it has (701.71a: 0)
     if (d.startPlus) c.counters = { plus: d.startPlus, minus: 0 };   // Incubate N: the token enters with N +1/+1 counters
     if (d.amassOnly) c.counters = { plus: 1, minus: 0 };   // a hand-made Army starts as if amassed once
     enterBattlefield(c, { from: 'effect', tapped: !!d.tapped, logMsg: `${src ? src + ': created' : 'Created'} token ${d.name}${d.pt ? ' ' + d.pt : ''}` });

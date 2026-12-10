@@ -59,6 +59,50 @@ const WILDS_FOES = {
   'Tolarian Scholar': { p: 2, t: 3, kw: [], ty: 'Creature — Human Wizard', col: ['U'] },
   'Air Elemental': { p: 4, t: 4, kw: ['flying'], ty: 'Creature — Elemental', col: ['U'] },
   'Mahamoti Djinn': { p: 5, t: 6, kw: ['flying'], ty: 'Creature — Djinn', col: ['U'] },
+  // v0.99.140 the lands that open later, the legends and what they give (src/95-open-world-lands.js)
+  'Balduvian Bears': { p: 2, t: 2, kw: [], ty: 'Creature — Bear', col: ['G'] },
+  'Balduvian Barbarians': { p: 3, t: 2, kw: [], ty: 'Creature — Human Barbarian', col: ['R'] },
+  'Barbarian Horde': { p: 3, t: 3, kw: [], ty: 'Creature — Human Barbarian Soldier', col: ['R'] },
+  'Summit Prowler': { p: 4, t: 3, kw: [], ty: 'Creature — Yeti', col: ['R'] },
+  'Thornhide Wolves': { p: 4, t: 5, kw: [], ty: 'Creature — Wolf', col: ['G'] },
+  'Icehide Golem': { p: 2, t: 2, kw: [], ty: 'Snow Artifact Creature — Golem', col: [] },
+  'Frost Ogre': { p: 5, t: 3, kw: [], ty: 'Creature — Ogre Warrior', col: ['R'] },
+  'Voiceless Spirit': { p: 2, t: 1, kw: ['flying', 'first strike'], ty: 'Creature — Spirit', col: ['W'] },
+  'The Lady of the Mountain': { p: 5, t: 5, kw: [], ty: 'Legendary Creature — Giant', col: ['R', 'G'] },
+  'Memnite': { p: 1, t: 1, kw: [], ty: 'Artifact Creature — Construct', col: [] },
+  'Bronze Sable': { p: 2, t: 1, kw: [], ty: 'Artifact Creature — Sable', col: [] },
+  'Alpha Myr': { p: 2, t: 1, kw: [], ty: 'Artifact Creature — Myr', col: [] },
+  'Yotian Soldier': { p: 1, t: 4, kw: ['vigilance'], ty: 'Artifact Creature — Soldier', col: [] },
+  'Snare Thopter': { p: 3, t: 2, kw: ['flying', 'haste'], ty: 'Artifact Creature — Thopter', col: [] },
+  'Coiled Tinviper': { p: 2, t: 1, kw: ['first strike'], ty: 'Artifact Creature — Snake', col: [] },
+  'Stone Golem': { p: 4, t: 4, kw: [], ty: 'Artifact Creature — Golem', col: [] },
+  'Phyrexian Hulk': { p: 5, t: 4, kw: [], ty: 'Artifact Creature — Phyrexian Golem', col: [] },
+  'Glass Golem': { p: 6, t: 2, kw: [], ty: 'Artifact Creature — Golem', col: [] },
+  'Anvilwrought Raptor': { p: 2, t: 1, kw: ['flying', 'first strike'], ty: 'Artifact Creature — Bird', col: [] },
+  'Obsianus Golem': { p: 4, t: 6, kw: [], ty: 'Artifact Creature — Golem', col: [] },
+  'Gold-Forged Sentinel': { p: 4, t: 4, kw: ['flying'], ty: 'Artifact Creature — Chimera', col: [] },
+  'Dancing Scimitar': { p: 1, t: 5, kw: ['flying'], ty: 'Artifact Creature — Spirit', col: [] },
+  'Iron Giant': { p: 6, t: 6, kw: ['reach', 'vigilance', 'trample'], ty: 'Artifact Creature — Demon', col: [] },
+  'Vorstclaw': { p: 7, t: 7, kw: [], ty: 'Creature — Elemental Horror', col: ['G'] },
+  'Nether Horror': { p: 4, t: 2, kw: [], ty: 'Creature — Horror', col: ['B'] },
+  'Duskdale Wurm': { p: 7, t: 7, kw: ['trample'], ty: 'Creature — Wurm', col: ['G'] },
+  'Brimstone Dragon': { p: 6, t: 6, kw: ['flying', 'haste'], ty: 'Creature — Dragon', col: ['R'] },
+  'Angel of Retribution': { p: 5, t: 5, kw: ['flying', 'first strike'], ty: 'Creature — Angel', col: ['W'] },
+  'Djinn of the Lamp': { p: 5, t: 6, kw: ['flying'], ty: 'Creature — Djinn', col: ['U'] },
+  'Kederekt Creeper': { p: 2, t: 3, kw: ['menace', 'deathtouch'], ty: 'Creature — Horror', col: ['U', 'B', 'R'] },
+  'Goliath Sphinx': { p: 8, t: 7, kw: ['flying'], ty: 'Creature — Sphinx', col: ['U'] },
+  'Quilled Slagwurm': { p: 8, t: 8, kw: [], ty: 'Creature — Phyrexian Wurm', col: ['G'] },
+  'Archangel': { p: 5, t: 5, kw: ['flying', 'vigilance'], ty: 'Creature — Angel', col: ['W'] },
+  'Rorix Bladewing': { p: 6, t: 5, kw: ['flying', 'haste'], ty: 'Legendary Creature — Dragon', col: ['R'] },
+  'Fusion Elemental': { p: 8, t: 8, kw: [], ty: 'Creature — Elemental', col: ['W', 'U', 'B', 'R', 'G'] },
+  'Jasmine Boreal': { p: 4, t: 5, kw: [], ty: 'Legendary Creature — Human', col: ['W', 'G'] },
+  'Barktooth Warbeard': { p: 6, t: 5, kw: [], ty: 'Legendary Creature — Human Warrior', col: ['B', 'R'] },
+  'Tobias Andrion': { p: 4, t: 4, kw: [], ty: 'Legendary Creature — Human Advisor', col: ['W', 'U'] },
+  'Sivitri Scarzam': { p: 6, t: 4, kw: [], ty: 'Legendary Creature — Human', col: ['U', 'B'] },
+  'Ramirez DePietro': { p: 4, t: 3, kw: ['first strike'], ty: 'Legendary Creature — Human Pirate', col: ['U', 'B'] },
+  'Kasimir the Lone Wolf': { p: 5, t: 3, kw: [], ty: 'Legendary Creature — Human Warrior', col: ['W', 'U'] },
+  'Jedit Ojanen': { p: 5, t: 5, kw: [], ty: 'Legendary Creature — Cat Warrior', col: ['W', 'U'] },
+  'Yargle and Multani': { p: 18, t: 6, kw: [], ty: 'Legendary Creature — Frog Spirit Elemental', col: ['B', 'G'] },
 };
 // The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
 // at: where the stop sits on the 20 x 12 trail map.
@@ -149,6 +193,28 @@ const WILDS_CARDS = {
   'Ancestral Recall': { t: 'Instant', mc: '{U}', cmc: 1, tx: 'Target player draws three cards.', col: ['U'] },
   'Time Walk': { t: 'Sorcery', mc: '{1}{U}', cmc: 2, tx: 'Take an extra turn after this one.', col: ['U'] },
   'Timetwister': { t: 'Sorcery', mc: '{2}{U}', cmc: 3, tx: "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)", col: ['U'] },
+  // v0.99.140 the lands that open later, the legends and what they give (src/95-open-world-lands.js)
+  'Jasmine Boreal': { t: 'Legendary Creature — Human', mc: '{3}{G}{W}', cmc: 5, pt: '4/5', tx: '', col: ['W', 'G'] },
+  'Barktooth Warbeard': { t: 'Legendary Creature — Human Warrior', mc: '{4}{B}{R}{R}', cmc: 7, pt: '6/5', tx: '', col: ['B', 'R'] },
+  'Tobias Andrion': { t: 'Legendary Creature — Human Advisor', mc: '{3}{W}{U}', cmc: 5, pt: '4/4', tx: '', col: ['W', 'U'] },
+  'Sivitri Scarzam': { t: 'Legendary Creature — Human', mc: '{5}{U}{B}', cmc: 7, pt: '6/4', tx: '', col: ['U', 'B'] },
+  'Ramirez DePietro': { t: 'Legendary Creature — Human Pirate', mc: '{3}{U}{B}{B}', cmc: 6, pt: '4/3', tx: 'First strike', col: ['U', 'B'] },
+  'Kasimir the Lone Wolf': { t: 'Legendary Creature — Human Warrior', mc: '{4}{W}{U}', cmc: 6, pt: '5/3', tx: '', col: ['W', 'U'] },
+  'Jedit Ojanen': { t: 'Legendary Creature — Cat Warrior', mc: '{4}{W}{W}{U}', cmc: 7, pt: '5/5', tx: '', col: ['W', 'U'] },
+  'Yargle and Multani': { t: 'Legendary Creature — Frog Spirit Elemental', mc: '{3}{B}{B}{G}', cmc: 6, pt: '18/6', tx: '', col: ['B', 'G'] },
+  'The Lady of the Mountain': { t: 'Legendary Creature — Giant', mc: '{4}{R}{G}', cmc: 6, pt: '5/5', tx: '', col: ['R', 'G'] },
+  'Iron Giant': { t: 'Artifact Creature — Demon', mc: '{7}', cmc: 7, pt: '6/6', tx: 'Reach, vigilance, trample', col: [] },
+  'Fusion Elemental': { t: 'Creature — Elemental', mc: '{W}{U}{B}{R}{G}', cmc: 5, pt: '8/8', tx: '', col: ['W', 'U', 'B', 'R', 'G'] },
+  'Isamaru, Hound of Konda': { t: 'Legendary Creature — Dog', mc: '{W}', cmc: 1, pt: '2/2', tx: '', col: ['W'] },
+  'Memnite': { t: 'Artifact Creature — Construct', mc: '{0}', cmc: 0, pt: '1/1', tx: '', col: [] },
+  'Snare Thopter': { t: 'Artifact Creature — Thopter', mc: '{4}', cmc: 4, pt: '3/2', tx: 'Flying, haste', col: [] },
+  'Gold-Forged Sentinel': { t: 'Artifact Creature — Chimera', mc: '{6}', cmc: 6, pt: '4/4', tx: 'Flying', col: [] },
+  'Thornhide Wolves': { t: 'Creature — Wolf', mc: '{4}{G}', cmc: 5, pt: '4/5', tx: '', col: ['G'] },
+  'Frost Ogre': { t: 'Creature — Ogre Warrior', mc: '{3}{R}{R}', cmc: 5, pt: '5/3', tx: '', col: ['R'] },
+  'Duskdale Wurm': { t: 'Creature — Wurm', mc: '{5}{G}{G}', cmc: 7, pt: '7/7', tx: 'Trample (This creature can deal excess combat damage to the player or planeswalker it\'s attacking.)', col: ['G'] },
+  'Archangel': { t: 'Creature — Angel', mc: '{5}{W}{W}', cmc: 7, pt: '5/5', tx: 'Flying, vigilance', col: ['W'] },
+  'Goliath Sphinx': { t: 'Creature — Sphinx', mc: '{5}{U}{U}', cmc: 7, pt: '8/7', tx: 'Flying', col: ['U'] },
+  'Rorix Bladewing': { t: 'Legendary Creature — Dragon', mc: '{3}{R}{R}{R}', cmc: 6, pt: '6/5', tx: 'Flying, haste', col: ['R'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -176,7 +242,9 @@ function wildsState() {
   const clean = (o, cap) => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const [n, k] of Object.entries(o)) { const q = Math.min(Math.floor(+k) || 0, cap(n)); if (known(n) && q > 0) out[n] = q; } return out; };
   const own = v.own && typeof v.own === 'object' ? clean(v.own, n => wildsCap(n)) : wildsCounts(WILDS_STARTER);
   const deck = v.deck && typeof v.deck === 'object' ? clean(v.deck, n => own[n] || 0) : clean(wildsCounts(WILDS_STARTER), n => own[n] || 0);
-  return { cleared: Array.isArray(v.cleared) ? v.cleared.filter(id => WILDS_TRAIL.some(s => s.id === id)) : [], wins: +v.wins || 0, losses: +v.losses || 0, own, deck };
+  // v0.99.140 three decks to switch between (src/95-wilds-deck.js): slots holds them, slot is the one in use (always the same as deck)
+  const slot = [0, 1, 2].includes(v.slot) ? v.slot : 0, slots = [0, 1, 2].map(k => Array.isArray(v.slots) && v.slots[k] && typeof v.slots[k] === 'object' ? clean(v.slots[k], n => own[n] || 0) : null);
+  return { slot, slots, cleared: Array.isArray(v.cleared) ? v.cleared.filter(id => WILDS_TRAIL.some(s => s.id === id)) : [], wins: +v.wins || 0, losses: +v.losses || 0, own, deck };
 }
 function wildsSave(s) { lsSet(WILDS_KEY, s); }
 // ---- the card reader: a card is used only when every line of its rules text (reminder text aside) is understood
@@ -593,7 +661,7 @@ function wildsMapView() {
   const list = h('div', { class: 'wm-stops' }, ...WILDS_TRAIL.map((s, i) => h('button', { class: 'wm-stop' + cls(i), 'data-stop': s.id, onclick: () => wildsStopDlg(i) },
     h('b', { text: `${i + 1}. ${s.name}${s.boss ? ' (boss)' : ''}` }), h('span', { text: st.cleared.includes(s.id) ? 'Cleared: fight again for 10 coins' : wildsOpenAt(st, i) ? wildsList(s.foes) : 'Locked: clear the stop before it' }))));
   root.replaceChildren(
-    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: 'The Wilds' }), h('span', { class: 'town-coins', text: `● ${townState().coins} coins` }), h('button', { class: 'town-btn', text: 'Deck', onclick: wildsDeckDlg }), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => closeWilds(true) })),
+    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: 'The Wilds' }), h('span', { class: 'town-coins', text: `● ${townState().coins} coins` }), dkTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => closeWilds(true) })),
     h('div', { class: 'wm-body' }, h('div', { class: 'wm-stage' }, cv, pins),
       h('p', { class: 'wm-deck', id: 'wmDeck', text: wildsDeckLine(st) }), list),
     h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
@@ -615,19 +683,6 @@ function wildsDeckLine(st) { st = st || wildsState(); const n = wildsDeckCards(s
 const wildsColCls = r => 'c-' + (r.col && r.col.length === 1 ? r.col[0] : r.col && r.col.length ? 'M' : 'C');
 // the deck builder: every Wilds card you own, with how many copies are in the deck; - and + take one out or put one in
 // lock: why the deck can't be changed here ('' or nothing = it can); in the Open World the capacity line shows (v0.99.138)
-function wildsDeckDlg(lock) {
-  lock = typeof lock === 'string' ? lock : '';   // an onclick passes its event
-  const st0 = wildsState(), world = !!document.querySelector('#wildsRoot[data-ow]'), order = WILDS_SHOP.map(x => x[0]), names = Object.keys(st0.own).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const count = h('p', { class: 'wm-count', 'aria-live': 'polite' }), list = h('div', { class: 'wm-coll' });
-  const row = n => { const st = wildsState(), r = wildsRead(n), have = st.own[n] || 0, inD = st.deck[n] || 0;
-    return h('div', { class: 'wm-row ' + wildsColCls(r), 'data-card': n }, h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('span', { class: 'wm-ct' }, h('b', { text: n }), h('span', { text: wildsCardText(r) })),
-      lock ? h('span', { class: 'wm-qty' }, h('span', { class: 'wm-n', text: `${inD} of ${have}` }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)
-        : h('span', { class: 'wm-qty' }, h('button', { class: 'town-btn wm-minus', text: '−', 'aria-label': `Take a ${n} out of the deck`, disabled: !inD, onclick: () => upd(n, -1) }), h('span', { class: 'wm-n', text: `${inD} of ${have}` }), h('button', { class: 'town-btn wm-plus', text: '+', 'aria-label': `Put a ${n} in the deck`, disabled: inD >= have || wildsDeckCards(st).length >= WILDS_DECK_MAX, title: wildsDeckCards(st).length >= WILDS_DECK_MAX ? `The deck is full (${WILDS_DECK_MAX})` : '', onclick: () => upd(n, 1) }), world ? h('span', { class: 'wm-capc', title: 'Deck capacity it takes', text: `◆${owCardCost(n)}` }) : null)); };
-  const say = () => { const st = wildsState(), k = wildsDeckCards(st).length; count.textContent = `In your deck: ${k} of at most ${WILDS_DECK_MAX} cards${k < WILDS_MIN_DECK ? `. A deck needs ${WILDS_MIN_DECK} to fight` : ''}.` + (world ? (() => { const e = owExp(owState()); return ` Capacity ${e.cost} of ${e.cap} (level ${e.L})${e.cost > e.cap ? ': too much to fight, take some cards out' : ''}.`; })() : ''); const m = document.getElementById('wmDeck'); if (m) m.textContent = wildsDeckLine(st); };
-  const upd = (n, d) => { wildsDeckSet(n, d); for (const r of [...list.querySelectorAll('.wm-row')]) r.replaceWith(row(r.dataset.card)); const nw = list.querySelector(`.wm-row[data-card="${CSS.escape(n)}"]`); say(); if (world) try { owHud(); } catch (e) { /* no world */ } const b = nw.querySelector(d > 0 ? '.wm-plus' : '.wm-minus'); (b && !b.disabled ? b : nw.querySelector('button:not([disabled])') || list).focus(); };
-  list.replaceChildren(...names.map(row)); say();
-  wildsDialog('Your Wilds deck', ['These are your Wilds cards, kept apart from your decks and the Archive. Buy more at the Card Shop in town: a card you buy goes straight in this deck.', `Lands stay home: your mana grows by itself. ${WILDS_MIN_DECK} to ${WILDS_DECK_MAX} cards, up to ${WILDS_MAX_COPIES} of a card (the Power Nine: 1).`, world ? `In the Open World each card takes deck capacity (◆): 1, 2 or 3 by how strong it is, a Power Nine card 6. Levels raise your capacity.` : '', lock || ''].filter(Boolean), [], h('div', null, count, list));
-}
 function wildsBegin(i) {
   const cards = wildsDeckCards(); if (wildsDeckShort(cards.length)) return;
   wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView();

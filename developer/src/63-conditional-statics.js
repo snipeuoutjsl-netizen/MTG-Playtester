@@ -21,6 +21,7 @@ function csCount(phrase, g) {
   if (!state) return 0;   // v0.99.32 the card reader also runs with no game (deck scan, How the app reads cards): there is nothing to look at yet
   const t = String(phrase).toLowerCase().replace(/’/g, "'").trim();
   let m;
+  if ((m = t.match(/^colou?rs? among (.+)$/))) { const r = colorsAmong(m[1], g); return r ? r.length : null; }   // v0.99.140 src/87-colors.js
   if ((m = t.match(/^(.*?)\s*in your graveyard$/))) return csCountZone(state.graveyard, m[1]);
   if ((m = t.match(/^(.*?)\s*in your hand$/))) return csCountZone(state.hand, m[1]);
   if ((m = t.match(/^(?:(other|another) )?(.+?) you control$/))) {
@@ -44,9 +45,11 @@ function evalCond(text, g) {
   if (!state) return null;
   let t = String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase(), m;
   if (!t) return null;
+  { const cc = colorCond(t, g); if (cc !== null) return cc; }   // v0.99.140 "there are five colors among permanents you control", "~ is blue" (src/87-colors.js)
   { const sp = t.match(/^(.+?),? and (.+)$/); if (sp && !/\band\b.*\bcards\b|instant and|creature and|artifact and|land and|and\/or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a && b; } }
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const mc = meldCondValue(t, g); if (mc !== null) return mc; }   // v0.99.124 "you both own and control ~ and a creature named ..." (701.42, src/79-meld.js)
+  { const lc = loyaltyCond(t, g); if (lc !== null) return lc; }   // v0.99.140 loyalty abilities and loyalty counters (src/87)
   { const tc = turnCond(t, g); if (tc !== null) return tc; }
   { const dc = dungeonCond(t); if (dc !== null) return dc; }   // v0.99.103 dungeons, the initiative, the monarch   // v0.99.81 "this turn" conditions from the turn's record (src/88)
   { const lt = state.lastTurnSpells;   // v0.99.120 the spells cast during the previous turn (src/12 beginNextTurn keeps it): werewolves

@@ -36,7 +36,7 @@ function batch4Options(t, sents, obj, src, out, drop) {
     // 1. "of your choice": a colour or a basic land type, asked as it resolves
     if ((m = /\b(the color of your choice|a color of your choice|the color or colors of your choice|the basic land type of your choice)\b/i.exec(s))) {
       const land = /land type/i.test(m[1]), list = land ? B4_BASICS : B4_COLORS;
-      out.push({ covers: [s], full: sents.length === 1, label: `Choose ${land ? 'a basic land type' : 'a color'}: ${s.replace(/\.$/, '')}`, fn: () => b4Choose(`${src}: choose ${land ? 'a basic land type' : 'a color'}`, s, list, v => {
+      out.push({ covers: [s], full: sents.length === 1, label: `Choose ${land ? 'a basic land type' : 'a color'}: ${s.replace(/\.$/, '')}`, fn: () => (/colors/i.test(m[1]) ? (t, n, l, cb) => chooseColors(t, n, vs => cb(vs.join(' and '))) : b4Choose)(`${src}: choose ${land ? 'a basic land type' : /colors/i.test(m[1]) ? 'one or more colors' : 'a color'}`, s, list, v => {
         const s2 = s.replace(m[1], land ? v : /colors/.test(m[1]) ? v : v); log(`${src}: chose ${v}`); b4RunSentence(s2, obj, src); }) });
       remDrop(s); continue;
     }

@@ -133,6 +133,7 @@ const TG_VERBS = [
   [/^(?:is|are) removed from (.+)$/, m => ({ v: 'counter-removed', from: m[1] })],
   [/^(?:is|are) (?:returned|exiled|milled)\b.*$/, m => ({ v: 'other', what: m[0] })],
   [/^(?:explores|explore|connives|connive|fights|fight|mutates|mutate|evolves|evolve|trains|train|specializes)$/, m => ({ v: 'kw-' + singularWord(m[0]).replace(/s$/, '') })],
+  [/^(?:activates|activate) a loyalty ability(?: of (.+))?$/, m => ({ v: 'loyalty', obj: m[1] || '' })],   // v0.99.140 (606)
   [/^(?:exploits|exploit) (?:a creature|one or more creatures)$/, () => ({ v: 'exploit' })],
   [/^(?:you )?unlocks? this (?:door|room)$/, () => ({ v: 'unlock' })],
 ];

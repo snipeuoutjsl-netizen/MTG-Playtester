@@ -24,13 +24,30 @@ function earnPack(why, puzzle) {
   try { if (typeof hallOpen === 'function' && hallOpen()) drawHall(); } catch (e) {}
   return p.bank;
 }
+// v0.99.140 the first sets, Alpha, Beta and Unlimited (1993), as their boosters really were: 15 cards, 11 from the common sheet, 3 from the uncommon
+// sheet and 1 from the rare sheet, with no foils, no mythics and no land slot. Each sheet had 121 cards and basic lands were printed on all three, so a
+// pack can have several lands and, now and then, an Island where the rare should be. These are the lands on each sheet (MTGJSON's booster data).
+const PACK_OLD = {
+  lea: { common: { Plains: 9, Island: 10, Swamp: 9, Mountain: 9, Forest: 10 }, uncommon: { Plains: 6, Island: 2, Swamp: 6, Mountain: 6, Forest: 6 }, rare: { Island: 5 } },
+  leb: { common: { Plains: 8, Island: 10, Swamp: 9, Mountain: 10, Forest: 9 }, uncommon: { Plains: 6, Island: 2, Swamp: 6, Mountain: 6, Forest: 6 }, rare: { Island: 4 } },
+};
+PACK_OLD['2ed'] = PACK_OLD.leb;   // Unlimited was printed from Beta's sheets
+function oldPackFromPool(pool, rng = Math.random) {
+  const sheets = PACK_OLD[pool.code], out = [], seen = new Set();
+  const draw = sh => { const L = Object.entries(sheets[sh]), nl = L.reduce((a, [, k]) => a + k, 0); let x = Math.floor(rng() * 121);
+    if (x < nl && pool.land.length) { for (const [n, k] of L) { if (x < k) { const v = pool.land.filter(c => c.n === n); if (v.length) return { ...v[Math.floor(rng() * v.length)], slot: 'land' }; break; } x -= k; } }
+    for (let g = 0; g < 60; g++) { const c = pool[sh][Math.floor(rng() * pool[sh].length)]; if (seen.has(c.n) && g < 59) continue; seen.add(c.n); return { ...c, slot: sh }; } return null; };
+  for (const [sh, n] of [['common', 11], ['uncommon', 3], ['rare', 1]]) { const part = []; for (let k = 0; k < n; k++) part.push(draw(sh)); if (sh === 'common') part.sort((a, b) => (a.slot === 'land' ? 0 : 1) - (b.slot === 'land' ? 0 : 1)); out.push(...part.filter(Boolean)); }
+  return out;
+}
 // ---- the sets a pack can come from: Scryfall's main expansions and core sets, newest first (kept for a week)
 async function packSets() {
-  const c = lsGet('mtgpt.packSets', null); if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 7 * 86400000) return c.list;
+  const c = lsGet('mtgpt.packSets', null); if (c && Array.isArray(c.list) && c.list.some(s => PACK_OLD[s.code]) && Date.now() - c.at < 7 * 86400000) return c.list;
   const j = await PACK_SRC.fetchJson('https://api.scryfall.com/sets'); if (!j || !Array.isArray(j.data)) return c && c.list || [];
   const today = new Date().toISOString().slice(0, 10);
   const list = j.data.filter(s => ['expansion', 'core'].includes(s.set_type) && !s.digital && s.released_at && s.released_at <= today && (s.card_count || 0) >= 150)
-    .sort((a, b) => b.released_at.localeCompare(a.released_at)).slice(0, 40).map(s => ({ code: s.code, name: s.name, date: s.released_at }));
+    .sort((a, b) => b.released_at.localeCompare(a.released_at)).slice(0, 40).concat(j.data.filter(s => PACK_OLD[s.code] && s.released_at).sort((a, b) => a.released_at.localeCompare(b.released_at)))
+    .map(s => ({ code: s.code, name: s.name, date: s.released_at }));   // v0.99.140 and Alpha, Beta and Unlimited
   lsSet('mtgpt.packSets', { at: Date.now(), list }); return list;
 }
 // ---- one set's cards by rarity (IndexedDB; the six sets used most recently are kept)
@@ -72,6 +89,7 @@ function godPackFromPool(pool, rng = Math.random) {
   return out.sort((a, b) => (order[a.r] ?? 0) - (order[b.r] ?? 0)).map(c => ({ ...c, slot: 'foil', foil: true, god: true }));
 }
 function packFromPool(pool, rng = Math.random) {
+  if (PACK_OLD[pool.code]) return oldPackFromPool(pool, rng);
   if (rng() < GOD_PACK_ODDS) return godPackFromPool(pool, rng);
   const pick = (list, n, avoid) => { const out = [], seen = new Set(avoid || []); for (let g = 0; out.length < n && g < 400; g++) { const c = list[Math.floor(rng() * list.length)]; if (!c || seen.has(c.n)) continue; seen.add(c.n); out.push(c); } return out; };
   const commons = pick(pool.common, 10), uncommons = pick(pool.uncommon, 3);

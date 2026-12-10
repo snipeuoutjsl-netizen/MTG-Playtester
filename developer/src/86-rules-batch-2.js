@@ -50,13 +50,13 @@ function batch2Options(txs, obj) {
     if (gp) { const amt = () => { let x = /^\d+$/.test(gp[1]) ? +gp[1] : (obj.xValue || 0); if (gp[3]) { let q = null; try { q = eachQty(gp[3], obj); } catch (e) { q = null; } x = q || 0; } return x + (+gp[2]); };
       out.push({ covers: [gp[0]], label: `Gain ${amt()} life`, fn: () => { const v = amt(); changeLife(v, true); log(`${src}: you gained ${v} life`); render(); } }); } }
   // 4. "You gain life equal to <amount>": the number of <things>, the greatest power among creatures you control, its/~'s power or toughness
-  if ((m = /^you gain life equal to (?:the number of ([^.]+?)|(the greatest power among creatures you control)|(?:its|~'s) (power|toughness))\.?$/i.exec(sents.find(x => /^you gain life equal to /i.test(x)) || ''))) {
+  if ((m = /^you gain life equal to (?:the number of ([^.]+?)|(the greatest power among creatures you control)|(?:its|~'s) (power|toughness))\.?$/i.exec((sents.find(x => /^(?:then )?you gain life equal to /i.test(x)) || '').replace(/^then /i, '')))) {
     let amt = null, what = '';
     if (m[1] && /^cards in your hand$/i.test(m[1].trim())) { what = 'the number of cards in your hand'; amt = () => state.hand.length; }
-    else if (m[1] && countPhraseKnown(m[1])) { const q0 = eachQty(m[1], obj); if (q0 !== null && q0 !== undefined) { what = 'the number of ' + m[1]; amt = () => eachQty(m[1], obj) || 0; } }
+    else if (m[1] && countPhraseKnown(m[1])) { const of = m[1], q0 = eachQty(of, obj); if (q0 !== null && q0 !== undefined) { what = 'the number of ' + of; amt = () => eachQty(of, obj) || 0; } }
     else if (m[2]) { what = m[2]; amt = () => Math.max(0, ...state.battlefield.filter(c => !c.opp && permTypeInfo(c).types.has('creature')).map(c => ptCalc(c).p)); }
-    else if (m[3] && obj.sourceId) { what = `${src}'s ${m[3]}`; amt = () => { const f = findCard(obj.sourceId); return f ? Math.max(0, ptCalc(f.card)[m[3] === 'power' ? 'p' : 't']) : 0; }; }
-    if (amt) out.push({ full: sents.length === 1, covers: [m[0]], label: `Gain life equal to ${what} (now ${amt()})`, fn: () => { const v = amt(); changeLife(v, true); log(`${src}: you gained ${v} life (${what})`); render(); } });
+    else if (m[3] && obj.sourceId) { const pw = m[3] === 'power'; what = `${src}'s ${m[3]}`; amt = () => { const f = findCard(obj.sourceId); return f ? Math.max(0, ptCalc(f.card)[pw ? 'p' : 't']) : 0; }; }
+    if (amt) out.push({ full: sents.length === 1, covers: [m[0], 'Then ' + m[0]], label: `Gain life equal to ${what} (now ${amt()})`, fn: () => { const v = amt(); changeLife(v, true); log(`${src}: you gained ${v} life (${what})`); render(); } });
   }
   // ---- v0.99.70 batch 3
   // 5. "Create a token that's a copy of target creature / ~ / it / that creature / enchanted or equipped creature [, except it has haste]" (CR 707.2: the copiable values)

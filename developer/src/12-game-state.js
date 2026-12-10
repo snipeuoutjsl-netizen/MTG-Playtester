@@ -579,10 +579,11 @@ function clearManaPool(reason='') {
   if (reason && lost) log(`${lost} floating mana emptied (${reason})`);
   if (reason && held) log(`${held} floating mana stayed in your pool (${[...new Set(keep.by)].join(', ')})`);
 }
-function addFloatingMana(color, amount=1, only) {
+function addFloatingMana(color, amount=1, only, from) {
   if (!state) return;
   state.manaPool = state.manaPool || {W:0,U:0,B:0,R:0,G:0,C:0};
   state.manaPool[color] = (state.manaPool[color] || 0) + amount;
+  if (from && isSnowPerm(from)) { normPoolSnow(); state.poolSnow = (state.poolSnow || []).concat(Array(amount).fill(color)); }   // v0.99.140 {S} (107.4h)
   if (only) { state.poolR = state.poolR || []; for (let k = 0; k < amount; k++) state.poolR.push({ col: color, only }); }   // v0.99.73 CR 106.6: the restriction stays with that mana while it floats
 }
 // v0.99.73 restricted mana in the pool (Mishra's Workshop: "Spend this mana only to cast artifact spells"). state.poolR lists the restricted mana;

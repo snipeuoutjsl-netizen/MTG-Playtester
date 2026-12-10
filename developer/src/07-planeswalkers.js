@@ -1,27 +1,17 @@
 // ---------------------------------------------------------------- planeswalkers
-function isPlaneswalker(c) { return /\bPlaneswalker\b/.test(frontType(c)); }
-function pwAbilities(c) {
-  const info = !c.token && cardInfo(c.name);
-  if (!info || !info.tx) return [];
-  const out = [];
-  for (const line of info.tx.split('\n')) {
-    const m = line.trim().match(/^\[?([+−–‒-]?)\s?(\d+|X)\]?:\s*(.+)$/);
-    if (!m) continue;
-    const neg = /[−–‒-]/.test(m[1]), isX = m[2] === 'X', n = isX ? 0 : parseInt(m[2], 10);
-    if (!m[1] && n !== 0) continue;
-    out.push({ label: (neg ? '−' : m[1] === '+' ? '+' : '') + m[2], cost: isX ? 0 : (neg ? -n : n), neg, isX, text: m[3] });
-  }
-  return out;
-}
+// v0.99.140 a token can be a planeswalker too (Jace, CR 701.71a; a token copy of a planeswalker, 707.2), and has its loyalty and loyalty abilities like any other
+function isPlaneswalker(c) { return /\bPlaneswalker\b/.test(c && c.token ? permTypeLine(c) : frontType(c)); }
+function pwAbilities(c) { return loyOwn(c).concat(loyGranted(c)); }   // its own, and the ones other permanents give it (src/87-loyalty.js)
 function pwBlock(c, ab) {
-  if (!canPlaySorcerySpeedNow()) return 'Loyalty abilities can only be activated in your main phase with an empty stack.';
-  if (c.activatedTurn === state.turn) return 'You can activate only one loyalty ability per planeswalker each turn.';
+  { const by = loyRule('never', c); if (by) return `${by}: players can't activate planeswalkers' loyalty abilities.`; }
+  if (!loyaltyTimingOk(c)) return 'Loyalty abilities can only be activated in your main phase with an empty stack.';
+  { const n = loyaltyAllowed(c); if (loyaltyUsed(c) >= n) return n === 1 ? 'You can activate only one loyalty ability per planeswalker each turn.' : `You have activated its loyalty abilities ${n} times this turn already.`; }
   if (ab.neg && !ab.isX && (c.loyalty || 0) < -ab.cost) return 'Not enough loyalty counters to pay this cost.';
   if (ab.isX && (c.loyalty || 0) < 1) return 'Not enough loyalty counters.';
-  return '';
+  return loyaltyCondBlock(c, ab);
 }
 function checkLoyalty(c) {
-  if (!state || !isPlaneswalker(c) || (c.loyalty || 0) > 0) return;
+  if (!state || sbaHold || !isPlaneswalker(c) || (c.loyalty || 0) > 0 || loyaltyStays(c)) return;   // v0.99.140 704.3: checked after the whole instruction; some planeswalkers stay at 0 loyalty
   const f = findCard(c.id);
   if (!f || f.zone !== 'battlefield') return;
   log(`${c.name} has 0 loyalty: put into the graveyard (state-based action)`);
@@ -37,17 +27,18 @@ function adjustLoyalty(id, d) {
 function activatePW(c, ab, x, picked) {
   if (splitSecondOn()) { toast('Split second', 'Loyalty abilities cannot be activated while a spell with split second is on the stack.'); return; }
   // v0.99.68 CR 602.2b (601.2c): targets are chosen as the ability is activated, before the loyalty cost is paid; "up to one" may be none
-  if (picked === undefined) { const specs = parseTargetSpecs(ab.text || ''); if (specs.length) { chooseTargets(`${c.name} (${ab.label})`, specs, p => activatePW(c, ab, x, p || []), { srcId: c.id, onCancel: () => {} }); return; } }
+  if (picked === undefined) { const specs = parseTargetSpecs(loyaltyEffectText(ab.text)); if (specs.length) { chooseTargets(`${c.name} (${ab.label})`, specs, p => activatePW(c, ab, x, p || []), { srcId: c.id, onCancel: () => {} }); return; } }
   snap();
-  const delta = ab.isX ? -x : ab.cost;
-  c.loyalty = Math.max(0, (c.loyalty || 0) + delta);
-  c.activatedTurn = state.turn;
-  state.stack.push(Object.assign({ ability: true, pw: true, id: state.nextId++, name: `${c.name} (${ab.label})`, sourceId: c.id, sourceName: c.name, text: ab.text }, picked !== undefined ? { targets: picked, target: picked[0] && picked[0].kind === 'player' ? picked[0].id : undefined } : {}));
+  const before = c.loyalty || 0, delta = ab.isX ? -x : ab.cost > 0 ? adjustCounterAdd(c, 'loyalty', ab.cost, false) : ab.cost;   // the counters are the cost, not an effect: Doubling Season does not double them
+  c.loyalty = Math.max(0, before + delta);
+  c.loyUsed = { turn: state.turn, n: loyaltyUsed(c) + 1 }; state.loyActs = { turn: state.turn, n: (state.loyActs && state.loyActs.turn === state.turn ? state.loyActs.n : 0) + 1 }; state.loyLast = { id: c.id, removed: Math.max(0, -delta), added: Math.max(0, delta) };
+  state.stack.push(Object.assign({ ability: true, pw: true, id: state.nextId++, name: `${c.name} (${ab.label})`, sourceId: c.id, sourceName: c.name, text: loyaltyEffectText(ab.text) }, picked !== undefined ? { targets: picked, target: picked[0] && picked[0].kind === 'player' ? picked[0].id : undefined } : {}));
   state.priority = { active: true, passed: false };
   log(`${c.name}: activated ${ab.isX ? '−' + x : ab.label} (loyalty now ${c.loyalty}); ability on the stack`);
+  if (delta > 0) fireTrigger('counters', { card: c, type: 'loyalty', n: delta, before }); fireTrigger('loyalty', { card: c, removed: Math.max(0, -delta) });   // v0.99.140 "Whenever you activate a loyalty ability" / "put one or more loyalty counters on"
   checkLoyalty(c);
   render();
-  openStack();
+  openStack(); flushTriggers();
 }
 function openLoyalty(c) {
   if (!state || !isPlaneswalker(c)) return;
@@ -60,7 +51,7 @@ function openLoyalty(c) {
     const xin = ab.isX ? h('input', { type: 'number', min: 1, max: c.loyalty || 1, value: 1, style: 'width:60px' }) : null;
     const go = h('button', { class: 'primary', text: 'Activate', disabled: !!why, title: why });
     go.addEventListener('click', () => { const x = xin ? Math.max(1, Math.min(parseInt(xin.value, 10) || 1, c.loyalty || 1)) : 0; m.close(); activatePW(c, ab, x); });
-    m.body.append(h('div', { class: 'row pwrow' }, h('span', { class: 'pwcost', text: ab.label }), h('span', { class: 'nm', text: ab.text }), ...(xin ? [xin] : []), go),
+    m.body.append(h('div', { class: 'row pwrow' }, h('span', { class: 'pwcost', text: ab.label }), h('span', { class: 'nm' }, ab.text, ab.from ? h('span', { class: 'muted small', text: ` (from ${ab.from})` }) : ''), ...(xin ? [xin] : []), go),
       ...(why ? [h('div', { class: 'muted small', style: 'margin:-2px 0 6px 6px', text: why })] : []));
   }
   m.foot.append(h('button', { text: '−1 loyalty (damage)', onclick: () => { m.close(); adjustLoyalty(c.id, -1); } }), h('button', { text: '+1 loyalty', onclick: () => { m.close(); adjustLoyalty(c.id, 1); } }), h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));
@@ -131,6 +122,7 @@ function eachQty(phrase, obj) {
 // v0.99.139 "for each colorless creature you control", "for each other creature you control with power 4 or greater": the whole phrase is counted, not just its card type
 // (Tomb of the Spirit Dragon counted every creature). undefined = not a phrase of this form, null = a part of it can't be checked.
 function nphCount(phrase, src) {
+  { const cm = /^(?:each )?colou?rs? among (.+)$/i.exec(String(phrase || '').trim()); if (cm) { const r = colorsAmong(cm[1], src); return r ? r.length : null; } }   // v0.99.140 src/87-colors.js
   const p = ' ' + String(phrase || '').trim().replace(/^(?:each|an?) /i, '').replace(/ on the battlefield$/i, ''), f = nphScan(p); if (!f || f.alts.some(a => a.player)) return undefined;
   if (f.len < p.length) return undefined; if (f.unread) return null; if (f.ctrl !== 'you' && !/ on the battlefield$/i.test(String(phrase).trim())) return f.ctrl === 'opp' ? null : undefined;
   const other = f.other || f.alts.some(a => a.adj.some(g => g.includes('other') || g.includes('another'))); if (other && !src) return undefined;
@@ -150,6 +142,7 @@ function countForEach(phrase, src) {
   { const mm = t.match(/\b(white|blue|black|red|green|colorless) mana (?:in your (?:mana )?pool|you have)\b/); if (mm) return (state.manaPool || {})[{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]] || 0; if (/\bmana in your (?:mana )?pool\b/.test(t)) return manaTotal(); }   // Omnath, Locus of Mana
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage) this turn$/.test(t.trim())) return state.oppLifeLostTurn === state.turn ? 1 : 0;   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;
+  if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? exiled this way$/.test(t.trim()) && state.wayExiled) return state.wayExiled;   // v0.99.140 counted as "Exile all ..." resolves (src/67)
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? sacrificed this way$/.test(t.trim())) return state.waySacrificed || 0;   // v0.99.135 Plunge into Darkness (src/79-any-amount.js)   // v0.99.111 Fumigate
   if (/basic land type/.test(t)) return domainCount();
   if (/^(?:the number of )?(?:attacking creatures|creatures attacking)(?: you control)?$/.test(t.trim())) { const ids = new Set(((state.combat && state.combat.attackers) || []).map(a => a && a.id !== undefined ? a.id : a)); return bf.filter(c => ids.has(c.id)).length; }   // v0.99.124 Mishra, Claimed by Gix: "where X is the number of attacking creatures"

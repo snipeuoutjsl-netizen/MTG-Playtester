@@ -221,7 +221,7 @@ function runToughnessSBA() {
     // ten poison counters, or trying to draw from an empty library, means you lose.
     for (const c of state.battlefield) { const k = c.counters; if (k && k.plus > 0 && k.minus > 0) { const n = Math.min(k.plus, k.minus); k.plus -= n; k.minus -= n; log(`${c.name}: ${n} +1/+1 and ${n} -1/-1 counter${n === 1 ? '' : 's'} removed (state-based action)`); } }
     for (let g2 = 0; g2 < 10; g2++) {
-      const pw = state.battlefield.find(c => c.loyalty !== undefined && c.loyalty <= 0 && permTypeInfo(c).types.has('planeswalker')); if (!pw) break;
+      const pw = state.battlefield.find(c => c.loyalty !== undefined && c.loyalty <= 0 && permTypeInfo(c).types.has('planeswalker') && !loyaltyStays(c)); if (!pw) break;
       log(`${pw.name} has no loyalty counters: put into the graveyard (state-based action)`); toast(`${pw.name} dies`, 'A planeswalker with loyalty 0 is put into its owner\'s graveyard.'); leaveBattlefield(pw, 'graveyard'); sbaFlush = true;
     }
     if (state.phase === 'play') {

@@ -47,7 +47,7 @@ const PLS_ITGETS = new RegExp('^' + PLS_IT + " ((?:gets? [+-]\\d+/[+-]\\d+|gains
 // "You may discard a card. If you do, draw two cards.": the second part happens only if the first one was done (CR 608.2c, 608.2d). What stands before them happens either way:
 // "Tweeze deals 3 damage to any target. You may discard a card. If you do, draw a card." drew the card without asking.
 function plsMay(u, src, sub) {
-  const P = plsClean(u.P).replace(/^you may /i, ''), Q = plsClean(u.Q).replace(/^if you do, /i, ''); if (PLS_COND.test(Q) || /\b(?:it|that|those|them)\b/i.test(Q) || parseTargetSpecs(Q).length) return null;
+  const P = plsClean(u.P).replace(/^you may /i, ''), Q = plsClean(u.Q).replace(/^if you do, /i, ''); if (PLS_COND.test(Q) || /\b(?:it|that|those|them)\b/i.test(Q.replace(/^search your library for an? [^.]*?card, (?:reveal (?:it|that card), )?put (?:it|that card) (?:into your hand|onto the battlefield)(?: tapped)?, then shuffle$/i, '')) || parseTargetSpecs(Q).length) return null;   /* v0.99.140 in a search, it is the card you find (Pia, Aether Ascetic) */
   const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1), pay = /^pay (\d+) life$/i.exec(P), other = /^sacrifice /i.test(P);   // a sacrifice has its own chooser, which can also choose nothing (src/59-linked-effects.js)
    let p = null;
   if (pay) p = { label: cap(P), run: next => { if (state.life < +pay[1]) log(`${src}: you don't have ${pay[1]} life to pay (119.4)`); else changeLife(-+pay[1]); next(); } }; else if (!other) p = plsGap(cap(P), src, sub);
@@ -62,27 +62,30 @@ function plsRunAll(os, next) { let k = 0; const go = () => { if (k >= os.length)
 function plsUnits(sents) {
   const out = []; for (let i = 0; i < sents.length; i++) { const s = sents[i], t = plsClean(s);
     if (/^you may /i.test(t) && /^if you do, /i.test(sents[i + 1] || '')) { out.push({ s, may: true, P: s, Q: sents[++i], all: [s, sents[i]] }); continue; }
+    if (out.length && /^you may choose new targets for the cop(?:y|ies)$/i.test(t) && /\bwhen you next cast\b/i.test(out[out.length - 1].s)) { const u = out[out.length - 1]; u.s += ' ' + s; u.all.push(s); continue; }   // v0.99.140 (src/87-next-cast.js)
     if (out.length && NOREGEN_RIDER.test(t)) { const u = out[out.length - 1]; if (u.may) return null; u.s += ' ' + s; u.all.push(s); continue; }
     if (/^look at the top \w+ cards? of your library$/i.test(t)) { const all = [s]; while (/^(?:put|you may put|you may reveal) /i.test(sents[i + 1] || '')) all.push(sents[++i]); out.push({ s: all.join(' '), all, look: true }); continue; }
     out.push({ s, all: [s] }); }
   return out;
 }
 const plsClean = s => String(s || '').trim().replace(/^Then,?\s+/i, '').replace(/\.$/, '').trim();
-const PLS_QUICK = /-1\/-1 counter|\bmills?\b|\bdiscards?\b|\bsacrifices?\b|\bgraveyard\b|\byou draw\b/i;
+const PLS_QUICK = /\bempower Jace\b|\bwhen you next cast\b|\bloyalty (?:counter|abilit)|-1\/-1 counter|\bmills?\b|\bdiscards?\b|\bsacrifices?\b|\bgraveyard\b|\byou draw\b/i;
 const PLS_TRY = /\b(?:its controller|life equal to|tap|untap|if you do|look at the top)\b/i;   // worth a look by the sentence reader although none of its own sentences is there
 function plsGap(s, src, obj) { const t = plsClean(s); if (!PLS_QUICK.test(t)) return null; for (const g of PLS_GAP) { const m = g.re.exec(t); if (m) { const o = g.make(m, src, obj || {}); if (o) return o; } } return null; }
+// v0.99.140 sentences this reader carries out whole although they hold one of the words below ("Empower Jace X, where X is the number of creatures exiled this way.")
+const PLS_FREE = /^(?:(?:If excess damage [^.]*, )?empower Jace [^.]+|(?:Until end of turn, )?you may activate (?:the )?loyalty abilities of [^.]+|For each planeswalker you control, you may activate [^.]+|When you next cast [^.]+, copy (?:that spell|it)\b[^.]*|You may choose new targets for the cop(?:y|ies))\.?$/i, plsFree = s => PLS_FREE.test(String(s || '').trim().replace(/^Then,?\s+/i, ''));
 const PLS_COND = /\byou may\b|\bchoose\b|\bX\b|\bunless\b|\bif\b|\binstead\b|\bany number\b|\bthis way\b|\bthat many\b|\bwhenever\b|\bwhen\b|•/i;
 const PLS_MASS = /^(?:all|each|other|creatures|lands|artifacts|nonland|nontoken)\b[^.]*\b(?:gets?|gains?)\b/i;
 // The whole effect as steps, or null when this reader should not take it (a sentence that depends on another, a choice, or nothing here that the other readers miss).
 function plainSequence(tx, obj) {
   if (!obj || obj._seq || obj.special || obj.kw || !state) return null;
-  const clean = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/’/g, "'").replace(/\s+/g, ' ').replace(/,\s+then\s+(?=(?:discard|mill|sacrifice)\b)/gi, '. Then ').trim(); if (!clean || clean.length > 600 || /["“]/.test(clean) || PLS_COND.test(clean.replace(/\byou may ((?:(?!\byou may\b)[^.])+)\. If you do, /gi, '$1. '))) return null;
+  const clean = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/’/g, "'").replace(/\s+/g, ' ').replace(/,\s+then\s+(?=(?:discard|mill|sacrifice)\b)/gi, '. Then ').trim(); if (!clean || clean.length > 600 || /["“]/.test(clean) || PLS_COND.test(clean.split(/(?<=\.)\s+/).filter(x => !plsFree(x)).join(' ').replace(/\byou may ((?:(?!\byou may\b)[^.])+)\. If you do, /gi, '$1. '))) return null;
   const sents0 = clean.split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean); if (!sents0.length || sents0.length > 6) return null; const units = plsUnits(sents0); if (!units) return null; const sents = units.map(u => u.s), deps = units.map((u, i) => i > 0 && !u.may && (plsDep(u.s, '', {}) ? 'dep' : PLS_ITGETS.test(plsClean(u.s)) ? 'it' : ''));
   for (let i = 1; i < units.length; i++) if (deps[i]) { let k = i - 1; while (k > 0 && deps[k]) k--; const ls = parseTargetSpecs(sents[k]); if (deps[k] || units[k].may || ls.length !== 1 || /\btarget [^.]*\b(?:spells?|cards?|abilit(?:y|ies)|players?|opponents?)\b/i.test(sents[k]) || /\bcreate\b|\btwo target\b/i.test(sents[k])) return null; }
   const src = obj.sourceName || 'Ability', norm1 = sents.map(x => plsClean(x).toLowerCase()), gapAt = sents.map(x => plsGap(x, src, { targets: undefined }) !== null), dup = new Set(norm1).size < norm1.length, tgt = sents.map(x => parseTargetSpecs(x).length), mayAt = units.some((u, i) => u.may && (i > 0 || (plsMay(u, src, Object.assign({}, obj, { _seq: true })) && !parseDrawDiscard(u.all.join(' ')))));
   const mass = sents.length > 1 && tgt.some(n => n) && sents.some((x, i) => !tgt[i] && PLS_MASS.test(plsClean(x)));
   if (!gapAt.some(Boolean) && !dup && !mass && !mayAt && !deps.includes('dep') && !(sents.length > 1 && units.some(u => u.look))) return null;
-  if (sents.slice(1).some((x, i) => !deps[i + 1] && !/^Then\b/i.test(x) && DEP_SENT.test(x)) || sents.some(x => /^then (?:it|that|those|they)\b/i.test(x))) return null;
+  if (sents.slice(1).some((x, i) => !deps[i + 1] && !plsFree(x) && !/^Then\b/i.test(x) && DEP_SENT.test(x)) || sents.some(x => /^then (?:it|that|those|they)\b/i.test(x))) return null;
   const steps = [], ctx = { last: null, lki: {} }; let si = 0, lastT = null;
   for (let i = 0; i < sents.length; i++) {
     if (deps[i] === 'dep') { const c2 = { last: lastT, lki: ctx.lki }; steps.push(plsDep(sents[i], src, c2)); continue; }
@@ -93,23 +96,23 @@ function plainSequence(tx, obj) {
     const t = plsClean(sents[i]) + '.', mine = obj.targets ? obj.targets.filter(x => x.spec === undefined ? tgt[i] > 0 : x.spec >= si && x.spec < si + tgt[i]).map(x => Object.assign({}, x, { spec: (x.spec || 0) - si })) : undefined; si += tgt[i];
     if (tgt[i]) lastT = mine || null;
     if (tgt[i] && mine && (!mine.length || mine.every(x => x.gone))) { steps.push({ label: '', run: next => { log(`${src}: "${t}" does nothing, its target is gone or was not chosen (608.2b)`); next(); } }); continue; }
-    const sub = Object.assign({}, obj, { text: t, targets: mine, target: mine && mine[0] && mine[0].kind === 'player' ? mine[0].id : undefined, _seq: true, _tgtAsked: true }), g = plsGap(sents[i], src, sub); if (g) { steps.push(g); continue; }
+    const sub = Object.assign({}, obj, { text: t, targets: mine, _all: obj._all || obj.targets, target: mine && mine[0] && mine[0].kind === 'player' ? mine[0].id : undefined, _seq: true, _tgtAsked: true }), g = plsGap(sents[i], src, sub); if (g) { steps.push(g); continue; }
     let os = []; try { os = visibleOptions(effectOptions(t[0].toUpperCase() + t.slice(1), sub)); } catch (e) { return null; }
     if (!os.length || os.some(o => typeof o.fn !== 'function' || o.special || !o.label || /^remember\b/i.test(o.label)) || (os.length > 1 && !/\band\b|,/.test(t))) return null;
     const myT = mine; steps.push({ label: os.map(o => o.label).join('; '), run: next => { if (myT && myT.length) { ctx.last = myT; plsCap(ctx); } plsRunAll(os, next); } });
   }
   const label = steps.map(x => x.label).filter(Boolean).map((l, i) => (i && /^(?:You may|Its controller|Draw|Discard|Mill|Sacrifice|Put|Return|Destroy|Exile|Create|Gain|Lose|Scry|Surveil|Tap|Untap|Deal|Each|Your|Target)\b/.test(l) ? l[0].toLowerCase() + l.slice(1) : l)).join(', then ') || 'Its targets are gone', run = cb => { let k = 0; const next = () => { if (k >= steps.length) { holdSBA(false); render(); flushTriggers(); if (cb) cb(); return; } steps[k++].run(next); }; if (steps.length > 1) holdSBA(true); next(); };
-  return [{ excl: true, full: true, covers: sents0.slice(), label, waitThen: true, ownMay: units.some(u => u.may) || undefined, fn: () => run(null), then: run }];
+  return [{ excl: true, full: true, covers: sents0.slice(), label, waitThen: true, ownMay: units.some(u => u.may || u.all.some(plsFree)) || undefined, fn: () => run(null), then: run }];
 }
 // One of those sentences beside others that are read elsewhere ("Put a -1/-1 counter on target creature. If it dies this turn, ..."): added when nothing else in the list does it.
 function plainExtras(tx, obj, res) {
   if (!obj || obj._seq || obj.special || obj.kw || !state || !PLS_QUICK.test(tx)) return [];
   const clean = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/\u2019/g, "'").replace(/\s+/g, ' ').trim(), sents = clean.split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean); if (sents.length < 2 || /["\u201c\u2022]/.test(clean)) return [];
   const labs = res.map(o => String((o && (o.label || o.summary)) || '')).join(' | '), out = [], src = obj.sourceName || 'Ability'; let si = 0;
-  sents.forEach((s, i) => { const n = parseTargetSpecs(s).length, at = si; si += n; if (PLS_COND.test(s) || (i && DEP_SENT.test(s)) || /\bfor each\b|\bequal to\b/i.test(s)) return;
+  sents.forEach((s, i) => { const n = parseTargetSpecs(s).length, at = si; si += n; if (/^you may choose new targets for the cop/i.test(s)) { const o = out[out.length - 1]; if (o && /when you next cast/i.test(o.label)) o.covers.push(s); return; } if (!plsFree(s) && (PLS_COND.test(s) || (i && DEP_SENT.test(s)) || /\bfor each\b|\bequal to\b/i.test(s))) return;
     const mine = obj.targets ? obj.targets.filter(x => x.spec === undefined ? n > 0 : x.spec >= at && x.spec < at + n).map(x => Object.assign({}, x, { spec: (x.spec || 0) - at })) : undefined; if (n && mine && !mine.some(x => !x.gone)) return;
-    const verb = /-1\/-1/.test(s) ? /-1\/-1/ : /\bmills?\b/i.test(s) ? /mill/i : /\bdiscards?\b/i.test(s) ? /discard/i : /\bsacrifices?\b/i.test(s) ? /sacrific/i : /\bgraveyard\b/i.test(s) ? /graveyard/i : /draw/i; if (verb.test(labs)) return;
-    const g = plsGap(s, src, Object.assign({}, obj, { targets: mine })); if (g) out.push({ covers: [s], label: g.label, fn: () => g.run(() => {}), then: cb => g.run(cb) }); });
+    const verb = /\bempower\b/i.test(s) ? /empower/i : /\bwhen you next cast\b/i.test(s) ? /when you next cast/i : /\bloyalty\b/i.test(s) ? /loyalty/i : /-1\/-1/.test(s) ? /-1\/-1/ : /\bmills?\b/i.test(s) ? /mill/i : /\bdiscards?\b/i.test(s) ? /discard/i : /\bsacrifices?\b/i.test(s) ? /sacrific/i : /\bgraveyard\b/i.test(s) ? /graveyard/i : /draw/i; if (verb.test(labs)) return;
+    const g = plsGap(s, src, Object.assign({}, obj, { targets: mine, _all: obj._all || obj.targets })); if (g) out.push({ covers: [s], ownMay: plsFree(s) || undefined, label: g.label, fn: () => g.run(() => {}), then: cb => g.run(cb) }); });
   return out;
 }
 // The lines of an instant or sorcery that are no part of what it does as it resolves: keyword abilities about casting it, and "can't be countered".

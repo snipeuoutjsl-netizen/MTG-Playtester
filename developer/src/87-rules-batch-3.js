@@ -116,6 +116,7 @@ function batch3Options(t, sents, obj, src, out, drop) {
       if (mine.length) log(`${src}: you already control ${mine.map(x => x.name).join(', ')}; nothing changes`);
       else { addFx({ kind: 'note', until: 'eot', srcName: src, text: 'You control the stolen creature until end of turn (opponent\'s creature, play it out at the table)' }); log(`${src}: gain control of your opponent's creature until end of turn (apply it at the real table)`); } render(); } });
       drop.push(/^Remember \(until end of turn\): (?:Until end of turn, )?gain control of /i); } }
+  colorChangeOptions(t, sents, obj, src, out, drop);   // v0.99.140 src/87-colors.js
   batch4Options(t, sents, obj, src, out, drop);   // v0.99.84 src/90
 }
 

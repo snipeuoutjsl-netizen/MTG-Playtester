@@ -140,6 +140,7 @@ function protQuals(c) {
     if (/\b(?:as long as|if|until|when|whenever|gets?|has|have|gains?)\b/i.test(line)) continue;
     for (const m of line.matchAll(/\bprotection from ([a-z ,]+?)(?=[.;]|,\s*(?:protection|[A-Z])|$)/gi)) for (const q of m[1].split(/\s*,\s*|\s+and\s+/)) if (q.trim()) out.add(q.trim().toLowerCase());
   }
+  for (const a of [c, ...state ? state.battlefield.filter(x => x.att === c.id) : []]) { const pm = new RegExp(a === c ? '^(?:~|this \\w+) has protection from each colou?r among (.+?)\\.?$' : '^(?:enchanted|equipped) \\w+ has protection from each colou?r among ([^.]+)', 'im').exec(String(cardText(a) || '').replace(selfNameRe(selfNm(a)), '~')); if (pm) for (const k of colorsAmong(pm[1], a) || []) out.add(COLOR_NAME[k]); }   // v0.99.140 Empty-Shrine Kannushi, Pledge of Loyalty
   try { for (const e of parseStaticCard(c)) if (e.kind === 'cs' && e.prot && e.prot.length && csActive(e)) for (const q of e.prot) out.add(q); } catch (er) { /* ignore */ }
   return out;
 }

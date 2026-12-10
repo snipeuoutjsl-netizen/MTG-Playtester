@@ -5,24 +5,24 @@
 const TYPE_WORDS = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
 function parseTargetSpecs(text) {
   const t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'");
-  const specs = [], re = /\btarget\b/gi; let m;
+  const specs = [], re = /\btarget\b|(?<=\beach of (?:up to )?(?:one|two|three|four|five|\d+) (?:other )?)targets\b/gi; let m;   // v0.99.140 "3 damage to each of up to two other targets" (115.4)
   const STOP = /\s+(?:to|from|in|gets?|deals?|deal|loses?|lose|draws?|discards?|gains?|gain|can't|cannot|can|doesn't|untaps?|taps?|becomes?|if|unless|until|then|attacks?|blocks?|fights?|exiles?|destroys?|puts?|returns?|sacrifices?|mills?|reveals?|each|has|have|is|are|was|were|chooses?|shuffles?|creates?|with)\b|\s+and(?=\s+target)|\s+and(?=\s+(?:you|its|that|each|their|they|~)(?!\w))|\s+or(?=\s+target)|[.,;:]|$/i;   // v0.99.121 "any target and you gain 4 life" (Soul Spike): "and you ..." starts a new clause
   while ((m = re.exec(t))) {
     const before = t.slice(0, m.index);
-    const isAny = /\bany\s*$/i.test(before);
+    const bareT = /^\s*(?:[.,;:]|and\b|$)/i.test(t.slice(m.index + m[0].length)), isAny = /\bany(?: other)?\s*$/i.test(before) || (bareT && /\b(?:another|other|a (?:second|third|fourth)|one|two|three|four|five|\d+)\s*$/i.test(before));   // v0.99.140 CR 115.4 "any other target", "another target", "a third target": a creature, player, planeswalker or battle
     if (!isAny && /\b(?:the|that|a|an|each)\s*$/i.test(before)) continue;   // v0.99.131 "of target" is a target (CR 115.1): "double the power of target creature", "gain control of target creature", "the top card of target player's library"      // "the target of", "becomes the target" - not a choice
     const rest = t.slice(m.index + m[0].length), sm = rest.match(STOP);
     const phrase = rest.slice(0, sm.index).trim(), after = rest.slice(sm.index);
     const sp = { min: 1, max: 1, types: [], mods: [], ctrl: 'any', pctrl: 'any', player: false, qual: '', label: '' };
     { const q = t.replace(/["“][^"”]*["”]/g, x => x.replace(/\./g, ' ')), a = q.lastIndexOf('. ', m.index), b = q.indexOf('.', m.index); sp.clause = t.slice(a < 0 ? 0 : a + 2, b < 0 ? t.length : b + 1).trim(); }   // v0.94.5 the sentence this target belongs to, so the window can say which mode it is for
-    let cm;
+    let cm; if (specs.length && /\b(?:another|other|a (?:second|third|fourth))\s*$/i.test(before)) sp.notSame = true;   // v0.99.140 not a target already chosen for this spell or ability (601.2c)
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
-    else if ((cm = before.match(/\bup to (one|two|three|four|five|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
-    else if ((cm = before.match(/\b(one|two|three|four|five|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
+    else if ((cm = before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
+    else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
     const np = isAny ? null : nphScan(rest), p = (np && np.text.length > phrase.length && np.alts.every(a => !a.player) ? np.core : phrase).toLowerCase(); let gm;   // v0.99.139 "artifact, creature, or enchantment": the list goes on after the comma
-    if (isAny) { sp.kind = 'any'; sp.types = ['creature', 'planeswalker', 'battle']; sp.player = true; sp.label = 'any target'; }   // v0.99.121 CR 115.4: "any target" is the whole phrase (a creature, player, planeswalker or battle); nothing after it narrows it
+    if (isAny) { sp.kind = 'any'; sp.types = ['creature', 'planeswalker', 'battle']; sp.player = true; sp.label = /\bany\s*$/i.test(before) ? 'any target' : /\bany other\s*$/i.test(before) ? 'any other target' : /\ba (?:second|third|fourth)\s*$/i.test(before) ? 'a ' + /(\w+)\s*$/.exec(before)[1].toLowerCase() + ' target' : /\banother\s*$/i.test(before) ? 'another target' : 'other targets'; }   // v0.99.121 CR 115.4: "any target" is the whole phrase (a creature, player, planeswalker or battle); nothing after it narrows it
     else if ((gm = /^\s+((?:(?!\btarget\b)[^.;])*?)\bcards?\b((?:\s+with\s+(?:(?!\btarget\b)[^.;])*?)?)\s+(?:in|from) (your|a|any|an opponent's|target (?:player|opponent)'s|that player's|their|defending player's) graveyards?/i.exec(rest)) && !/\b(?:to|and|then|from|from your|until)\b/i.test(gm[1].replace(/\band\/or\b/gi, ''))) {   // v0.99.139 "instant or sorcery card", "creature card with mana value 3 or less from your graveyard"
       const gp = gm[1].trim().toLowerCase() + ' card', whose = gm[3].toLowerCase(); sp.kind = 'gy'; sp.words = gm[1].toLowerCase().replace(/,/g, ' ').trim().split(/\s+/).filter(Boolean); sp.gyf = gyPhrase(gm[1], gm[2]); sp.unread = sp.gyf.unread; sp.qual = '';
       sp.ctrl = /opponent/.test(whose) ? 'opp' : /^(?:a|any|target player's|that player's|their|defending player's)$/.test(whose) ? 'any' : 'you';
@@ -62,15 +62,6 @@ function parseTargetSpecs(text) {
   return specs;
 }
 function permTypeLine(c) { return c.token ? (c.tk && c.tk.type ? c.tk.type : c.tk && c.tk.pt ? 'Token Creature' : 'Token Artifact') : (frontType(c) || (isLandName(c.name) ? 'Land' : '')); }
-// CR 105.2: an object's colors come from its mana cost (colorless when it has none); tokens use their listed colors.
-function cardColorSet(c) {
-  { const ov = ovrOf(c); if (ov && ov.colors) return new Set(ov.colors); }
-  if (c.token) return new Set(((c.tk && (c.tk.colors || c.tk.color || c.tk.col)) || '').toString().toUpperCase().replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.116 tokens keep their colours in tk.col (the effect that creates a token defines its characteristics, CR 111.3: a white and black Spirit is white and black)
-  if (c.prototyped) return new Set((c.prototyped.mana.match(/\{[^}]*\}/g) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean));   // v0.99.115 a prototyped spell or permanent has the prototype's colours (CR 719.3b)
-  const inf = cardInfo(c.name), mc0 = String((inf && inf.mc) || '').split(' // ')[0];
-  if (!mc0 && inf && Array.isArray(inf.col) && inf.col.length) return new Set(inf.col.filter(x => 'WUBRG'.includes(x)));   // v0.99.120 CR 204: no mana cost, so its colour indicator sets its colours (a transformed back face, Ancestral Vision, Living End)
-  return new Set(((mc0.match(/\{[^}]*\}/g) || []).join('')).replace(/[^WUBRG]/g, '').split('').filter(Boolean));
-}
 const CARD_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function colorWordOk(word, colors) {   // "colorless", "one or more colors", "multicolored", or one color word
   const w = String(word).toLowerCase();
@@ -173,6 +164,7 @@ function chooseTargets(title, specs, done, o) {
       if (sp.unread) m.body.append(h('div', { class: 'tg-for muted small', text: `The app cannot check "${sp.unread}": choose one it is true for.` }));
       if (!lists[i].length) m.body.append(h('div', { class: 'muted small', text: 'Nothing legal to target (that is fine: this target is optional).' }));
       for (const t of lists[i]) {
+        if (sp.notSame && t.kind !== 'opp' && picks.slice(0, i).some(a => a.some(x => x.id === t.id && x.kind === t.kind))) { picks[i] = picks[i].filter(x => x.id !== t.id); continue; }
         const on = picks[i].some(x => x.id === t.id), info = t.card && !t.card.ability && !t.card.opp ? cardInfo(t.card.name) : null;
         const row = h('div', { class: 'row tg-row' + (on ? ' on' : '') }, h('span', { class: 'nm' }, t.name, ' ', info && info.mc ? symbols(info.mc) : ''),
           h('button', { class: on ? 'primary' : '', text: on ? 'Chosen ✓' : 'Choose', onclick: () => {
@@ -196,6 +188,7 @@ function dealDamageTo(c, n, src) {
   if (!state) return; snap();
   n = dmgReplaced(dmgSrcOf(src), n, { kind: 'perm', who: c.opp ? 'opp' : 'you', card: c });   // v0.99.133 614.1a replacement first, then prevention shields
   n = preventDamage(c.id, n, src); if (!(n > 0)) { render(); return; }   // v0.99.80 CR 615 prevention shields
+  { const isC = permTypeInfo(c).types.has('creature'), r = isC ? ptCalc(c) : null, xc = r && !r.unknown ? n - Math.max(0, r.t - (c.dmg || 0)) : 0, xp = isPlaneswalker(c) ? n - (c.loyalty || 0) : 0; state.wayExcess = (state.wayExcess || 0) + Math.max(0, xc, xp); }   // v0.99.140 CR 120.10 excess damage
   if (isPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); log(`${src}: ${n} damage to ${c.name} (loyalty ${c.loyalty})`); checkLoyalty(c); }
   else { c.dmg = (c.dmg || 0) + n; if (!c.dmgBy || c.dmgBy.turn !== state.turn) c.dmgBy = { turn: state.turn, srcs: [] }; c.dmgBy.srcs.push(src); log(`${src}: ${n} damage to ${c.name} (${c.dmg} marked this turn)`); }
   fireTrigger('damaged', { card: c, amount: n, src, combat: false });   // v0.99.127 "whenever ~ is dealt damage" (fired before the state-based check: it looks back if the creature dies, CR 603.10a)
@@ -229,7 +222,8 @@ function targetedOptions(tx, obj) {
   for (let sIdx = 0; sIdx < SENTS.length; sIdx++) { const sentence = SENTS[sIdx];
     const ls = parseTargetSpecs(sentence); if (!ls.length) continue;
     const T = ls.map((_, k) => ts.filter(t => t.spec === si + k)); si += ls.length;
-    const first = T[0] || []; if (!first.length) continue;
+    if (ls.length) { const dp = splitDamage(sentence, src, obj, T); if (dp) { opts.push({ covers: [sentence.trim()], label: dp.label, fn: () => dp.run(null), then: dp.run }); continue; } }   // v0.99.140 "2 damage to any target and 1 damage to any other target", "4 damage to any target and 2 damage to you" (src/87-split-effects.js)
+    const first = targetList(sentence, ls.length) ? T.flat() : T[0] || []; if (!first.length) continue;   // v0.99.140 "Destroy target artifact, target creature, target enchantment, and target land.": the one verb is for all of them
     let s = sentence.replace(/\u2019/g, "'");
     // v0.99.113 only the target's own clause is read here: "Target opponent loses 2 life and you gain 2 life" (Collective Brutality) gave the
     // opponent the life gain, because "you gain 2 life" was matched first. A clause about you is applied by the general reader instead.
@@ -245,7 +239,7 @@ function targetedOptions(tx, obj) {
       const rest = SENTS.slice(sIdx + 1), lifeR = rest.map(x => /^Its controller gains life equal to its (power|toughness|mana value)\.?$/i.exec(x)).find(Boolean), srchR = rest.map(x => /^Its controller may search their library for (.+?)\.?$/i.exec(x)).find(Boolean);
       each((t, c) => { if (c) { const lifeN = lifeR ? (/power/i.test(lifeR[1]) ? ptCalc(c).p : /toughness/i.test(lifeR[1]) ? ptCalc(c).t : (c.token ? 0 : ((cardInfo(c.name) || {}).cmc || 0))) : 0; moveCard(c.id, 'exile'); if (lifeN) { changeLife(lifeN, true); log(`${src}: you gain ${lifeN} life (its controller gains life equal to its ${lifeR[1]})`); } if (srchR) { const so = effectOptionsBase('Search your library for ' + srchR[1] + '.', { sourceName: src, sourceId: null }).filter(o => typeof o.fn === 'function'); if (so[0]) afterSettled(() => so[0].fn()); } if (until) addFx({ kind: 'exileUntil', cardId: c.id, cardName: c.name, srcId: obj.sourceId, srcName: src }); } }, t => `Exile ${t.name}${until ? ' until ' + src + ' leaves the battlefield' : ''}`, until ? (t => addFx({ kind: 'note', until: 'srcLeaves', text: `${t.name} is exiled (your opponent's): it comes back when ${src} leaves the battlefield`, srcId: obj.sourceId, srcName: src })) : null); }
     else if ((mm = s.match(/^(?:then )?put target [^.]*? on (top|the bottom) of (?:its|their) owners?'?s? library\.?$/i))) { const bot = /bottom/i.test(mm[1]); each((t, c) => { if (c && t.kind === 'perm') moveCard(c.id, 'library', bot ? 'bottom' : 'top'); }, t => `Put ${t.name} on ${bot ? 'the bottom' : 'top'} of its owner's library`); }   // v0.99.134 Griptide, Whirlpool Whelm (a token put there ceases to exist, 111.7)
-    else if (/\breturn\b[^.]*\bto (?:its|their) owner's hand/i.test(s)) each((t, c) => {
+    else if (/\breturn\b[^.]*\bto (?:its|their) owner(?:'s|s') hands?/i.test(s)) each((t, c) => {
       if (c && t.kind === 'perm') moveCard(c.id, 'hand');
       else if (t.kind === 'spell') { const i = state.stack.findIndex(x => x.id === t.id); if (i >= 0) { snap(); const [x] = state.stack.splice(i, 1); if (!state.stack.length) state.priority = { active: false, passed: false }; if (x.opp) log(`${src}: opponent's ${x.name} returned to its owner's hand`); else { delete x.target; delete x.targets; delete x.modes; delete x.modeTexts; restoreHalf(x); state.hand.push(x); log(`${src}: ${x.name} returned to your hand`); } render(); } }
     }, t => `Return ${t.name} to its owner's hand`);
@@ -335,7 +329,7 @@ function finishResolving() {   // the spell whose effect was just applied (or sk
 function buybackOnResolve(c) { if (!c || c.copy || !c.buybackPaid) return null; delete c.buybackPaid; if (c.gyExile) return null; state.hand.push(c); log(`${c.name}: buyback paid, so it returns to your hand`); return 'hand'; }
 function resolveTopOfStack() {
   if (gameIsOver()) return;   // v0.99.71 the game is over: nothing more is put on the stack or resolved until you choose Keep playing
-  if(!state||!state.stack.length) return; holdSBA(false); snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0; state.waySacrificed = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
+  if(!state||!state.stack.length) return; holdSBA(false); snap(); state.wayDestroyed = 0; state.wayDamage = 0; state.wayLost = 0; state.waySacrificed = 0; state.wayExiled = 0; state.wayExcess = 0;   // v0.99.111 "for each creature destroyed this way" counts this resolution's destructions
   // v0.99.94 no flight off the stack: the card dissolves from the top of the pile (src/91) and simply appears where it goes
   const c=state.stack.pop(); state.priority={active:false,passed:false};
   if(c.opp && practiceResolve(c)) return;   // v0.99.91 the practice opponent's own Counterspell

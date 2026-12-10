@@ -14,7 +14,7 @@ function landManaAbilities(c) {
   const out = []; let becomes = 0, bm;
   if ((bm = t.match(/Whenever ~ becomes tapped, it deals (\d+) damage to you/i))) becomes = +bm[1];
   for (const line of t.split('\n')) {
-    const m = line.trim().replace(/^[A-Z][A-Za-z' ]+ \u2014 /, '').match(/^\{T\}(?:, Pay (\d+) life)?: (Add .*)$/i); if (!m) continue;
+    const m = manaAmongLine(line.trim().replace(/^[A-Z][A-Za-z' ]+ \u2014 /, '')).match(/^\{T\}(?:, Pay (\d+) life)?: (Add .*)$/i); if (!m) continue;
     const sents = m[2].split(/(?<=\.)\s+/), ab = { fixed: null, choice: null, any: false, only: '', dmg: 0, trig: becomes /* v0.99.139 City of Brass: its "becomes tapped" trigger deals the damage (603.2); it was dealt here as well, so twice */, life: +m[1] || 0, alt: null, unread: [] };
     const first = sents[0].replace(/\.$/, ''); let mm;
     if ((mm = first.match(/^Add (\{[WUBRGC]\}) for each (.+?)(?: you control| on the battlefield)?$/i))) ab.per = { col: mm[1][1], what: mm[2], ctrl: / you control$/i.test(first) };
@@ -22,6 +22,7 @@ function landManaAbilities(c) {
     else if ((mm = first.match(/^Add (\{[WUBRGC]\}(?:,? (?:or )?\{[WUBRGC]\})+)$/i))) ab.choice = [...mm[1].matchAll(/\{([WUBRGC])\}/g)].map(x => x[1]);
     else if (/^Add one mana of any color in your commander'?s colou?r identity$/i.test(first)) ab.cmdId = true;   // v0.99.73 Command Tower (CR 903.4f)
     else if (/^Add one mana of any color$/i.test(first)) ab.any = true;
+    else if ((mm = manaAmong(first))) { const k = mm.each ? 'fixed' : 'choice'; Object.defineProperty(ab, k, Object.getOwnPropertyDescriptor(mm, k)); ab.among = mm.each || mm.among; }   // v0.99.140 Plaza of Heroes, The Grey Havens (src/87-colors.js)
     else continue;
     for (const sn of sents.slice(1)) { let q;
       if ((q = sn.match(/^Spend this mana only (?:to|on) (.*?)\.?$/i))) { let lim = q[1]; if (/,? and that spell can'?t be countered$/i.test(lim)) { ab.noCounter = true; lim = lim.replace(/,? and that spell can'?t be countered$/i, ''); }   // Cavern of Souls
@@ -45,7 +46,7 @@ function spendOnlyOk(only, ctx) {
   const i = ctx.token ? null : cardInfo(ctx.name), t = (i && i.t) || '', lo = only.toLowerCase();
   { const ct = lo.match(/creature spell of the ([a-z' -]+?) type/); if (ct && ct[1] !== 'chosen') return /\bCreature\b/.test(t) && (new RegExp('\\b' + ct[1].replace(/[^a-z ]/g, '') + '\\b', 'i').test(t) || /\bChangeling\b/i.test((i && i.tx) || '')); }
   if (/^instant or sorcery spells?$/.test(lo)) return /\b(?:Instant|Sorcery)\b/.test(t);
-  if (/colorless eldrazi/.test(lo)) return !!i && !(i.col && i.col.length) && /\bEldrazi\b/.test(t);
+  if (/colorless eldrazi/.test(lo)) return !!i && !effColors(ctx).length && /\bEldrazi\b/.test(t);
   if (/\bartifact (?:spells|abilities)?/.test(lo) && /artifact/.test(lo)) return /\bArtifact\b/.test(t);
   if (/\bcreature spells?\b/.test(lo)) return /\bCreature\b/.test(t);
   return true;
@@ -112,19 +113,10 @@ function applyLandCost(c, k) {
   else if (k.oppGain) { state.oppLife = (state.oppLife ?? 20) + k.oppGain; log(`${c.name}: each opponent gains ${k.oppGain} life → ${state.oppLife}`); }
 }
 // "enters with N <kind> counters on it" (Dark Depths: ten ice counters)
-// v0.99.110 "Each other creature you control of the chosen type enters with an additional +1/+1 counter on it" (Metallic Mimic) and the like: a replacement effect of
-// another permanent (CR 614.1c), applied as the creature enters, tokens included.
-function etbExtraCounters(c) {
-  if (!state || !c || !/\bCreature\b/.test(permTypeLine(c) || '')) return;
-  for (const g of state.battlefield) { if (g === c || g.id === c.id) continue;
-    for (const ln of String(cardText(g) || '').replace(/[\u2019]/g, "'").split('\n')) {
-      const q = /^Each other (.+?) enters(?: the battlefield)? with an additional (\+1\/\+1) counter on it\.?$/i.exec(ln.trim()); if (!q) continue;
-      let subj = null; try { subj = parseSubject(q[1], g); } catch (e) { subj = null; } if (!subj || !subj.test(c)) continue;
-      c.counters = c.counters || { plus: 0, minus: 0 }; const adj = adjustCounterAdd(c, 'plus', 1, false); c.counters.plus = (c.counters.plus || 0) + adj; log(`${c.name} entered with an additional +1/+1 counter (${g.name})`);
-    } }
+function etbCounters(c, hold) {   // v0.99.140 what other permanents add as it enters goes on together with its own (src/87-enters-with.js); hold: it still has a choice to make first
+  const ex = hold ? {} : (() => { try { return entryExtras(c); } catch (e) { console.error(e); return {}; } })(); ownEtbCounters(c, ex); putEntryExtras(c, ex);
 }
-function etbCounters(c) {
-  try { etbExtraCounters(c); } catch (e) { console.error(e); }
+function ownEtbCounters(c, ex) {
   if (!c || c.token) return;
   const nm = c.name.split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let tx = escapeCountersText(c, cardText(c).replace(selfNameRe(selfNm(c)), '~'));   // v0.99.119 "escapes with ... counters" when it escaped (CR 702.138c)
@@ -147,6 +139,7 @@ function etbCounters(c) {
   const key = kind === '+1/+1' ? 'plus' : /^[−-]1/.test(kind) ? 'minus' : kind;
   if (typeof c.counters === 'number') c.counters = { plus: c.counters, minus: 0 };
   c.counters = c.counters || { plus: 0, minus: 0 };
+  if (ex[key]) { n += ex[key]; delete ex[key]; }
   const adj = adjustCounterAdd(c, key, n, false); c.counters[key] = (c.counters[key] || 0) + adj; log(`${c.name} entered with ${adj} ${kind} counter${adj === 1 ? '' : 's'}${/^x$/i.test(m[2]) ? ` (X = ${+c.xValue || 0})` : ''}`);
 }
 // State-triggered "When ~ has no <kind> counters on it, ..." (Dark Depths): queued once each time the last counter goes away.
@@ -287,7 +280,7 @@ function handTip(c){ const i=handInteraction(c); if(!i) return ''; if(i==='ready
 // Mana abilities of lands and rocks are not highlighted, otherwise every land would glow.
 function activationReady(c) {
   if (!state || state.phase !== 'play' || holdForTriggers() || state.discarding || state.step === 0 || state.step === CLEANUP) return '';
-  if (!c.token && isPlaneswalker(c)) { const a = pwAbilities(c).find(x => !pwBlock(c, x)); return a ? `A loyalty ability can be activated (${a.label})` : ''; }
+  if (isPlaneswalker(c)) { const a = pwAbilities(c).find(x => !pwBlock(c, x)); return a ? `A loyalty ability can be activated (${a.label})` : ''; }
   if (isLandName(c.name) && fetchInfo(c)) return !c.tapped ? 'Can be sacrificed to search for a land' : '';
   const list = activatedAbilitiesFor(c);
   const ok = list.find(ab => !abilityReady(c, ab));
@@ -308,7 +301,7 @@ document.addEventListener('mousemove', e => {
 });
 function cardEl(c, zone) {
   const info = c.token ? null : cardInfo(c.name);
-  const pw = !c.token && isPlaneswalker(c);
+  const pw = isPlaneswalker(c);
   const ptc = ((!pw || selfBecomes(c)) && zone === 'battlefield' && permZone(c) === 'creatures' && (c.token || info)) ? ptCalc(c) : null;
   const pt = pw && !selfBecomes(c) ? null : ptc ? ptText(c) : (c.token ? c.tk.pt : info && info.pt);
   const e = h('div', {

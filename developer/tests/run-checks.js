@@ -9,7 +9,7 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
   const jobs = []; for (let i = 0; i < N; i++) jobs.push(run(['cr-rules.js'], { SHARD: i + '/' + N }));
   if (!process.env.NO_MOBILE) jobs.push(run(['mobile.js'], {}));
   const sample = require('fs').existsSync(require('path').join(dir, 'behaviour-sample.json')), sweep = () => sample ? run(['behaviour.js'], { SAMPLE: '1', SHARDS: '5', ONLY: '' }) : { code: 1, out: 'behaviour-sample.json is missing: run build-behaviour.py, then build-behaviour-sample.js (see README.md)' };
-  const res = await Promise.all(jobs), sw = await sweep(); let bad = 0;
+  const res = await Promise.all(jobs), sw = await sweep(), lords = ['lords-cards.json', 'behaviour-cards.json'].some(f => require('fs').existsSync(require('path').join(dir, f))) ? await run(['lords.js'], {}) : { code: 1, out: 'lords-cards.json is missing: run build-behaviour.py, then FULL=1 node lords.js (see README.md)' }; let bad = 0;   // lords.js: every card that gives a group a bonus (v0.99.140)
   const tests = [];
   res.slice(0, N).forEach((r, i) => { const m = r.out.match(/^SHARDJSON (.*)$/m); if (!m) { bad++; console.log('Group ' + i + ' of the rules checks stopped:\n' + r.out.slice(-3000)); return; } tests.push(...JSON.parse(m[1])); for (const l of r.out.split('\n')) if (/PAGEERROR/.test(l)) console.log('group ' + i + ': ' + l); });
   tests.sort((a, b) => a.k - b.k);
@@ -22,6 +22,7 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
   console.log('\nSlowest tests:'); for (const t of tests.slice().sort((a, b) => b.ms - a.ms).slice(0, 12)) console.log('  ' + (t.ms / 1000).toFixed(1).padStart(5) + 's  ' + t.rule);
   if (!process.env.NO_MOBILE) { const m = res[N].out.split('\n').filter(l => /^(PASS|FAIL)|\d+\/\d+ pass/.test(l)); console.log('\nPHONE CHECKS\n' + m.filter(l => /^FAIL|pass$/.test(l)).join('\n')); if (!/^(\d+)\/\1 pass/m.test(res[N].out)) bad++; }
   { const l = sw.out.split('\n').filter(x => x.trim()); console.log('\nCARD BEHAVIOUR (sample)\n' + (sw.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (sw.code) bad++; }
+  { const l = lords.out.split('\n').filter(x => x.trim()); console.log('\nGROUP BONUSES\n' + (lords.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (lords.code) bad++; }
   console.log('\nWall time ' + Math.round((Date.now() - t0) / 1000) + 's (' + N + ' groups' + (process.env.NO_MOBILE ? '' : ' and the phone checks') + ' side by side)');
   process.exitCode = bad ? 1 : 0;
 })();

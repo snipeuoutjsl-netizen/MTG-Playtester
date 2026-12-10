@@ -51,7 +51,7 @@ function cardMatchesFilter(c, f, srcId) {
   if (f.other && c.id === srcId) return false;
   if (f.untapped && c.tapped) return false;
   if (f.minPower && ptCalc(c).p < f.minPower) return false;
-  const p = permTypeInfo(c), cols = c.token ? [] : (onBattlefield(c) ? effColors(c) : printedColors(c));
+  const p = permTypeInfo(c), cols = effColors(c);
   return f.alts.some(a => (!a.types.length || a.types.every(t => p.types.has(t))) && (!a.colors.length || a.colors.some(x => cols.includes(x)))
     && (!a.subs.length || a.subs.some(sb => p.subs.has(sb))) && (!a.nonland || !p.types.has('land'))
     && !(a.notTypes || []).some(t => p.types.has(t)) && (a.token == null || !!c.token === a.token)
@@ -183,7 +183,8 @@ function effectiveCost(c) {
   if (out.tri) { const pb = manaCostParts(base), col = pb.colors.length + pb.flexible.length; if (g1 + col < 3) { g1 = 3 - col; notes.push('Trinisphere: each spell costs at least {3}'); } }
   const net = g1 - g0;
   if (net !== 0) out.cost = (g1 > 0 ? `{${g1}}` : '') + base.replace(/\{\d+\}/, '');
-  if (c.anyColorSpend && !/\{X\}/i.test(out.cost)) { const pc = manaCostParts(out.cost); if (!pc.flexible.length && pc.colors.length) { out.cost = `{${pc.generic + pc.colors.length}}`; notes.push('You may spend mana as though it were mana of any colour (CR 609.4b)'); } }   // v0.99.25 Opposition Agent
+  if (c.anyColorSpend && !/\{X\}/i.test(out.cost)) { const pc = manaCostParts(out.cost); const keep = pc.flexible.filter(x => !/^(?:[WUBRGC]|2)\/[WUBRGC]$/.test(x)), nCol = pc.colors.length + pc.flexible.length - keep.length;   /* v0.99.140 a hybrid symbol too */
+    if (nCol) { out.cost = `{${pc.generic + nCol}}` + keep.map(x => `{${x}}`).join(''); notes.push('You may spend mana as though it were mana of any colour (CR 609.4b)'); } }   // v0.99.25 Opposition Agent
   out.reduced = Math.abs(net); out.increased = net > 0; out.why = notes.join('; ');
   return out;
 }
@@ -338,6 +339,7 @@ function reducerCands(kind) {
   return state.battlefield.filter(x => !x.tapped && permTypeInfo(x).types.has('artifact'));
 }
 function reduceCost(cost, kind, cards) {
+  if (kind === 'convoke') return convokeReduce(cost, cards);   // v0.99.140
   const p = manaCostParts(cost); let g = p.generic; const cols = p.colors.slice(), flex = p.flexible.slice();
   for (const card of cards) {
     if (kind === 'convoke') { const cc = effColors(card), ix = cols.findIndex(x => cc.includes(x)); if (ix >= 0) { cols.splice(ix, 1); continue; }
@@ -669,59 +671,7 @@ function openCostFx() {
 }
 
 // ---- paying costs: floating mana is always spent first, lands only cover what is left
-function matchPips(pips, srcIdx, sources) {
-  const owner = new Map();   // source index -> pip index
-  const tryPip = (pi, seen) => {
-    for (const si of srcIdx) {
-      if (seen.has(si)) continue;
-      const ok = sources[si].colors.has(pips[pi]);   // v0.99.32 CR 107.4c: {C} is paid only with colourless mana (it was accepted from any source)
-      if (!ok) continue;
-      seen.add(si);
-      if (!owner.has(si) || tryPip(owner.get(si), seen)) { owner.set(si, pi); return true; }
-    }
-    return false;
-  };
-  for (let pi = 0; pi < pips.length; pi++) if (!tryPip(pi, new Set())) return null;
-  return owner;
-}
-// chosen = Set of source indexes the player picked, or null to pick lands automatically.
-function manaPaymentAllocation(parts, pool, sources, chosen) {
-  const p = { W: pool.W || 0, U: pool.U || 0, B: pool.B || 0, R: pool.R || 0, G: pool.G || 0, C: pool.C || 0 };
-  const isLive = state && pool === state.manaPool, rs = isLive ? poolRSplit(PAY_CTX) : { blocked: {}, allowed: {} };   // v0.99.73 restricted mana that cannot pay for this is set aside
-  for (const k of Object.keys(rs.blocked)) p[k] = Math.max(0, p[k] - rs.blocked[k]); const p0 = Object.assign({}, p);
-  const pips = [];
-  for (const col of parts.colors) { if (p[col] > 0) p[col]--; else pips.push(col); }
-  let generic = parts.generic + (parts.hyb ? 0 : parts.flexible.length);
-  const avail = (chosen ? [...chosen] : sources.map((_, i) => i)).sort((a, b) => (sources[a].sac ? 1 : 0) - (sources[b].sac ? 1 : 0));   // v0.99.32 lands and rocks before anything that must be sacrificed
-  // Hybrid / two-brid / Phyrexian symbols (CR 107.4e-f): paid with a matching colour if there is one; else the alternative (2 generic, or 2 life).
-  let life = 0; const later = [];
-  for (const hs of parts.hyb || []) {
-    const pc = hs.opts.find(o => p[o] > 0); if (pc) { p[pc]--; continue; }
-    later.push(hs);
-  }
-  const base = pips.slice(), baseGeneric = generic; let owner = null, nAlt = 0;
-  for (nAlt = 0; nAlt <= later.length && !owner; nAlt++) {
-    const pp = base.slice(); let g = baseGeneric, l = 0, ok = true;
-    later.forEach((hs, i) => {
-      const asAlt = i >= later.length - nAlt;   // convert from the end first
-      if (!asAlt) { const o = hs.opts.find(x => x === 'C' || avail.some(si => sources[si].colors.has(x))); if (o) { pp.push(o); return; } }
-      if (hs.two) g += 2; else if (hs.phy) l += 2; else ok = false;
-    });
-    if (!ok) continue;
-    if (l && l > (state ? state.life : 0)) continue;   // CR 119.4: you can pay life only if your life total is at least that much
-    const ow = matchPips(pp, avail, sources); if (ow) { owner = ow; generic = g; life = l; pips.length = 0; pp.forEach(x => pips.push(x)); }
-  }
-  for (const k of Object.keys(p)) { const use = Math.min(generic, p[k]); p[k] -= use; generic -= use; }
-  const poolUsed = Object.keys(pool).reduce((a, k) => a + (pool[k] || 0) - (p[k] || 0) - (rs.blocked[k] || 0), 0);
-  if (life) Object.defineProperty(p, '_life', { value: life, enumerable: false, writable: true, configurable: true });   // paid by whoever spends this pool: see settlePhyrexianLife
-  const back = () => { if (!isLive) return; const ru = { _ctx: PAY_CTX }; for (const k of Object.keys(p0)) { const usedK = p0[k] - p[k]; if (usedK > 0 && rs.allowed[k]) ru[k] = Math.min(usedK, rs.allowed[k]); } POOL_RUSE = ru; for (const k of Object.keys(rs.blocked)) p[k] += rs.blocked[k]; };
-  if (!owner) { back(); return { ok: false, pool: p, used: [], poolUsed, needLands: pips.length + generic, life: 0 }; }
-  const used = [...owner.keys()]; LAND_PAY_COLS = new Map(); for (const [si, pi] of owner) if (sources[si] && sources[si].card) LAND_PAY_COLS.set(sources[si].card.id, pips[pi]);
-  const spare = avail.filter(i => !used.includes(i)).sort((a, b) => ((sources[a].sac ? 1 : 0) - (sources[b].sac ? 1 : 0)) || (sources[a].colors.size - sources[b].colors.size));
-  for (const i of spare) { if (generic <= 0) break; used.push(i); generic--; }
-  back();
-  return { ok: generic <= 0, life, pool: p, used, poolUsed, needLands: pips.length + parts.generic + parts.flexible.length - (parts.generic + parts.flexible.length - Math.max(0, generic)) };
-}
+// (which mana pays which symbol: src/87-mana-match.js)
 function openManaPayment(c, done, costOverride, verb, skipId) {
   const ec = effectiveCost(c), mc = costOverride !== undefined ? costOverride : ec.cost;
   const parts = manaCostParts(mc), sources = withCtx(c, manaSources).filter(x => x.card.id !== skipId);   // a {T} ability cannot also tap its own source for mana
@@ -769,7 +719,7 @@ function settlePhyrexianLife() {   // CR 107.4f: a Phyrexian symbol paid with li
   state.manaPool._life = 0; state.life -= pl; log(`Phyrexian mana: paid ${pl} life instead of coloured mana → ${state.life}`);
 }
 function tapManaIds(manaIds){
-  settlePhyrexianLife(); consumePoolR();
+  settlePhyrexianLife(); settleSnowPool(); consumePoolR();
   const used=new Map(); for(const mid of manaIds) used.set(mid,(used.get(mid)||0)+1);
   const sacs=[];
   for(const [mid,n] of used){const mf=findCard(mid);if(mf&&mf.zone==='battlefield'){const rr=!isLandName(mf.card.name)&&rockInfo(mf.card); if(rr&&rr.sac){ if(rr.tap) mf.card.tapped=true; sacs.push([mf.card,rr]); if(rr.fixed&&n<rr.fixed.length){ rr.fixed.slice(n).forEach(col=>addFloatingMana(col)); } continue; }
@@ -805,7 +755,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
 // ceases to exist: it never reaches the graveyard.
 function makeSpellCopies(spellId, n, srcName, mods) {
   const i = state.stack.findIndex(x => x.id === spellId); if (i < 0) { log(`${srcName || 'Copy'}: the spell is no longer on the stack, so nothing is copied`); return 0; }
-  const orig = state.stack[i]; if (orig.ability || orig.opp) { log(`${srcName || 'Copy'}: only your own spells are copied here`); return 0; }   // v0.99.133 a permanent spell is copied too: the copy becomes a token as it resolves (707.10f, 608.3f)
+  const orig = state.stack[i]; if ((orig.ability && !orig.pw) || orig.opp) {   /* v0.99.140 a loyalty ability on the stack can be copied too (707.10) */ log(`${srcName || 'Copy'}: only your own spells are copied here`); return 0; }   // v0.99.133 a permanent spell is copied too: the copy becomes a token as it resolves (707.10f, 608.3f)
   for (let k = 0; k < n; k++) {
     const cp = JSON.parse(JSON.stringify(orig)); cp.id = state.nextId++; cp.copy = true; delete cp.gyExile; cp.castFrom = orig.castFrom; if (mods) Object.assign(cp, mods);   // v0.99.133 "The copy isn't legendary and has starting loyalty X"
     state.stack.push(cp);
@@ -814,7 +764,7 @@ function makeSpellCopies(spellId, n, srcName, mods) {
   const copies = state.stack.filter(x => x.copy && x.id > orig.id).slice(-n);
   log(`${srcName || 'Copy'}: ${n} cop${n === 1 ? 'y' : 'ies'} of ${orig.name} put on the stack.`);
   // v0.91.3 rule 707.10c: you may choose new targets for each copy. Ask one copy at a time; closing the window keeps the original's targets.
-  const specs = (orig.targets && orig.targets.length) ? parseTargetSpecs(String(cardText(orig) || '')) : [];
+  const specs = (orig.targets && orig.targets.length) ? parseTargetSpecs(String((orig.pw ? orig.text : cardText(orig)) || '')) : [];
   if (specs.length && copies.length) {
     const ask = k => {
       if (k >= copies.length) { render(); return; }

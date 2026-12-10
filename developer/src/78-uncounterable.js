@@ -14,7 +14,7 @@ function cantBeCounteredWhy(sc) {
   if (sc.noCounterMana) return `it was cast with mana from ${sc.noCounterMana}`;
   const own = String(cardText(sc) || '').replace(/[’]/g, "'").replace(selfNameRe(sc.name), '~');
   if (/(?:this spell|this card|~) can'?t be countered(?: by spells or abilities)?\b/i.test(own) && !/^[^.]*\bspells? you (?:control|cast)\b/im.test(own)) return `${sc.name} says it can't be countered`;
-  const tw = spellTypeWords(sc), cols = (cardInfo(sc.name) || {}).col || [], CN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+  const tw = spellTypeWords(sc), cols = effColors(sc), CN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
   for (const g of state.battlefield) {
     for (const ln of String(cardText(g) || '').replace(/[’]/g, "'").split('\n')) {
       const m = /^(?:(.+?) spells?|Spells?) you (?:control|cast)(?: of the chosen type)? can'?t be countered\.?$/i.exec(ln.trim()); if (!m) continue;

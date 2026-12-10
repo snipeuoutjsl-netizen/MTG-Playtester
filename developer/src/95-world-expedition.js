@@ -10,21 +10,25 @@
 //  - Wins give experience. Each level adds 2 to your maximum life and 4 to your deck capacity: a card costs 1, 2 or 3 capacity by how strong it is
 //    (its price), a Power Nine card 6. A Wilds deck holds at most 28 cards (WILDS_DECK_MAX, src/94-wilds.js).
 //  - Losing a fight: you wake at the camp, rested. Nothing else is lost.
-const OW_LEVELS = [0, 60, 150, 280, 450, 660, 910, 1200, 1530, 1900];   // the experience for levels 1 to 10
+const OW_LEVELS = [0, 60, 150, 280, 450, 660, 910, 1200, 1530, 1900, 2320, 2790, 3310, 3880, 4500];   // the experience for levels 1 to 15 (v0.99.140: past 10)
 const OW_POTION_LIFE = 10, OW_POTION_PRICE = 20, OW_ELIXIR_PRICE = 40;
 function owLevel(xp) { let L = 1; for (let i = 1; i < OW_LEVELS.length; i++) if ((xp || 0) >= OW_LEVELS[i]) L = i + 1; return L; }
 const owMaxLife = L => 20 + 2 * (L - 1), owCapacity = L => 32 + 4 * (L - 1);
-function owCardCost(n) { if (WILDS_POWER9.has(n)) return 6; const p = wildsPrice(n); return p >= 100 ? 3 : p >= 50 ? 2 : 1; }
+// v0.99.140 for good, from the bosses of the lands that open later: the Heart of the Mountain (life) and the core of the Foundry (capacity)
+const owBonus = (st, k) => WILDS_REGIONS.reduce((a, r) => a + (r.prize && r.prize[k] && (st.bosses || []).includes(r.id) ? r.prize[k] : 0), 0);
+const owLifeBonus = st => owBonus(st, 'life');
+const wildsWorth = n => wildsPrice(n) || WILDS_FOUND[n] || 0;   // a card that is found, not sold, still has a worth
+function owCardCost(n) { if (WILDS_POWER9.has(n)) return 6; const p = wildsWorth(n); if (p >= 200 && WILDS_FOUND[n]) return 4; return p >= 100 ? 3 : p >= 50 ? 2 : 1; }
 function owDeckCost(ws) { ws = ws || wildsState(); return Object.entries(ws.deck).reduce((a, [n, k]) => a + k * owCardCost(n), 0); }
 // the expedition's numbers, with what is missing from an older save filled in
 function owExp(st) {
-  const L = owLevel(st.xp), max = owMaxLife(L), ws = wildsState(), deckN = wildsDeckCards(ws).length;
+  const L = owLevel(st.xp), max = owMaxLife(L) + owLifeBonus(st), ws = wildsState(), deckN = wildsDeckCards(ws).length;
   const used = Object.entries(st.used || {}).reduce((a, [n, k]) => a + Math.min(k, ws.deck[n] || 0), 0);
-  return { L, max, life: st.life == null ? max : Math.max(1, Math.min(max, st.life)), mana: Math.max(1, Math.min(10, st.mana || 1)), deckN, avail: deckN - used, cap: owCapacity(L), cost: owDeckCost(ws), next: OW_LEVELS[L] || null };
+  return { L, max, life: st.life == null ? max : Math.max(1, Math.min(max, st.life)), mana: Math.max(1, Math.min(10, st.mana || 1)), deckN, avail: deckN - used, cap: owCapacity(L) + owBonus(st, 'cap'), cost: owDeckCost(ws), next: OW_LEVELS[L] || null };
 }
 // the cards left for a fight: your deck less the ones used since you last rested
 function owAvailable(st) { const ws = wildsState(), out = []; for (const n of Object.keys(ws.deck)) { const k = Math.max(0, ws.deck[n] - ((st.used || {})[n] || 0)); for (let i = 0; i < k; i++) out.push(n); } return wildsShuffle(out); }
-function owRest() { const st = owState(), L = owLevel(st.xp); st.life = owMaxLife(L); st.mana = 1; st.used = {}; st.revived = []; owSave(st); return st; }
+function owRest() { const st = owState(); st.life = owMaxLife(owLevel(st.xp)) + owLifeBonus(st); st.mana = 1; st.used = {}; st.revived = []; owSave(st); return st; }
 // why your Wilds deck can't go into a fight out here ('' = it can)
 function owDeckWhy() {
   const ws = wildsState(), n = wildsDeckCards(ws).length, st = owState(), e = owExp(st);
@@ -39,7 +43,7 @@ function owCampDlg() {
   const usedList = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]).map(([n, k]) => `${n} ×${Math.min(k, ws.deck[n])}`);
   wildsDialog('The camp', ['A campfire at the Crossroads. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.', `Now: life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
     [{ text: 'Rest by the fire', primary: true, fn: () => { owRest(); owHud(); owSay('You rest by the fire. Life full, every card back, mana 1, and the springs flow again.'); } },
-     { text: 'Change your deck', fn: () => wildsDeckDlg('') }]);
+     { text: 'Change your deck', fn: () => wildsDeckDlg('') }, { text: 'Travel', title: 'Go to a waystone you have touched', fn: () => owMapDlg(true) }]);
 }
 function owSpringDlg(id) {
   const st = owState(), land = wwLand(id) || { name: 'this land' }, e = owExp(st);
@@ -66,7 +70,7 @@ function owBattlePotion() {
   st.bag.potion--; owSave(st); const was = D.life; D.life = Math.min(max, D.life + OW_POTION_LIFE); D.hits.push({ id: 'you', t: '+' + (D.life - was), heal: true }); wildsLog(D, `You drink a Potion: +${D.life - was} life.`); wildsRender();
 }
 // ---- after a fight: experience, drops, what was used
-const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300 };
+const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300, legend: t => 35 * t };
 function owDrops(S, st) {
   const R = Math.random, got = [];
   const add = (k, n) => { st.bag[k] = (st.bag[k] || 0) + n; got.push(`${n > 1 ? n + ' ' : 'a '}${k === 'potion' ? 'Potion' : 'Elixir'}${n > 1 ? 's' : ''}`); };
@@ -74,7 +78,7 @@ function owDrops(S, st) {
     if (R() < 0.05) { const land = wwLand(S.land), col = land && WW_COLOUR[land.id], ws = wildsState(), pool = WILDS_SHOP.filter(([n, pr]) => pr <= 30 + 15 * (S.tier || 1) && !WILDS_POWER9.has(n) && (ws.own[n] || 0) < wildsCap(n) && (WILDS_CARDS[n] || {}).col && WILDS_CARDS[n].col.length === 1 && WILDS_CARDS[n].col[0] === col);
       if (pool.length) { const n = pool[Math.floor(R() * pool.length)][0]; ws.own[n] = (ws.own[n] || 0) + 1; wildsSave(ws); got.push(`a ${n} card (add it from Deck)`); } } }
   else if (S.world === 'guard') { if (R() < 0.5) add('potion', 1); if (R() < 0.2) add('elixir', 1); }
-  else if (S.world === 'boss') { add('potion', 1); add('elixir', 1); }
+  else if (S.world === 'boss' || S.world === 'legend') { add('potion', 1); add('elixir', 1); }
   else if (S.world === 'shrine') { add('potion', 2); add('elixir', 2); }
   return got;
 }
@@ -84,21 +88,10 @@ function owSpend(D, st) {
   const ws = wildsState(); st.used = st.used || {};
   for (const n of (D.gy || []).concat(D.relics || [])) if (ws.deck[n]) st.used[n] = Math.min(ws.deck[n], (st.used[n] || 0) + 1);
 }
-// ---- the revival springs, one in each land: a tile by the road near the land's hub (placed when the world is built)
-function owPlaceSprings(g) {
-  const springs = {};
-  for (const reg of WILDS_REGIONS) { if (!reg.door) continue; const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, [hx, hy] = reg.hub; let best = null;
-    for (let r = 2; r < 9 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r && !best; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = x0 + hx + dx, y = y0 + hy + dy;
-      if (x <= x0 || y <= y0 || x >= x0 + WW_RW - 1 || y >= y0 + WW_RH - 1 || g[y][x] !== '.') continue;
-      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, ay]) => g[y + ay][x + ax] === '=')) best = [x, y]; }
-    if (best) { g[best[1]][best[0]] = 'V'; springs[reg.id] = best; } }
-  return springs;
-}
 // a save from before the expedition: experience for what was already done (5 a win, a boss 50 a danger star, the shrine 300)
 function owXpSeed(v) { const bosses = Array.isArray(v.bosses) ? v.bosses : []; return 5 * Math.max(0, Math.floor(+v.wins || 0)) + bosses.reduce((a, id) => a + (id === 'S' ? 300 : 50 * ((wwLand(id) || {}).tier || 0)), 0); }
 // out on the map the deck can be looked at; it is changed at the camp (or in town), so a used card can't be swapped for a fresh one
-const OW_DECK_LOCK = 'Out here you can look at your deck. Change it at the camp at the Crossroads, or in town.';
+const OW_DECK_LOCK = 'You have used cards on this expedition, so for now you can only look. Rest at a camp, or go back to town, to change your deck.';
 // the expedition, told once (a new save, or one from before it), with two Potions and an Elixir to start
 function owExpIntro() {
   const st = owState(); if (st.exp) return; st.exp = true; st.bag.potion += 2; st.bag.elixir += 1; owSave(st); owHud();

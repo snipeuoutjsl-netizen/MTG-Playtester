@@ -89,7 +89,7 @@ function openChoose(cardId, kind) {
   const m = modal(`${c.name}: choose a ${kind}`, { width: 560, sticky: true, noClose: true });
   m.body.append(h('div', { class: 'psub', text: `As ${c.name} enters the battlefield you choose a ${kind}. The choice is remembered on the card.` }));
   const pool = choicePool(kind), fixed = pool.length <= 8, isType = /creature type/.test(kind);
-  const done = v => { m.close(); snap(); c.chosen = v; log(`${c.name}: chose ${v}`); render(); if (state.pendingTriggers.length) resolvePendingTrigger(); };
+  const done = v => { m.close(); snap(); c.chosen = v; log(`${c.name}: chose ${v}`); finishEntry(c); render(); if (state.pendingTriggers.length) resolvePendingTrigger(); };
   const inPlay = [], inDeck = [], seen = new Set(), cnt = new Map();   // creature types: first the ones on the battlefield, then the ones in your deck, then anything typed
   const subsOf = t => (String(t || '').split(' // ')[0].split('\u2014')[1] || '').trim().split(/\s+/).filter(Boolean);
   if (isType) {
