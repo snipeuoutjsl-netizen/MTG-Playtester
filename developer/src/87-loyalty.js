@@ -17,7 +17,7 @@ function loyaltyFromText(tx, from) {
   return out;
 }
 const loyPlain = tx => String(tx || '').replace(/’/g, "'").replace(/[“”]/g, '"').replace(/\s*\((?:[^()"]|"[^"]*")*\)/g, '');
-const loySelf = (line, c) => { const nm = String(c.name || '').split(' // ')[0], esc = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), sh = nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return line.replace(new RegExp(`\\b(?:${esc}|${sh})(?![A-Za-z])`, 'g'), '~'); };
+const loySelf = (line, c) => line.replace(new RegExp(selfNamePart(c.name), 'g'), '~');
 // 'Planeswalkers you control have "[0]: Proliferate" and "[−12]: ..."' -> the subject and the quoted loyalty abilities, or null
 function loyaltyGrantLine(line) {
   const m = /^(Planeswalkers you control|Other planeswalkers you control|Each other planeswalker you control|Enchanted planeswalker) (?:have|has) (".+)$/i.exec(loyPlain(line).trim()); if (!m) return null;

@@ -27,9 +27,9 @@ function soulbondOnEnter(e) {
   if (!state || !isCreaturePerm(e) || !state.battlefield.includes(e)) return;
   const bf = state.battlefield;
   if (soulbondText(e) && unpaired(e) && bf.some(x => x !== e && isCreaturePerm(x) && unpaired(x)))
-    state.pendingTriggers.push({ kind: 'ability', cardId: e.id, cardName: e.name, special: 'soulbondSelf', optional: true, text: 'Soulbond — When this creature enters, you may pair it with another unpaired creature you control.', effect: 'Pair this creature with another unpaired creature you control.', why: `${e.name} has soulbond and entered while another unpaired creature is on your side.` });
+    ttPush(e, 'etb', { card: e }, { kind: 'ability', cardId: e.id, cardName: e.name, special: 'soulbondSelf', optional: true, text: 'Soulbond — When this creature enters, you may pair it with another unpaired creature you control.', effect: 'Pair this creature with another unpaired creature you control.', why: `${e.name} has soulbond and entered while another unpaired creature is on your side.` });
   for (const c of bf) if (c !== e && isCreaturePerm(c) && soulbondText(c) && unpaired(c) && unpaired(e))
-    state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, otherId: e.id, special: 'soulbondOther', optional: true, text: `Soulbond — Whenever another creature enters under your control, you may pair ${c.name} with it (both unpaired).`, effect: `Pair ${c.name} with ${e.name}.`, why: `${e.name} entered while ${c.name} (soulbond) was unpaired.` });
+    ttPush(c, 'etb', { card: e }, { kind: 'ability', cardId: c.id, cardName: c.name, otherId: e.id, special: 'soulbondOther', optional: true, text: `Soulbond — Whenever another creature enters under your control, you may pair ${c.name} with it (both unpaired).`, effect: `Pair ${c.name} with ${e.name}.`, why: `${e.name} entered while ${c.name} (soulbond) was unpaired.` });
 }
 function soulbondResolve(obj, done) {
   const a = findCard(obj.sourceId), card = a && a.zone === 'battlefield' ? a.card : null;

@@ -43,6 +43,7 @@ function putEntryExtras(c, ex) {   // a loyalty counter is put on with the plane
 }
 // "As this creature enters, choose a creature type." (614.12a: chosen before it enters.) What other permanents do as it enters and what triggers on it entering wait for the choice.
 function entryChoice(c) {
+  { const ws = anchorWords(c); if (ws) return ws.join('|'); }   // v0.99.143 "choose Khans or Dragons" (src/87-trigger-times.js)
   const m = String(cardText(c) || '').replace(/\u2019/g, "'").match(/^As .+? enters(?: the battlefield)?(?: tapped)?, choose an? ([^.\n]+)\./im); return m && !/\bfrom among\b/i.test(m[1]) ? m[1].trim().toLowerCase() : '';
 }
 function finishEntry(c) {
@@ -53,7 +54,7 @@ function finishEntry(c) {
 function xcNote(line, info) {
   const L = line.replace(/[\u2019]/g, "'").trim(), g = { name: info.name, id: -1 };
   if (/^.+? is the chosen type in addition to its other types\.?$/i.test(L)) return ['ok', 'Static ability (CR 613.1d): it is the type you chose, as well as its own, wherever the app looks at creature types.'];
-  if (/^If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time\.?$/i.test(L)) return ['ok', 'Static ability: those abilities are put on the stack one more time.'];
+  if (ttHas(L)) { const q = TT_GIVES.exec(L.replace(/[“”]/g, '"')), r = ttRead((q ? q[2] : L).replace(/^• [A-Z][\w' -]* — /, '').replace(selfNameRe(info.name), '~')); if (r) return ['ok', 'Static ability (CR 603.2d): the ability is put on the stack one more time.']; }
   const ln = XC_LINE.exec(L.replace(/\s*\([^)]*\)\s*$/, '')); if (!ln || !xcSubject(ln[2], g) || /you cast from exile/i.test(ln[2])) return null;
   if (/^for each$/i.test(ln[6] || '') && /\bspent to cast\b/i.test(ln[7])) return ['part', 'Replacement effect (CR 614.1c): the app does not track which mana paid for a spell, so add these counters by hand.'];
   return ['ok', 'Replacement effect (CR 614.1c, 614.12): the app puts the additional counters on as the permanent enters, tokens included.'];

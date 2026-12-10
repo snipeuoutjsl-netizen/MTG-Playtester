@@ -8,8 +8,7 @@ const MAIN_STEPS = [[/\b(?:precombat|first) main phase\b/, 'main1'], [/\b(?:post
 // A token's name ("Rat", "Pest") is a creature type its own rules text uses for OTHER creatures ("each other Rat you control"), never a reference to itself, so tokens match only "this creature" and friends.
 const selfNm = c => c && c.token ? '\u0000' : (c ? c.name : '');
 function selfNameRe(full) {
-  const f = String(full || '').split(' // ')[0], esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = f.includes(',') ? f.split(',')[0].trim() : (/^[A-Z][\w'’-]+ (?:the|of the) /.test(f) ? f.split(' ')[0] : '');   // Oracle shortens legendary names: "Rhonas" for Rhonas the Indomitable
-  const nm = short && short.length > 2 ? '(?:' + esc(f) + '|' + esc(short) + ')' : esc(f);
+  const nm = selfNamePart(full);   // v0.99.143 the full name or the short one its text uses (src/87-trigger-times.js)
   return new RegExp('(?:' + nm + '|\\bthis (?:creature|artifact|enchantment|land|permanent|planeswalker|vehicle|equipment|aura|saga|battle|token)\\b)', 'gi');   // v0.86: current Oracle wording says "this creature", not the card's name
 }
 // Prowess (CR 702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn." Read from the keyword line only (a card that
@@ -58,7 +57,6 @@ function parseTriggers(c) {
     else if (/^(?:when|whenever) (?:another|a|an|one or more) .*enters/.test(cond) && !/opponent/.test(cond)) { ev = 'etb-other'; filter = cond; }
     else if (/^(?:when|whenever) (?:~|this \w+) attacks/.test(cond)) ev = 'attack-self';
     else if ((q0 = youAttackTrigger(cond))) { if (!q0.unsupported) { ev = 'attack-any'; yaTest = q0.test; } }   // v0.99.124 "Whenever you attack [with ...]" (CR 508.3c-d, src/79-you-attack.js)
-    else if (/creatures? you control attacks?/.test(cond)) ev = 'attack-any';
     else if (/^(?:when|whenever) (?:~|this \w+) (?:dies|is put into a graveyard from the battlefield)/.test(cond)) ev = 'dies-self';
     else if ((q0 = cond.match(/^(?:when|whenever) (?:~|this \w+) or another (.+?) dies$/)) && !/opponent/.test(cond)) { ev = 'dies-other'; filter = 'another ' + q0[1] + ' dies'; selfToo = true; }   // CR 603.10a "Blood Artist"
     else if (/^(?:when|whenever) (?:another|a) .*dies/.test(cond) && !/opponent/.test(cond)) { ev = 'dies-other'; filter = cond; }
@@ -183,6 +181,7 @@ function subtypeFilterOk(f, card, t) {
 }
 function fireTrigger(ev, ctx = {}) {
   ctx = fdLkiCtx(ev, ctx);   // v0.99.135 a face-down permanent that left is looked back at as it was: a 2/2 with no abilities (603.10a)
+  ttNote(ev, ctx);
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
   if (state && ev === 'step' && ctx.id === 'upkeep') { openingRevealTriggers('first-upkeep'); openingRevealTriggers('your-upkeep'); runDelayed('upkeep'); suspendUpkeep(); reboundUpkeep(); }   // v0.99.123 each revealed card's delayed trigger at its own time (src/54)
   if (state && ev === 'step' && ctx.id === 'main1') openingRevealTriggers('main1');
@@ -191,11 +190,10 @@ function fireTrigger(ev, ctx = {}) {
   if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
   if (ev === 'cast' || ev === 'loyalty') nextCastFire(ev, ctx);   // v0.99.140 "When you next cast an instant or sorcery spell this turn, copy that spell"
   const inGy = x => state.graveyard.some(g => g.id === x.id);
-  // CR 603.2d style "triggers an additional time" (Roaming Throne): another permanent you control says a triggered ability of a creature of the chosen type triggers an additional time
-  const extraTimes = src => { let n = 0; if (!src || !state || !/\bCreature\b/.test(permTypeLine(src))) return 0; for (const g of state.battlefield) { if (g.id === src.id || !g.chosen) continue; if (!/If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time/i.test(cardText(g) || '')) continue; if (permTypeInfo(src).subs.has(String(g.chosen).toLowerCase()) || permTypeInfo(src).changeling) n++; } return n; };
-  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: t.effect, special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: ttAmount(t, ev, ctx), special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx._other !== undefined ? ctx._other : ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
   const add = (src, t, why, lb) => { { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
-    const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) { const x = extraTimes(src); for (let k = 0; k < x; k++) { const q = Object.assign({}, state.pendingTriggers[state.pendingTriggers.length - 1]); q.why = (q.why || '') + ' It triggers an additional time (' + 'a permanent you control says so).'; state.pendingTriggers.push(q); } } };
+    const names = []; ttExtra(src, t, ev, ctx, names);   // v0.99.143 CR 603.2d: how many times it triggers is known before it does (src/87-trigger-times.js)
+    const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) for (const nm of names) add0(src, t, why + ttWhy(nm), lb); };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
   gramFire(ev, ctx, bf, add);   // v0.99.127 triggers read by their grammar (src/04-trigger-match.js), before the cases below tidy up the event (_hostOf)
   if (ev === 'step') {
@@ -211,15 +209,17 @@ function fireTrigger(ev, ctx = {}) {
   } else if (ev === 'cast') {
     const sp = ctx.card;
     for (const t of parseTriggers(sp)) if (t.ev === 'cast-self') add(sp, t, `You cast ${sp.name}. "When you cast this spell" abilities trigger immediately and go on the stack above the spell, so they resolve first.`);
-    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'cast-any' && castAnyOk(t.castAny, sp, c)) { const n0 = state.pendingTriggers.length; add(c, t, `${sp.name} was cast with mana value ${spellMV(sp)}${t.castAny.counters ? ', equal to the number of ' + t.castAny.counters + ' counters on ' + c.name : ''}.`); if (state.pendingTriggers.length > n0) Object.assign(state.pendingTriggers[state.pendingTriggers.length - 1], { special: 'counterCast', spellId: sp.id }); }
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'cast-any' && castAnyOk(t.castAny, sp, c)) { const n0 = state.pendingTriggers.length; add(c, t, `${sp.name} was cast with mana value ${spellMV(sp)}${t.castAny.counters ? ', equal to the number of ' + t.castAny.counters + ' counters on ' + c.name : ''}.`); for (const q of state.pendingTriggers.slice(n0)) Object.assign(q, { special: 'counterCast', spellId: sp.id }); }
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'cast' && !t.unsupported && filterMatches(t.filter, sp) && (!t.nth || castNth(t.nth, sp)) && (!t.manaCond || (t.manaCond === 'none') === !sp.manaSpent)) add(c, t, `You cast ${sp.name}, which matches "${t.filter || 'a spell'}".`);
     for (const c of state.battlefield) if (prowessCount(cardText(c)) === 0 && hasKw(c, 'prowess') && filterMatches(PROWESS_TRIG.filter, sp)) add(c, PROWESS_TRIG, `You cast ${sp.name}, a noncreature spell, and ${c.name} has prowess (given by another effect).`);
+  } else if (ev === 'copyspell') {   // v0.99.143 "Whenever you cast or copy an instant or sorcery spell": a copy is not cast (707.10), but it is copied
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'cast' && !t.unsupported && /\bor cop(?:y|ies)\b/i.test(t.cond || t.line || '') && filterMatches(t.filter, ctx.card)) add(c, t, `You copied ${ctx.card.name}.`);
   } else if (ev === 'attack') {
     const atk = ctx.cards || [];
     for (const a of atk) for (const t of parseTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker.`);
     for (const a of atk) for (const t of kwGrantedTriggers(a)) if (t.ev === 'attack-self' && (!t.test || t.test(a, atk))) add(a, t, `${a.name} was declared as an attacker, and it has ${t.kw} (${t.from}).`);   // v0.99.130 a triggered keyword another permanent or an effect gave it (Adriana: "Other creatures you control have melee")
     if (atk.length) for (const c of state.battlefield) for (const t of kwGrantedTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, `You declared attackers, and ${c.name} has ${t.kw} (${t.from}).`);
-    for (const a of atk) for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-attacks') add(x, t, `${a.name} (equipped or enchanted by ${x.name}) attacked.`);
+    for (const a of atk) for (const x of bf) if (x.att === a.id) for (const t of parseTriggers(x)) if (t.ev === 'host-attacks') { ctx._other = a.id; add(x, t, `${a.name} (equipped or enchanted by ${x.name}) attacked.`); delete ctx._other; }
     if (atk.length) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'attack-any' && (!t.test || t.test(c, atk))) add(c, t, 'You declared attackers.');
   } else if (ev === 'class-level') {   // CR 717.2a + 603.2 "When this Class becomes level N" (its level becomes N as the level ability resolves)
     const cc = ctx.card; for (const t of parseTriggers(cc)) if (t.ev === 'class-level' && +t.filter === ctx.level) add(cc, t, `${cc.name} became level ${ctx.level}.`);
@@ -227,7 +227,7 @@ function fireTrigger(ev, ctx = {}) {
     const mc = ctx.card; for (const t of parseTriggers(mc)) if (t.ev === 'mutates-self') add(mc, t, `${mc.name} mutated (a creature spell merged with it).`);
   } else if (ev === 'dies') {
     const d = ctx.card;
-    if (d.blitzBody) { delete d.blitzBody; state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: 'Blitz (keyword, CR 702.152): when this creature dies, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: `${d.name} was cast for its blitz cost and died.` }); }
+    if (d.blitzBody) { delete d.blitzBody; ttPush(d, ev, ctx, { kind: 'ability', cardId: d.id, cardName: d.name, text: 'Blitz (keyword, CR 702.152): when this creature dies, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: `${d.name} was cast for its blitz cost and died.` }); }
     for (const t of parseTriggers(d)) if (t.ev === 'dies-self' && (!t.test || t.test(d))) add(d, t, `${d.name} was put into a graveyard from the battlefield (it died).`);
     for (const t of parseTriggers(d)) if (t.ev === 'dies-other' && t.selfToo) add(d, t, `${d.name} died (it triggers on its own death as well as on another creature's).`);
     for (const c of bf) if (c.id !== d.id) for (const t of parseTriggers(c)) if (t.ev === 'dies-other' && filterMatches(t.filter, d)) add(c, t, `${d.name} died and matches this ability's condition.`);
@@ -724,7 +724,7 @@ function runDrawDiscard(p, src) {
 // v0.93.0 Linked clauses (area 3): "Do A. Then do B." / "Do A. If you do, B." for any effects the app already understands one at a time.
 // Each clause runs in order. An "If you do" clause runs only when the clause before it actually changed something (zones, life or mana);
 // when a clause opens its own window (a pick, a scry) the chain waits until that window is finished before judging.
-function chainSig() { const s = state; return [s.actSeq || 0, s.hand.length, s.library.length, s.graveyard.length, s.exile.length, s.battlefield.length, s.battlefield.filter(c => c.tapped).length, s.life, JSON.stringify(s.manaPool), s.stack.length].join('/'); }
+function chainSig() { const s = state; return [s.actSeq || 0, s.hand.length, s.library.length, s.graveyard.length, s.exile.length, s.battlefield.length, s.battlefield.filter(c => c.tapped).length, s.life, JSON.stringify(s.manaPool), s.stack.length, s.oppLife, (s.fx || []).length, s.battlefield.reduce((n, c) => n + (c.loyalty || 0) + (typeof c.counters === 'number' ? c.counters : Object.values(c.counters || {}).reduce((a, b) => a + (+b || 0), 0)), 0)].join('/'); }   // v0.99.143 counters, loyalty, effects and the opponent's life are changes too
 function chainBusy(base) { return !!(handPick || (state && state.discarding) || document.querySelectorAll('.modal').length > base); }
 function runChain(steps, src, baseModals) {
   let i = 0, prev = true;
@@ -749,6 +749,7 @@ function visibleOptions(all) {
 }
 function kickedSrc(id) { const g = id !== null && id !== undefined && id >= 0 ? (findCard(id) || {}).card : null; return !!(g && (g.kicked || (g.lastKicks && !state.battlefield.includes(g)))); }   // 608.2h: as it last was on the battlefield
 function effectOptions(tx, obj) {
+  if (obj && obj.sourceId != null) { const it = obj.otherId != null && !obj._it ? ttIt(tx, obj) : ttWhole(tx, obj); if (it) return it; }   // v0.99.143 "put a +1/+1 counter on it": the creature the trigger was about (src/87-trigger-times.js)
   if (!(obj && obj._may) && /\byou may\b/i.test(tx)) { const t2 = mayStrip(tx); if (t2 !== tx) { const o2 = Object.assign({}, obj, { _may: true }), a = effectOptions(tx, o2), b = effectOptions(t2, o2); return mayBetter(a, b); } }   // v0.99.140 "you may destroy target artifact" is "destroy target artifact" once you say yes (src/87-trigger-limits.js)
   if (LIM_RE.test(tx)) tx = limText(tx);   // v0.99.140 src/87-trigger-limits.js
   if (hasRawQuote(tx)) { const res = effectOptions(maskQuotes(tx), obj); return res.map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o); }   // quoted text is another object's ability
@@ -941,8 +942,8 @@ function effectOptionsBase(tx, obj) {
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
   else if ((mm = tx.match(/\byou lose (\d+|X) life(?! for each)/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Lose ${v} life`, fn: () => changeLife(-v) }); }
-  if (!bound.length && (mm = tx.match(/\b(?:each opponent|target opponent|an opponent) loses (\d+) life/i))) { const v = +mm[1]; opts.push({ label: `Opponent loses ${v} life`, fn: () => changeOppLife(-v) }); }
-  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker)/i)) && (!bound.length || /^each opponent$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-dmgReplaced(dmgSrcOf(src), v, { kind: 'player', who: 'opp' })) }); }
+  if (!bound.length && (mm = tx.match(/\b(?:each opponent|target opponent|an opponent|defending player) loses (\d+) life/i))) { const v = +mm[1]; opts.push({ label: `Opponent loses ${v} life`, fn: () => changeOppLife(-v) }); }
+  if ((mm = tx.match(/\bdeals? (\d+) damage to (any target|target (?:opponent|player)|each opponent|target creature or player|target player or planeswalker|defending player|the player or planeswalker (?:it's|that creature is) attacking)/i)) && (!bound.length || /^(?:each opponent|defending player|the player or planeswalker .+)$/i.test(mm[2]))) {   /* v0.99.113 "each opponent" is no target: it happens beside a targeted part (Extended Absence) */ const v = +mm[1]; opts.push({ label: `Deal ${v} damage to the opponent`, fn: () => changeOppLife(-dmgReplaced(dmgSrcOf(src), v, { kind: 'player', who: 'opp' })) }); }
   const ldAll = !!parseLookDistribute(txs.replace(/\n/g, ' '));
   let prevSent = ''; for (const sent of txs.replace(/\([^)]*\)/g, '').replace(/\n/g, ' ').split(/(?<=\.)\s+(?!If you don't\b)/)) {   /* "pay X. If you don't, ..." stays one instruction */ const prev = prevSent; prevSent = sent; if (bound.length && /\btarget\b/i.test(sent)) continue;
     // v0.99.65 "Return target creature card … to the battlefield. It gains haste": "it" is the card just returned, put or created, not the source (the return itself grants that, see applyGraveReturn)

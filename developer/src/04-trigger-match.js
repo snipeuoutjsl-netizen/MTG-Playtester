@@ -141,7 +141,7 @@ function tgVerbTrigger(g, vb, card) {
         const hit = atk.filter(a => subjOk(src, a)); if (!hit.length) return null;
         const minQ = Math.max(0, ...objs.map(np => np.min || 0)); if (minQ && hit.length < minQ) return null;
         if (batch || minQ) return [`${hit.map(a => a.name).join(', ')} attacked.`];
-        return hit.map(a => `${a.name} attacked.`); } };
+        return hit.map(a => ({ why: `${a.name} attacked.`, id: a.id })); } };   // once for each attacker, and "it" is that creature
     }
     case 'cast': {
       if (objs.length) return none();
@@ -216,9 +216,9 @@ function gramFire(ev, ctx, bf, add) {
     if (!state.battlefield.some(x => x.id === c.id) && !(lbCard && lbCard.id === c.id) && t.zone !== 'graveyard') continue;
     let rs = null; try { rs = t.match(c, ev, ctx); } catch (e) { rs = null; }
     if (!rs || !rs.length) continue;
-    for (const why of rs) {
+    for (const r of rs) { const why = r && r.why || r;
       if (t.batch && state.pendingTriggers.some(p => p.cardId === c.id && p.text === t.line && p.gEv === ev)) break;
-      const n0 = state.pendingTriggers.length; add(c, t, why, lbCard && lbCard.id === c.id); for (let k = n0; k < state.pendingTriggers.length; k++) state.pendingTriggers[k].gEv = ev;
+      const n0 = state.pendingTriggers.length; add(c, t, why, lbCard && lbCard.id === c.id); for (let k = n0; k < state.pendingTriggers.length; k++) { const q = state.pendingTriggers[k]; q.gEv = ev; if (r && r.id !== undefined && r.id !== c.id) q.otherId = r.id; }
     }
   }
 }
@@ -232,7 +232,7 @@ function gramWatch() {
     if (!t.gram || !t.stateTest) continue;
     if (!t.stateTest(c)) continue;
     const queued = state.pendingTriggers.some(p => p.cardId === c.id && p.text === t.line) || state.stack.some(s => (s.sourceId === c.id || s.cardId === c.id) && s.text === t.line);
-    if (!queued) state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, text: t.line, effect: t.effect, special: null, optional: t.optional, why: `State trigger (CR 603.8): "${t.cond.replace(/^When(?:ever)? /i, '').replace(/~/g, c.name)}" is true now.` });
+    if (!queued) ttPush(c, 'state', {}, { kind: 'ability', cardId: c.id, cardName: c.name, text: t.line, effect: t.effect, special: null, optional: t.optional, why: `State trigger (CR 603.8): "${t.cond.replace(/^When(?:ever)? /i, '').replace(/~/g, c.name)}" is true now.` });
   }
   return state.pendingTriggers.length > n0;
 }

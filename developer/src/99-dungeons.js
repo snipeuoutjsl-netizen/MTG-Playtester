@@ -59,7 +59,7 @@ function dungeonMove(room, src) {
 function dungeonRoomTrigger() {
   const d = state.dungeon, r = d && dungeonRoom(d.name, d.room); if (!r) return;
   if (!r.leads.length) d.final = true;   // the bottom room: completed once its room ability has left the stack (704.5t)
-  queueTrigger({ kind: 'ability', cardId: 0, cardName: d.name, text: `Room ability — ${r.name}: ${r.effect}`, effect: r.effect, special: null, optional: false, why: `Your venture marker moved into ${r.name} (rule 309.4c)`, dungeon: d.name, noYield: true });
+  for (const extra of ['', ...ttRooms()]) queueTrigger({ kind: 'ability', cardId: 0, cardName: d.name, text: `Room ability — ${r.name}: ${r.effect}`, effect: r.effect, special: null, optional: false, why: `Your venture marker moved into ${r.name} (rule 309.4c)${extra ? ttWhy(extra) : ''}`, dungeon: d.name, noYield: true });
 }
 // 704.5t: the dungeon is removed once the marker is on its bottom room and that room's ability is no longer waiting or on the stack
 function dungeonSBA() {

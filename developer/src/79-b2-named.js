@@ -146,8 +146,8 @@ function clashWonText(tx, won) {
 function b2ActionEffect(tx, srcN, obj) {
   if (!state || !obj) return null;
   const s = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\s*Activate (?:this ability )?only [^.]*\.?$/i, ''), src = String(srcN || 'It').split(' // ')[0];   // "Activate only as a sorcery" limits when it is activated (602.5d); it is no effect
-  const full = String(src).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = src.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const SELF = `(?:~|it|this (?:creature|permanent|artifact|vehicle|card)|${full}|${short})`; let m;
+  const own = selfNamePart(src);
+  const SELF = `(?:~|it|this (?:creature|permanent|artifact|vehicle|card)|${own})`; let m;
   if (new RegExp('^harness ' + SELF + '\\.?$', 'i').test(s) && obj.sourceId != null) return { full: true, label: `Harness ${src} (its ∞ ability is active while it stays on the battlefield)`, fn: () => harnessNow(obj.sourceId, src) };
   if (new RegExp('^(?:then )?convert ' + SELF + '\\.?$', 'i').test(s) && obj.sourceId != null) return { full: true, label: `Convert ${src} (turn it to its other face)`, fn: () => convertPerm(obj.sourceId, obj, src) };
   if ((m = new RegExp('^(.+?),? and convert ' + SELF + '\\.?$', 'i').exec(s)) && obj.sourceId != null) {

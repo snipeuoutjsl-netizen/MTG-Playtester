@@ -25,7 +25,7 @@ KW_EFFECTS['exploit'] = obj => {
   const linked = (() => { const tx = src ? cardText(src.card) : ''; const m = String(tx).replace(/\([^)]*\)/g, ' ').match(/When (?:~|this creature|[^,.]*?) exploits a creature,\s*([^\n]*)/i); return m ? m[1].trim() : ''; })();
   const opts = state.battlefield.filter(kwIsCreature).map(c => ({ full: true, label: `Sacrifice ${c.id === obj.sourceId ? name + ' itself' : c.name} (exploit)`, fn: () => {
     if (!kwSacrifice(c, `${name}: exploit`)) return;
-    if (linked) state.pendingTriggers.push({ kind: 'ability', cardId: obj.sourceId, cardName: name, text: 'When this creature exploits a creature, ' + linked, effect: linked, special: null, optional: false, why: `${name} exploited ${c.name}.` });
+    if (linked) ttPush(src && src.card, 'sacrificed', { card: c }, { kind: 'ability', cardId: obj.sourceId, cardName: name, text: 'When this creature exploits a creature, ' + linked, effect: linked, special: null, optional: false, why: `${name} exploited ${c.name}.` });
     render(); } }));
   opts.push({ full: true, label: `Don't sacrifice a creature`, fn: () => log(`${name}: exploit, no creature sacrificed`) });
   return opts;

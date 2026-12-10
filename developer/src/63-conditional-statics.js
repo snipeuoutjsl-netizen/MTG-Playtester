@@ -46,6 +46,7 @@ function evalCond(text, g) {
   if (!state) return null;
   let t = String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase(), m;
   if (!t) return null;
+  if (/^you have an enduring story$/.test(t)) return !!state.enduring;   // v0.99.143 CR 702.195b
   { const cc = colorCond(t, g); if (cc !== null) return cc; }   // v0.99.140 "there are five colors among permanents you control", "~ is blue" (src/87-colors.js)
   if (/^(?:it|~|this \w+|he|she) was(?:n't| not)? kicked(?: twice| with its (?:\{[^}]+\})+ kicker)?$/.test(t)) {   // v0.99.141 CR 702.33d-f: what was paid as it was cast
     if (!g || !(g.id >= 0)) return null; const ks = g.kicks || (!state.battlefield.includes(g) && g.lastKicks) || [], k = t.match(/with its ((?:\{[^}]+\})+) kicker/); const v = k ? ks.some(x => x.toLowerCase() === k[1]) : /twice/.test(t) ? ks.length >= 2 : !!g.kicked || ks.length > 0; return /wasn't|was not/.test(t) ? !v : v; }

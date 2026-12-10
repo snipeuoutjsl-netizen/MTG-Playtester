@@ -432,7 +432,7 @@ function renderInner() {
   if (state) { healHalves(); if (state.halfChosen) setTimeout(checkHalfAbandon, 80); }
   if (state && state.sagaWait && state.sagaWait.length) setTimeout(() => { try { sagaCheck(); } catch (e) { console.error(e); } }, 0);
   animCapture();
-  runToughnessSBA(); try { dungeonSBA(); } catch (e) { console.error(e); }
+  runToughnessSBA(); try { storyCheck(); dungeonSBA(); } catch (e) { console.error(e); }
   document.body.classList.toggle('responding', !!state && state.phase === 'play' && state.stack.length > 0);
   document.body.classList.toggle('imgmode', showImages && (IMG.size > 0 || CUSTOM.size > 0));
   document.body.classList.toggle('castflight', castFlightOn()); document.body.classList.toggle('hand3d', animOn('hand3d')); document.body.classList.toggle('bffloat', animOn('bfFloat')); document.body.classList.toggle('handfloat', animOn('handFloat'));
@@ -641,9 +641,9 @@ function dealCombatDamage(){
     if(gs.oppPoison>=10 && !state.oppPoisoned){ state.oppPoisoned=true; log(`Goldfish kill on turn ${state.turn}: the opponent has ten poison counters (CR 704.5c)`); try { lethalFx('opp','Opponent has ten poison counters','In a real game they lose (rule 704.5c).'); } catch(e) {} } }
   { const fog=(state.fx||[]).find(e=>e.kind==='fog'); if(fog && total>0){ log(`Combat damage: ${parts.join(', ')} = ${total}, all prevented (${fog.srcName||'an effect'}: prevent all combat damage this turn)`); toast('Combat damage prevented',`${fog.srcName||'An effect'} prevents all combat damage this turn.`); return; } }   // v0.99.79 Fog (CR 615)
   // Lifelink: damage dealt by the creature also gains its controller that much life (rule 702.15).
-  let lifeGain=0; const lifeParts=[];
-  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); } }
-  if(blkLife>0){ lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
+  let lifeGain=0; const lifeParts=[], gains=[];
+  for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); if(hasKw(d,'double strike')&&g%2===0) gains.push(g/2,g/2); else gains.push(g); } }
+  if(blkLife>0){ gains.push(blkLife); lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
   const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
   state.dmgHistory=state.dmgHistory||[]; state.dmgHistory.push({turn:state.turn,dmg:total});
@@ -651,7 +651,7 @@ function dealCombatDamage(){
   if(!(fxHits.length && polishMotion() && state.oppLife>0)) toast(`Combat damage: ${total}`, state.oppLife<=0?`Opponent is at ${state.oppLife}: goldfish kill on turn ${state.turn}!`:`Opponent life ${before} → ${state.oppLife}`);
   if(state.oppLife<=0) log(`Goldfish kill on turn ${state.turn}`);
   if(lifeGain>0 && lifeGainBlocked()){ log(`Lifelink: no life gained (${lifeGainBlocked().g.name})`); lifeGain=0; }
-  if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); fireTrigger('lifegain',{amount:lifeGain}); }
+  if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); for(const n of gains) fireTrigger('lifegain',{amount:n}); }   // v0.99.143 each source's lifelink is its own life-gaining event (CR 702.15e)
   noteCombatDealers(dealers); commanderDamage(dealers);
   for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n});
   // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back

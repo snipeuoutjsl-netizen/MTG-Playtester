@@ -87,7 +87,7 @@ function landEntryTriggers(c, fetched) {
   if(!state||!c||!isLandName(c.name)) return;
   { const lc=entersAsLandCopy(c); if(lc && (lc.from==='graveyard' ? state.graveyard.some(x=>isLandName(x.name)) : state.battlefield.some(x=>x.id!==c.id&&isLandName(x.name)))) queueTrigger({kind:'vesuva',cardId:c.id}); }
   if(shockLandChoice(c)) queueTrigger({kind:'shock',cardId:c.id,fetched:!!fetched});
-  const etb=landETBTrigger(c); if(etb) queueTrigger(etb);
+  const etb=landETBTrigger(c); if(etb) ttPush(c,'etb',{card:c},etb);
 }
 function queueTrigger(t) { if(state && t) state.pendingTriggers.push(t); }
 function resumePhase() {

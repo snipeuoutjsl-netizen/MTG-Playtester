@@ -167,7 +167,7 @@ function checkNoCounterTriggers() {
     if ((cc[key] || 0) > 0) { c._noCtr = false; continue; }
     if (c._noCtr || c.enteredTurn === undefined) continue;
     c._noCtr = true;
-    state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, text: m[0], effect: m[3], special: null, optional: /\byou may\b/i.test(m[3]), why: `${c.name} has no ${m[2]} counters on it, so this state-triggered ability triggers.` });
+    ttPush(c, 'state', {}, { kind: 'ability', cardId: c.id, cardName: c.name, text: m[0], effect: m[3], special: null, optional: /\byou may\b/i.test(m[3]), why: `${c.name} has no ${m[2]} counters on it, so this state-triggered ability triggers.` });
   }
 }
 // Vesuva: "You may have it enter the battlefield tapped as a copy of any land on the battlefield."
@@ -180,7 +180,7 @@ function openVesuva(id) {
   const done = () => { m.close(); render(); if (state.pendingTriggers.length) resolvePendingTrigger(); };
   for (const l of lands) m.body.append(h('div', { class: 'row' }, h('span', { class: 'nm', text: l.name }), h('button', { class: 'primary', text: 'Copy it', onclick: () => {
     snap(); c.origName = c.name; c.name = l.name; c.tapped = true; c.counters = { plus: 0, minus: 0 }; if (lc.addType) c.extraTypes = [lc.addType]; log(`${c.origName} entered tapped as a copy of ${l.name}${lc.addType ? ` (also a ${lc.addType})` : ''}`);
-    etbCounters(c); const etb = landETBTrigger(c); if (etb) queueTrigger(etb); fireTrigger('etb', { card: c }); done(); } })));
+    etbCounters(c); const etb = landETBTrigger(c); if (etb) ttPush(c, 'etb', { card: c }, etb); fireTrigger('etb', { card: c }); done(); } })));
   m.foot.append(h('button', { text: 'Enter as itself (no copy)', onclick: done }));
 }
 function manaSources() {
