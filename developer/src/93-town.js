@@ -471,6 +471,7 @@ function townBoard() {
   const rows = qs.list.map(q => { const def = TOWN_QUESTS.find(x => x.id === q.id); return { q, def }; });
   const dlg = townDialog('Quest board', null, ['Three new quests every day. Play anywhere in the app to fill them, then claim the coins here.'], rows.filter(({ q, def }) => !q.claimed && q.p >= def.n).map(({ q, def }) => ({ text: `Claim ${def.coins}: ${def.text}`, primary: true, close: false, fn: () => { const s = townState(), sq = townQuestsToday(s).list.find(x => x.id === q.id); if (!sq || sq.claimed) return; sq.claimed = true; s.coins += def.coins; s.log.unshift({ at: Date.now(), text: `+${def.coins} coins: quest "${def.text}"` }); townSave(s); townHud(); townSay(`Quest reward: +${def.coins} coins.`); townBoard(); } })));
   if (!dlg) return;
+  if (owUnlocked()) { dlg.classList.add('town-dlg-big'); dlg.querySelector('.town-box-btns').before(owBountyPanel()); }   // bounties in the Open World (src/95-open-world-bounties.js)
   dlg.querySelector('.town-box-head').after(h('div', { class: 'town-quests' }, ...rows.map(({ q, def }) => h('div', { class: 'town-quest' + (q.claimed ? ' claimed' : q.p >= def.n ? ' done' : '') },
     h('span', { class: 'town-qtext', text: (q.claimed ? '\u2713 ' : '') + def.text }), h('span', { class: 'town-qbar' }, h('i', { style: `width:${Math.round(q.p / def.n * 100)}%` })), h('span', { class: 'town-qn', text: q.claimed ? 'claimed' : `${q.p}/${def.n} \u00b7 ${def.coins} coins` })))));
 }
