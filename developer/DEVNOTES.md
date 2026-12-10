@@ -1,5 +1,15 @@
 
 
+## Unreleased: the Bestiary, bounties and nights (Open World)
+- src/95-open-world-night.js: the clock. A day is OW_DAY = 360 steps (OW_DUSK 200, OW_NIGHT 240 to the end). owArrive calls owTick on every step, dungeons included; town and the Wilds trail never do. owTurned says when night begins or ends (the first night opens a window, unless the step ended on a door or a chest). owWake(st, night) is the rest. owDrawDark covers the finished map in 4 px blocks with rings of light; owNightScene darkens a battle's backdrop.
+- Nights on the wild ground: `night: { group, pool }` next to each land's day pool (src/95-open-world-lands.js), used by owEncounter. owNightOnly(land) = the creatures in the night pool only. A night win pays x1.5 coins and experience. OW_DROPS (src/95-world-expedition.js) holds every drop chance, for the fights and for what the Bestiary says.
+- src/95-open-world-bounties.js: `hunts` in WW_LANDS (two a land, `night: true` = only after dark). owHuntBoard rolls new ones when the save's `fresh` is set (a rest or a new day), keeps the taken ones, at most OW_HUNTS = 2. A place is wild ground you can reach with reachable ground on all eight sides, so a creature never closes a way. owSolid, owBump and owWalkTo know the hunted creature; a win is world 'hunt' in owDuelEnd.
+- src/95-open-world-bestiary.js: owBeasts() builds the pages from the lands, dungeons and hunts, so a creature added there gets its entry by itself. owMeet when a fight starts or its window opens, owBeat on a win. OW_PAGE_PAY = 100 + 25 a danger star and a pack, once (`pages`). owBookSeed gives an old save the guards, bosses and legends it has beaten.
+- Save ('mtgpt.world') gains clock, day, nights (first night explained), hunts, fresh, book, pages. owState fills them in for older saves.
+- 32 real creatures added to WILDS_FOES and WILDS_CARDS, with three new pictures (lizard, squid, ghost). corpus.json must be rebuilt for them: `python build-corpus.py <oracle-cards.jsonl.gz> common.js corpus.json` in tests/.
+- Arrow keys and the controller (sgMove): left and right go to what is beside you in the same row before anything nearer in another row. B = Bestiary; Menu or the right bumper on a controller.
+- Tests: 'UI wilds 9' (nights), 'UI wilds 10' (bounties), 'UI wilds 11' (the Bestiary), and an upright and a sideways phone check in mobile.js. 'UI wilds 7' holds the controller's button until the player has walked: a busy machine can draw no frames for half a second.
+
 ## v0.99.140
 - src/87-loyalty.js: Empower Jace (701.71), planeswalker tokens, loyalty abilities given by other permanents, when and how often they can be activated (606.3).
 - src/87-colors.js: one color reader. effColors(c) = baseColors (mana cost, indicator, token, devoid, "is all colors") and then every color effect in timestamp order (colorFx: statics, Auras, c.ovr, c.colFx). cardColorSet, nphColors and printedColors all use it. colorsAmong(group, src) answers "colors among ..."; applyColorCount puts the number into a sentence before the other readers see it; manaAmong = mana abilities that look the colors up as they are used. c.ts = a permanent's timestamp.

@@ -98,7 +98,8 @@ function owLandLine(st, reg) {
   const L = WW_LANDS[reg.id], out = []; if (WILDS_DUNGEONS[reg.id]) out.push(`${WILDS_DUNGEONS[reg.id].name}: ${st.bosses.includes(reg.id) ? 'beaten' : 'not beaten yet'}`);
   if (reg.id === 'X') out.push(`Shrine: ${st.bosses.includes('S') ? 'the Spirit Dragon is beaten' : `${owEmblems(st)} of 5 emblems`}`);
   const keys = Object.keys(L.caches || {}); if (keys.length) out.push(`chests ${keys.filter(k => st.caches.includes(reg.id + k)).length} of ${keys.length}`);
-  if (L.legend) out.push(st.legends.includes(reg.id) ? `${L.legend.name} joined you` : 'a legend still waits'); return out.join(' · ');
+  if (L.legend) out.push(st.legends.includes(reg.id) ? `${L.legend.name} joined you` : 'a legend still waits');
+  for (const b of st.hunts) if (b.on && owHuntOf(b.n).land === reg.id) out.push(`bounty: ${b.n}${owHuntOf(b.n).night ? ' (comes out at night)' : ''}`); return out.join(' · ');
 }
 function owMapCanvas(st) {
   const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg ? [owRun.x, owRun.y] : st.dg ? wwDoorAt(st.dg.id) : [st.x, st.y];
@@ -109,16 +110,18 @@ function owMapCanvas(st) {
   const mark = (x, y, c, n) => { n = n || 8; ctx.fillStyle = '#000'; ctx.fillRect(x * k + 2 - n / 2 - 1, y * k + 2 - n / 2 - 1, n + 2, n + 2); ctx.fillStyle = c; ctx.fillRect(x * k + 2 - n / 2, y * k + 2 - n / 2, n, n); };
   for (const reg of WILDS_REGIONS) { if (!st.seen.includes(reg.id)) { ctx.fillStyle = '#6a5f94'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', (reg.cell[0] + 0.5) * WW_RW * k, (reg.cell[1] + 0.5) * WW_RH * k + 10); continue; }
     if (W.doors[reg.id]) mark(...W.doors[reg.id], st.bosses.includes(reg.id) ? '#5ad04a' : '#ffd447'); if (owWays(st).includes(reg.id)) mark(...W.ways[reg.id], '#8ff0ff'); }
-  mark(WW_CAMP[0] - 1, WW_CAMP[1], '#ff8a3a'); mark(at[0], at[1], '#ff3a5a', 10); return cv;
+  mark(WW_CAMP[0] - 1, WW_CAMP[1], '#ff8a3a');
+  for (const b of st.hunts) if (b.on) { mark(b.x, b.y, '#ff9af0', 12); ctx.fillStyle = '#000'; ctx.fillRect(b.x * k + 1, b.y * k - 2, 2, 5); ctx.fillRect(b.x * k + 1, b.y * k + 5, 2, 2); }   // a bounty you took: a pink mark with a !
+  mark(at[0], at[1], '#ff3a5a', 10); return cv;
 }
 // travel: opened at a waystone or the camp, so each waystone you touched has a button
 function owMapDlg(travel) {
   travel = travel === true; const st = owState(); if (owRun && !st.dg) { st.x = owRun.x; st.y = owRun.y; } const here = st.dg ? '' : wwRegionAt(st.x, st.y).id, ways = owWays(st);
-  const key = h('div', { class: 'ow-mapkey' }, ...[['#ff3a5a', 'you'], ['#ff8a3a', 'the camp'], ['#8ff0ff', 'a waystone'], ['#ffd447', 'a dungeon'], ['#5ad04a', 'a beaten dungeon']].map(([c, t]) => h('span', null, h('i', { style: `background:${c}` }), t)));
+  const key = h('div', { class: 'ow-mapkey' }, ...[['#ff3a5a', 'you'], ['#ff8a3a', 'the camp'], ['#8ff0ff', 'a waystone'], ['#ffd447', 'a dungeon'], ['#5ad04a', 'a beaten dungeon']].concat(st.hunts.some(b => b.on) ? [['#ff9af0', 'a bounty']] : []).map(([c, t]) => h('span', null, h('i', { style: `background:${c}` }), t)));
   const rows = WILDS_REGIONS.filter(r => st.seen.includes(r.id) || r.opens || r.tier).slice().sort((a, b) => a.tier - b.tier).map(r => { const seen = st.seen.includes(r.id);
     return h('div', { class: 'ow-land' + (seen ? '' : ' unseen') + (r.id === here ? ' here' : '') }, h('div', null, h('b', { text: seen || r.colour ? r.name : 'A land you have not seen' }), r.tier ? h('span', { class: 'ow-stars', text: seen || r.colour ? WW_STARS(r.tier) : '' }) : null, h('p', { text: seen ? owLandLine(st, r) : r.opens ? `Opens ${r.opens}.` : 'Not seen yet.' })),
       travel && ways.includes(r.id) ? h('button', { class: 'town-btn ow-go', text: r.id === here ? 'You are here' : 'Travel', disabled: r.id === here, 'aria-label': `Travel to ${r.name}`, onclick: () => { const d = document.querySelector('#wildsRoot .town-dlg'); if (d) d.remove(); owTravel(r.id); } }) : null); });
   const gifts = WW_FIVE.filter(id => st.bosses.includes(id)).map(id => `${WW_GIFTS[id].name}: ${WW_GIFTS[id].text}`);
-  const dlg = wildsDialog(travel ? 'Travel by waystone' : 'Map', [travel ? (ways.length > 1 ? 'Choose a waystone you have touched.' : 'Touch the waystone in another land, and you can travel there from here.') : 'To travel, open the map at a waystone or at the camp.', gifts.length ? `Your emblems: ${gifts.join('; ')}.` : ''].filter(Boolean), [], h('div', { class: 'ow-mapbox' }, h('div', { class: 'ow-mapwrap' }, owMapCanvas(st), key), h('div', { class: 'ow-lands' }, ...rows)));
+  const dlg = wildsDialog(travel ? 'Travel by waystone' : 'Map', [travel ? (ways.length > 1 ? 'Choose a waystone you have touched.' : 'Touch the waystone in another land, and you can travel there from here.') : 'To travel, open the map at a waystone or at the camp.', `${owTimeText(st)}. ${owTimeNext(st)}`, gifts.length ? `Your emblems: ${gifts.join('; ')}.` : ''].filter(Boolean), [], h('div', { class: 'ow-mapbox' }, h('div', { class: 'ow-mapwrap' }, owMapCanvas(st), key), h('div', { class: 'ow-lands' }, ...rows)));
   if (dlg) dlg.classList.add('ow-mapdlg'); return dlg;
 }
