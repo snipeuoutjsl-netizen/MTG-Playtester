@@ -60,7 +60,7 @@ function batch2Options(txs, obj) {
   }
   // ---- v0.99.70 batch 3
   // 5. "Create a token that's a copy of target creature / ~ / it / that creature / enchanted or equipped creature [, except it has haste]" (CR 707.2: the copiable values)
-  if ((m = /\bcreate (a|an|one|two|three|x|\d+) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (target [^.,]+?|~|it|that creature|that permanent|enchanted creature|equipped creature|the exiled card)(?:, except (?:it has|they have) haste)?\.?(?=\s|$)/i.exec(t))) {
+  if ((m = /\bcreate (a|an|one|two|three|four|five|six|x|\d+) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (target [^.,]+?|~|it|that creature|that permanent|enchanted creature|equipped creature|the exiled card)(?:, except (?:it has|they have) haste)?\.?(?=\s|$)/i.exec(t))) {
     const n = /^x$/i.test(m[1]) ? (obj.xValue || 0) : b2n(m[1]), what = m[2], haste = /except (?:it has|they have) haste/i.test(m[0]);
     const tgt = (obj.targets || []).find(x => x.kind === 'perm');
     const srcId = /^target |^it$|^that /i.test(what) && tgt ? tgt.id : /^(?:enchanted|equipped) creature$/i.test(what) ? (() => { const f = findCard(obj.sourceId); return f && f.card.att; })() : /^~$/.test(what) ? obj.sourceId : null;

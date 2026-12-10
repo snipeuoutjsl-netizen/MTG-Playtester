@@ -11,7 +11,7 @@
 function memCur() {
   if (!state) return null;
   let m = state.mem; if (!m || m.turn !== state.turn) m = state.mem = { turn: state.turn, entered: [], left: [], died: [] };
-  for (const k of ['attacked', 'gained', 'lost', 'drawn', 'warped', 'cycled', 'discarded']) if (typeof m[k] !== 'number') m[k] = 0;
+  for (const k of ['attacked', 'gained', 'lost', 'drawn', 'warped', 'cycled', 'discarded', 'gyleft']) if (typeof m[k] !== 'number') m[k] = 0;
   if (!m.cycledIds) m.cycledIds = [];
   return m;
 }
@@ -24,6 +24,8 @@ function memOnEvent(ev, ctx) {
   else if (ev === 'lifegain') memBump('gained', +(ctx && ctx.amount) || 0);
   else if (ev === 'lifeloss') memBump('lost', +(ctx && ctx.amount) || 0);
   else if (ev === 'draw') memBump('drawn', 1);
+  else if (ev === 'gyleave') memBump('gyleft', 1);
+  else if (ev === 'sacrificed' && ctx && ctx.card) { const m = memCur(); if (!m.sacked) m.sacked = []; memNote('sacked', ctx.card); }   // v0.99.141
   try { if (typeof townQuestEvent === 'function') townQuestEvent(ev, ctx); } catch (e) { /* town quests only */ }   // v0.99.126 Alexandria Town's daily quests count what you do in games
   if (ev === 'discard') { memBump('discarded', 1); if (ctx && ctx.how === 'cycle') { memBump('cycled', 1); memCur().cycledIds.push(ctx.card && ctx.card.id); } }   // v0.99.121 a cycled card is also discarded (702.29a)
 }
@@ -47,7 +49,9 @@ function turnCond(t, g) {
   if (/^you lost life this turn$|^you(?:'ve| have) lost life this turn$/.test(t)) return memCount('lost') > 0;
   if ((m = t.match(/^you(?:'ve| have)? drawn (\w+) or more cards this turn$|^you drew (\w+) or more cards this turn$/))) { const k = CS_NUM(m[1] || m[2]); return isNaN(k) ? null : memCount('drawn') >= k; }
   if (/^you(?:'ve| have)? cast another spell this turn$/.test(t)) return spellsCastNow() >= 1 + (g && g._castCounted === state.turn ? 1 : 0);
-  if (/^you(?:'ve| have)? cast (?:a|another) (?:noncreature|instant or sorcery|instant|sorcery|creature|artifact|enchantment) spell this turn$/.test(t)) return null;   // the kind of spell is not recorded yet
+  if (/^you(?:'ve| have)? cast (?:a|another) (?:noncreature|instant or sorcery|instant|sorcery|creature|artifact|enchantment) spell this turn$/.test(t)) { const q = t.match(/cast (a|another) (.+?) spell this turn$/), f = ccPhrase(q[2]); return f ? ccCastBefore(g, f.test) >= 1 : null; }   // v0.99.141 each spell cast this turn is remembered (src/32 noteCast)
+  if (/^you(?:'ve| have)? sacrificed (?:an?|another) ([a-z ]+?)(?: this turn)$/.test(t)) { const w = t.match(/sacrificed (?:an?|another) ([a-z ]+?) this turn$/)[1]; return memThisTurn('sacked', x => w === 'permanent' || w.split(/ or /).some(k => new RegExp('\\b' + k + '\\b', 'i').test(x.type || ''))).length > 0; }   // v0.99.141
+  if (/^one or more cards left your graveyard this turn$/.test(t)) return memCount('gyleft') > 0;   // v0.99.141
   if (/^you(?:'ve| have)? played a land this turn$/.test(t)) return (state.landsPlayed || 0) > 0;
   if ((m = t.match(/^you(?:'ve| have)? cycled (\w+) or more cards this turn$/))) { const k = CS_NUM(m[1]); return isNaN(k) ? null : memCount('cycled') >= k; }   // v0.99.121 Spellpyre Phoenix
   if (/^you(?:'ve| have)? cycled (?:a|another) card this turn$/.test(t)) return memCount('cycled') > 0;
@@ -75,11 +79,4 @@ function etbCounterCondOk(c, tx) {
   if (v === false) { log(`${c.name}: enters without counters (${m[1]}: not this turn)`); return false; }
   if (v === null) log(`${c.name}: enters with its counters; check yourself that ${m[1]}`);
   return true;
-}
-// "This spell costs {2} less to cast if you've cast another spell this turn." (Bone Picker, Focus the Mind)
-function condCostCut(c, tx) {
-  const m = /\bcosts? ((?:\{\d+\})+) less to cast if ([^.]+)\./i.exec(tx); if (!m) return null;
-  const n = (m[1].match(/\{(\d+)\}/g) || []).reduce((a, x) => a + parseInt(x.slice(1), 10), 0);
-  let v = null; try { v = evalCond(m[2], c); } catch (e) { v = null; }
-  return v ? { n, why: `{${n}} less: ${m[2]}` } : null;
 }

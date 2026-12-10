@@ -24,7 +24,7 @@ function parseCostFilter(phrase) {
   // v0.99.53 words inside one alternative all apply (CR 205.2/205.4: "artifact creature" is both, "nontoken creature" excludes tokens);
   // "or" separates alternatives, and an alternative with only adjectives takes the type of the last one ("a red or green creature")
   const SUPERS = ['basic', 'legendary', 'snow', 'world'];
-  for (const part of s.split(/\s+or\s+|,\s*/)) {
+  for (const part of s.split(/\s+(?:and\/)?or\s+|,\s*(?:(?:and\/)?or\s+)?/)) {   // "creatures and/or lands" is either (v0.99.141)
     const a = { types: [], colors: [], subs: [], nonland: false, notTypes: [], token: null, colorless: false, multicolored: false, tapped: false };
     for (const w0 of part.trim().split(/\s+/)) {
       if (!w0 || w0 === 'a' || w0 === 'an' || w0 === 'one') continue;
@@ -72,13 +72,14 @@ function parseCostComps(text, short) {
     else if ((m = part.match(/^Have (?:an opponent|target opponent|each other player|each opponent) gain (\d+) life$/i))) out.push({ k: 'oppLife', n: +m[1], text: part });   // v0.99.121 Invigorate, Reverent Silence (one opponent in a goldfish game)
     else if ((m = part.match(/^Discard (a|an) (.+?) card and another card$/i))) { out.push({ k: 'discard', n: 1, f: parseCostFilter(m[2]), text: `Discard ${m[1]} ${m[2]} card` }); out.push({ k: 'discard', n: 1, f: parseCostFilter('card'), text: 'Discard another card' }); }   // v0.99.121 Foil: two cards, one of them of that kind
     else if ((m = part.match(/^Exile (a|an) (.*?)\s*card with mana value X from your hand$/i))) out.push({ k: 'exile', n: 1, zone: 'hand', f: parseCostFilter(m[2] || 'card'), text: part, xMV: true });   // v0.99.121 Sickening Shoal: X is the exiled card's mana value
-    else if ((m = part.match(/^Sacrifice (a|an|another|one|two|three|\d+) (.+)$/i))) out.push({ k: 'sac', n: numw(m[1]), f: parseCostFilter((/^another$/i.test(m[1]) ? 'another ' : '') + m[2]), text: part });
+    else if ((m = part.match(/^Sacrifice (a|an|another|one|two|three|four|five|six|\d+) (.+)$/i))) out.push({ k: 'sac', n: numw(m[1]), f: parseCostFilter((/^another$/i.test(m[1]) ? 'another ' : '') + m[2]), text: part });
     else if (/^Discard (?:this card|~|it)$/i.test(part) || new RegExp('^Discard ' + nameRe + '$', 'i').test(part)) out.push({ k: 'discardSelf' });
-    else if ((m = part.match(/^Discard (a|an|one|two|three|\d+) (.+?)s?$/i))) out.push({ k: 'discard', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
+    else if ((m = part.match(/^Discard (a|an|one|two|three|\d+) cards? at random$/i))) out.push({ k: 'discard', n: numw(m[1]), f: parseCostFilter('card'), text: part, random: true });   // v0.99.141 Sonic Burst
+    else if ((m = part.match(/^Discard (a|an|one|two|three|four|five|\d+) (.+?)s?$/i))) out.push({ k: 'discard', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Exile (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.*?)\s*cards? from your (graveyard|hand)$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: m[3].toLowerCase(), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Exile (a|an|another|one|two|three|\d+) (.+?) you control$/i))) out.push({ k: 'exile', n: numw(m[1]), zone: 'battlefield', f: parseCostFilter((/^another$/i.test(m[1]) ? 'another ' : '') + m[2]), text: part });   // v0.99.134 "Exile a creature you control" (The Soul Stone): a permanent you control, chosen as you pay (602.2b)
-    else if ((m = part.match(/^Tap (a|an|one|two|three|\d+) untapped (.+?)(?: you control)?$/i))) out.push({ k: 'tapOther', n: numw(m[1]), f: parseCostFilter('untapped ' + m[2]), text: part });
-    else if ((m = part.match(/^Return (a|an|one|two|three|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
+    else if ((m = part.match(/^Tap (a|an|one|two|three|four|five|six|\d+) untapped (.+?)(?: you control)?$/i))) out.push({ k: 'tapOther', n: numw(m[1]), f: parseCostFilter('untapped ' + m[2]), text: part });
+    else if ((m = part.match(/^Return (a|an|one|two|three|four|five|\d+) (.+?) you control to (?:its|their) owner'?s? hand$/i))) out.push({ k: 'bounce', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });
     else if ((m = part.match(/^Blight (a|an|one|two|three|\d+)$/i))) out.push({ k: 'blight', n: 1, cnt: numw(m[1]), f: parseCostFilter('creature'), text: part });   // v0.86: put N -1/-1 counters on a creature you control
     else if ((m = part.match(/^Reveal (a|an|one|two|three|\d+) (.+?) cards? from your hand$/i))) out.push({ k: 'reveal', n: numw(m[1]), f: parseCostFilter(m[2]), text: part });   // v0.86
     else if ((m = part.match(/^Mill (a|an|one|two|three|\d+) cards?$/i))) out.push({ k: 'mill', n: numw(m[1]), text: part });   // v0.99.117 paid by the app; not more than the library holds (CR 701.17b)
@@ -120,82 +121,30 @@ function compsFeasible(comps, srcId) {
 }
 
 // ---- cost increases and reductions from permanents (Thalia, Goblin Electromancer, Sphere of Resistance...)
-function spellSubjTest(subj) {
-  const s = String(subj || '').toLowerCase().trim();
-  if (!s) return () => true;
-  const tests = s.split(/\s+(?:and|or)\s+|,\s*/).map(p0 => {
-    let p = p0.trim(), neg = false;
-    if (/^non/.test(p)) { neg = true; p = p.slice(3); }
-    let f;
-    if (COLOR_LETTER[p]) f = c => printedColors(c).includes(COLOR_LETTER[p]);
-    else if (p === 'multicolored') f = c => printedColors(c).length > 1;
-    else if (p === 'colorless') f = c => printedColors(c).length === 0;
-    else if (p === 'historic') f = c => { const t = permTypeInfo(c); return t.types.has('artifact') || t.legendary || t.subs.has('saga'); };
-    else f = c => permTypeInfo(c).types.has(p);
-    return neg ? c => !f(c) : f;
-  });
-  return c => tests.some(t => t(c));
-}
-function costAdjustments(c) { return c && c.id != null ? renderMemo('ca:' + c.id + ':' + c.name, () => costAdjustmentsRaw(c)).slice() : costAdjustmentsRaw(c); }
-function costAdjustmentsRaw(c) {
-  const out = []; if (!state || !c) return out;
-  if (c.fromCmd && (c.cmdCasts || 0) > 0) out.push({ src: 'Commander tax (CR 903.8)', dir: 'more', amt: 2 * c.cmdCasts });
-  let x0 = false;
-  const test = (src, dir, amt, subj) => { if (amt > 0 && spellSubjTest(subj)(c)) out.push({ src, dir, amt }); };
-  for (const g of state.battlefield) {
-    if (g.token) continue;
-    const i = cardInfo(g.name); if (!i || !i.tx) continue;
-    for (const raw of i.tx.replace(/\([^)]*\)/g, '').replace(/’/g, "'").split('\n')) for (const seg of raw.split(/(?<=\.)\s+/)) {
-      // v0.99.110 "Creature spells you cast of the chosen type cost {1} less" (Herald's Horn), "Creature spells of the chosen type cost {2} less" (Urza's Incubator)
-      const m = seg.trim().replace(/\bspells? (you cast )?of the chosen type /i, (x, y) => { x0 = true; return 'spells ' + (y || ''); }).match(/^(.*?)\s*\bspells?\s+(you cast\s+|your opponents cast\s+)?cost\s+((?:\{[^}]+\})+)\s+(more|less)\s+to cast\b/i);
-      const ofChosen = x0; x0 = false;
-      if (!m || /opponents/i.test(m[2] || '')) continue;
-      if (ofChosen) { const ti = permTypeInfo(c), ch = String(g.chosen || '').toLowerCase(); if (!ch || !(ti.subs.has(ch) || ti.changeling || /\bChangeling\b/i.test(cardText(c) || ''))) continue; }
-      test(g.name, m[4].toLowerCase(), (m[3].match(/\{(\d+)\}/g) || []).reduce((a, x) => a + parseInt(x.slice(1), 10), 0), m[1]);
-    }
-  }
-  for (const mod of (state.costMods || [])) test(mod.label, mod.dir, mod.amt, mod.subj);
-  out.push(...perSpellTaxAdj(c));
-  return out;
-}
-// Returns { base, cost, reduced, increased, why, add, cut } for a card in the current game.
+// (read in src/87-cost-changes.js; tests/costs.js checks every wording)
+// Returns { base, cost, reduced, increased, why, add, cut, addSyms, cutSyms, unread } for a card in the current game.
 function effectiveCost(c) {
   const i = c && cardInfo(c.name);
   const base = i && i.mc ? i.mc.split(' // ')[0] : '';
-  const out = { base, cost: base, reduced: 0, increased: false, why: '', add: 0, cut: 0 };
-  if (!base || !state) return out;
-  const gm = base.match(/\{(\d+)\}/), g0 = gm ? parseInt(gm[1], 10) : 0;
-  const notes = []; let add = 0, cut = 0;
-  const tx = (i.tx || '').replace(/\([^)]*\)/g, '');
-  const re = /costs?\s+((?:\{[^}]+\})+)\s+less to cast\b[^.]*?\bfor each ([^.]+?)\./i, m = tx.match(re);
-  if (m) {
-    const per = (m[1].match(/\{(\d+)\}/g) || []).reduce((a, x) => a + parseInt(x.slice(1), 10), 0), n = countForEach(m[2]);
-    if (per && n !== null && per * n > 0) { cut += per * n; notes.push(`${n} × {${per}} less (${m[2].replace(/ you control$/, '').replace(/^basic land type among lands$/, 'basic land type')})`); }
+  const out = { base, cost: base, reduced: 0, increased: false, why: '', add: 0, cut: 0, addSyms: [], cutSyms: [], unread: [] };
+  if (!state || !c) return out;
+  const notes = [];
+  for (const x of costChanges(c)) {
+    if (x.unread) { out.unread.push((x.src === 'This spell' ? '' : x.src + ': ') + x.unread.replace(/~/g, c.name)); continue; }
+    if (x.dir === 'more') { out.add += x.gen; out.addSyms.push(...x.syms); } else { out.cut += x.gen; out.cutSyms.push(...x.syms.map(s => ({ s, only: x.only }))); }
+    notes.push(x.why);
   }
-  { const cc = condCostCut(c, tx); if (cc) { cut += cc.n; notes.push(cc.why); } }   // v0.99.81 "costs {N} less to cast if …"
-  if (/^Undaunted\s*$/im.test(tx)) { cut += 1; notes.push('Undaunted: {1} less for each opponent (1 opponent)'); }
-  const am = tx.match(/^Affinity for ([a-z ]+?)\s*$/im);
-  if (am) { const w = singularWord(am[1].trim().split(/\s+/).pop()), n = state.battlefield.filter(x => { const p = permTypeInfo(x); return p.types.has(w) || p.subs.has(w); }).length; if (n) { cut += n; notes.push(`Affinity: ${n} × {1} less (${am[1].trim()})`); } }
-  for (const a of costAdjustments(c)) { if (a.dir === 'more') add += a.amt; else cut += a.amt; notes.push(`${a.src} ${a.dir === 'more' ? '+' : '−'}{${a.amt}}`); }
-  out.add = add; out.cut = cut;
-  let g1 = Math.max(0, g0 + add - cut);
-  out.tri = trinisphereOn();
-  if (out.tri) { const pb = manaCostParts(base), col = pb.colors.length + pb.flexible.length; if (g1 + col < 3) { g1 = 3 - col; notes.push('Trinisphere: each spell costs at least {3}'); } }
-  const net = g1 - g0;
-  if (net !== 0) out.cost = (g1 > 0 ? `{${g1}}` : '') + base.replace(/\{\d+\}/, '');
-  if (c.anyColorSpend && !/\{X\}/i.test(out.cost)) { const pc = manaCostParts(out.cost); const keep = pc.flexible.filter(x => !/^(?:[WUBRGC]|2)\/[WUBRGC]$/.test(x)), nCol = pc.colors.length + pc.flexible.length - keep.length;   /* v0.99.140 a hybrid symbol too */
-    if (nCol) { out.cost = `{${pc.generic + nCol}}` + keep.map(x => `{${x}}`).join(''); notes.push('You may spend mana as though it were mana of any colour (CR 609.4b)'); } }   // v0.99.25 Opposition Agent
+  out.tri = trinisphereOn(); out.anyColor = !!c.anyColorSpend;   // v0.99.25 Opposition Agent (609.4b)
+  if (!base) return out;
+  out.cost = costTotal(base, out); const net = symCmc(out.cost) - symCmc(base);
+  if (out.tri && symCmc(costTotal(base, { ...out, tri: false })) < 3) notes.push('Trinisphere: each spell costs at least {3}');
+  if (out.anyColor && out.cost !== costTotal(base, { ...out, anyColor: false })) notes.push('You may spend mana as though it were mana of any colour (CR 609.4b)');
   out.reduced = Math.abs(net); out.increased = net > 0; out.why = notes.join('; ');
   return out;
 }
 // The same total adjustments applied to an alternative cost.
 function trinisphereOn() { return !!state && state.battlefield.some(x => !x.tapped && !x.token && /each spell that would cost less than three mana to cast costs three mana to cast/i.test(((cardInfo(x.name) || {}).tx || '').replace(/\s+/g, ' '))); }
-function taxed(mana, ec) {
-  const p = manaCostParts(mana || '');
-  let g = Math.max(0, p.generic + ec.add - ec.cut);
-  if (ec.tri && g + p.colors.length + p.flexible.length < 3) g = 3 - p.colors.length - p.flexible.length;
-  return (g ? `{${g}}` : '') + p.colors.map(x => `{${x}}`).join('') + p.flexible.map(x => `{${x}}`).join('');
-}
+const taxed = (mana, ec) => costTotal(mana, ec);
 
 // ---- alternative and additional costs, read from the card's text
 function altCostsFor(c) {
@@ -239,13 +188,15 @@ function additionalCosts(c) {
       // v0.99.36 CR 601.2b: "discard a card or pay {5}" (Lightning Axe) is ONE additional cost with a choice: you pick which to pay as you cast it.
       // Split on "or" only when every side is a cost the app understands ("sacrifice an artifact or creature" stays one cost: "creature" alone is not a cost).
       const parseSide = t => { const tt = t.trim().replace(/^pay (?=(?:\{[^}]+\})+$)/i, ''); const cs = parseCostComps(tt, c.name); return { label: t.trim(), mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), wb: wbOf(cs), ok: cs.length > 0 && cs.every(k => k.k !== 'other') }; };
-      const sides = m[1] ? [] : m[2].split(/\s+or\s+/i).map(parseSide);
+      const VB = '(?=(?:pay|sacrifice|discard|exile|reveal|tap|return|blight|behold|mill|waterbend|forage|collect|put|remove|\\{)\\b|\\{)', sides = m[1] ? [] : new RegExp('\\s+or\\s+' + VB, 'i').test(m[2]) ? m[2].split(new RegExp('(?:,\\s*|\\s+)or\\s+' + VB + '|,\\s*' + VB, 'i')).map(parseSide) : [];   // v0.99.141 "sacrifice an artifact or creature or pay {3}", "sacrifice a creature, discard a card, or pay 4 life"
       if (sides.length > 1 && sides.every(x => x.ok)) { req.choice = sides.map(({ label, mana, comps, wb }) => ({ label, mana, comps, wb })); continue; }
       const cs = parseCostComps(m[2].replace(/^pay (?=(?:\{[^}]+\})+$)/i, ''), c.name), mana = manaOf(cs), rest = cs.filter(k => k.k !== 'mana');
       if (m[1]) optional.push({ label: m[2], mana, comps: rest, wb: wbOf(cs), addCost: true }); else { req.mana += mana; req.comps.push(...rest); req.wb = (req.wb || 0) + wbOf(cs); }   // v0.99.132 waterbend, and "you may" additional costs are remembered as paid
     } else if ((m = line.match(/^Buyback\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Buyback', mana: m[1], comps: [], buyback: true });   // v0.99.115 CR 702.27
     else if ((m = line.match(/^Buyback\s*[\u2014-]\s*(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Buyback \u2014 ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), buyback: true }); }
     else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
+    else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)\s*$/i))) for (const k of [m[1], m[2]]) optional.push({ label: 'Kicker ' + k, mana: k, comps: [], kicker: true });   // v0.99.141 702.33b
+    else if ((m = line.match(/^Multikicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Multikicker', mana: m[1], comps: [], replicate: true, kicker: true, multi: true });   // v0.99.141 702.33c: any number of times
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -257,7 +208,7 @@ function castRoutes(c, extra, extraComps) {
   const mk = (label, mana, alt, cond, ch) => {
     const comps = ad.req.comps.concat(alt ? alt.comps : [], ch ? ch.comps : [], (extraComps || []).filter(k => k.k !== 'mana'));   // v0.99.121 escalate costs that aren't mana (702.120a) are additional costs of every route
     const wb = (ad.req.wb || 0) + ((ch && ch.wb) || 0);   // v0.99.132 701.67a
-    const r = { wb, label: ch ? `${label} \u2014 additional cost: ${ch.label}` : label, mana: mergeGeneric(mana + (extra || '') + ad.req.mana + (ch ? ch.mana : '')), comps, alt, cond: cond || '', ok: true, why: '', detail: '', addChoice: ch ? ch.label : '' };
+    const raw = mana + (extra || '') + ad.req.mana + (ch ? ch.mana : ''), r = { wb, raw, ec, label: ch ? `${label} \u2014 additional cost: ${ch.label}` : label, mana: costTotal(raw, ec), comps, alt, cond: cond || '', ok: true, why: '', detail: '', addChoice: ch ? ch.label : '' };
     const cw = compsFeasible(comps.filter(k => k.k !== 'other'), c.id);
     const altWhy = alt && alt.test ? alt.test(c) : '';
     // v0.99.121 CR 118.9 + 601.2b: "If [condition], you may [cost] rather than pay this spell's mana cost" can be used only while the condition is true
@@ -274,17 +225,17 @@ function castRoutes(c, extra, extraComps) {
     return r;
   };
   const chs = ad.req.choice && ad.req.choice.length ? ad.req.choice : [null];   // one way to cast per choice of additional cost (CR 601.2b; it applies to flashback too)
-  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.madness, comps: [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }   // v0.99.115
-  if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, taxed(a.mana, ec), a, '', ch)); }
-  const routes = [];
-  for (const ch of chs) routes.push(mk(alts.length || ad.optional.length || ch ? 'Normal cost' : 'Cast', ec.cost, null, '', ch));
-  for (const a of alts) for (const ch of chs) routes.push(mk(a.label, a.mana ? taxed(a.mana, ec) : taxed('', ec), a, a.cond, ch));
-  { const bf = c.fromGy || c.fromExile ? null : beholdFlashRoute(c); if (bf) for (const ch of chs) routes.push(mk(bf.label, ec.cost, bf, '', ch)); }   // v0.99.132 Molten Exhale: its own cost plus the behold
+  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.madness, comps: [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }   // v0.99.115
+  if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }
+  const routes = [], base = c.xPlan !== undefined ? costWithX(ec.base, c.xPlan) : ec.base;   // v0.99.141 the X chosen for it
+  for (const ch of chs) routes.push(mk(alts.length || ad.optional.length || ch ? 'Normal cost' : 'Cast', base, null, '', ch));
+  for (const a of alts) for (const ch of chs) routes.push(mk(a.label, a.mana || '', a, a.cond, ch));
+  { const bf = c.fromGy || c.fromExile ? null : beholdFlashRoute(c); if (bf) for (const ch of chs) routes.push(mk(bf.label, base, bf, '', ch)); }   // v0.99.132 Molten Exhale: its own cost plus the behold
   // v0.99.45 CR 118.9 + 601.2f: a permanent that lets you cast spells from your hand "without paying their mana costs" (Omniscience) is another way to cast them.
   { const fp = c.fromGy || c.fromExile ? null : freeCastPermission(c); if (fp) for (const ch of chs) routes.push(mk(`Without paying its mana cost (${fp})`, '', { kind: 'free', label: `Without paying its mana cost (${fp})`, mana: '', comps: [] }, '', ch)); }
   // v0.99.64 CR 118.9: a permanent that offers another cost for spells you cast (As Foretold: "Once each turn, you may pay {0} rather than pay the mana cost
   // for a spell you cast with mana value X or less …"). A card with no mana cost has mana value 0, so this is a way to cast Living End or Ancestral Vision (CR 118.6, 202.3a).
-  if (!c.fromGy) for (const g of grantedAltCosts(c)) for (const ch of chs) { const r = mk(g.label, g.mana ? taxed(g.mana, ec) : taxed('', ec), { kind: 'granted', label: g.label, mana: g.mana, comps: [], onPay: g.onPay }, '', ch); if (g.why) { r.ok = false; r.why = 'condition'; r.detail = g.why; } routes.push(r); }
+  if (!c.fromGy) for (const g of grantedAltCosts(c)) for (const ch of chs) { const r = mk(g.label, g.mana || '', { kind: 'granted', label: g.label, mana: g.mana, comps: [], onPay: g.onPay }, '', ch); if (g.why) { r.ok = false; r.why = 'condition'; r.detail = g.why; } routes.push(r); }
   // CR 118.6: a card with no mana cost (Ancestral Vision, Lotus Bloom, Living End) can't be cast by paying its mana cost; only suspend or another effect casts it.
   if (noManaCost(c)) for (const r of routes) if (!r.alt) { r.ok = false; r.why = 'nocost'; r.detail = 'it has no mana cost, so it cannot be cast normally (CR 118.6)' + (suspendFor(c) ? '; suspend it instead' : ''); }
   const lim = routeLimits(c, routes); return lim.length ? lim : routes;
@@ -412,6 +363,7 @@ function gatherCosts(src, comps, cb) {
     if (comp.k === 'forage') { forageChoose(src.name, src.id, taken, pk => { pk.ids.forEach(x => taken.add(x)); picks.push(pk); next(); }); return; }   // v0.99.132 701.61a: three graveyard cards or a Food
     if (cands.length < comp.n) { toast('Cannot pay the cost', comp.text); return; }
     if (cands.length === comp.n) { done(cands.map(x => x.id)); return; }
+    if (comp.random) { const a = cands.slice(), ids = []; while (ids.length < comp.n) ids.push(a.splice(Math.floor(Math.random() * a.length), 1)[0].id); done(ids); return; }   // v0.99.141 "discard a card at random"
     pickCardsModal(`${src.name}: ${comp.text}`, `Choose ${comp.n} to ${VERB[comp.k]}. This is part of the cost, so it happens as you ${src.ability ? 'activate the ability' : 'cast the spell'}, before it goes on the stack.`, cands, comp.n, done, comp.k);
   };
   next();
@@ -440,7 +392,7 @@ function applyPicks(src, picks) {
 function applyCostInfo(c, ci) {
   snapMuted = true; costHold = true;
   try {
-    delete c.addPaid; delete c.beheld;   // v0.99.132 what this cast paid, fresh each time it is cast
+    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks;   // v0.99.132 what this cast paid, fresh each time it is cast
     if (ci.life) { state.life -= ci.life; log(`${c.name}: paid ${ci.life} life as a cost`); }
     if (ci.oppLife) { state.oppLife = (state.oppLife ?? 20) + ci.oppLife; log(`${c.name}: your opponent gained ${ci.oppLife} life as the cost`); }   // v0.99.121 Invigorate
     applyPicks(c, ci.picks || []);
@@ -465,7 +417,7 @@ function applyCostInfo(c, ci) {
     else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
-    if (ci.kicked && ci.kicked.some(l => /^(?:Kicker|Multikicker)/i.test(l))) { c.kicked = true; log(`${c.name}: kicked`); }
+    if (ci.kickCosts && ci.kickCosts.length) { c.kicked = true; c.kicks = ci.kickCosts.slice(); log(`${c.name}: kicked${c.kicks.length > 1 ? ` ${c.kicks.length} times` : ''}${new Set(c.kicks).size > 1 || /and\/or/.test(cardText(c)) ? ` (${c.kicks.join(', ')})` : ''}`); }
   } finally { snapMuted = false; costHold = false; }
 }
 function applyCostPicks(src, picks, life) {
@@ -476,19 +428,20 @@ function applyCostPicks(src, picks, life) {
 
 // ---- casting: choose how to pay, then pay
 function startCast(c, reopen, modes, md) {
+  { const q = costAsks(c)[0]; if (q && state) { appAsk(c.name, `Its cost depends on this: is what it targets ${/^an? /i.test(q) ? q : 'a ' + q}?`, 'Yes', false, 'No').then(v => { if (!findCard(c.id)) return; (c.tgtSays = c.tgtSays || {})[q.toLowerCase()] = !!v; startCast(c, reopen, modes, md); }); return; } }   // v0.99.141 an opponent's permanents aren't followed
   const extra = md && modes ? modalCost(md, modes) : '';
-  const routes = castRoutes(c, extra, md && modes ? modalCostComps(md, modes) : []), opts = additionalCosts(c).optional;
+  const routes = castRoutes(c, extra, md && modes ? modalCostComps(md, modes) : []), planned = plannedKicks(c), opts = additionalCosts(c).optional.filter(o => !(o.kicker && c.kickPlan !== undefined)); delete c.kickPlan;   // v0.99.141 the kicker chosen before the targets
   if (!routes.some(r => r.ok)) {
     const r0 = routes[0];
     toast('Cannot cast this spell', r0.why === 'condition' ? `You cannot use that way of casting it: ${r0.detail}.` : r0.why === 'additional' ? `You cannot pay the additional cost: ${r0.detail}.` : r0.why === 'color' ? 'You do not have the right colours of mana.' : 'Not enough mana (floating mana plus untapped lands).');
     return;
   }
-  const go = (route, kicks) => runCast(c, reopen, modes, route, kicks);
+  const go = (route, kicks) => runCast(c, reopen, modes, route, planned.concat(kicks));
   if (routes.length > 1 || opts.length) { openCostChooser(c, routes, opts, go); return; }
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; delete c.kickPlan; delete c.targets; delete c.tgtSays; delete c.xPlan; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -503,8 +456,9 @@ function openCostChooser(c, routes, opts, go) {
   };
   m.body.append(h('div', { class: 'psub', text: 'Choose how to pay for this spell.' }), list);
   if (ec.why) m.body.append(h('div', { class: 'costnote' }, 'Total cost is already adjusted: ', ec.why));
+  if (ec.unread.length) m.body.append(h('div', { class: 'costnote' }, 'The app can\'t work this one out, so check it yourself: ', ec.unread.join('; ')));
   opts.forEach((o, i) => {
-    if (o.replicate) { const num = h('input', { type: 'number', min: 0, max: 9, value: 0, style: 'width:54px' }); num.addEventListener('input', () => { reps[i] = Math.max(0, Math.min(9, parseInt(num.value, 10) || 0)); }); m.body.append(h('label', { class: 'teachopt' }, num, h('span', null, h('b', { text: 'Optional: ' + (o.label || 'Replicate') + ' ' }), symbols(o.mana), h('span', { class: 'muted small', text: ' pay it any number of times; copy the spell for each' })))); return; }
+    if (o.replicate) { let k = 0; const num = h('b', { class: 'cost-n', text: '0', 'aria-live': 'polite' }), st = d => { k = Math.max(0, Math.min(20, k + d)); reps[i] = k; num.textContent = String(k); minus.disabled = k <= 0; plus.disabled = k >= 20; }, minus = h('button', { class: 'amt-btn cost-step', text: '−', title: 'One less', onclick: () => st(-1) }), plus = h('button', { class: 'amt-btn cost-step', text: '+', title: 'One more', onclick: () => st(1) }); st(0); m.body.append(h('div', { class: 'teachopt' }, h('span', { class: 'cost-amt' }, minus, num, plus), h('span', null, h('b', { text: 'Optional: ' + (o.label || 'Replicate') + ' ' }), symbols(o.mana), h('span', { class: 'muted small', text: o.kicker ? ' pay it any number of times' : o.squad ? ' pay it any number of times; a copy enters for each' : ' pay it any number of times; copy the spell for each' })))); return; }
     const cb = h('input', { type: 'checkbox' });
     cb.addEventListener('change', () => { if (cb.checked) kicks.add(i); else kicks.delete(i); });
     m.body.append(h('label', { class: 'teachopt' }, cb, h('span', null, h('b', { text: 'Optional: ' + o.label + ' ' }), o.mana ? symbols(o.mana) : '', h('span', { class: 'muted small', text: o.comps.length ? ' ' + o.comps.map(k => k.text || '').join(', ') : '' }))));
@@ -518,8 +472,9 @@ function openCostChooser(c, routes, opts, go) {
   draw();
 }
 function runCast(c, reopen, modes, route, kicks) {
-  const id = c.id; let mana = route.mana; const comps = route.comps.slice(), kicked = [];
-  for (const k of kicks) { if (k.mana) mana = mergeGeneric(mana + k.mana); comps.push(...k.comps); kicked.push(k.label); }
+  const id = c.id; let raw = route.raw; const comps = route.comps.slice(), kicked = [];
+  for (const k of kicks) { if (k.mana) raw += k.mana; comps.push(...k.comps); kicked.push(k.label); }
+  let mana = kicks.some(k => k.mana) ? costTotal(raw, route.ec) : route.mana;   // v0.99.141 kicker and the like are part of the total that discounts and taxes change (601.2f)
   const wbN = (route.wb || 0) + kicks.reduce((a, k) => a + (k.wb || 0), 0);   // v0.99.132 the waterbend part of the cost (701.67b)
   { const cx = kicks.find(k => k.casualtyX);   // v0.99.133 Casualty X: X is chosen first (601.2b), then a creature with power X or greater is sacrificed (601.2h, 702.153a)
     if (cx && !route._cx) { casualtyXChoose(c, X => runCast(c, reopen, modes, Object.assign({}, route, { _cx: { X, copyNotLegendary: !!cx.copyNotLegendary, copyLoyalty: cx.copyLoyaltyX ? X : undefined } }), kicks)); return; }
@@ -533,9 +488,9 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), replicate: kicks.filter(k => k.replicate && !k.squad).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
-      const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
+      const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV !== undefined ? xMV : c.xPlan, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
       if (noManaSpend(c) && (symCmc(full) > 0 || /\{[WUBRGCSP]/i.test(full))) { toast("You can't spend mana on this spell", `${c.name} must be paid for entirely by tapping creatures (convoke) and exiling cards from your graveyard (delve). ${full} is still unpaid, so it is not cast.`); return; }
       if ((!route.alt && !effectiveCost(c).base) || (symCmc(full) === 0 && !/\{[WUBRGCXSP]/i.test(full))) { finish([]); return; }
@@ -586,7 +541,7 @@ function suspendCastFree(id, done, label) {
   const fail = why => { log(`${c.name}: could not be cast (${why}); it stays in exile`); toast('Not cast', `${c.name} could not be cast (${why}), so it stays in exile with no time counters (rule 702.62).`); if (done) done(); };
   const go = modes => {
     const ft = frontType(c), castText = giftText(cleaveText(kwActionExpand(md && modes ? modalText(md, modes) : cardText(c), false), false), false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a); v0.99.119 cast without its cleave cost or a gift
-    const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(castText) : [];
+    const specs = (!ft || /\b(?:Instant|Sorcery)\b/.test(ft)) ? parseTargetSpecs(applyKickedInstead(castText, false)) : [];
     const put = picked => {
       const g = findCard(id); if (!g || g.zone !== 'exile') { if (done) done(); return; }
       snap(); state.exile.splice(g.idx, 1); const cc = g.card; delete cc.timeCounters;
@@ -734,7 +689,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  state.halfChosen=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
@@ -764,7 +719,7 @@ function makeSpellCopies(spellId, n, srcName, mods) {
   const copies = state.stack.filter(x => x.copy && x.id > orig.id).slice(-n);
   log(`${srcName || 'Copy'}: ${n} cop${n === 1 ? 'y' : 'ies'} of ${orig.name} put on the stack.`);
   // v0.91.3 rule 707.10c: you may choose new targets for each copy. Ask one copy at a time; closing the window keeps the original's targets.
-  const specs = (orig.targets && orig.targets.length) ? parseTargetSpecs(String((orig.pw ? orig.text : cardText(orig)) || '')) : [];
+  const specs = (orig.targets && orig.targets.length) ? parseTargetSpecs(String((orig.pw ? orig.text : applyKickedInstead(cardText(orig), !!orig.kicked, orig.kicks || [])) || '')) : [];
   if (specs.length && copies.length) {
     const ask = k => {
       if (k >= copies.length) { render(); return; }
@@ -801,21 +756,19 @@ function costWithX(cost, x) {
 // Largest X you can pay right now (-1 when even X = 0 cannot be paid).
 function maxXFor(c) { return withCtx(c, () => maxXFor0(c)); }
 function maxXFor0(c) {
-  const ec = effectiveCost(c); let best = -1;
-  const pool = (state && state.manaPool) || {};
-  for (let x = 0; x <= 40; x++) {
-    if (manaPaymentAllocation(manaCostParts(costWithX(ec.cost, x)), pool, manaSources(), null).ok) best = x; else break;
-  }
+  const ec = effectiveCost(c), q = additionalCosts(c).req, more = !!(q.mana || q.choice || q.comps.length), was = c.xPlan, base = ec.base + kickPlanMana(c); let best = -1;
+  const can = x => { if (!more) return manaFeasible(c, costTotal(costWithX(base, x), ec)); c.xPlan = x; return castRoutes(c).some(r => !r.alt && r.ok); };   // v0.99.141 with its additional costs
+  try { for (let x = 0; x <= 40; x++) { if (can(x)) best = x; else if (x >= ec.cut) break; } } finally { if (was === undefined) delete c.xPlan; else c.xPlan = was; }   // a discount can pay for a part of X
   return best;
 }
-function castXSpell(c, reopen, modes) {
+function castXSpell(c, reopen, modes, md) {
   const id = c.id, ec = effectiveCost(c), max = maxXFor(c);
   if (max < 0) { toast('Cannot cast this spell', 'You cannot pay even the fixed part of the cost (X = 0).'); return; }
-  const count = (ec.cost.match(/\{X\}/g) || []).length;
-  const m = modal(`${c.name}: choose X`, { width: 480, sticky: true, onCancel: () => {} });
+  const count = (ec.base.match(/\{X\}/g) || []).length;
+  const m = modal(`${c.name}: choose X`, { width: 480, sticky: true, onCancel: () => { delete c.kickPlan; } });
   const inp = h('input', { type: 'number', min: 0, max, value: max, style: 'width:80px;font-size:18px' });
   const total = h('div', { class: 'psub' });
-  const upd = () => { const x = Math.max(0, Math.min(max, parseInt(inp.value, 10) || 0)); total.replaceChildren('Total cost with X = ', h('b', { text: String(x) }), ': ', symbols(costWithX(ec.cost, x)) || 'no mana'); };
+  const upd = () => { const x = Math.max(0, Math.min(max, parseInt(inp.value, 10) || 0)); total.replaceChildren('Total cost with X = ', h('b', { text: String(x) }), ': ', symbols(costTotal(costWithX(ec.base + kickPlanMana(c), x), ec)) || 'no mana'); };
   inp.addEventListener('input', upd); upd();
   m.body.append(
     h('div', { class: 'psub', text: `X is chosen as you cast the spell.${count > 1 ? ` This card has ${count} {X} symbols, so each point of X costs ${count} mana.` : ''} With your current mana, X can be at most ${max}.` }),
@@ -825,14 +778,7 @@ function castXSpell(c, reopen, modes) {
   m.foot.append(h('button', { text: 'Cancel', onclick: () => m.close() }), h('button', { class: 'primary', text: 'Cast', onclick: () => {
     const x = Math.max(0, Math.min(max, parseInt(inp.value, 10) || 0));
     m.close();
-    const cost = costWithX(ec.cost, x);
-    if (symCmc(cost) === 0 && !/\{[WUBRGCSP]/i.test(cost)) { commitSpellToStack(id, [], reopen, x, modes); return; }   // v0.99.67 the chosen modes travel with every way of paying (they were dropped here and below)
-    if (teach('stackGuidance')) { openManaPayment(c, ids => commitSpellToStack(id, ids, reopen, x, modes), cost); return; }
-    withCtx(c, () => {   // v0.99.78 this runs after the X window closes, outside castSpell: pay in the spell's own context, or mana that may only be spent on it (Eldrazi Temple) is left out and the cast silently fails
-      const srcs = manaSources(), plan = manaPaymentAllocation(manaCostParts(cost), state.manaPool || {}, srcs, null);
-      if (!plan.ok) { toast('Cannot cast this spell', 'Not enough mana.'); return; }
-      state.manaPool = plan.pool;
-      commitSpellToStack(id, plan.used.map(i => srcs[i].card.id), reopen, x, modes); });
+    c.xPlan = x; withCtx(c, () => startCast(c, reopen, modes, md));   // v0.99.67 the chosen modes travel with every way of paying
   } }));
 }
 function castSpell(id,reopen=true,modes) {
@@ -858,9 +804,10 @@ function castSpell0(id,reopen=true,modes) {
   }
   { const pa=preAltKinds(f.card); if(pa.length && f.card.preAlt===undefined){ openPreAlt(f.card,pa,()=>castSpell(id,reopen,modes)); return; } }
   { const gi=giftInfo(f.card); if(gi && f.card.giftChoice===undefined){ openGiftChoice(f.card,gi,()=>castSpell(id,reopen,modes)); return; } }   // v0.99.119 CR 702.174a: promised (or not) as it is cast, before targets (702.174m)
-  const md=spellModal(f.card);
+  if(f.card.kickPlan===undefined){ const ks=kickFirst(f.card); if(ks){ openKickChoice(f.card,ks,()=>castSpell(id,reopen,modes)); return; } }   // v0.99.141 CR 601.2b: the kicker before the targets when it changes them (src/87-kicker.js)
+  let md=spellModal(f.card); if(md && md.upgrade && /\bwas kicked\b/i.test(md.upgrade.cond) && f.card.kickPlan!==undefined) md=Object.assign({},md,{upgrade:Object.assign({},md.upgrade,{known:f.card.kickPlan.length>0})});
   if(md && modes===undefined){ openModeChoice(f.card.name, md, idxs=>castSpell(id,reopen,idxs), effectiveCost(f.card).cost); return; }
-  { const ft=frontType(f.card), castText=kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
+  { const ft=frontType(f.card), castText=kickPlanText(kwActionExpand(md&&modes?modalText(md,modes):cardText(f.card),false),f.card);   // v0.99.118 an instant's or sorcery's "support N" (701.41a)
     const castText1=giftText(cleaveText(castText,f.card.preAlt==='cleave'),!!f.card.giftChoice);   // v0.99.119 targets of the text it will have: cleaved (702.148a), gift promised or not (702.174m)
     const castText2=f.card.preAlt==='overload'?overloadText(castText1):castText1;
     const specs=f.card.preAlt==='bestow'?parseTargetSpecs('Bestow: attach to target creature.'):f.card.preAlt==='mutate'?parseTargetSpecs('Mutate: merge with target nonhuman creature you control.'):(!ft||/\b(?:Instant|Sorcery)\b/.test(ft))?parseTargetSpecs(castText2):[];
@@ -869,10 +816,10 @@ function castSpell0(id,reopen=true,modes) {
         chooseTargets(f.card.name,specs,picked=>{ const g=findCard(id); if(!g||g.zone!=='hand') return;
           g.card.targets=picked; const gy=picked.find(t=>t.kind==='gy');
           if(gy&&RETURN_RE.test(cardText(g.card).replace(/\n/g,' '))) g.card.target={id:gy.id,name:gy.name}; else delete g.card.target;
-          targetChosenFor=id; castSpell(id,reopen,modes); },{srcId:null,srcCard:f.card});
+          targetChosenFor=id; castSpell(id,reopen,modes); },{srcId:null,srcCard:f.card,onCancel:()=>{ delete f.card.kickPlan; delete f.card.giftChoice; }});
         return; }
       targetChosenFor=null;
     } else { delete f.card.targets; delete f.card.target; } }
-  if(/\{X\}/.test(effectiveCost(f.card).base) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes); return; }   // v0.99.121 an alternative cost chosen from the hand menu is paid by its own route (Sickening Shoal); X is then 0 unless that cost defines it (107.3b, 107.3c)
-  startCast(f.card,reopen,modes,md);
+  if(/\{X\}/.test(effectiveCost(f.card).base) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes,md); return; }   // v0.99.121 an alternative cost chosen from the hand menu is paid by its own route (Sickening Shoal); X is then 0 unless that cost defines it (107.3b, 107.3c)
+  delete f.card.xPlan; startCast(f.card,reopen,modes,md);
 }

@@ -431,7 +431,7 @@ function modeUpgradeMet(cond, name) {
 }
 function openModeChoice(name, md, cb, baseCost, onCancel) {
   if (md.upgrade && !md._up) {   // decide how many modes may be chosen before showing them
-    const met = modeUpgradeMet(md.upgrade.cond, name), up = md.upgrade;
+    const met = md.upgrade.known !== undefined ? md.upgrade.known : modeUpgradeMet(md.upgrade.cond, name), up = md.upgrade;
     const go = yes => { const m2 = Object.assign({}, md, { _up: true, upgrade: Object.assign({}, up, { met: yes }) }); if (yes) { m2.max = up.max; if (!up.may && !up.anyNumber) m2.min = up.max; m2.label = up.anyNumber ? 'any number' : up.may ? `${md.label} or ${up.max === 2 ? 'both' : up.max}` : String(up.max); if (up.anyNumber) m2.min = 1; } openModeChoice(name, m2, cb, baseCost, onCancel); };
     if (met !== null) { go(met); return; }
     const q = modal(`${name}: how many modes?`, { width: 520, sticky: true });
@@ -747,12 +747,13 @@ function visibleOptions(all) {
   const ch = (all || []).find(o => o && o.chain && o.covers); if (!ch) return (all || []).filter(o => !o.hidden);
   return all.filter(o => o === ch || (!o.hidden && !ch.covers.has(o.label)));
 }
+function kickedSrc(id) { const g = id !== null && id !== undefined && id >= 0 ? (findCard(id) || {}).card : null; return !!(g && (g.kicked || (g.lastKicks && !state.battlefield.includes(g)))); }   // 608.2h: as it last was on the battlefield
 function effectOptions(tx, obj) {
   if (!(obj && obj._may) && /\byou may\b/i.test(tx)) { const t2 = mayStrip(tx); if (t2 !== tx) { const o2 = Object.assign({}, obj, { _may: true }), a = effectOptions(tx, o2), b = effectOptions(t2, o2); return mayBetter(a, b); } }   // v0.99.140 "you may destroy target artifact" is "destroy target artifact" once you say yes (src/87-trigger-limits.js)
   if (LIM_RE.test(tx)) tx = limText(tx);   // v0.99.140 src/87-trigger-limits.js
   if (hasRawQuote(tx)) { const res = effectOptions(maskQuotes(tx), obj); return res.map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o); }   // quoted text is another object's ability
   tx = kwActionExpand(tx, !!(obj && obj.sourceId != null));   // v0.99.118 "support N" (701.41a): "other" on a permanent's ability
-  tx = applyKickedInstead(tx, !!(obj && obj.optPaid));
+  tx = applyKickedInstead(tx, !!(obj && (obj.optPaid || kickedSrc(obj.sourceId))));   // v0.99.141 "When ~ enters, if it was kicked, ...": the card's own kick (702.33d); it used to count as not kicked here, so nothing happened
   tx = applyCondInstead(tx);   // "... deals 4 damage instead if you control three or more artifacts"
   { const was = tx; tx = applyColorCount(tx, obj); const z = colorZeroOptions(tx, was, obj && obj.sourceName); if (z) return z; }   // v0.99.140 "a card for each color among other artifacts you control" (src/87-colors.js)
   tx = applyWhereX(tx, obj);   // "...where X is your devotion to blue" / "the number of Elves you control"

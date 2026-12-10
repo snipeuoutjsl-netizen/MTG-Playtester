@@ -193,13 +193,7 @@ function oppHandOptions(tx, obj) {
   return [{ full: true, label: `${src}: the opponent reveals their hand and discards the card you choose (their hand is not tracked in a goldfish game)`, fn: () => { log(`${src}: opponent's hand is not tracked here, so look at it and make them discard at the table`); toast(`${src}`, "Your opponent's hand is not tracked in a goldfish game. Do this part at the table."); } }];
 }
 // ---- kicker: "... deals 2 damage ... If this spell was kicked, it deals 4 damage instead." -> the right number is substituted before the effect is read (CR 702.33)
-function applyKickedInstead(tx, kicked) {
-  let t = String(tx || '');
-  const km = /\s*If (?:this spell|it|that spell|~) was kicked, (?:it|~|this spell) deals? (\d+) damage instead\.?/i.exec(t);
-  if (km) { t = t.replace(km[0], ''); if (kicked) t = t.replace(/\bdeals? (\d+) damage/i, a => a.replace(/\d+/, km[1])); }
-  t = t.replace(/\s*If (?:this spell|it|that spell|~) was kicked, ([^.]+\.)/i, (all, rest) => kicked ? ' ' + rest.charAt(0).toUpperCase() + rest.slice(1) : '');
-  return t;
-}
+// (read by applyKickedInstead in src/87-kicker.js since v0.99.141)
 
 // "When this leaves the battlefield, return the exiled card to the battlefield under its owner's control." (Oblivion Ring): the exile was recorded when it happened (CR 610.3), so the card comes back by itself.
 function exiledReturnOptions(tx, obj) {

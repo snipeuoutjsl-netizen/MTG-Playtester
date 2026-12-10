@@ -5,7 +5,8 @@ function noteCast(c) {
   if (!state) return; try { recapNote('cast', c && c.name); } catch (e) { /* recap only */ } try { if (c && c.id) practiceOnCast(c); } catch (e) { /* practice opponent only */ } const sc = state.spellsCast; state.spellsCast = { turn: state.turn, n: (sc && sc.turn === state.turn ? sc.n : 0) + 1 };
   // v0.94.4 remember each spell's type line this turn, for "the second creature spell you cast this turn" (Vengevine)
   const tl = state.castTypes && state.castTypes.turn === state.turn ? state.castTypes.list : [];
-  state.castTypes = { turn: state.turn, list: tl.concat([{ id: c.id, t: frontType(c) || '' }]) };
+  state.castTypes = { turn: state.turn, list: tl.concat([{ id: c.id, t: frontType(c) || '', c: ['id', 'name', 'faceOf', 'half', 'face', 'token', 'tk', 'addSubs', 'chosen', 'xValue', 'kicked', 'fromExile', 'fromGy'].reduce((o, k) => { if (c[k] !== undefined) o[k] = c[k]; return o; }, {}) }]) };   // v0.99.141 the spell itself, so "the first creature spell you cast each turn" can ask what it was
+  try { costFxUsed(c); } catch (e) { /* the cost effects only */ }
 }
 // Is this spell the Nth (of the given type) spell cast this turn? Counts spells already noted, including this one.
 function castNth(nth, sp) {

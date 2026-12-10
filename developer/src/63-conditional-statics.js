@@ -24,6 +24,7 @@ function csCount(phrase, g) {
   if ((m = t.match(/^colou?rs? among (.+)$/))) { const r = colorsAmong(m[1], g); return r ? r.length : null; }   // v0.99.140 src/87-colors.js
   if ((m = t.match(/^(.*?)\s*in your graveyard$/))) return csCountZone(state.graveyard, m[1]);
   if ((m = t.match(/^(.*?)\s*in your hand$/))) return csCountZone(state.hand, m[1]);
+  if (/\byou control\b/.test(t)) { const n = nphCount(ccCap(t), g); if (n !== undefined && n !== null) return n; }   // v0.99.141 the whole phrase: "creature with flying", "nontoken artifact", "Giant or Wizard" (only one word was read)
   if ((m = t.match(/^(?:(other|another) )?(.+?) you control$/))) {
     const other = !!m[1], what = singularWord(m[2].trim().replace(/^nonland /, ''));
     if (/^permanent$/.test(what)) return state.battlefield.filter(c => !(other && g && c.id === g.id)).length;
@@ -46,6 +47,10 @@ function evalCond(text, g) {
   let t = String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase(), m;
   if (!t) return null;
   { const cc = colorCond(t, g); if (cc !== null) return cc; }   // v0.99.140 "there are five colors among permanents you control", "~ is blue" (src/87-colors.js)
+  if (/^(?:it|~|this \w+|he|she) was(?:n't| not)? kicked(?: twice| with its (?:\{[^}]+\})+ kicker)?$/.test(t)) {   // v0.99.141 CR 702.33d-f: what was paid as it was cast
+    if (!g || !(g.id >= 0)) return null; const ks = g.kicks || (!state.battlefield.includes(g) && g.lastKicks) || [], k = t.match(/with its ((?:\{[^}]+\})+) kicker/); const v = k ? ks.some(x => x.toLowerCase() === k[1]) : /twice/.test(t) ? ks.length >= 2 : !!g.kicked || ks.length > 0; return /wasn't|was not/.test(t) ? !v : v; }
+  { const sp = t.match(/^you control (an? .+?) (and|or) (an? .+)$/); if (sp && !/\bthat\b|\bwith\b.*\bpower\b/.test(t)) { const a = evalCond('you control ' + sp[1], g), b = evalCond('you control ' + sp[3], g); if (a !== null && b !== null) return sp[2] === 'or' ? a || b : a && b; } }   // v0.99.141 "you control a Giant or a Wizard", "a Human creature and a non-Human creature"
+  if ((m = t.match(/^you have (\w+) or more (.+?) in your graveyard$/))) { const k = CS_NUM(m[1]), n = ccGy(m[2]); return isNaN(k) || n === null ? null : n >= k; }   // v0.99.141
   { const sp = t.match(/^(.+?),? and (.+)$/); if (sp && !/\band\b.*\bcards\b|instant and|creature and|artifact and|land and|and\/or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a && b; } }
   { const sp = t.match(/^(.+?),? or (?!more|less|greater|fewer|equal)(.+)$/); if (sp && !/instant or|creature or|artifact or|land or/.test(sp[1])) { const a = evalCond(sp[1], g), b = evalCond(sp[2], g); if (a !== null && b !== null) return a || b; } }
   { const mc = meldCondValue(t, g); if (mc !== null) return mc; }   // v0.99.124 "you both own and control ~ and a creature named ..." (701.42, src/79-meld.js)

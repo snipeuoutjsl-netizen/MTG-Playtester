@@ -165,6 +165,7 @@ function durationOptions(sentence, obj, targets) {
     } });
     handled = true;
   }
+  if (!handled) { const fx = ccFxOption(s, obj.sourceName || 'Effect', obj); if (fx) { out.push({ label: fx.label, fn: () => fx.run(() => {}) }); handled = true; } }   // v0.99.141 "The next instant or sorcery spell you cast this turn costs {2} less to cast" (src/87-cost-changes.js)
   if (!handled && isDur && !/^\s*(?:when|whenever|at)\b/i.test(s)) {
     const first = who && who[0];
     out.push({ label: `Remember (${uw}): ${s.length > 90 ? s.slice(0, 87) + '…' : s}`, fn: () => { snap(); addFx({ kind: 'note', text: s.replace(/\.$/, ''), until, srcName: obj.sourceName || 'effect', srcId: obj.sourceId || null, targetId: first ? first.id : null }); log(`${obj.sourceName || 'Effect'}: will remember — ${s} (${uw})`); render(); } });

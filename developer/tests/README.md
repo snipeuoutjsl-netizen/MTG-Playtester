@@ -30,5 +30,13 @@ the reader doesn't know is left out, never guessed.
 `node lords.js` checks every card that gives a group a bonus ("Other Zombies you control get +1/+1") against real creatures in and out of the group, in a few
 seconds; `FULL=1 node lords.js` reads all cards and rebuilds `lords-cards.json`, which run-checks.js uses.
 
+`node costs.js` checks what every real card costs to cast: the printed cost, additional, alternative and optional costs, and everything that makes spells cost more
+or less, each with boards where it applies and boards where it doesn't (about a minute). Its reader (`costs-reader.js`) and payment solver (`costs-solver.js`) are its
+own. `CARD='Blaze|Goblin Warchief'` shows details, `FAM='changer|self'` runs some families, `LEFT=1` names the cards it leaves out, and `FULL=1` rebuilds
+`costs-jobs.json` and `costs-cards.json`, the sample run-checks.js uses.
+
+run-checks.js remembers how long each test took (`check-times.json`, only on your computer) and cuts the rules tests into groups of the same length. `PT_DIR=pt2
+python inject.py` makes a second copy of the app to work on while a long sweep runs on the first.
+
 To cover more wordings, add a line to `RX` in `behaviour-reader.js`: a name, the sentence, and what it changes. `node behaviour-reader.js` counts the cards
 it judges. When a card fails, fix the engine for the wording, not for the card. The card files hold real card text, so they are git-ignored like `corpus.json`.
