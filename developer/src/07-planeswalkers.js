@@ -144,6 +144,7 @@ function countForEach(phrase, src) {
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? destroyed this way$/.test(t.trim())) return state.wayDestroyed || 0;
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? exiled this way$/.test(t.trim()) && state.wayExiled) return state.wayExiled;   // v0.99.140 counted as "Exile all ..." resolves (src/67)
   if (/^(?:each |an? )?(?:creature|permanent|artifact|enchantment|land|nonland permanent)s? sacrificed this way$/.test(t.trim())) return state.waySacrificed || 0;   // v0.99.135 Plunge into Darkness (src/79-any-amount.js)   // v0.99.111 Fumigate
+  if (/^(?:the number of )?times? (?:it|~|this \w+|he|she) was kicked$/.test(t.trim())) return src ? (src.kicks || []).length : null;   // v0.99.141 multikicker (702.33c-d)
   if (/basic land type/.test(t)) return domainCount();
   if (/^(?:the number of )?(?:attacking creatures|creatures attacking)(?: you control)?$/.test(t.trim())) { const ids = new Set(((state.combat && state.combat.attackers) || []).map(a => a && a.id !== undefined ? a.id : a)); return bf.filter(c => ids.has(c.id)).length; }   // v0.99.124 Mishra, Claimed by Gix: "where X is the number of attacking creatures"
   { const cd = t.trim().match(/^(?:each )?cards? you(?:'ve| have) (cycled or discarded|cycled|discarded) this turn$/); if (cd) return memCount(cd[1] === 'cycled' ? 'cycled' : 'discarded'); }   // v0.99.121 Hollow One (a cycled card is also discarded, 702.29a)

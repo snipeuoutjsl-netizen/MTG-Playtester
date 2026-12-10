@@ -22,7 +22,7 @@ function officialToken(name, pt, col, tx) {
   let best = null, bs = -1; for (const r of a) { const sc = score(r); if (sc > bs) { bs = sc; best = r; } }
   return bs >= 2 ? best : null;
 }
-const SKIP_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'scheme', 'planar', 'augment', 'host']);
+const SKIP_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'scheme', 'planar', 'augment', 'host', 'front_card']);   // v0.99.141 'front_card': the theme card on top of a Jumpstart pack is not a card, but is named like one (Blink, Inferno)
 
 // v0.99.62 MTGJSON (the backup card source, used when Scryfall cannot be reached, e.g. on some phones) writes loyalty costs as "[+2]: ..." where Scryfall writes "+2: ...".
 const fixLoyaltyText = tx => typeof tx === 'string' && tx.includes('[') ? tx.replace(/^\[([+−–‒-]?(?:\d+|X))\]:/gm, '$1:') : tx;
@@ -81,6 +81,8 @@ function faceProd(tx, whole) {
 const faceCostCols = mc => [...new Set([...String(mc || '').matchAll(/\{([^}]+)\}/g)].flatMap(m => m[1].split('/').filter(x => FACE_ANY.includes(x))))].sort((a, b) => FACE_ANY.indexOf(a) - FACE_ANY.indexOf(b));
 function faceFix(c) {
   if (!c || !c.fc || c.fc.length < 2 || c.__ff) return;
+  if (!c.kind && /\bVengeance\b/.test(c.fc[1].t || '')) { c.kind = 'adventure'; c.venge = true; c.mdfc = false; c.fc.forEach((q, i) => { q.kind = 'adventure'; q.half = i > 0; q.land = false; }); }   // v0.99.141 Hela, Mistress of Darkness // Dark Tutor
+  if (!c.kind && /\bOmen\b/.test(c.fc[1].t || '')) { c.kind = 'adventure'; c.omen = true; c.mdfc = false; c.fc.forEach((q, i) => { q.kind = 'adventure'; q.half = i > 0; q.land = false; }); }   // v0.99.141 omen cards (CR 721) were read as cards that transform, so the Omen could not be cast
   if (!c.kind && c.fc.every(f => /\bRoom\b/.test(f.t || ''))) { c.kind = 'room'; c.mdfc = false; for (const r of c.fc) { r.kind = 'room'; r.half = true; r.land = false; } }   // v0.99.103 Room cards saved by an older version (read then as a two-faced card)
   for (const r of c.fc) {
     const pr = faceProd(r.tx, c.prod); if (pr) r.prod = pr; else delete r.prod;
@@ -98,7 +100,7 @@ function normFaces(c) {
   const txs = c.tx.split('\n//\n'), ts = String(c.t || '').split(' // ');
   if (txs.length !== c.faces.length || ts.length !== c.faces.length) return c;
   const mls = c.fml && c.fml.length === c.faces.length ? c.fml : null, mp = String(c.mc || '').split(' // ');
-  const adv = ts.some(t => /\bAdventure\b/.test(t)), spl = !adv && ts.every(t => /^(?:Instant|Sorcery)\b/.test(t.replace(/^(?:Legendary|Snow|Tribal)\s+/, ''))), room = !adv && !spl && ts.every(t => /\bRoom\b/.test(t));
+  const omen = ts.some(t => /\bOmen\b/.test(t)), venge = ts.some(t => /\bVengeance\b/.test(t)), adv = omen || venge || ts.some(t => /\bAdventure\b/.test(t)), spl = !adv && ts.every(t => /^(?:Instant|Sorcery)\b/.test(t.replace(/^(?:Legendary|Snow|Tribal)\s+/, ''))), room = !adv && !spl && ts.every(t => /\bRoom\b/.test(t));
   if (adv || spl || room) {   // v0.77: the halves of an adventure / split / aftermath card are spells you cast one at a time (v0.99.103: and the doors of a Room, CR 709.5)
     c.kind = room ? 'room' : adv ? 'adventure' : (/\baftermath\b/i.test(txs[1] || '') ? 'aftermath' : 'split');
     c.fc = c.faces.map((n, i) => {
@@ -110,6 +112,8 @@ function normFaces(c) {
       if (c.mod) r.mod = 1;
       return r;
     });
+    if (venge) c.venge = true;   // v0.99.141 "(Cast only from your graveyard. Then exile it.)"
+    if (omen) c.omen = true;   // v0.99.141 CR 721: cast the same way as an adventurer card, but shuffled into the library as it resolves
     if (adv) c.tx = txs[0];
     return regFaces(c);
   }
@@ -138,6 +142,7 @@ function buildIndex(list) {
 }
 
 function installCards(list) {
+  list = list.filter(c => c && c.t !== 'Card');   // v0.99.141 the theme cards of Jumpstart packs, saved by an older version
   for (const c of list) fixCardRecord(c);   // copies saved by an older version from MTGJSON
   CARDS = buildIndex(list);
   cardCount = list.length;
@@ -268,7 +273,8 @@ function halfOptions(c) {   // the ways this card in your hand can be cast: fi n
   if (!c || c.token || c.faceOf || c.fromExile || c.fromGy) return [];
   { const q = mdfcParent(c); if (q && !q.land && q.fc[1] && !q.fc[1].land) return [{ fi: null, rec: q.fc[0], label: q.fc[0].name }, { fi: 1, rec: q.fc[1], label: q.fc[1].name + ' (back face)' }]; }
   const p = cardInfo(c.name); if (!p || !p.fc || !p.kind || p.kind === 'prepare') return [];
-  if (p.kind === 'adventure') return [{ fi: null, rec: p.fc[0], label: p.fc[0].name }, { fi: 1, rec: p.fc[1], label: p.fc[1].name + ' (adventure)' }];
+  if (p.venge) return [];   // its other half is cast from the graveyard (gyCastOptions)
+  if (p.kind === 'adventure') return [{ fi: null, rec: p.fc[0], label: p.fc[0].name }, { fi: 1, rec: p.fc[1], label: p.fc[1].name + (p.omen ? ' (omen)' : ' (adventure)') }];
   if (p.kind === 'aftermath') return [{ fi: 0, rec: p.fc[0], label: p.fc[0].name }];   // the other half can only be cast from the graveyard
   const hs = p.fc.map((r, i) => ({ fi: i, rec: r, label: r.name }));
   if (p.kind === 'split' && p.fc.length === 2 && p.fc.some(r => /^Fuse\b/im.test(r.tx || ''))) { const fr = fusedRecord(p); if (fr) hs.push({ fi: 'fuse', rec: fr, label: 'Both halves (fuse)' }); }   // v0.99.115 CR 702.102: from your hand, both halves at once
@@ -299,6 +305,11 @@ function healHalves() {
     if (c.fromGy) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); if (c.fromGy.kind === 'disturb' && c.face) setFace(c, 0); delete c.fromGy; state.graveyard.push(c); } }
   }
 }
+const isOmenSpell = c => !!c && !!c.half && !!(halfParent(c) || {}).omen;
+function omenOnResolve(c) {   // v0.99.141 CR 721.3d: shuffled into its owner's library instead of put into the graveyard, as the last step of resolving
+  if (c.copy || !isOmenSpell(c)) return null; const nm = c.name; restoreHalf(c); state.library.push(c); try { shuffleLib(); } catch (e) { /* no animation */ }
+  log(nm + ' is an Omen, so it is shuffled into your library as it resolves'); return 'library (shuffled in, CR 721.3d)';
+}
 function exileOnAdventure(c) { c.onAdv = true; state.exile.push(c); log(`${c.faceOf || c.name} is exiled on an adventure: you may cast it from exile later`); return 'exile'; }
 // v0.94.1 Warp (rule 702.185): after a warped permanent is exiled at the end step you may cast it from exile on a later turn, for its normal cost.
 function warpCastable(c) { return !!c && !!state && c.warpExile && state.turn > c.warpExile; }
@@ -328,6 +339,7 @@ function gyCastOptions(c) {
     if (gm && info.mc && !info.land) { const sub = gm[1].toLowerCase(); if (state.battlefield.some(b => { const pi = permTypeInfo(b); return pi.types.has(sub) || (pi.subs && [...pi.subs].some(x => String(x).toLowerCase() === sub)); })) out.push({ kind: 'static', label: `Cast from your graveyard (you control a ${gm[1]})`, mana: info.mc.split(' // ')[0], comps: [], fi: null }); } }
   if (info.fc && info.fc.length > 1 && !info.mdfc && !info.kind && (m = tx.split('\n').map(l => l.trim().match(/^Disturb\s*(?:[\u2014-]\s*)?((?:\{[^}]+\})+)\s*$/i)).find(Boolean)))   // CR 702.146a: cast this card transformed from your graveyard for its disturb cost
     out.push({ kind: 'disturb', label: `Disturb ${m[1]} (${info.fc[1].name})`, mana: m[1], comps: [], fi: 1 });
+  if (info.venge && info.fc && info.fc[1]) { const r = info.fc[1]; out.push({ kind: 'aftermath', label: r.name + ' (then exile it)', mana: r.mc || '', comps: [], fi: 1 }); }   // v0.99.141 Vengeance
   if (info.kind === 'aftermath' && info.fc && info.fc[1]) { const r = info.fc[1]; out.push({ kind: 'aftermath', label: r.name + ' (aftermath)', mana: r.mc || '', comps: [], fi: 1 }); }
   if (c.gfb && c.gfb === state.turn && !out.some(o => o.kind === 'flashback') && info.mc && !info.land) out.push({ kind: 'flashback', label: 'Flashback ' + info.mc.split(' // ')[0] + ' (granted until end of turn)', mana: info.mc.split(' // ')[0], comps: [], fi: null });
   return out;
@@ -865,6 +877,10 @@ function countExpr(expr, g) {
   if (/^(?:each )?opponents? who (?:lost life|has lost life|was dealt damage|were dealt damage|has been dealt damage) this turn$/i.test(expr)) { const n = state.oppLifeLostTurn === state.turn ? 1 : 0; return { n, why: n ? 'your opponent lost life this turn' : 'your opponent has not lost life this turn' }; }   // v0.99.76 Kaito, Bane of Nightmares (one opponent in a goldfish game)
   if ((m = expr.match(/^twice (?:the number of )?(.+)$/i))) { const r = countExpr(m[1]); return r && { n: 2 * r.n, why: 'twice ' + r.why }; }   // Masumaro, First to Live
   if (/\b(?:your opponents|an opponent|each opponent) controls?$/i.test(expr)) return { n: 0, why: 'the goldfish opponent controls no permanents' };   // Gaea's Avenger: the app does not track an opposing board
+  if ((m = /^(?:the )?(greatest|highest|total) (power|toughness|mana value) (?:among|of) (.+? you control.*)$/i.exec(expr))) {   // v0.99.141 "the greatest power among creatures you control", "the total mana value of Dragons you control"
+    const F = nphScan(' ' + ccCap(m[3])); if (!F || F.unread || F.len < (' ' + m[3]).length || F.ctrl !== 'you') return null; const k = m[2].toLowerCase(), v = x => k === 'mana value' ? permMV(x) : k === 'power' ? ptCalc(x).p : ptCalc(x).t, a = state.battlefield.filter(x => !x.opp && nphMatch(x, F)).map(v), tot = /total/i.test(m[1]), n = tot ? a.reduce((p, x) => p + x, 0) : Math.max(0, ...a); return { n: Math.max(0, n), why: `${m[1].toLowerCase()} ${k} ${tot ? 'of' : 'among'} ${m[3]}: ${n}` }; }
+  if ((m = /^(?:the )?amount of life you(?:'ve| have)? (gained|lost) this turn$/i.exec(expr))) { const n = memCount(m[1].toLowerCase()); return { n, why: `${n} life ${m[1].toLowerCase()} this turn` }; }   // v0.99.141
+  if (/^differently named lands you control$/i.test(expr)) { const n = new Set(state.battlefield.filter(x => !x.opp && permTypeInfo(x).types.has('land')).map(x => x.name)).size; return { n, why: `${n} differently named land${n === 1 ? '' : 's'}` }; }   // v0.99.141
   if (/^cards? in all graveyards$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in graveyards (only yours is tracked)` };   // Lord of Extinction
   if (/^cards? in your hand$/i.test(expr)) return { n: state.hand.length, why: `${state.hand.length} cards in your hand` };
   if (/^cards? in your graveyard$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in your graveyard` };

@@ -11,7 +11,7 @@ with gzip.open(src, 'rt', encoding='utf-8') as f:
         line = line.strip().rstrip(',')
         if not line or line in '[]': continue
         c = json.loads(line)
-        if c.get('set_type') == 'funny' or c.get('security_stamp') == 'acorn' or 'paper' not in c.get('games', []): continue
+        if c.get('set_type') == 'funny' or c.get('security_stamp') == 'acorn' or ('paper' not in c.get('games', []) and c.get('legalities', {}).get('vintage', 'not_legal') == 'not_legal'): continue   # a Vintage card exists on paper even when the printing listed here is digital (Tundra)
         if c.get('layout') in ('art_series', 'planar', 'scheme', 'vanguard'): continue
         k = {x: c[x] for x in KEEP if x in c}
         if 'card_faces' in k: k['card_faces'] = [{x: fc[x] for x in FACE if x in fc} for fc in k['card_faces']]

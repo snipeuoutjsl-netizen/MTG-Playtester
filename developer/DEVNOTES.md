@@ -1,5 +1,14 @@
 
 
+- src/87-cost-changes.js reads every line that changes what a spell costs (118.7, 601.2f); `effectiveCost` and `costTotal` use it. What it can't work out goes in `ec.unread` and is shown in the payment window. Effects that last are plain data in `state.costFx` (`ccFxOption`).
+- src/87-kicker.js: `applyKickedInstead` (additions and "instead"), `kickFirst`/`openKickChoice` (the kicker before the targets when it changes them, 601.2b). `c.kicks` lists the kicker costs paid; `c.lastKicks` is what it was when the permanent left (608.2h).
+- X spells go through `startCast` like any other spell (`c.xPlan` is the chosen X).
+- src/17-land-abilities.js `entryIfText`: "If ~ was kicked, it enters with ...".
+- src/86-plain-sentences.js `PLS_CAST_COST`: keyword lines about casting are no part of what a spell does as it resolves.
+- tests/costs.js, costs-reader.js, costs-solver.js: the cost check (own reader and own payment solver). `SAMPLE=1` runs with every full check.
+- tests/run-checks.js: up to 9 groups cut by how long each test took last time (check-times.json, local), and the three card checks run side by side. inject.py: `PT_DIR=pt2` makes a second test copy to work on while a sweep runs.
+- Not done: discounts "for each ... this way", "the first kicked spell" (Vine Gecko), face-down spells, "share a card type with the exiled card" (Semblance Anvil); the app says it can't work these out.
+
 ## v0.99.140
 - src/87-loyalty.js: Empower Jace (701.71), planeswalker tokens, loyalty abilities given by other permanents, when and how often they can be activated (606.3).
 - src/87-colors.js: one color reader. effColors(c) = baseColors (mana cost, indicator, token, devoid, "is all colors") and then every color effect in timestamp order (colorFx: statics, Auras, c.ovr, c.colFx). cardColorSet, nphColors and printedColors all use it. colorsAmong(group, src) answers "colors among ..."; applyColorCount puts the number into a sentence before the other readers see it; manaAmong = mana abilities that look the colors up as they are used. c.ts = a permanent's timestamp.

@@ -3214,6 +3214,9 @@ html.portrait-ui .wd-card { width: auto; min-width: 0; min-height: 72px; }
 .amt-step { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 14px 0 8px; }
 .amt-btn { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; font-weight: 700; line-height: 1; padding: 0; }
 .amt-num { width: 96px; font-size: 30px; font-weight: 700; text-align: center; padding: 4px 6px; }
+.cost-amt { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; }
+.cost-step { width: 40px; height: 40px; font-size: 19px; }
+.cost-n { min-width: 20px; text-align: center; font-size: 17px; }
 .amt-range { display: block; width: 100%; margin: 6px 0 4px; accent-color: var(--accent); }
 .amt-line { text-align: center; font-weight: 600; margin: 6px 0 2px; }
 .modal .amt-num { font-size: 26px; font-weight: 700; width: 84px; height: 44px; text-align: center; }

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 developer/tests/pt/
+developer/tests/pt2/
 # test fixtures that contain verbatim card text: keep local, never publish
 developer/tests/corpus.json
 developer/tests/behaviour-cards.json
@@ -8,5 +9,8 @@ developer/tests/behaviour-sample.json
 developer/tests/behaviour-result.json
 developer/tests/lords-cards.json
 developer/tests/lords-cards.tmp.json
+developer/tests/costs-cards.json
+developer/tests/costs-jobs.json
+developer/tests/check-times.json
 release-*/
 release-*-files.zip

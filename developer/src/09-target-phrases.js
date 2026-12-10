@@ -71,7 +71,7 @@ function nphAdjOk(c, w, ti) {
   }
 }
 const nphColors = c => cardColorSet(c);   // v0.99.140 one colour reader (src/87-colors.js)
-function nphSub(ti, w) { return ti.subs.has(w) || (ti.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w)); }
+function nphSub(ti, w) { return ti.subs.has(w) || [...ti.subs].some(x => x.toLowerCase() === w) || (ti.changeling && CREATURE_TYPES.some(x => x.toLowerCase() === w)); }
 function nphAttached(c, sub) { return !!state && state.battlefield.some(a => a.att === c.id && permTypeInfo(a).subs.has(sub)); }
 function nphCounter(c, kind) { const k = c.counters && typeof c.counters === 'object' ? c.counters : { plus: +c.counters || 0 }; if (kind === '+1/+1') return (k.plus || 0) > 0; if (kind === '-1/-1') return (k.minus || 0) > 0; if (kind) return (k[kind] || 0) > 0; return Object.entries(k).some(([a, v]) => a !== 'minusApplied' && typeof v === 'number' && v > 0) || (c.loyalty || 0) > 0; }
 const nphCmp = (v, q) => (q.op === 'le' ? v <= q.n : q.op === 'ge' ? v >= q.n : v === q.n);

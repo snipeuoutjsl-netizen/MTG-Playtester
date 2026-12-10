@@ -123,15 +123,29 @@ function ownEtbCounters(c, ex) {
   { const its = kwItems(tx); const mi = its.map(x => x.match(/^modular (\d+)$/i)).find(Boolean); if (mi) tx += `\n~ enters with ${mi[1]} +1/+1 counters on it.`;
     const vn = its.map(x => x.match(/^vanishing (\d+)$/i)).find(Boolean); if (vn) tx += `\n~ enters with ${vn[1]} time counters on it.`;   // CR 702.63a
     const fd = its.map(x => x.match(/^fading (\d+)$/i)).find(Boolean); if (fd) tx += `\n~ enters with ${fd[1]} fade counters on it.`; }   // CR 702.32a   // v0.96.1 modular (CR 702.43a)
-  const m = tx.match(/\benters(?: the battlefield)? with (twice )?(an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) ([a-z][a-z-]*|\+1\/\+1|[−-]1\/[−-]1) counters? on it/i);   // v0.99.32 also "twice X"
+  tx = entryIfText(tx, c);   // v0.99.141 "If ~ was kicked, it enters with ..."
+  tx = tx.replace(/(\benters(?: the battlefield)? with )([^.\n]+? counters? on (?:it|him|her) for each [^.\n]+?) and (an? (?:[a-z-]+|\+1\/\+1) counter on (?:it|him|her) for each [^.\n]+)/gi, (all, e, x, y) => `${e}${x}.\n~ ${e}${y}`);   // Ulasht: "a counter for each other red creature ... and a counter for each other green creature ..." is two counts
+  const lines = tx.replace(/\([^()]*\)/g, '').split('\n').filter(l => OWN_ENTER.test(l));   /* not the reminder text of modular, vanishing or fading */ if (lines.length > 1) { for (const l of lines) ownEtbCounters1(c, ex, l); return; } ownEtbCounters1(c, ex, tx);   // every such line counts (the Volvers kicked twice)
+}
+const OWN_ENTER = /\benters(?: the battlefield)? with (?:twice )?(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) (?:[a-z][a-z-]*|\+1\/\+1|[−-]1\/[−-]1) counters?\b/i;
+// "If this creature was kicked, it enters with two +1/+1 counters on it and with flying." (614.1c, 702.33e): the condition is checked as it enters. It used to enter with the counters either way.
+function entryIfText(tx, c) {
+  if (!/\bif [^,.]+, (?:it|~|he|she|this \w+) enters(?: the battlefield)? with\b/i.test(tx)) return tx;
+  return tx.split('\n').map(l => l.replace(/^If ([^,.]+), (?:it|~|he|she|this \w+) enters(?: the battlefield)? with (.+)$/i, (all, cond, rest) => { let v = null; try { v = evalCond(cond, c); } catch (e) { v = null; }
+    if (v === null) { log(`${c.name}: check yourself whether ${cond.replace(/~/g, 'it')}; if not, take its counters off`); v = true; } if (!v) return ''; rest = rest.replace(/^(\w+) additional /i, '$1 '); const w = /^(.*?counters?(?: on (?:it|him|her))?) and with (.+?)\.?$/i.exec(rest); if (!w) return '~ enters with ' + rest;
+    const q = /^"(.+)"$/.exec(w[2].trim()); if (q) { (c.gained = c.gained || []).push(q[1]); log(`${c.name}: it has "${q[1]}"`); } else for (const k of w[2].toLowerCase().split(/,? and |, /)) { addKwFx(c.id, k.trim(), { until: 'manual' }); log(`${c.name}: it has ${k.trim()}`); } return '~ enters with ' + w[1] + (/ on (?:it|him|her)$/i.test(w[1]) ? '' : ' on it') + '.'; })).join('\n');
+}
+function ownEtbCounters1(c, ex, tx) {
+  const m = tx.match(/\benters(?: the battlefield)? with (twice )?(an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) ([a-z][a-z-]*|\+1\/\+1|[−-]1\/[−-]1) counters? on (?:it|him|her)\b/i);   // v0.99.32 also "twice X"
   if (!m) return;
   if (!etbCounterCondOk(c, tx)) return;   // v0.99.81 Raid: "... counter on it if you attacked this turn"
   // v0.84 "...counter on it for each <type> card exiled with it" (Murktide Regent): one per matching card exiled while casting it (delve), not a flat one.
-  const fe = tx.match(/\bcounters? on it for each ([^.]+?)(?:\.|$)/im);
+  const fe = tx.match(/\bcounters? on (?:it|him|her) for each ([^.]+?)(?:\.|$)/im);
   let n;
   if (fe) {
     const em = /^(.+?) cards? exiled with it$/i.exec(fe[1].trim());
     if (em) { const phrase = em[1].replace(/\s+and\s+/g, ' or '); n = (c.exiledWith || []).filter(e => filterMatches(phrase, { name: e.name })).length; log(`${c.name}: ${n} ${em[1]} card${n === 1 ? '' : 's'} exiled with it while casting it: enters with ${n} counter${n === 1 ? '' : 's'}`); if (!n) return; }
+    else if ((n = (() => { const num = /^\d+$/.test(m[2]) ? +m[2] : TOKEN_NUMW[m[2].toLowerCase()] || 1; let k = null; try { k = ccCount(fe[1].trim(), c, c); } catch (e) { k = null; } return k === null || k === undefined ? null : num * k; })()) !== null) { if (!n) return; }   // v0.99.141 "for each time it was kicked", "for each creature you control": counted (src/87-cost-changes.js ccCount)
     else { log(`${c.name}: enters with counters "for each ${fe[1]}": count them yourself and add the counters by hand`); toast('Add counters by hand', `${c.name} gets one counter for each ${fe[1]}. The app cannot count that, so add them from the card menu.`); return; }
   } else n = (m[1] ? 2 : 1) * (/^x$/i.test(m[2]) ? (+c.xValue || 0) : /^\d+$/.test(m[2]) ? +m[2] : (TOKEN_NUMW[m[2].toLowerCase()] || 1));   // CR 107.3m: X is 0 unless it was cast with X chosen
   if (!n) return;
