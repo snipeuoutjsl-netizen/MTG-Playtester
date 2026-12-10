@@ -31,12 +31,12 @@ function unlockDoor(c, fi) {
 function roomUnlocked(c, fi) {
   const p = roomParent(c); if (!p) return; const door = p.fc[fi];
   for (const line of String(door.tx || '').split('\n')) { const m = line.trim().match(/^When(?:ever)? you unlock this door, (.+)$/i);
-    if (m) queueTrigger({ kind: 'ability', cardId: c.id, cardName: c.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `You unlocked ${door.name} (rule 709.5)`, noYield: true }); }
+    if (m) ttPush(c, 'unlock', {}, { kind: 'ability', cardId: c.id, cardName: c.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `You unlocked ${door.name} (rule 709.5)`, noYield: true }); }
   if (roomDoors(c).every(Boolean)) {   // fully unlocked
     log(`${c.name} is fully unlocked`);
-    for (const line of String(roomText(c, '') || '').split('\n')) { const m = line.trim().match(/^When(?:ever)? you fully unlock this Room, (.+)$/i); if (m) queueTrigger({ kind: 'ability', cardId: c.id, cardName: c.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `${c.name} is fully unlocked`, noYield: true }); }
+    for (const line of String(roomText(c, '') || '').split('\n')) { const m = line.trim().match(/^When(?:ever)? you fully unlock this Room, (.+)$/i); if (m) ttPush(c, 'unlock', {}, { kind: 'ability', cardId: c.id, cardName: c.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `${c.name} is fully unlocked`, noYield: true }); }
     for (const o of state.battlefield) { const tx = String((rulesInfo(o) || {}).tx || '');
-      for (const line of tx.split('\n')) { const m = line.match(/\bwhenever you fully unlock a Room, (.+)$/i); if (m) queueTrigger({ kind: 'ability', cardId: o.id, cardName: o.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `You fully unlocked ${c.name} (eerie)` }); } }
+      for (const line of tx.split('\n')) { const m = line.match(/\bwhenever you fully unlock a Room, (.+)$/i); if (m) ttPush(o, 'unlock', {}, { kind: 'ability', cardId: o.id, cardName: o.name, text: line.trim(), effect: m[1], special: null, optional: false, why: `You fully unlocked ${c.name} (eerie)` }); } }
   }
 }
 // the unlock special action, offered like an ability (it shows in the ability menu and the door chip runs it)

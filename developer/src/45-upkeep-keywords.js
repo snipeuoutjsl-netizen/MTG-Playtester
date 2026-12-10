@@ -39,7 +39,7 @@ KW_EFFECTS['vanishing'] = obj => {
   const f = findCard(obj.sourceId); if (!f || f.zone !== 'battlefield' || kwCtr(f.card, 'time') < 1) return [];   // intervening "if" (CR 603.4): rechecked as it resolves
   return [{ full: true, label: `Remove a time counter from ${obj.sourceName} (${kwCtr(f.card, 'time')} now)`, fn: () => {
     addCounter(obj.sourceId, -1, 'time'); const g = findCard(obj.sourceId);
-    if (g && g.zone === 'battlefield' && kwCtr(g.card, 'time') === 0) state.pendingTriggers.push({ kind: 'ability', cardId: obj.sourceId, cardName: obj.sourceName, text: 'Vanishing (keyword, CR 702.63a): when the last time counter is removed from this permanent, sacrifice it.', effect: 'Sacrifice this permanent.', special: 'kw', kw: 'vanishing-sac', optional: false, why: 'The last time counter was removed.' });
+    if (g && g.zone === 'battlefield' && kwCtr(g.card, 'time') === 0) ttPush(g.card, 'counters', {}, { kind: 'ability', cardId: obj.sourceId, cardName: obj.sourceName, text: 'Vanishing (keyword, CR 702.63a): when the last time counter is removed from this permanent, sacrifice it.', effect: 'Sacrifice this permanent.', special: 'kw', kw: 'vanishing-sac', optional: false, why: 'The last time counter was removed.' });
   } }];
 };
 KW_EFFECTS['vanishing-sac'] = obj => [{ full: true, label: `Sacrifice ${obj.sourceName}`, fn: () => sacrificeIt(obj, 'vanishing: the last time counter was removed') }];

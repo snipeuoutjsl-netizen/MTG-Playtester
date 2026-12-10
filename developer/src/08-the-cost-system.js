@@ -713,7 +713,7 @@ function makeSpellCopies(spellId, n, srcName, mods) {
   const orig = state.stack[i]; if ((orig.ability && !orig.pw) || orig.opp) {   /* v0.99.140 a loyalty ability on the stack can be copied too (707.10) */ log(`${srcName || 'Copy'}: only your own spells are copied here`); return 0; }   // v0.99.133 a permanent spell is copied too: the copy becomes a token as it resolves (707.10f, 608.3f)
   for (let k = 0; k < n; k++) {
     const cp = JSON.parse(JSON.stringify(orig)); cp.id = state.nextId++; cp.copy = true; delete cp.gyExile; cp.castFrom = orig.castFrom; if (mods) Object.assign(cp, mods);   // v0.99.133 "The copy isn't legendary and has starting loyalty X"
-    state.stack.push(cp);
+    state.stack.push(cp); if (!orig.pw) fireTrigger('copyspell', { card: cp });   // v0.99.143 "whenever you cast or copy" (magecraft): once for each copy
   }
   state.priority = { active: true, passed: false };
   const copies = state.stack.filter(x => x.copy && x.id > orig.id).slice(-n);

@@ -265,7 +265,7 @@ const RULES_TABLE = [
   ['702.192', 'Paradigm', 'ability', 'none'],
   ['702.193', 'Power-up', 'ability', 'none'],
   ['702.194', 'Teamwork', 'ability', 'named'],
-  ['702.195', 'Storied', 'ability', 'none'],
+  ['702.195', 'Storied', 'ability', 'tested'],
   ['702.196', 'Beam me up', 'ability', 'none'],
 ];
 const RULES_BY_NAME = new Map(RULES_TABLE.map(r => [r[1].toLowerCase().split(' (')[0], r]));

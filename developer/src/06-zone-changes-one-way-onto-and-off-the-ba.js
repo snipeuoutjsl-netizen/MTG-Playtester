@@ -38,7 +38,7 @@ function enterBattlefield(c, o = {}) {
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
     if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
  }
-  if (ask) queueTrigger({ kind: 'choose', cardId: c.id, what: ask });
+  if (ask) queueTrigger({ kind: 'choose', cardId: c.id, what: ask });   // (entryChoice: src/87-enters-with.js)
   memNote('entered', c);
   if (o.afterPlace) o.afterPlace(c);
   if (!c.prepared && prepSpellOf(c) && entersPrepared(c)) becomePrepared(c, 'it enters prepared');   // CR 723.3c

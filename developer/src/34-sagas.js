@@ -18,7 +18,7 @@ function sagaAdvance(c, entering) {
   c.counters.lore = before + add;
   const n = c.counters.lore, last = Math.max(...chs.flatMap(x => x.nums));
   log(`${c.name}: lore counter added (${n})`);
-  for (const ch of chs) if (ch.nums.some(k => k > before && k <= n)) state.pendingTriggers.push({ kind: 'ability', cardId: c.id, cardName: c.name, text: `Chapter ${ch.label} \u2014 ${ch.text}`, effect: ch.text, special: null, optional: /\byou may\b/i.test(ch.text), why: `${c.name} now has ${n} lore counter${n === 1 ? '' : 's'}, so chapter ${ch.label} triggers.` });
+  for (const ch of chs) if (ch.nums.some(k => k > before && k <= n)) ttPush(c, 'counters', { card: c }, { kind: 'ability', cardId: c.id, cardName: c.name, text: `Chapter ${ch.label} \u2014 ${ch.text}`, effect: ch.text, special: null, optional: /\byou may\b/i.test(ch.text), why: `${c.name} now has ${n} lore counter${n === 1 ? '' : 's'}, so chapter ${ch.label} triggers.` });
   if (n >= last) state.pendingTriggers.push({ kind: 'sagaSac', cardId: c.id });
 }
 function sagaCheck() {
