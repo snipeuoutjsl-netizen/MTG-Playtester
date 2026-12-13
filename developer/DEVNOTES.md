@@ -1,5 +1,11 @@
 
 
+- src/87-mana-abilities.js (new). Triggered mana abilities (605.1b) are read by manaTrigRead and never queued (fireTrigger's add returns early for 'tapmana'). manaTapped adds their mana after a tap by hand. manaMult reads "produces twice / three times as much" (106.12b). manaExtraSlots gives payments the extra mana whose colour is known before the tap (xslot sources). PAY_SLOTS records which parts a plan used, and manaTapPaid floats the rest.
+- Rocks: a cost of "Sacrifice a <thing>" (r.sacOther, picked with gatherCosts, never used by an automatic payment); "{C} for each <kind> counter on this artifact" (r.perCtr); rockFixed counts both. grantedLandAny (Chromatic Lantern) and Goldspan Dragon's Treasures in grantedRock.
+- src/87-top-cards.js (new): drawEqualRead/drawEqualOpt ("draw cards equal to <amount>", including "discard your hand. If you do"); freeHandRead/freeHandOpt with state.freeHand (608.2g); castLifeX ("pay X life" as an additional cost, with askLifeAmount); ofEachSplit (Academy Manufactor, 614.1a).
+- 'riot' added to the grantable keywords. Mox Diamond: "would enter" without "the battlefield". countExpr: "spells you've cast this turn". "Each opponent loses N life" is no longer dropped beside a targeted part (it was skipped whenever there was a bound option).
+- The card reader sees the whole card (RE_SRC_TEXT), so a linked ability (Chrome Mox imprint) reads as handled.
+
 - src/87-trigger-times.js (new). Short names: selfShorts(full) finds them in the card's own text (201.5c); selfNameRe and loySelf use selfNamePart. A part that is a creature type or a keyword, or that belongs to another name ("Marit Lage", "named Ajani's Pridemate"), is not one.
 - 603.2d: ttRead(line) turns "if <cause> causes a triggered ability of <whose> to trigger" into tests. ttExtra(src, t, ev, ctx, names) counts them, and fireTrigger's add() puts the ability on that many more times through add0, so "only once each turn" still counts. Abilities queued outside fireTrigger (chapters, Room doors, soulbond, exploit, vanishing, state triggers) go through ttPush. ttGone keeps permanents that left in the same event (Teysa dying with others).
 - The old 'attack-any' for "a creature you control attacks" is gone: the grammar reads it, once for each attacker, and passes the attacker on as otherId.

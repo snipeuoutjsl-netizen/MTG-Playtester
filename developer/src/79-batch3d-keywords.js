@@ -19,7 +19,7 @@
 //    Commander it still includes the commander (702.139b).
 
 // ---- keywords that other permanents and effects can give (src/02 GRANTABLE reads "have <keyword>" and "gains <keyword> until end of turn")
-for (const k of ['melee', 'dethrone', 'exalted', 'battle cry', 'mentor', 'training']) if (!GRANTABLE.includes(k)) GRANTABLE.push(k);
+for (const k of ['melee', 'dethrone', 'exalted', 'battle cry', 'mentor', 'training', 'riot']) if (!GRANTABLE.includes(k)) GRANTABLE.push(k);
 // How many instances of a keyword a permanent has from something other than its own printed keyword lines: static abilities of other permanents
 // (each source is one instance), its own conditional statics, effects ("gains melee until end of turn"), becoming something, soulbond.
 function kwGrantCount(c, kw) {

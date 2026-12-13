@@ -53,6 +53,7 @@ function ifYouDoOptions(tx, obj) {
   const clean = String(tx || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const sents = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
   if (typeof parseDrawDiscard === 'function' && parseDrawDiscard(clean)) return null;   // discard/draw pairs have their own reader
+  if ((drawEqualRead(clean) || {}).discard) return null;   // v0.99.144 "you may discard your hand. If you do, draw cards equal to …" (src/87-top-cards.js)
   const j = sents.findIndex((x, i) => i > 0 && IFDO_RE.test(x)); if (j < 1) return null;
   const A = sents.slice(0, j).join(' '), B = sents[j].replace(IFDO_RE, ''), rest = sents.slice(j + 1).join(' ');
   const B1 = B[0].toUpperCase() + B.slice(1);

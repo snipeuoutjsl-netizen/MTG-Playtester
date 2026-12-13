@@ -118,7 +118,7 @@ function kwsIn(text) { return String(text).toLowerCase().split(/,\s*(?:and\s+)?|
 function durationOptions(sentence, obj, targets) {
   const s = String(sentence).replace(/’/g, "'").trim(), src = obj.sourceName || 'this', out = [];
   if (!s) return out;
-  const until = durKey(s), uw = UNTIL_WORDS[until], isDur = DUR_RE.test(s.replace(/\b(?:who|that|which) (?:lost|gained|has lost|has gained|was dealt|were dealt|attacked|died|entered|cast)\b[^.,;]*?\bthis turn\b/gi, ''));   // v0.99.76 "opponent who lost life this turn" describes what to count, it is not a duration
+  const until = durKey(s), uw = UNTIL_WORDS[until], isDur = DUR_RE.test(s.replace(/\b(?:who|that|which) (?:lost|gained|has lost|has gained|was dealt|were dealt|attacked|died|entered|cast)\b[^.,;]*?\bthis turn\b/gi, '').replace(/\b(?:number of (?:\w+ )?(?:spells?|cards?|creatures?|permanents?) (?:you(?:'ve| have)?|that|which)|(?:spells?|cards?|creatures?|permanents?) you(?:'ve| have)) (?:cast|drawn|drew|sacrificed|discarded)\b[^.,;]*?\bthis turn\b/gi, ''));   // v0.99.144 "the number of spells you've cast this turn" is a count too (Narset, Jeskai Waymaster)   // v0.99.76 "opponent who lost life this turn" describes what to count, it is not a duration
   let who = (targets && targets.length) ? targets : null, group = null, m;
   if (!who) {
     // v0.99.79 any group the sentence names ("All creatures get -2/-2", "Attacking creatures get +1/+0", "Creatures you control get +1/+1"): read with the same subject rules as static abilities
