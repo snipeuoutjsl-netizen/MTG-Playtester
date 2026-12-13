@@ -38,14 +38,14 @@ function manaPaymentAllocation(parts, pool, sources, chosen) {
     pipOf.delete(unitOf.get(swap)); unitOf.delete(swap);
   }
   if (life > (state ? state.life : 0)) { back(); return { ok: false, pool: p, used: [], poolUsed: 0, needLands: pips.length + baseGeneric, life: 0 }; }   // CR 119.4: you can pay life only if your life total is at least that much
-  const used = []; let snowUsed = []; LAND_PAY_COLS = new Map();
-  for (const [u, pi] of pipOf) { const x = units[u]; if (x.src === undefined) { p[x.col]--; if (x.snow) snowUsed.push(x.col); } else { used.push(x.src); const s = sources[x.src]; if (s && s.card) LAND_PAY_COLS.set(s.card.id, pips[pi].opts.find(o => s.colors.has(o)) || [...s.colors][0]); } }
+  const used = []; let snowUsed = []; LAND_PAY_COLS = new Map(); PAY_SLOTS = new Map();
+  for (const [u, pi] of pipOf) { const x = units[u]; if (x.src === undefined) { p[x.col]--; if (x.snow) snowUsed.push(x.col); } else { used.push(x.src); const s = sources[x.src]; paySlotNote(s); if (s && s.card && s.xslot === undefined) LAND_PAY_COLS.set(s.card.id, pips[pi].opts.find(o => s.colors.has(o)) || [...s.colors][0]); } }
   const nLands = used.length;
   for (const k of Object.keys(p)) { const use = Math.min(generic, p[k]); p[k] -= use; generic -= use; }
   const poolUsed = Object.keys(p).reduce((a, k) => a + p0[k] - p[k], 0);
   if (life) Object.defineProperty(p, '_life', { value: life, enumerable: false, writable: true, configurable: true });   // paid by whoever spends this pool: see settlePhyrexianLife
   const spare = avail.filter(i => !used.includes(i)).sort((a, b) => ((sources[a].sac ? 1 : 0) - (sources[b].sac ? 1 : 0)) || (sources[a].colors.size - sources[b].colors.size));
-  for (const i of spare) { if (generic <= 0) break; used.push(i); generic--; }
+  for (const i of spare) { if (generic <= 0) break; used.push(i); paySlotNote(sources[i]); generic--; }
   if (snowUsed.length) Object.defineProperty(p, '_snow', { value: snowUsed, enumerable: false, writable: true, configurable: true });   // taken off state.poolSnow when this is paid
   back();
   return { ok: generic <= 0, life, pool: p, used, poolUsed, needLands: nLands + Math.max(0, generic) };

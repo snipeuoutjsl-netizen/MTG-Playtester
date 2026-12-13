@@ -89,7 +89,9 @@ function deckTokenDefs() {
   tokenCache = { key, defs: [...map.values()] }; return tokenCache.defs;
 }
 function makeTokensFromDef(d, n, src) {
-  if (!state) return; snap();
+  if (!state) return;
+  { const oe = ofEachSplit(d, n); if (oe) { for (const [d2, n2] of oe) makeTokensFromDef(d2, n2, src); return; } }   // v0.99.144 Academy Manufactor (src/87-top-cards.js)
+  snap();
   n = adjustTokenCount(n, d, src);   // CR 614: Doubling Season and friends, read from the rules text (53)
   for (let i = 0; i < n; i++) {
     const c = newCard(d.name, { token: true, tk: { pt: d.pt, subs: [...d.subs], col: [...d.col], tx: d.tx, types: [...d.types], type: d.type, legendary: !!d.legendary } });

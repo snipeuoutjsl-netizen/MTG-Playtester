@@ -195,8 +195,10 @@ function manaSources() {
       if(st.ok===false) continue;
       if(PAY_CTX && r.noSpend==='nonartifact' && !state.battlefield.includes(PAY_CTX) && !/\bArtifact\b/.test(PAY_CTX.token ? ((PAY_CTX.tk&&PAY_CTX.tk.type)||'') : ((cardInfo(PAY_CTX.name)||{}).t||'').split(' // ')[0])) continue;   // "This mana can't be spent to cast a nonartifact spell"
       if(PAY_CTX && r.only && !spendOnlyOk(r.only, PAY_CTX)) continue;               // restriction clearly not met: not offered automatically (tap it by hand to override)
-      if(r.fixed) r.fixed.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:r.fixed.length, sac:!!r.sac}));
+      if(r.sacOther) continue;   // v0.99.144 a payment never sacrifices another permanent by itself (Ashnod's Altar): use it by hand first
+      if(r.fixed){ const fx=rockFixed(c,r); fx.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:fx.length, sac:!!r.sac})); }
       else out.push({card:c, colors:new Set(rockColors(c)), any:true, slot:0, of:1, sac:!!r.sac});
+      if(r.tap) manaExtraSlots(c).forEach((cs,k)=>out.push({card:c, colors:new Set(cs), any:true, xslot:k, sac:!!r.sac}));   // v0.99.144 Mana Reflection
       continue;
     }
     if(c.tapped) continue;
@@ -204,13 +206,14 @@ function manaSources() {
     // (Leyline of the Guildpact, Dryad of the Ilysian Grove, Urborg, Blood Moon...).
     { const om = ovrLandMana(c); if (om) { if (!om.length) continue; om.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:om.length})); continue; } }   // a land that lost its abilities (Song of the Dryads, Imprisoned in the Moon)
     const lm=landMulti(c);
-    if(lm){ lm.fixed.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:lm.fixed.length})); continue; }
+    if(lm){ lm.fixed.forEach((col,k)=>out.push({card:c, colors:new Set([col]), any:true, slot:k, of:lm.fixed.length})); manaExtraSlots(c).forEach((cs,k)=>out.push({card:c, colors:new Set(cs), any:true, xslot:k})); continue; }
     let cols=landManaColors(c);
     // v0.99.110 a land whose coloured mana has a spending restriction (Cavern of Souls: "only to cast a creature spell of the chosen type") offers only the colours
     // of the abilities that may pay for this spell, so its any-colour mana is not used for a spell it can't pay for
     if(PAY_CTX){ const abs=landManaAbilities(c); if(abs.some(ab=>ab.only)){ const ok=new Set(abs.filter(ab=>landAbUsable(ab,c)&&(!ab.only||spendOnlyOk(ab.only,PAY_CTX))).flatMap(ab=>ab.fixed&&ab.fixed.length===1?ab.fixed:abColors(ab))); cols=cols.filter(x=>ok.has(x)); if(abs.some(ab=>ab.fixed&&ab.fixed.includes('C')&&!ab.only)&&!cols.includes('C')) cols.push('C'); } }
     if(!cols.length) continue;
     out.push({card:c, colors:new Set(cols), any:true});
+    manaExtraSlots(c).forEach((cs,k)=>out.push({card:c, colors:new Set(cs), any:true, xslot:k}));   // v0.99.144 the extra mana it makes when tapped (Wild Growth, Mana Reflection)
   }
   return out;
 }

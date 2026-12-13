@@ -38,13 +38,14 @@ const STATIC_PATTERNS = [
   [/\benters(?: the battlefield)? tapped\b|you may pay 2 life\. if you don't/i, 'Enters tapped (or asks you to pay life, for shock lands).'],
   [/opening hand, you may begin the game with it on the battlefield/i, 'Opening-hand ability: offered on the pre-game screen.'],
   [/enters(?: the battlefield)? with (?:X|twice X|\w+) \+1\/\+1 counters? on it/i, 'Enters with counters: the app adds them when it resolves (X is the X you chose).'],
+  [/^(?:.+? spells?|Spells?) you (?:control|cast)(?: of the chosen type)? can'?t be countered\.?$/i, "Static ability: those spells can't be countered (checked when anything tries to counter them, src/78)."],   // v0.99.144 Rhythm of the Wild
   [/^(?:this spell|~) can'?t be countered\.?$/i, "Can't be countered: counterspells and abilities that counter it do nothing (checked when you try to counter it)."],
   [/enters(?: the battlefield)? with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) [a-z-]+ counters? on it/i, 'Enters with counters: the app puts them on as it enters (counter-kind is tracked and shown on the card).'],
   [/you may play (?:an|one|two|three|\d+) additional lands? on each of your turns/i, 'Extra land drops: the app counts land plays against 1 + the additional plays your permanents allow.'],
   [/^(?:~|this \w+) doesn'?t untap during your untap step\.?$|nonbasic lands don'?t untap during their controllers' untap steps/i, "Doesn't untap: the app leaves it tapped during your untap step."],
   [/^As ~ enters(?: the battlefield)?, choose an? (?!.*\bfrom among\b)/i, 'Choice as it enters: a window asks for your choice (creature type, card name, colour…) and the app remembers it on the card (shown on the tile).'],
   [/^As ~ enters(?: the battlefield)?, choose [A-Z][\w' -]*? or [A-Z][\w' -]*?\.?$/, 'Choice as it enters (CR 614.12c): a window asks for one of the two words, and only the ability after that word is in effect.'],
-  [/^If ~ would enter the battlefield, you may discard an? \w+ card instead/i, 'Replacement effect: when it would enter, a window asks you to discard or sends it to the graveyard (rule 614.1).'],
+  [/^If (?:~|this \w+) would enter(?: the battlefield)?, you may discard an? \w+ card instead/i, 'Replacement effect: when it would enter, a window asks you to discard or sends it to the graveyard (rule 614.1).'],
   [/counters? would be put on .*(?:that many plus (?:one|two|\d+)|twice that many)|would put one or more counters on .*twice that many/i, 'Replacement effect: whenever counters are put on a matching permanent (including as it enters) the app adds the extra counters and logs it. Manual +/- counter buttons are not changed.'],
   [/^Activated abilities of sources with the chosen name can't be activated/i, 'Ability lock: the app refuses to activate abilities of sources with the chosen name.'],
   [/you may have (?:~|this land) enter (?:the battlefield )?tapped as a copy of any land/i, 'Vesuva: a window asks which land to copy as it enters; it enters tapped (the Vesuva window handles the name swap).'],
@@ -94,9 +95,11 @@ function triggerRuling(t) {
   return null;
 }
 const COMPILE_CACHE = new Map();
+let RE_SRC_TEXT = '';   // v0.99.144 the whole text of the card being read: an effect linked to another ability of it (607.2a, Chrome Mox) is read with it
 function compileCardOne(c) {
   const info = c && !c.token ? cardInfo(c.name) : null;
   if (!info) return null;
+  RE_SRC_TEXT = info.tx || '';
   const ck = norm(info.name) + '|' + (info.tx || '').length + '|' + (info.t || '');
   if (COMPILE_CACHE.has(ck)) return COMPILE_CACHE.get(ck);
   const short = info.name.split(' // ')[0];
@@ -190,6 +193,7 @@ function compileCardOne(c) {
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
       const t = trig[trigIx++];
+      { const mn = manaLineNote(stripped); if (mn && t && t.ev) { push(text, 'triggered', 'ok', mn, { ev: t.ev }); continue; } }   // v0.99.144 (src/87-mana-abilities.js)
       if (t && t.gram) {   // v0.99.127 read by the trigger grammar (src/04-trigger-grammar.js)
         const eff = recognizedEffects(t.effect), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
         if (t.handled) push(text, 'triggered', eff.length ? 'ok' : 'part', `${t.handled}.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
@@ -203,6 +207,7 @@ function compileCardOne(c) {
       continue;
     }
     // mana ability
+    { const mn = manaLineNote(stripped); if (mn) { push(text, 'static', 'ok', mn); continue; } }   // v0.99.144 Chromatic Lantern, Goldspan Dragon, Mana Reflection
     if (/^(?:this creature|enchanted creature|equipped creature) has protection from each colou?r among permanents you control/i.test(stripped)) { push(text, 'static', 'ok', 'Protection from each color your permanents have now (rule 702.16).'); continue; }   // v0.99.140
     if (manaAmongLine(stripped) !== stripped) { push(text, 'mana', 'ok', 'Mana ability: one mana of each color among the permanents it names, looked up as you use it (rule 605.1a).'); continue; }   // v0.99.140
     if (/^(?:[A-Z][A-Za-z' ]+ \u2014 )?(?:\{T\}(?:,[^:]+)?|Sacrifice [^,:]+): Add\b/.test(stripped)) {
@@ -354,7 +359,7 @@ function uncoveredClauses(effectText) {
 function recognizedEffects(tx) {
   if (!state) { state = freshState(); try { return recognizedEffects(tx); } finally { state = null; } }   // v0.99.32 read cards with no game running (an empty board), instead of crashing on 837 cards
   if (hasRawQuote(tx)) return recognizedEffects(maskQuotes(tx)).map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o);
-  const r = effectOptions(tx, { sourceName: '~', sourceId: -1 }).map(o => o.label ? o.label.toLowerCase() : o.summary);
+  const r = effectOptions(tx, { sourceName: '~', sourceId: -1, srcText: RE_SRC_TEXT }).map(o => o.label ? o.label.toLowerCase() : o.summary);
   if (r.length) return r;
   // effects on a chosen target are applied once the target is picked (targetedOptions), so they count as handled
   const t = String(tx).replace(/\([^)]*\)/g, '');

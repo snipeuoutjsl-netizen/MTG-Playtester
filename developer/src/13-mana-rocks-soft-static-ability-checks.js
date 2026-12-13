@@ -8,6 +8,7 @@ function grantedRock(c) {
   if (!state || !c || !state.battlefield.includes(c)) return null; let ti; try { ti = permTypeInfo(c); } catch (e) { return null; }
   for (const g of state.battlefield) { if (g === c && false) continue;
     for (const ln of String(cardText(g) || '').replace(/[\u201c\u201d]/g, '"').split('\n')) {
+      if (/^Treasures you control have "\{T\}, Sacrifice this artifact: Add two mana of any one colou?r\."\.?$/i.test(ln.trim()) && ti.subs && ti.subs.has('treasure')) return { choice: ['W', 'U', 'B', 'R', 'G'], multi: 2, tap: true, sac: true, cond: null, granted: g.name };   // v0.99.144 Goldspan Dragon
       const m = /^(creatures|artifacts|creature tokens|artifact creatures) you control have "\{T\}: Add (one mana of any color|\{[WUBRGC]\})\."\.?$/i.exec(ln.trim()); if (!m) continue;
       const k = m[1].toLowerCase(), ok = k === 'creatures' ? ti.types.has('creature') : k === 'artifacts' ? ti.types.has('artifact') : k === 'creature tokens' ? ti.types.has('creature') && !!c.token : ti.types.has('creature') && ti.types.has('artifact');
       if (!ok) continue; const fx = /^\{([WUBRGC])\}$/.exec(m[2]);
@@ -17,7 +18,7 @@ function grantedRock(c) {
 }
 function rockInfo(c) {
   if (!c || (!c.token && isLandName(c.name))) return null;
-  { const own = rockInfo0(c); if (own) return own; return grantedRock(c); }
+  { const own = rockInfo0(c); if (own && !(c.token && /treasure/i.test(c.name))) return own; const g = grantedRock(c); return g && (!own || (g.multi || 1) > (own.multi || 1)) ? g : own; }   // v0.99.144 a Treasure uses the better of its own ability and one it is given
 }
 function rockInfo0(c) {
   const tx = cardText(c);
@@ -31,7 +32,7 @@ function rockInfo0(c) {
     // v0.99.32 CR 605.1a: a mana ability is any activated ability that adds mana (no target, not loyalty). The app pays {T} and "Sacrifice this ..." itself,
     // so Treasure, Lotus Petal, Eldrazi Spawn/Scion and the like are mana sources too. Costs it cannot pay itself (mana, life, other permanents) stay manual.
     let comps; try { comps = parseCostComps(m[1].trim(), (cardInfo(c.name) || {}).name ? cardInfo(c.name).name.split(' // ')[0] : c.name); } catch (e) { comps = null; }
-    if (!comps || !comps.length || !comps.every(k => k.k === 'tap' || k.k === 'sacSelf' || k.k === 'mana') || comps.filter(k => k.k === 'mana').length > 1) continue;   // v0.99.73 a mana cost too (Signets: "{1}, {T}: Add {W}{B}"; Prophetic Prism)
+    if (!comps || !comps.length || !comps.every(k => k.k === 'tap' || k.k === 'sacSelf' || k.k === 'mana' || (k.k === 'sac' && k.n === 1)) || comps.filter(k => k.k === 'mana').length > 1 || comps.filter(k => k.k === 'sac').length > 1) continue;   // v0.99.144 one other permanent sacrificed (Ashnod's Altar)   // v0.99.73 a mana cost too (Signets: "{1}, {T}: Add {W}{B}"; Prophetic Prism)
     if (movesLibraryCard(m[1], m[2])) continue;   // v0.99.117 CR 605.1a: "Add {W}{U}. Draw a card." (Skycloud Egg) is no mana ability: it is activated through the stack, not used to pay
     const body = m[2];
     const first = body.split(/(?<=\.)\s+/)[0], rest = body.slice(first.length).trim();
@@ -40,13 +41,14 @@ function rockInfo0(c) {
     if ((mm = first.match(/^((?:\{[WUBRGC]\})+)\.?$/))) r = { fixed: [...mm[1].matchAll(/\{([WUBRGC])\}/g)].map(x => x[1]) };
     else if ((mm = first.match(/^(\{[WUBRGC]\}(?:,? (?:or )?\{[WUBRGC]\})+)\.?$/))) r = { choice: [...mm[1].matchAll(/\{([WUBRGC])\}/g)].map(x => x[1]) };
     else if ((mm = manaAmong(first))) r = mm;   // v0.99.140 "one mana of any color among …", "for each color among …, add one mana of that color" (src/87-colors.js)
-    else if ((mm = first.match(/^\{([WUBRGC])\} for each (.+?) you control\.?$/i))) r = { fixed: [mm[1]], per: mm[2] + ' you control' };   // CR 106.1: Elvish Archdruid, Gaea's Cradle style
+    else if ((mm = first.match(/^\{([WUBRGC])\} for each (.+?) you control\.?$/i))) r = { fixed: [mm[1]], per: mm[2] + ' you control' };
+    else if ((mm = first.match(/^\{([WUBRGC])\} for each ([a-z]+) counter on (?:this \w+|~)\.?$/i))) r = { fixed: [mm[1]], perCtr: mm[2].toLowerCase() };   // v0.99.144 Everflowing Chalice (charge counters)   // CR 106.1: Elvish Archdruid, Gaea's Cradle style
     else if ((mm = first.match(/^(two|three|four|five) mana of any one color\.?$/i))) r = { choice: ['W', 'U', 'B', 'R', 'G'], multi: ({ two: 2, three: 3, four: 4, five: 5 })[mm[1].toLowerCase()] };   // Gilded Lotus
     else if (/^one mana of any color in your commander'?s colou?r identity\.?$/i.test(first)) r = { cmdId: true, choice: [] };   // v0.99.73 Arcane Signet (CR 903.4f: no commander, no mana)
     else if (/^one mana of any color\.?$/i.test(first)) r = { choice: ['W', 'U', 'B', 'R', 'G'] };
     else if (/^one mana of any of the exiled card'?s colou?rs?\.?$/i.test(first)) r = { exiled: true, choice: [] };   // v0.95.2 imprint (Chrome Mox)
     if (!r) continue;
-    r.tap = comps.some(k => k.k === 'tap'); r.sac = comps.some(k => k.k === 'sacSelf'); { const mc = comps.find(k => k.k === 'mana'); if (mc) r.payMana = mc.mana; }
+    r.tap = comps.some(k => k.k === 'tap'); r.sac = comps.some(k => k.k === 'sacSelf'); { const so = comps.find(k => k.k === 'sac'); if (so) r.sacOther = so; } { const mc = comps.find(k => k.k === 'mana'); if (mc) r.payMana = mc.mana; }
     const cm = (rest + ' ' + first).replace(/\([^)]*\)/g, ' ').match(/Activate (?:this ability )?only ([^.]+)\./i);   // v0.99.117 never from reminder text (CR 207.2a)
     r.cond = cm ? cm[1].trim() : null;
     { const rs = (rest + ' ' + first).replace(/\s+/g, ' '); if (/this mana can'?t be spent to cast (?:a )?nonartifact spells?/i.test(rs)) r.noSpend = 'nonartifact'; const so = rs.match(/spend this mana only (?:to|on) ([^.]+)\./i); if (so) r.only = so[1].trim(); }   // CR 106.6 restrictions on what the mana may pay for (Powerstone, Mishra's Workshop style)
@@ -160,6 +162,7 @@ function rockColors(c) {
 function rockStatus(c) {   // can this rock produce mana right now? (soft)
   const r = rockInfo(c); if (!r) return { ok: false, why: '' };
   if (r.tap && isSick(c)) return { ok: false, why: 'Summoning sickness: this creature came under your control this turn, so it cannot tap for mana (it has no haste).' };
+  if (r.sacOther && !compCands(r.sacOther, c.id, new Set()).length) return { ok: false, why: `You have nothing to pay "${r.sacOther.text}" with.` };
   if (r.exiled && !rockColors(c).length) return { ok: false, why: `${c.name} has no exiled card with a colour (imprint), so it adds no mana.` };
   if (r.cmdId && !cmdIdentity().length) return { ok: false, why: 'You have no commander (or it has no colours), so this adds no mana (rule 903.4f).' };
   if ((r.among || r.each) && !rockColors(c).length) return { ok: false, why: `There are no colors among ${r.among || r.each}, so there is no mana to add.` };
@@ -168,7 +171,7 @@ function rockStatus(c) {   // can this rock produce mana right now? (soft)
 function isManaPermanent(c) { return isLandName(c.name) || !!rockInfo(c); }
 // v0.99.32 A mana source whose cost includes sacrificing itself: payments use it automatically (last), but a double-click or the tap toggle never sacrifices it by accident.
 function isSacManaSource(c) { const r = !isLandName(c.name) && rockInfo(c); return !!(r && r.sac); }
-function manaVerb(r) { return r.sac ? (r.tap ? 'tapped and sacrificed' : 'sacrificed') : 'tapped'; }
+function manaVerb(r) { return r.sac ? (r.tap ? 'tapped and sacrificed' : 'sacrificed') : r.tap ? 'tapped' : 'activated'; }
 function manaSacrifice(c, r) {   // CR 602.2b / 601.2h: the sacrifice is part of the cost, so it happens as the mana is made; "dies"/"leaves" abilities trigger normally
   if (!r || !r.sac) return; const f = findCard(c.id); if (!f || f.zone !== 'battlefield') return;
   log(`${c.name}: sacrificed as part of a mana ability's cost (rule 605.3b: it does not use the stack)`); asSacrifice(f.card.id, () => leaveBattlefield(f.card, 'graveyard'));
@@ -180,6 +183,12 @@ function softWarn(title, msg, proceed) {
 }
 function tapRock(card) {
   const id = card.id, r = rockInfo(card);
+  if (r && r.sacOther && !card._sacPicks) {   // v0.99.144 "Sacrifice a creature: Add {C}{C}" (Ashnod's Altar): choose what to sacrifice first; it is part of the cost (602.2b)
+    const f0 = findCard(id); if (!f0 || f0.zone !== 'battlefield' || (r.tap && f0.card.tapped)) return;
+    gatherCosts(f0.card, [r.sacOther], picks => { const g = findCard(id); if (!g || g.zone !== 'battlefield') return; g.card._sacPicks = picks; try { tapRock(g.card); } finally { delete g.card._sacPicks; } });
+    return;
+  }
+  const sacPicks = card._sacPicks || null;
   if (r && r.payMana && !card._payingRock) {   // v0.99.73 pay the ability's own mana cost first (from your pool or other sources), then it makes its mana
     const f0 = findCard(id); if (!f0 || f0.zone !== 'battlefield' || (r.tap && f0.card.tapped)) return;
     payManaThen(f0.card, r.payMana, `${f0.card.name}: pay ${r.payMana}`, () => { const g = findCard(id); if (!g) return; g.card._payingRock = true; try { tapRock(g.card); } finally { delete g.card._payingRock; } });
@@ -188,17 +197,17 @@ function tapRock(card) {
   const run = () => {
     const f = findCard(id); if (!f || f.zone !== 'battlefield' || (r.tap && f.card.tapped)) return;
     if (r.fixed) {
-      let fx = r.fixed; if (r.per) { const n = csCount(r.per, f.card) || 0; fx = Array(n).fill(r.fixed[0]); }   // counted when you tap
-      snap(); if (r.tap) f.card.tapped = true; if (fx.length) noteManaTap(f.card, fx); markAbilityUsed(f.card); for (const col of fx) addFloatingMana(col, 1, r.only, f.card);
-      log(`${f.card.name} ${manaVerb(r)} → floated ${fx.join('') || 'no mana'}`); manaSacrifice(f.card, r); render(); return;
+      const fx = rockFixed(f.card, r);   // counted when you tap
+      snap(); if (sacPicks) applyPicks(f.card, sacPicks); if (r.tap) f.card.tapped = true; if (fx.length) noteManaTap(f.card, fx); markAbilityUsed(f.card); for (const col of fx) addFloatingMana(col, 1, r.only, f.card);
+      log(`${f.card.name} ${manaVerb(r)} → floated ${fx.join('') || 'no mana'}`); if (r.tap) manaTapped(f.card, fx); manaSacrifice(f.card, r); render(); return;
     }
     const colors = rockColors(f.card);
     const use = colors.length ? colors : ['W', 'U', 'B', 'R', 'G'];
     openManaChoice(f.card, color => {
       if (!color) return;
       const g = findCard(id); if (!g || g.zone !== 'battlefield' || (r.tap && g.card.tapped)) return;
-      const nm = r.multi || 1; snap(); if (r.tap) g.card.tapped = true; noteManaTap(g.card, Array(nm).fill(color)); markAbilityUsed(g.card); for (let k = 0; k < nm; k++) addFloatingMana(color, 1, r.only, g.card);
-      log(`${g.card.name} ${manaVerb(r)} → floated ${color.repeat(nm)}`); manaSacrifice(g.card, r); render();
+      const nm = r.multi || 1; snap(); if (sacPicks) applyPicks(g.card, sacPicks); if (r.tap) g.card.tapped = true; noteManaTap(g.card, Array(nm).fill(color)); markAbilityUsed(g.card); for (let k = 0; k < nm; k++) addFloatingMana(color, 1, r.only, g.card);
+      log(`${g.card.name} ${manaVerb(r)} → floated ${color.repeat(nm)}`); if (r.tap) manaTapped(g.card, Array(nm).fill(color)); manaSacrifice(g.card, r); render();
     }, use);
   };
   const st = rockStatus(card);
@@ -211,7 +220,7 @@ function landManaColors(c) {
   const eff = effectiveLandTypes(c);
   // Blood Moon / Magus of the Moon overwrite nonbasic lands into Mountains,
   // so their old mana abilities no longer apply.
-  if (eff.override) return eff.types.includes('Mountain') ? ['R'] : [];
+  if (eff.override) return grantedLandAny(c) ? MA_ANY.slice() : eff.types.includes('Mountain') ? ['R'] : [];
   const i = cardInfo(c.name), key = norm(c.name);
   // v0.99.102 the face that is up: a double-faced card's whole-card record lists the mana of both faces (a Pathway's front made both colours),
   // so its front face's own list is used; a back face (Soporific Springs, Azcanta) is its own record. With no list, the land's text is read.
@@ -222,6 +231,7 @@ function landManaColors(c) {
   for (const k of landBlockedColors(c)) out.delete(k);
   { const abs = landManaAbilities(c); if (abs.some(a => a.cmdId || a.among)) { const can = new Set(abs.flatMap(a => landAbUsable(a, c) ? abColors(a) : [])); for (const k of [...out]) if (!can.has(k)) out.delete(k); } }   // v0.99.71 a restricted ability (Verge lands) adds nothing while its condition is not met
   for (const t of eff.types) out.add(({Plains:'W',Island:'U',Swamp:'B',Mountain:'R',Forest:'G'})[t]);
+  if (grantedLandAny(c)) MA_ANY.forEach(k => out.add(k));   // v0.99.144 Chromatic Lantern (613.1f)
   return [...out].filter(Boolean);
 }
 function openManaChoice(c, done, forced) {
@@ -235,7 +245,7 @@ function openManaChoice(c, done, forced) {
     choices.append(h('button',{class:'mana-choice-btn '+color,text:`${labels[color]} (${color})`,
       onclick:()=>{m.close();done(color);}}));
   }
-  m.body.append(h('div',{class:'psub'},'Choose which mana this land produces. It stays in your mana pool until the current step/phase ends.'),choices);
+  m.body.append(h('div',{class:'psub'},`Choose which mana ${c && isLandName(c.name) ? 'this land produces' : 'to add'}. It stays in your mana pool until the current step/phase ends.`),choices);
   m.foot.append(h('button',{text:'Cancel',onclick:()=>m.close()}));
 }
 function tapForMana(id) {
@@ -243,7 +253,7 @@ function tapForMana(id) {
   if (!f || f.zone !== 'battlefield' || f.card.tapped || !isManaPermanent(f.card)) return;
   if (!isLandName(f.card.name)) { tapRock(f.card); return; }
   { const lm=landMulti(f.card,true);
-    if(lm){ snap(); f.card.tapped=true; noteManaTap(f.card,lm.fixed); fireTrigger('tapmana',{card:f.card}); for(const col of lm.fixed) addFloatingMana(col,1,lm.only,f.card); applyLandCost(f.card,{dmg:lm.dmg,life:lm.life}); log(`${f.card.name} tapped → floated ${lm.fixed.join('')}`); if(lm.only) toast('Mana restriction',`Spend this mana only ${lm.only}. The app cannot track restricted mana in the pool, so keep to that yourself, or pay through the cast window, which enforces it.`); render(); return; } }
+    if(lm){ snap(); f.card.tapped=true; noteManaTap(f.card,lm.fixed); fireTrigger('tapmana',{card:f.card}); for(const col of lm.fixed) addFloatingMana(col,1,lm.only,f.card); manaTapped(f.card,lm.fixed); applyLandCost(f.card,{dmg:lm.dmg,life:lm.life}); log(`${f.card.name} tapped → floated ${lm.fixed.join('')}`); if(lm.only) toast('Mana restriction',`Spend this mana only ${lm.only}. The app cannot track restricted mana in the pool, so keep to that yourself, or pay through the cast window, which enforces it.`); render(); return; } }
   const colors=landManaColors(f.card);
   if (!colors.length) { toast('No mana ability detected', `${f.card.name} has no recognized mana production entry.`); return; }
   openManaChoice(f.card, color=>{
@@ -252,7 +262,7 @@ function tapForMana(id) {
     if (!fresh || fresh.zone!=='battlefield' || fresh.card.tapped) return;
     snap();
     fresh.card.tapped=true; noteManaTap(fresh.card,[color]); fireTrigger('tapmana',{card:fresh.card});
-    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } applyLandCost(fresh.card,landColorCost(fresh.card,color));
+    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } manaTapped(fresh.card,[color]); applyLandCost(fresh.card,landColorCost(fresh.card,color));
     log(`${fresh.card.name} tapped → floated ${color}`);
     render();
   });

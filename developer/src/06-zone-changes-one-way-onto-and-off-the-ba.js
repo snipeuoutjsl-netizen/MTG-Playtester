@@ -36,7 +36,7 @@ function enterBattlefield(c, o = {}) {
   championForget(c);   // v0.99.130 a new object: no card is exiled with it yet (400.7, 607.2k)
   if (isAuraCard(c) && !c.att && o.from !== 'effect') queueTrigger({ kind: 'attach', cardId: c.id });
   if (!c.token) { const tx0 = (cardText(c) || '').replace(/\u2019/g, "'"); let cm;
-    if ((cm = tx0.match(/^If .+ would enter the battlefield, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
+    if ((cm = tx0.match(/^If .+ would enter(?: the battlefield)?, you may discard an? ([a-z]+) card instead\./im))) queueTrigger({ kind: 'discardInstead', cardId: c.id, what: cm[1] });
  }
   if (ask) queueTrigger({ kind: 'choose', cardId: c.id, what: ask });   // (entryChoice: src/87-enters-with.js)
   memNote('entered', c);

@@ -68,6 +68,7 @@ function parseCostComps(text, short) {
     else if (new RegExp('^Sacrifice (?:' + nameRe + '|this \\w+|~|it)$', 'i').test(part)) out.push({ k: 'sacSelf' });
     else if ((m = part.match(new RegExp('^Remove (a|an|one|two|three|\\d+) (\\+1/\\+1|[\\u2212-]1/[\\u2212-]1) counters? from (?:' + nameRe + '|this \\w+|~|it)$', 'i')))) out.push({ k: 'removeCounter', n: numw(m[1]), kind: /^\+/.test(m[2]) ? 'plus' : 'minus' });
     else if ((m = part.match(/^Pay (\d+) life$/i))) out.push({ k: 'life', n: +m[1] });
+    else if (/^Pay X life$/i.test(part)) out.push({ k: 'life', n: 0, x: true, text: part });   // v0.99.144 Toxic Deluge: X is chosen as it is cast
     else if ((m = part.match(/^Pay ((?:\{[^}]+\})+)$/i))) out.push({ k: 'mana', mana: m[1] });   // v0.99.121 "you may pay {0} rather than pay this spell's mana cost" (Mindbreak Trap)
     else if ((m = part.match(/^Have (?:an opponent|target opponent|each other player|each opponent) gain (\d+) life$/i))) out.push({ k: 'oppLife', n: +m[1], text: part });   // v0.99.121 Invigorate, Reverent Silence (one opponent in a goldfish game)
     else if ((m = part.match(/^Discard (a|an) (.+?) card and another card$/i))) { out.push({ k: 'discard', n: 1, f: parseCostFilter(m[2]), text: `Discard ${m[1]} ${m[2]} card` }); out.push({ k: 'discard', n: 1, f: parseCostFilter('card'), text: 'Discard another card' }); }   // v0.99.121 Foil: two cards, one of them of that kind
@@ -108,7 +109,7 @@ function compsFeasible(comps, srcId) {
   if (!state) return '';
   const taken = new Set(); let life = 0;
   for (const comp of comps) {
-    if (comp.k === 'life') life += comp.n;
+    if (comp.k === 'life') life += comp.x ? 0 : comp.n;
     else if (PICK_KINDS.includes(comp.k)) {
       const c = compCands(comp, srcId, taken);
       if (comp.k === 'forage' && !c.length) return 'Forage (you have no Food and fewer than three cards in your graveyard)';
@@ -267,7 +268,8 @@ function grantedAltCosts(c) {
   return out;
 }
 function freeCastPermission(c) {
-  if (!state) return null; const ty = frontType(c) || '';
+  if (!state) return null;
+  if (state.freeHand && state.freeHand.id === c.id && state.freeHand.turn === state.turn && state.hand.some(x => x.id === c.id)) return state.freeHand.src;   // v0.99.144 "you may cast a spell ... from your hand without paying its mana cost" (608.2g) const ty = frontType(c) || '';
   for (const p of state.battlefield) { if (p.opp) continue; const tx = cardText(p) || ''; let m;
     for (const line of tx.split('\n')) if ((m = line.trim().match(/^you may cast (?:(.+?) )?spells from your hand without paying their mana costs\.?$/i))) { const f = (m[1] || '').toLowerCase(); if (!f || filterMatches(f.replace(/s$/, ''), c) || new RegExp('\\b' + f.replace(/s$/, ''), 'i').test(ty)) return p.name; } }
   return null;
@@ -441,7 +443,7 @@ function startCast(c, reopen, modes, md) {
   go(routes[0], []);
 }
 function openCostChooser(c, routes, opts, go) {
-  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; delete c.kickPlan; delete c.targets; delete c.tgtSays; delete c.xPlan; } });
+  const m = modal(`Cast ${c.name}: how do you pay?`, { width: 640, sticky: true, onCancel: () => { if (state.freeHand && state.freeHand.id === c.id) state.freeHand = null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.giftChoice; delete c.kickPlan; delete c.targets; delete c.tgtSays; delete c.xPlan; } });
   const reps = {};
   let sel = routes.findIndex(r => r.ok); const kicks = new Set();
   const list = h('div', { class: 'prelist' }), ec = effectiveCost(c);
@@ -488,7 +490,7 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + x.n, 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV !== undefined ? xMV : c.xPlan, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
@@ -677,19 +679,21 @@ function tapManaIds(manaIds){
   settlePhyrexianLife(); settleSnowPool(); consumePoolR();
   const used=new Map(); for(const mid of manaIds) used.set(mid,(used.get(mid)||0)+1);
   const sacs=[];
-  for(const [mid,n] of used){const mf=findCard(mid);if(mf&&mf.zone==='battlefield'){const rr=!isLandName(mf.card.name)&&rockInfo(mf.card); if(rr&&rr.sac){ if(rr.tap) mf.card.tapped=true; sacs.push([mf.card,rr]); if(rr.fixed&&n<rr.fixed.length){ rr.fixed.slice(n).forEach(col=>addFloatingMana(col)); } continue; }
+  for(const [mid,n0] of used){const mf=findCard(mid); const keys=PAY_SLOTS.get(mid), n=keys?keys.filter(k=>k==='b').length||(keys.length?0:n0):n0;   // v0.99.144 the extra mana (src/87-mana-abilities.js) is not its own mana
+    if(mf&&mf.zone==='battlefield'){const rr=!isLandName(mf.card.name)&&rockInfo(mf.card); if(rr&&rr.sac){ if(rr.tap) mf.card.tapped=true; sacs.push([mf.card,rr]); if(rr.fixed&&n<rockFixed(mf.card,rr).length){ rockFixed(mf.card,rr).slice(n).forEach(col=>addFloatingMana(col)); } if(rr.tap) manaTapPaid(mf.card,keys||null,null); continue; }
     mf.card.tapped=true; mf.card.mt={cols:[],spent:true,life:0}; fireTrigger('tapmana',{card:mf.card});
     if(isLandName(mf.card.name)){ const lm=landMulti(mf.card); if(lm){ applyLandCost(mf.card,{dmg:lm.dmg,life:lm.life}); if(n<lm.fixed.length){ if(lm.only){ lm.fixed.slice(n).forEach(col=>addFloatingMana(col,1,lm.only)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats (spend it only to ${lm.only})`); } else { lm.fixed.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats`); } } } else applyLandCost(mf.card,landColorCost(mf.card,LAND_PAY_COLS.has(mid)?LAND_PAY_COLS.get(mid):null)); }
     const r=!isLandName(mf.card.name)&&rockInfo(mf.card);   // a multi-mana rock taps once: unused mana floats
-    if(r&&r.fixed&&n<r.fixed.length){ r.fixed.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${r.fixed.length-n} unused mana floats`); }}}
-  LAND_PAY_COLS = new Map();
+    if(r&&r.fixed&&n<rockFixed(mf.card,r).length){ const fx=rockFixed(mf.card,r); fx.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${fx.length-n} unused mana floats`); }
+    if(isLandName(mf.card.name)||(r&&r.tap)) manaTapPaid(mf.card,keys||null,LAND_PAY_COLS.get(mid)||null); }}
+  LAND_PAY_COLS = new Map(); PAY_SLOTS = new Map();
   for(const [c,rr] of sacs) manaSacrifice(c,rr);   // after every source has paid, so a dies trigger cannot change the payment
 }
 function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  state.halfChosen=null; state.freeHand=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
@@ -820,6 +824,7 @@ function castSpell0(id,reopen=true,modes) {
         return; }
       targetChosenFor=null;
     } else { delete f.card.targets; delete f.card.target; } }
-  if(/\{X\}/.test(effectiveCost(f.card).base) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes,md); return; }   // v0.99.121 an alternative cost chosen from the hand menu is paid by its own route (Sickening Shoal); X is then 0 unless that cost defines it (107.3b, 107.3c)
+  if(/\{X\}/.test(effectiveCost(f.card).base) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes,md); return; }
+  if(lifeXCost(f.card) && !f.card.wantAlt){ castLifeX(f.card,()=>{ const g=findCard(id); if(g&&g.zone==='hand') withCtx(g.card,()=>startCast(g.card,reopen,modes,md)); }); return; }   // v0.99.144 "pay X life" (src/87-top-cards.js)   // v0.99.121 an alternative cost chosen from the hand menu is paid by its own route (Sickening Shoal); X is then 0 unless that cost defines it (107.3b, 107.3c)
   delete f.card.xPlan; startCast(f.card,reopen,modes,md);
 }
