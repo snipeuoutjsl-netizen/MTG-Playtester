@@ -7,6 +7,7 @@ const kwPow = c => { const r = ptCalc(c); return r.p; };
 // so that line is one keyword item even though it ends in a period. An ability word (CR 207.2c) is written with spaces ("Landfall \u2014 Whenever ...") and is not a keyword.
 const kwItems = tx => { const out = []; for (const line of String(tx || '').replace(/\([^)]*\)/g, ' ').split('\n')) { const dash = line.trim().match(/^([A-Z][a-z]+(?: [a-z]+){0,2})\u2014(\S.*?)\.?$/); if (dash) { out.push(dash[1] + '\u2014' + dash[2]); continue; } if (/[.:]/.test(line.replace(/\d+\.\d/g, ''))) continue; for (const it of line.split(/[,;]/)) { const s = it.trim(); if (s) out.push(s); } } return out; };
 const KW_TRIGGERS = [
+  { cr: '702.59', kw: 'recover', ev: 'dies-other', zone: 'graveyard', filter: 'a creature dies', dTest: d => !d.opp, cond: 'Recover: when a creature is put into your graveyard from the battlefield', text: 'When a creature is put into your graveyard from the battlefield, you may pay the recover cost. If you do, return this card from your graveyard to your hand. Otherwise, exile this card.' },   // v0.99.147 (works only from your graveyard)
   { cr: '702.83', kw: 'exalted', ev: 'attack-any', cond: 'Exalted: whenever a creature you control attacks alone', text: 'Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.', test: (c, atk) => atk.length === 1 },
   { cr: '702.91', kw: 'battle cry', ev: 'attack-self', cond: 'Battle cry: whenever this creature attacks', text: 'Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.' },
   { cr: '702.86', kw: 'annihilator', ev: 'attack-self', cond: 'Annihilator: whenever this creature attacks', text: 'Whenever this creature attacks, defending player sacrifices N permanents.' },
@@ -29,7 +30,7 @@ function kwTriggersFor(info) {
   for (const k of KW_TRIGGERS) for (const it of items) {
     const m = it.match(new RegExp('^' + k.kw + '(?:(?:\\s+|\\s*[\\u2014-]\\s*)(.+))?$', 'i')); if (!m) continue;   // v0.96.7 the argument can be a number, a mana cost or a whole cost ("Cumulative upkeep\u2014Pay 1 life")
     const n = m[1] && /^\d+$/.test(m[1]) ? +m[1] : (k.kw === 'modular' || k.kw === 'mobilize' || k.kw === 'frenzy' || k.kw === 'devour' || k.kw === 'fabricate' || k.kw === 'renown' || k.kw === 'bloodthirst' || k.kw === 'annihilator' ? 1 : 0);
-    const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.as || k.kw, n, arg, test: k.test || null });   // v0.99.130 k.as: a keyword that is two abilities (champion) names its second one
+    const arg = m[1] || ''; out.push({ arg, ev: k.ev, cond: k.cond, effect: k.text.replace(/\bN\b/g, String(n)), line: `${it} (keyword, CR ${k.cr}): ${k.text.replace(/\bN\b/g, String(n))}`, filter: k.filter || '', optional: false, special: 'kw', kw: k.as || k.kw, n, arg, test: k.test || null, zone: k.zone || undefined, dTest: k.dTest || undefined });   // v0.99.130 k.as: a keyword that is two abilities (champion) names its second one
   }   // v0.99.116 every instance triggers separately ("Backup 1, backup 1, backup 1" is three abilities, CR 113.2c)
   for (const raw of String(info.tx).replace(/\([^)]*\)/g, ' ').split('\n')) {   // CR 701.43d "You may exert ~ as it attacks. When you do, ..."
     const em = raw.trim().match(/^You may exert (?:~|this \w+|[^.]*?) as it attacks\.(?:\s*When you do,\s*(.*))?$/i); if (!em && !/^You may exert .* as it attacks/i.test(raw.trim())) continue;
@@ -44,6 +45,7 @@ function kwTriggersFor(info) {
   return out;
 }
 const KW_EFFECTS = {
+  'recover': obj => recoverOptions(obj),   // v0.99.147 CR 702.59a
   'exalted': obj => { const a = state.combat.attackers || []; const id = a[0]; const f = id && findCard(id); return [{ full: true, label: f ? `${f.card.name} gets +1/+1 until end of turn (exalted)` : 'The lone attacker gets +1/+1 until end of turn', fn: () => { if (f) addTempPT(f.card.id, 1, 1); } }]; },
   'battle cry': obj => { const o = (state.combat.attackers || []).filter(i => i !== obj.sourceId); return [{ full: true, label: o.length ? `Each other attacking creature gets +1/+0 until end of turn (${o.length})` : 'No other attacking creature', fn: () => o.forEach(i => addTempPT(i, 1, 0)) }]; },
   'annihilator': obj => [{ full: true, label: `Defending player sacrifices ${obj.n || 1} permanent${(obj.n || 1) === 1 ? '' : 's'} (nothing to do: the opponent's board is not tracked)`, fn: () => log(`${obj.sourceName}: annihilator ${obj.n || 1}, the defending player sacrifices that many permanents`) }],

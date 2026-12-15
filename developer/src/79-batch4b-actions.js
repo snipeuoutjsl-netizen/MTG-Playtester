@@ -91,9 +91,9 @@ function beholdFlashRoute(c) { const bi = beholdFlashInfo(c); return bi ? { kind
 // ---- "If this spell's additional cost was paid, ..." / "If a Dragon was beheld, ..." (601.2b, 701.4b): read as the spell resolves
 function beheldMatch(c, q) { return (c.beheld || []).some(b => !q || String(b.q || '').toLowerCase().replace(/s$/, '') === String(q).toLowerCase().replace(/s$/, '') || filterMatches(q, { name: b.name })); }
 function b4bPaidText(tx, c) {
-  let t = String(tx || ''); if (!c || !/\badditional cost was paid\b|\bwas beheld\b/i.test(t)) return t;
-  const condV = cond => /additional cost was paid/i.test(cond) ? !!c.addPaid : (q => beheldMatch(c, q))((cond.match(/^an? (.+?) was beheld$/i) || [])[1]);
-  const COND = "(this spell's additional cost was paid|an? [A-Za-z ]+? was beheld)";
+  let t = String(tx || ''); if (!c || !/\badditional cost was paid\b|\bwas beheld\b|\bwas bargained\b/i.test(t)) return t;
+  const condV = cond => /was bargained/i.test(cond) ? !!c.bargained : /additional cost was paid/i.test(cond) ? !!c.addPaid : (q => beheldMatch(c, q))((cond.match(/^an? (.+?) was beheld$/i) || [])[1]);
+  const COND = "(this spell's additional cost was paid|this spell was bargained|an? [A-Za-z ]+? was beheld)";   /* v0.99.147 bargain (702.166c) */
   const sents = t.split(/(?<=\.)\s+/); const out = [];
   for (const s of sents) {
     let m;

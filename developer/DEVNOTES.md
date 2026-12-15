@@ -1,5 +1,12 @@
 
 
+- New file src/87-keywords-b1.js: harmonize (gyCastOptions kind 'harmonize', harmonizePick taps the creature at once and harmonizeUndo untaps it if the cast is abandoned, effectiveCost cuts c.fromGy.harm.p), bargain (additionalCosts offer, c.bargained, "if this spell was bargained" in b4bPaidText, "it was bargained" in evalCond, BARGAIN_CUT_RE discount in runCast), transmute and forecast hand abilities (kwB1HandItems / kwB1HandReady), gravestormOnCast (special 'storm' with memThisTurn('died')), saddle (19: ab.saddle, saddlePick, saddleOptions at the top of effectOptions, c.saddled, "attacks while saddled" trigger test), recover (KW_TRIGGERS entry with zone 'graveyard' and dTest, recoverOptions).
+- 08 splitCostParts keeps "Sacrifice an artifact, enchantment, or token" as one cost; parseCostFilter: "token" doesn't inherit the previous type word.
+- 08 xBaseCost: the X window and the graveyard / madness route use the alternative cost when it has X.
+- 89 appChoose(…, must): no "Neither" when every option has must (echo, recover).
+- 31 graveReturnEffect: "with power N or less/greater".
+- Three rules tests: '702.34 + 702.41 + 702.5 + 702.127', '702.180 + 702.166 + 702.69', '702.53 + 702.57 + 702.171 + 702.59'.
+
 - New event 'opplifeloss': changeOppLife(d, manual) fires it unless manual (the life buttons in 39-wiring pass true); combat damage fires it too. parseTriggers: "whenever an opponent loses life" -> 'opp-lifeloss'; ttAmount fills "that much" for it.
 - 'tok-create-sac' (Mirkwood Bats) from the etb and sacrificed events of your tokens.
 - src/87-top-cards.js: theyLoseOpt (reads obj.trigLine, now set on trigger objects), livingDeathOpt, attachSelfOpt, victimizeOpt, phasing (phaseOutYours / phaseInYours in the untap step, state.phased), lifeLocked ('lifelock' fx; changeLife and compsFeasible respect it, 119.8 and 119.10).

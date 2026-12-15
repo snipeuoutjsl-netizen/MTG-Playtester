@@ -106,14 +106,15 @@ function searchEffect(tx, src, obj) {
 // "Return up to three target land cards from your graveyard to your hand."
 function graveReturnEffect(tx, src, obj) {
   const T = String(tx).replace(/\n/g, ' ');
-  const m = T.match(/(?:return|put)s? (up to (\w+)|all\b|an?\b|one\b|two\b|three\b|\w+\b)? ?(?:target )?([a-z\- ]*?)cards?(?: at random)?(?: with mana value \d+(?: or (?:less|greater))?)? (?:from|in) (?:your|a|an|their|each|any) graveyards?(?: to| onto) (your hand|the battlefield)/i);
+  const m = T.match(/(?:return|put)s? (up to (\w+)|all\b|an?\b|one\b|two\b|three\b|\w+\b)? ?(?:target )?([a-z\- ]*?)cards?(?: at random)?(?: with (?:mana value|power) \d+(?: or (?:less|greater))?)? (?:from|in) (?:your|a|an|their|each|any) graveyards?(?: to| onto) (your hand|the battlefield)/i);
   if (!m) return null;
   const all = /^all$/i.test(m[1] || ''), rnd = /\bat random\b/i.test(T), tapped = /\b(?:to|onto) the battlefield tapped\b/i.test(T);
   const max = all ? 99 : m[2] ? wordN(m[2]) : wordN(m[1] || 'a'), desc = (m[3] || '').trim(), to = /hand/i.test(m[4]) ? 'hand' : 'battlefield';
   const mv = T.match(/with mana value (\d+)( or (?:less|greater))?/i);
   const lifeLoss = /you lose life equal to (?:its|that card's) mana value/i.test(T);
-  const okCard = c => (!desc || descMatchesCard(desc, c.name)) && (!mv || (() => { const i = cardInfo(c.name), v = mvOf(i), n = +mv[1]; return mv[2] ? (/less/i.test(mv[2]) ? v <= n : v >= n) : v === n; })());
-  const noun = `${desc ? desc + ' ' : ''}card${max === 1 ? '' : 's'}${mv ? ` with mana value ${mv[1]}${mv[2] || ''}` : ''}`;
+  const pw = T.match(/with power (\d+)( or (?:less|greater))?/i), powOf = c => { const p0 = String((cardInfo(c.name) || {}).pt || '').split('/')[0]; return /^\d+$/.test(p0) ? +p0 : null; };   // v0.99.147 Dawn: "creature cards with power 2 or less"
+  const okCard = c => (!pw || (v => v !== null && (pw[2] ? (/less/i.test(pw[2]) ? v <= +pw[1] : v >= +pw[1]) : v === +pw[1]))(powOf(c))) && (!desc || descMatchesCard(desc, c.name)) && (!mv || (() => { const i = cardInfo(c.name), v = mvOf(i), n = +mv[1]; return mv[2] ? (/less/i.test(mv[2]) ? v <= n : v >= n) : v === n; })());
+  const noun = `${desc ? desc + ' ' : ''}card${max === 1 ? '' : 's'}${mv ? ` with mana value ${mv[1]}${mv[2] || ''}` : ''}${pw ? ` with power ${pw[1]}${pw[2] || ''}` : ''}`;
   const exact = !all && !rnd && !m[2] && max > 1 && !/\btarget\b/i.test(m[0]);   // v0.99.145 "returns two land cards" (Fall of the Thran): exactly two if able, not up to two (609.3)
   const lbl = all ? `Return all ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}` : `${rnd ? 'Return a random' : 'Return ' + (max === 1 ? 'a' : (exact ? '' : 'up to ') + max)} ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}`;
   const move = picked => {

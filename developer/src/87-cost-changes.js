@@ -52,8 +52,10 @@ const CC_LINE = /^(.*?)\bcosts? ((?:\{[^}]+\})+)\s+(less|more) to cast\b(.*)$/i,
 function ccRead(s0, next) {
   const key = s0 + '|' + (next || ''); if (CC_READ.has(key)) return CC_READ.get(key); let r = null; try { r = ccRead0(s0, next || ''); } catch (e) { r = null; } if (CC_READ.size > 4000) CC_READ.clear(); CC_READ.set(key, r); return r;
 }
+const BARGAIN_CUT_RE = /^This spell costs \{(\d+)\} less to cast if it's bargained\.?$/i;   // v0.99.147 Hamlet Glutton, Johann's Stopgap, Ice Out (src/87-keywords-b1.js)
 function ccRead0(s0, next) {
   let s = String(s0).replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, ''), m; const r = { text: s, own: false, who: '', nth: 0, tests: [], target: '', conds: [], each: '', amount: '', temp: false, cmd: false, unread: '' };
+  if (BARGAIN_CUT_RE.test(s)) return null;   // v0.99.147 part of the bargain choice (src/87-keywords-b1.js), applied as the total cost is worked out (601.2f)
   if (/^(?:When|Whenever|At)\b|^[^"]{0,80}?:\s|^[−+-]?\d+:|^(?:[IVX]+(?:, [IVX]+)*) —|^•/.test(s)) return null;
   const flavor = /^([A-Z][^.:{}"—]{1,40}) — (?=[A-Z])/.exec(s); if (flavor && !/^Max speed$/.test(flavor[1])) s = s.slice(flavor[0].length);   // an ability word or flavor word means nothing for the rules (207.2c-d)
   if (/\bspells? cast this way\b|\bspells? (?:an opponent|that player) casts?\b|^(?:Those|That)\b|\byou cast this way\b|^It \b/i.test(s.split(/\bcosts? \{/)[0])) return null;
