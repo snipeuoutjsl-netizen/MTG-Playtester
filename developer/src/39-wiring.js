@@ -49,7 +49,7 @@ function init() {
   $('#btnOppDraw').addEventListener('click', openOppDraw);
   $('#btnOppSearch').addEventListener('click', openOppSearch);
   $('#btnTokens').addEventListener('click', openTokenTray);
-  for (const b of $$('[data-opp]')) b.addEventListener('click', () => changeOppLife(parseInt(b.dataset.opp, 10)));
+  for (const b of $$('[data-opp]')) b.addEventListener('click', () => changeOppLife(parseInt(b.dataset.opp, 10), true));
   $('#btnCombat').addEventListener('click', openCombatHelper);
   for (const b of $$('[data-life]')) b.addEventListener('click', () => changeLife(parseInt(b.dataset.life, 10)));
   $('#mat').addEventListener('click', () => { if (selected) { selected = null; render(); } });

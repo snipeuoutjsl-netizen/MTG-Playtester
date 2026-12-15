@@ -40,6 +40,15 @@ function batch4Options(t, sents, obj, src, out, drop) {
         const s2 = s.replace(m[1], land ? v : /colors/.test(m[1]) ? v : v); log(`${src}: chose ${v}`); b4RunSentence(s2, obj, src); }) });
       remDrop(s); continue;
     }
+    // 1a. v0.99.146 Teferi's Protection: "Until your next turn, your life total can't change and you gain protection from everything." and "All permanents you control phase out."
+    if ((m = /^(?:until (your next turn|end of turn), )?your life total can't change(?: and you gain (protection from everything))?(?: (until your next turn|until end of turn|this turn))?\.?$/i.exec(s))) {
+      const u = /next turn/i.test(m[1] || m[3] || '') ? 'yourNextTurn' : (m[1] || m[3]) ? 'eot' : 'yourNextTurn', uw = u === 'eot' ? 'until end of turn' : 'until your next turn', every = !!m[2];
+      if (m[1] || m[3]) { out.push({ covers: [s], full: sents.length === 1, label: `Your life total can't change${every ? ' and you gain protection from everything' : ''} ${uw}`, fn: () => { snap();
+        addFx({ kind: 'lifelock', until: u, turn: state.turn, srcName: src, text: `Your life total can't change ${uw}` });
+        if (every) addShield('you', Infinity, src, `Protection from everything ${uw}: damage to you is prevented`, false, u);
+        log(`${src}: your life total can't change ${uw}${every ? ', and you have protection from everything: damage that would be dealt to you is prevented, and you can\'t be targeted, enchanted or blocked by anything (CR 702.16)' : ''}`); render(); } });
+        remDrop(s); continue; } }
+    if (/^all permanents you control phase out\.?$/i.test(s)) { out.push({ covers: [s], full: sents.length === 1, label: 'All permanents you control phase out', fn: () => phaseOutYours(src) }); remDrop(s); continue; }
     // 1b. CR 702.16b/e a player with protection from everything: damage that would be dealt to you is prevented (The One Ring)
     if ((m = /^you gain (protection from everything|protection from [a-z ]+|hexproof|shroud) (until your next turn|until end of turn|this turn)\.?$/i.exec(s))) {
       const u = /next turn/i.test(m[2]) ? 'yourNextTurn' : 'eot', every = /everything/i.test(m[1]), uw = u === 'eot' ? 'until end of turn' : 'until your next turn';

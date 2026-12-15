@@ -3,7 +3,7 @@
 //    triggered or activated ability) "Each player / target player sacrifices a creature of their choice." "Put target card from your graveyard on top of your library."
 //  - "Return target instant or sorcery card from your graveyard to your hand." from a triggered or activated ability asked again instead of using the target (601.2c, 608.2b)
 //  - the same sentence printed three times (Seeds of Strength) was done once; "Destroy target creature. All creatures get -3/-3" gave -3/-3 to the target only
-const PLS_N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\\d+)';
+const PLS_N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d+)';
 const PLS_WHO = '(each player|each opponent|target player|target opponent|you)';
 const plsWho = (w, obj) => { w = String(w || 'you').toLowerCase(); if (w === 'you') return { me: true }; if (w === 'each player') return { me: true, opp: true }; if (w === 'each opponent') return { opp: true }; const t = (obj.targets || [])[0]; if (!t) return { ask: true, opp: w === 'target opponent' }; return t.id === 'you' ? { me: true } : { opp: true }; };
 const plsS = (n, w) => `${n === 1 ? (/^[aeiou]/i.test(w) ? 'an' : 'a') : n} ${w}${n === 1 ? '' : 's'}`;

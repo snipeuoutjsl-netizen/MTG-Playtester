@@ -118,6 +118,7 @@ function compsFeasible(comps, srcId) {
       c.slice(0, comp.n).forEach(x => taken.add(x.id));
     }
   }
+  if (life && lifeLocked()) return `Pay ${life} life (your life total can't change, so you can't pay life: rule 119.8)`;   // v0.99.146
   if (life && state.life < life) return `Pay ${life} life (you have ${state.life})`;
   return '';
 }

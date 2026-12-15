@@ -315,6 +315,7 @@ function addCounter(id,d,type='plus',manual) {
 function changeLife(d, real) {   // real = life gained or lost by a card effect (manual +/- buttons do not trigger anything)
   try { if (d) recapNote('life', d); } catch (e) { /* recap only */ }
   if (!state) return;
+  if (real && d && lifeLocked()) { log(`${lifeLocked().srcName}: your life total can't change, so it stays ${state.life} (rule 119.10)`); toast('Life total can\'t change', `${lifeLocked().srcName}: your life total can't change.`); render(); return; }   // v0.99.146 Teferi's Protection
   if (real && d > 0 && lifeGainBlocked()) { log(`Life gain prevented: ${lifeGainBlocked().g.name} says a player who would gain life gains no life instead`); toast('No life gained', `${lifeGainBlocked().g.name}: if a player would gain life, that player gains no life instead.`); render(); return; }
   snap();
   state.life += d;

@@ -1,5 +1,12 @@
 
 
+- New event 'opplifeloss': changeOppLife(d, manual) fires it unless manual (the life buttons in 39-wiring pass true); combat damage fires it too. parseTriggers: "whenever an opponent loses life" -> 'opp-lifeloss'; ttAmount fills "that much" for it.
+- 'tok-create-sac' (Mirkwood Bats) from the etb and sacrificed events of your tokens.
+- src/87-top-cards.js: theyLoseOpt (reads obj.trigLine, now set on trigger objects), livingDeathOpt, attachSelfOpt, victimizeOpt, phasing (phaseOutYours / phaseInYours in the untap step, state.phased), lifeLocked ('lifelock' fx; changeLife and compsFeasible respect it, 119.8 and 119.10).
+- 90-rules-batch-4: "your life total can't change ... until your next turn" and "All permanents you control phase out".
+- 09-targeting: "Choose two target ..." has two targets. 86 / 04: number words up to twenty.
+- 37: RE_TRIG_LINE and trigEffRead for trigger effects; Multikicker reads as handled, and "a counter for each time it was kicked" is no longer marked as uncounted; Academy Manufactor pattern.
+
 - src/87-top-cards.js: chooseAddOpt ("Choose a color. Add an amount of mana of that color equal to ..."), topPeekOpt (Herald's Horn, Gathering Stone), cmdToHandOpt (Command Beacon), nextMainManaOpt + delayedManaRun (Mana Drain, 603.7, state.delayedMana), Path of Ancestry's "when that mana is spent" trigger (spentTrigFire on payments, spentTrigNote/spentTrigOnCast for mana floated by hand).
 - 14-tokens: tokenDefsFromText turns single-quoted token text inside a granted ability into double quotes first.
 - 31: "with mana cost {0} or {1}" compares the printed mana cost (202.1); graveReturnEffect: a number without "up to" is exact (min in openPickCards).

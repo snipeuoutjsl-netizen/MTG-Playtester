@@ -65,6 +65,8 @@ function parseTriggers(c) {
     else if (/^(?:when|whenever) (?:equipped|enchanted) creature deals combat damage(?: to (?:a player|an opponent|the opponent|you))?$/.test(cond)) ev = 'host-combat-damage';
     else if (/^whenever you draw/.test(cond)) ev = 'draw';
     else if (/^whenever an opponent draws a card/.test(cond)) ev = 'opp-draw';
+    else if (/^whenever an opponent loses life$/.test(cond)) ev = 'opp-lifeloss';   // v0.99.146 Exquisite Blood
+    else if (/^whenever you create or sacrifice a token$/.test(cond)) ev = 'tok-create-sac';   // v0.99.146 Mirkwood Bats: once for each token (111.1, 701.21)
     else if ((q0 = cond.match(/^whenever an opponent searches their library(?: for (?:an? )?(.+?) cards?)?$/))) { ev = 'opp-search'; filter = q0[1] || ''; }   // v0.99.25 the optional "for a land card" is a filter on what they searched for
     else if (/^(?:when|whenever) (?:~|this \w+) leaves the battlefield/.test(cond)) ev = 'leaves-self';
     else if (/^whenever you gain life/.test(cond)) ev = 'lifegain';
@@ -197,6 +199,7 @@ function fireTrigger(ev, ctx = {}) {
     const names = []; ttExtra(src, t, ev, ctx, names);   // v0.99.143 CR 603.2d: how many times it triggers is known before it does (src/87-trigger-times.js)
     const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) for (const nm of names) add0(src, t, why + ttWhy(nm), lb); };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
+  if ((ev === 'etb' || ev === 'sacrificed') && ctx.card && ctx.card.token && !ctx.card.opp) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'tok-create-sac') add(c, t, ev === 'etb' ? `You created ${ctx.card.name}, a token.` : `You sacrificed ${ctx.card.name}, a token.`, ev === 'sacrificed');   // v0.99.146
   gramFire(ev, ctx, bf, add);   // v0.99.127 triggers read by their grammar (src/04-trigger-match.js), before the cases below tidy up the event (_hostOf)
   if (ev === 'step') {
     const label = STEPS.find(x => x.id === ctx.id)?.label || ctx.id;
@@ -293,6 +296,8 @@ function fireTrigger(ev, ctx = {}) {
   } else if (ev === 'tapmana') {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
+  } else if (ev === 'opplifeloss') {   // v0.99.146 "Whenever an opponent loses life" (Exquisite Blood): every loss by an effect or by damage, not the manual buttons
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'opp-lifeloss') add(c, t, `Your opponent lost ${ctx.amount || ''} life.`);
   } else if (ev === 'lifeloss') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'lifeloss') add(c, t, `You lost ${ctx.amount || ''} life.`);
   } else if (ev === 'combatdmg' && ctx.to !== 'creature') {   // v0.99.127 combat damage to the practice opponent's blocker is read by the grammar only (src/04-trigger-match.js)
@@ -535,7 +540,7 @@ function openTriggerBatch(batch) {
   };
   const pushWith = (t, text, picked) => {
     remaining.splice(remaining.indexOf(t), 1); t._picked = picked; t._text = text;
-    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text: t.lim ? limText(text) : text, lim: t.lim, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
+    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text: t.lim ? limText(text) : text, trigLine: t.text, lim: t.lim, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
       tfAt: (() => { const f = t.cardId != null ? findCard(t.cardId) : null; return f && f.zone === 'battlefield' ? (f.card.tfN || 0) : undefined; })() };   // v0.99.120 CR 701.27g: how often its source had transformed when it went on the stack
     if (picked) { obj.targets = picked; obj._tgtAsked = true; if (picked[0] && picked[0].kind === 'player') obj.target = picked[0].id; }
     state.stack.push(obj);
@@ -574,7 +579,7 @@ function openTriggerBatch(batch) {
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };   // v0.99.130 to fifty (Yorion: "at least twenty cards more")
 const numOf = w => NUMW[String(w).toLowerCase()] || parseInt(w, 10) || 1;
 // ---- the one list of effects the app can apply for a piece of rules text (used by the game AND by the card reader)
-const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 };
 const wnum = w => /^x$/i.test(w) ? 'X' : (WORD_NUM[String(w).toLowerCase()] || parseInt(w, 10) || 1);
 // ---- v0.80 hand-written card definitions.
 // A definition says, for one exact piece of rules text on one card, what the app does when it resolves. It is checked BEFORE the general text reader, so a
@@ -942,7 +947,7 @@ function effectOptionsBase(tx, obj) {
   else if (!delayed && !drawBound && (de = drawEqualRead(tx))) opts.push(drawEqualOpt(de, obj, src));   // v0.99.144 "draw cards equal to <amount>" (src/87-top-cards.js)
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
   { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }
-  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
+  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src), theyLoseOpt(tx, obj, src), livingDeathOpt(tx, src), attachSelfOpt(tx, obj, src), victimizeOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
   if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }

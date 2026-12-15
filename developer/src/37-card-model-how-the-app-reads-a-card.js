@@ -39,6 +39,7 @@ const STATIC_PATTERNS = [
   [/opening hand, you may begin the game with it on the battlefield/i, 'Opening-hand ability: offered on the pre-game screen.'],
   [/enters(?: the battlefield)? with (?:X|twice X|\w+) \+1\/\+1 counters? on it/i, 'Enters with counters: the app adds them when it resolves (X is the X you chose).'],
   [/^(?:.+? spells?|Spells?) you (?:control|cast)(?: of the chosen type)? can'?t be countered\.?$/i, "Static ability: those spells can't be countered (checked when anything tries to counter them, src/78)."],   // v0.99.144 Rhythm of the Wild
+  [/^If you would create an? [A-Z]\w+, [A-Z]\w+, or [A-Z]\w+ token, instead create one of each\.?$/, 'Replacement effect (614.1a): each Clue, Food or Treasure you would create becomes one of each, applied as the tokens are made (two of these give three of each).'],   // v0.99.146 Academy Manufactor
   [/^(?:this spell|~) can'?t be countered\.?$/i, "Can't be countered: counterspells and abilities that counter it do nothing (checked when you try to counter it)."],
   [/enters(?: the battlefield)? with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) [a-z-]+ counters? on it/i, 'Enters with counters: the app puts them on as it enters (counter-kind is tracked and shown on the card).'],
   [/you may play (?:an|one|two|three|\d+) additional lands? on each of your turns/i, 'Extra land drops: the app counts land plays against 1 + the additional plays your permanents allow.'],
@@ -99,7 +100,7 @@ let RE_SRC_TEXT = '';   // v0.99.144 the whole text of the card being read: an e
 function compileCardOne(c) {
   const info = c && !c.token ? cardInfo(c.name) : null;
   if (!info) return null;
-  RE_SRC_TEXT = info.tx || '';
+  RE_SRC_TEXT = info.tx || ''; RE_TRIG_LINE = '';
   const ck = norm(info.name) + '|' + (info.tx || '').length + '|' + (info.t || '');
   if (COMPILE_CACHE.has(ck)) return COMPILE_CACHE.get(ck);
   const short = info.name.split(' // ')[0];
@@ -156,6 +157,7 @@ function compileCardOne(c) {
     { const dn = dmgRepLineNote(stripped, info.name); if (dn) { push(text, dn.kind, dn.st, dn.note); continue; } }   // v0.99.133 damage replacement effects (src/79-copies-and-damage)   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
+    if (/^Multikicker\b/i.test(stripped)) { push(text, 'keyword', 'ok', 'Multikicker (702.33c): the cast window has a stepper for how many times you pay it; the kicks are remembered, so "for each time it was kicked" counts them.'); continue; }   // v0.99.146 Everflowing Chalice
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
       const w = m[1].toLowerCase();
       const NOTE = { evoke: 'Evoke: when you cast it the app offers the evoke cost as a way to pay (including "exile a card from your hand" costs). If you use it, a sacrifice trigger goes on the stack when it enters.',
@@ -194,15 +196,15 @@ function compileCardOne(c) {
       if (ch && /\bSaga\b/.test(info.t || '')) { const eff = recognizedEffects(ch[2].replace(nameRe, '~')); push(text, 'triggered', eff.length ? 'ok' : 'part', `Saga chapter ${ch[1]} (rule 715.2b, 715.3): a lore counter is put on it as your precombat main phase begins, and this chapter ability triggers.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.')); continue; } }
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
-      const t = trig[trigIx++];
+      const t = trig[trigIx++]; RE_TRIG_LINE = text;   // v0.99.146 "they" / "that player" is read from the trigger condition (theyLoseOpt)
       { const mn = manaLineNote(stripped); if (mn && t && t.ev) { push(text, 'triggered', 'ok', mn, { ev: t.ev }); continue; } }   // v0.99.144 (src/87-mana-abilities.js)
       if (t && t.gram) {   // v0.99.127 read by the trigger grammar (src/04-trigger-grammar.js)
-        const eff = recognizedEffects(t.effect), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
+        const eff = recognizedEffects(trigEffRead(t)), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
         if (t.handled) push(text, 'triggered', eff.length ? 'ok' : 'part', `${t.handled}.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
         else if (t.gNote) push(text, 'triggered', 'part', `Triggered ability: the app reads when it triggers (${cnd}), but ${t.gNote}, so it does not fire on its own. Put it on the stack by hand when it happens.`, { ev: t.ev });
         else push(text, 'triggered', eff.length && !t.gPart ? 'ok' : 'part', `Triggered ability: the app reads when it triggers (${cnd}) and puts it on the stack when that happens${t.stateTest ? ' (a state trigger, rule 603.8: it triggers whenever that is true and it is not already waiting to resolve)' : ''}.` + (t.gPart ? ` Note: ${t.gPart}.` : '') + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
       }
-      else if (t && t.ev) { const eff = recognizedEffects(t.effect); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
+      else if (t && t.ev) { const eff = recognizedEffects(trigEffRead(t)); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
       else if (/^(?:when|whenever) ~ has no [a-z+\/-]+ counters on it/i.test(norml)) push(text, 'triggered', 'ok', 'State trigger (rule 603.8): the app watches the counters and puts this on the stack once, each time the last one is removed.');
       else if (/^At the beginning of (?:your|the) next\b/i.test(text) && /\b(?:Instant|Sorcery)\b/.test(frontType(c) || '')) push(text, 'triggered', 'ok', 'Delayed triggered ability (CR 603.7): the spell sets it up as it resolves, and it triggers at that time.');
       else { const rl = rulingFor(norml) || triggerRuling(norml); if (rl) push(text, 'triggered', 'part', rl); else push(text, 'triggered', 'unk', 'Triggered ability, but the app does not recognise when it triggers, so it will not fire automatically.'); }
@@ -305,7 +307,7 @@ function compileCardOne(c) {
     const L = defLine(info.name, part) || defLine(info.name, l.text);
     if (L) { l.status = 'ok'; l.def = true; l.note = `Hand-written definition: ${L.note || 'the app applies this exactly as written.'}`; }
   }
-  for (const l of lines) if (l.status === 'ok' && !l.def && !/^Replacement effect \(CR 614\.1c, 614\.12\)/.test(l.note || '') && /counters? on it for each (?![^.]*\bexiled with it\b)/i.test(String(l.text))) { l.status = 'part'; l.note += ' NOT counted by the app: add the counters for the "for each" part by hand.'; }
+  for (const l of lines) if (l.status === 'ok' && !l.def && !/^Replacement effect \(CR 614\.1c, 614\.12\)/.test(l.note || '') && /counters? on it for each (?![^.]*\bexiled with it\b)(?!time (?:it|~|this \w+) was kicked\b)/i.test(String(l.text))) { l.status = 'part'; l.note += ' NOT counted by the app: add the counters for the "for each" part by hand.'; }
   const counts = { ok: 0, part: 0, unk: 0, info: 0 };
   for (const l of lines) counts[l.status]++;
   const out = { name: info.name, type: info.t || '', mc: info.mc || '', pt: info.pt || '', lines, counts };
@@ -361,10 +363,13 @@ function uncoveredClauses(effectText) {
   });
   return missed;
 }
+let RE_TRIG_LINE = '';
+// v0.99.146 "that much life" in a trigger on a life or damage event is the event's amount, put in as the ability triggers (ttAmount); read it as a number here
+function trigEffRead(t) { const e = String((t && t.effect) || ''); return /lifegain|lifeloss|damage|damaged|combatdmg/.test(String((t && t.ev) || '')) ? e.replace(/\bthat much (damage|life)\b/gi, '1 $1') : e; }
 function recognizedEffects(tx) {
   if (!state) { state = freshState(); try { return recognizedEffects(tx); } finally { state = null; } }   // v0.99.32 read cards with no game running (an empty board), instead of crashing on 837 cards
   if (hasRawQuote(tx)) return recognizedEffects(maskQuotes(tx)).map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o);
-  const r = effectOptions(tx, { sourceName: '~', sourceId: -1, srcText: RE_SRC_TEXT }).map(o => o.label ? o.label.toLowerCase() : o.summary);
+  const r = effectOptions(tx, { sourceName: '~', sourceId: -1, srcText: RE_SRC_TEXT, trigLine: RE_TRIG_LINE }).map(o => o.label ? o.label.toLowerCase() : o.summary);
   if (r.length) return r;
   // effects on a chosen target are applied once the target is picked (targetedOptions), so they count as handled
   const t = String(tx).replace(/\([^)]*\)/g, '');

@@ -130,3 +130,68 @@ function spentTrigOnCast(sp) {
     if (sharesCmdType(sp) || now === 0) { spentTrigFire(card, sp); continue; } keep.push(Object.assign(e, { mark: now })); }
   state.spentMana = keep;
 }
+// ---- v0.99.146
+// "Whenever an opponent draws a card, they lose 2 life." (Sheoldred, the Apocalypse) / "Whenever a creature an opponent controls dies, that player loses
+// 2 life." (Massacre Wurm): "they" and "that player" are the opponent the trigger event was about (608.2c), read from the trigger condition.
+function theyLoseOpt(tx, obj, src) {
+  const m = /^(?:they|that player) loses? (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) life\.?$/i.exec(String(tx || '').trim()); if (!m) return null;
+  const line = String((obj && (obj.trigLine || obj.text)) || ''), cond = line.split(',')[0];
+  if (!/\b(?:an opponent|each opponent|opponents? controls?|defending player)\b/i.test(cond)) return null;
+  const n = /^\d+$/.test(m[1]) ? +m[1] : WORD_NUM[m[1].toLowerCase()] || 1;
+  return { label: `Your opponent loses ${n} life`, covers: [m[0]], fn: () => { changeOppLife(-n); log(`${src}: your opponent loses ${n} life`); } };
+}
+// Living Death: "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way
+// onto the battlefield." The exiled cards are tracked, so a creature that was sacrificed stays in the graveyard. The practice opponent has no graveyard.
+const LIVING_DEATH_RE = /^Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield\.?$/i;
+function livingDeathOpt(tx, src) {
+  const m = LIVING_DEATH_RE.exec(String(tx || '').trim()); if (!m) return null;
+  return { label: 'Exile the creature cards in your graveyard, sacrifice your creatures, then put the exiled cards onto the battlefield', covers: [m[0]], fn: () => { snap();
+    const ex = state.graveyard.filter(c => { try { return permTypeInfo(c).types.has('creature'); } catch (e) { return false; } });
+    for (const c of ex) { state.graveyard.splice(state.graveyard.indexOf(c), 1); state.exile.push(c); }
+    const mine = state.battlefield.filter(c => !c.opp && isCreaturePerm(c));
+    for (const c of mine) asSacrifice(c.id, () => leaveBattlefield(c, 'graveyard'));
+    for (const c of ex) { const i = state.exile.indexOf(c); if (i < 0) continue; state.exile.splice(i, 1); enterBattlefield(c, { from: 'exile', logMsg: `${src}: ${c.name} put onto the battlefield` }); }
+    log(`${src}: exiled ${ex.length} creature card${ex.length === 1 ? '' : 's'} from your graveyard, sacrificed ${mine.length} creature${mine.length === 1 ? '' : 's'}, then put the exiled cards onto the battlefield`); render(); flushTriggers(); } };
+}
+// Phasing (702.26). "All permanents you control phase out." (Teferi's Protection) A phased-out permanent is treated as though it doesn't exist, but it does
+// not leave the battlefield: nothing triggers, and it keeps its counters, its attachments and its tapped state (702.26d-f). It phases in during your next
+// untap step, before anything untaps (502.1), and that is not entering the battlefield either. Here it is kept apart in state.phased until then.
+function phaseOutYours(src) {
+  const mine = state.battlefield.filter(c => !c.opp); if (!mine.length) { log(`${src}: you control no permanents to phase out`); return; }
+  snap(); for (const c of mine) { state.battlefield.splice(state.battlefield.indexOf(c), 1); c.phasedOut = state.turn; (state.phased = state.phased || []).push(c); }
+  if (state.combat) { state.combat.attackers = (state.combat.attackers || []).filter(id => !mine.some(c => c.id === (id && id.id !== undefined ? id.id : id))); }
+  log(`${src}: ${mine.length} permanent${mine.length === 1 ? '' : 's'} you control phased out (rule 702.26): they are treated as though they don't exist until they phase in during your next untap step`); render();
+}
+function phaseInYours() {
+  if (!state || !state.phased || !state.phased.length) return; const back = state.phased.filter(c => c.phasedOut < state.turn); if (!back.length) return;
+  state.phased = state.phased.filter(c => !back.includes(c)); for (const c of back) { delete c.phasedOut; state.battlefield.push(c); }
+  log(`Phasing: ${back.map(c => c.name).join(', ')} phased in (rule 502.1: before anything untaps; it isn't entering the battlefield, so nothing triggers)`);
+}
+// "Your life total can't change" (Teferi's Protection, Platinum Emperion): gains and losses by effects and damage do nothing (119.10)
+function lifeLocked() { return state && (state.fx || []).find(e => e.kind === 'lifelock'); }
+// "When Mithril Coat enters, attach it to target legendary creature you control." An Equipment attached by an effect, not by its equip ability (701.3a)
+function attachSelfOpt(tx, obj, src) {
+  const m = /^(?:you may )?attach (?:it|~|this (?:equipment|aura|artifact)) to target ([^.]+?)\.?$/i.exec(String(tx || '').trim()); if (!m) return null;
+  const t = obj && (obj.targets || []).find(x => x && x.kind !== 'player' && x.kind !== 'gy');
+  return { label: t ? `Attach ${src} to ${t.name}` : `Attach ${src} to the target ${m[1]}`, covers: [m[0]], ownMay: /^you may/i.test(m[0]), fn: () => {
+    const me = obj && obj.sourceId != null ? findCard(obj.sourceId) : null, tg = t ? findCard(t.id) : null;
+    if (!me || me.zone !== 'battlefield') { log(`${src}: it is no longer on the battlefield, so it isn't attached`); return; }
+    if (!tg || tg.zone !== 'battlefield') { log(`${src}: its target is gone, so it isn't attached`); return; }
+    attachTo(me.card.id, tg.card.id, src); render(); } };
+}
+// Victimize: "Choose two target creature cards in your graveyard. Sacrifice a creature. If you do, return the chosen cards to the battlefield tapped."
+// The sacrifice is part of the effect, not a cost (608.2c): with no creature to sacrifice, nothing returns. A target that left the graveyard stays where it is.
+const VICTIM_RE = /^Choose (two|three) target creature cards in your graveyard\. Sacrifice a creature\. If you do, return the chosen cards to the battlefield tapped\.?$/i;
+function victimizeOpt(tx, obj, src) {
+  const m = VICTIM_RE.exec(String(tx || '').replace(/\s+/g, ' ').trim()); if (!m) return null;
+  const ts = ((obj && obj.targets) || []).filter(t => t && t.kind === 'gy');
+  return { label: `Sacrifice a creature; if you do, return ${ts.length ? ts.map(t => t.name).join(' and ') : 'the chosen cards'} to the battlefield tapped`, covers: m[0].split(/(?<=\.)\s+/).map(x => /\.$/.test(x) ? x : x + '.'), fn: () => {
+    const back = () => { const cards = ts.map(t => state.graveyard.find(c => c.id === t.id)).filter(Boolean); snap();
+      for (const c of cards) { state.graveyard.splice(state.graveyard.indexOf(c), 1); enterBattlefield(c, { from: 'graveyard', tapped: true, logMsg: `${src}: ${c.name} returned to the battlefield tapped` }); }
+      if (cards.length < ts.length) log(`${src}: ${ts.length - cards.length} of the chosen cards had left your graveyard, so ${cards.length ? 'only the other returns' : 'none return'}`); render(); flushTriggers(); };
+    const go = c => { snap(); log(`${src}: you sacrificed ${c.name}`); asSacrifice(c.id, () => leaveBattlefield(c, 'graveyard')); back(); };
+    const cands = state.battlefield.filter(c => !c.opp && isCreaturePerm(c));
+    if (!cands.length) { log(`${src}: you control no creature to sacrifice, so the chosen cards stay in your graveyard`); return; }
+    if (cands.length === 1) { go(cands[0]); return; }
+    openPickCards({ title: `${src}: sacrifice a creature`, note: 'Choose a creature you control to sacrifice.', cards: cands, max: 1, min: 1, done: p => p[0] && go(p[0]) }); } };
+}

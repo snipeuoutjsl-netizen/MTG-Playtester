@@ -125,7 +125,7 @@ function ttNote(ev, ctx) {
 // ability triggers. Only where the sentence has no other amount before it ("discard any number of cards, then draw that many"), and not for "one or more", where the app sees each part by itself.
 const TT_NW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 function ttAmount(t, ev, ctx) {
-  const tx = t.effect, n = ctx && ctx.amount; if (!/\bthat (?:much|many)\b/i.test(tx || '') || !(n > 0) || t.batch || !/^(?:damaged|combatdmg|lifegain|lifeloss)$/.test(ev) || /\bexcess\b|\bone or more\b/i.test(t.cond || '')) return tx;
+  const tx = t.effect, n = ctx && ctx.amount; if (!/\bthat (?:much|many)\b/i.test(tx || '') || !(n > 0) || t.batch || !/^(?:damaged|combatdmg|lifegain|lifeloss|opplifeloss)$/.test(ev) || /\bexcess\b|\bone or more\b/i.test(t.cond || '')) return tx;
   const k = tx.search(/\.(?:\s|$)/), first = k < 0 ? tx : tx.slice(0, k), rest = k < 0 ? '' : tx.slice(k), before = first.slice(0, first.search(/\bthat (?:much|many)\b/i));
   if (/\b(?:any number|pay|discards?|sacrifices?|roll|reveals?|chooses?|\d+|X)\b/i.test(before)) return tx;
   return first.replace(/\bthat much (damage|life)\b/gi, n + ' $1').replace(/\bthat many\b/gi, TT_NW[n] || String(n)) + rest;

@@ -298,6 +298,7 @@ function enterStep(i, quiet) {
   const id = STEPS[i].id;
   if (id === 'untap') {
     // Rule 502.3: untap everything except permanents that say they don't (v0.63): "~ doesn't untap during your untap step", Back to Basics.
+    phaseInYours();   // v0.99.146 702.26a + 502.1: phasing happens first in the untap step
     const noUntapNonbasic = state.battlefield.some(x => /nonbasic lands don'?t untap during their controllers' untap steps/i.test(cardText(x)));
     const held = [], pendUntap = [];
     for (const c of state.battlefield) {
