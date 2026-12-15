@@ -5,7 +5,7 @@ const LAYOUT_DEFS = [
   ['zoneDepth', 'Zone depth', 'The battlefield zones look like shelves: a soft inner shadow at the top and a lit edge at the bottom'],
   ['stackCards', 'Stack identical lands and tokens', 'Identical untapped lands (or tapped lands, tokens) pile into one card with a count. Click the count to spread them out'],
   ['dimIdle', 'Dim cards that cannot act', 'Tapped lands and summoning-sick creatures are shown a little duller, so the cards you can use stand out'],
-  ['boardStrip', 'Turn tracker strip', 'A bar floating across the middle of the battlefield shows every step of the turn and lights the one you are in, with your floating mana and land drop. Off = the older Now / Next box in the top bar'],
+  ['boardStrip', 'Turn tracker strip', 'A bar along the bottom of the battlefield, just above your hand, shows every step of the turn and lights the one you are in, with your floating mana and land drop. Off = the older Now / Next box in the top bar'],
   ['combatLane', 'Combat lane', 'Attacking creatures slide into a lit lane at the front of the creature zone'],
   ['gyFan', 'Fan graveyard / exile on hover', 'Hover the graveyard or exile pile to fan out its top three cards; click to open the whole zone']
 ];
@@ -86,7 +86,8 @@ function battlefieldRows(cards) {
   // v0.99.69 piles only when they are needed: if every card of a zone fits side by side at a readable size (85% of normal) in the zone as it is
   // on this screen right now, the zone shows them one by one; a crowded zone piles as before. Re-decided on every draw, so it follows the device,
   // the window size and the board.
-  for (const z of ['lands', 'noncreature', 'creatures']) {
+  // v0.99.149 lands always stay grouped: a pile per colour of mana, so the land base reads at a glance however much room there is
+  for (const z of ['noncreature', 'creatures']) {
     const singles = out[z].reduce((n, g) => n + g.cards.length, 0); if (!singles || !out[z].some(g => g.cards.length > 1)) continue;
     if (roomForAll(z, singles)) { const flat = []; for (const g of out[z]) { if (g.cards.length > 1 && !expandedGroups.has(g.key)) for (const c of g.cards) flat.push({ key: null, zone: z, cards: [c] }); else flat.push(g); } out[z] = flat; }
   }

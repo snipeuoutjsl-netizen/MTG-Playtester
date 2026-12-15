@@ -3324,3 +3324,8 @@ body:not(.gs-all) #gstates .sti.off { display: none; }
 .boxhead { font-size: 14px; }
 /* abilities you can activate now: a thin green outline on the board instead of a pulsing glow (the floating-board option keeps its own motion) */
 body:not(.bffloat) #mat .card.act-ready { animation: none; box-shadow: 0 0 0 1.5px var(--ready), 0 2px 8px rgba(0,0,0,.45); }
+
+/* ===== v0.99.149 polish, part 2: bigger cards, the phase bar at the bottom edge, a held hand, grouped lands ===== */
+/* the phase bar runs along the bottom edge of the table, just above your hand, under the whole width (the deck column included) */
+html:not(.portrait-ui) body.strip-on #mat { grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) auto !important; grid-template-areas: "creatures creatures piles" "lands noncreature piles" "strip strip strip" !important; }
+html:not(.portrait-ui) #boardstrip { margin-top: 2px; }
