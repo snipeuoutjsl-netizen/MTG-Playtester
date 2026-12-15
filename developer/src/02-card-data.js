@@ -158,6 +158,7 @@ function updateDbStatus(msg) {
   if (cardCount) el.textContent = `Card data: ${cardCount.toLocaleString()} cards${tkTxt}`;
   else if (META.size) el.textContent = `Card data: ${deckMetaCount().toLocaleString()} cards${tkTxt}`;
   else el.textContent = 'No card data loaded (names only)';
+  el.title = el.textContent;   // v0.99.148 narrow windows show only the light: the words stay as its tooltip
   el.title = cardCount ? 'Full Scryfall Oracle data is loaded.' : META.size ? 'Rules text and types were saved when the card images were downloaded. Load the full Oracle file in Card data… to cover every card.' : 'Open Tools → Card data… to download card data, or Images… to fetch images for this deck.';
 }
 

@@ -1,5 +1,8 @@
 
 
+- app/style.css: one closing section "v0.99.148 polish, part 1" (default colours: gold accent, warmer greys; one top-bar button style; game bar panels; only active game-state icons unless body.gs-all; board strip steps; zone labels; thin playable / act-ready outlines; small empty preview; status chips show only their light under 1600px).
+- 15-symbols: the opponent-casts form is closed by default. 02-card-data: the card-data chip carries its text as a tooltip.
+
 - New file src/87-keywords-b1.js: harmonize (gyCastOptions kind 'harmonize', harmonizePick taps the creature at once and harmonizeUndo untaps it if the cast is abandoned, effectiveCost cuts c.fromGy.harm.p), bargain (additionalCosts offer, c.bargained, "if this spell was bargained" in b4bPaidText, "it was bargained" in evalCond, BARGAIN_CUT_RE discount in runCast), transmute and forecast hand abilities (kwB1HandItems / kwB1HandReady), gravestormOnCast (special 'storm' with memThisTurn('died')), saddle (19: ab.saddle, saddlePick, saddleOptions at the top of effectOptions, c.saddled, "attacks while saddled" trigger test), recover (KW_TRIGGERS entry with zone 'graveyard' and dTest, recoverOptions).
 - 08 splitCostParts keeps "Sacrifice an artifact, enchantment, or token" as one cost; parseCostFilter: "token" doesn't inherit the previous type word.
 - 08 xBaseCost: the X window and the graveyard / madness route use the alternative cost when it has X.

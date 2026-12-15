@@ -3275,3 +3275,52 @@ html.portrait-ui .wd-card { width: auto; min-width: 0; min-height: 72px; }
 @media (max-width: 480px) { .bn-row { flex-wrap: wrap; } .bn-text { flex: 1 1 calc(100% - 60px); } .bn-row .town-btn { flex: 1 1 100%; } }
 /* v0.99.139 a narrow desktop window: the top bar goes on to a second row instead of running off the side (phones have their own layout, .portrait-ui) */
 @media (max-width: 1060px) and (hover: hover) and (pointer: fine) { html:not(.portrait-ui) #topbar { flex-wrap: wrap; row-gap: 6px; } html:not(.portrait-ui) #topbar .sep { display: none; } }
+
+/* ===== v0.99.148 polish, part 1: one look for the table (the approved mockup). Colours stay variables, so every UI theme still applies.
+   One button style, one highlight colour (gold), quieter labels, only the game states that apply, and a calmer "you can play this" mark. ===== */
+:root { --bg: #101216; --panel: #17191f; --panel-2: #1d2027; --line: #2a2e36; --muted: #9c978c; --accent: #d4a64a; --accent-text: #1a1408; --gold: #d4a64a; --ready: #4fc27a; }
+body { font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+/* the top bar: flat, every button the same shape; one bright button on screen at a time (Next phase) */
+#topbar { background: var(--panel); box-shadow: none; border-bottom: 1px solid var(--line); gap: 8px; padding: 8px 16px; min-height: 56px; }
+#topbar button, #topbar .playtoggle { height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-weight: 500; box-shadow: none; }
+#topbar button:hover:not(:disabled), #topbar .playtoggle:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+button.deckpick.libret, button.deckpick.libret:hover { padding: 0 14px 0 12px; border-radius: 8px; }
+button.deckpick.libret b { font: 500 13px/1 inherit; font-family: inherit; letter-spacing: 0; color: var(--text); }
+button.deckpick.libret .ic { color: var(--accent); }
+#topbar .tb-game .newgame, #topbar .tb-game .newgame.primary { background: var(--panel-2); color: var(--text); border-color: var(--line); box-shadow: none; font-weight: 500; }
+#topbar .tb-actions { border: 0; background: transparent; gap: 6px; overflow: visible; }
+#topbar .sep { background: var(--line); height: 24px; }
+#topbar .iconbtn { width: 36px; padding: 0; }
+#topbar .chip, #topbar .status .chip { height: 28px; border-radius: 8px; background: transparent; max-width: none; white-space: nowrap; flex: 0 0 auto; overflow: visible; display: inline-flex; line-height: 1; }
+#topbar .status { flex: 0 0 auto; }
+@media (max-width: 1599px) { #topbar .status .chip { font-size: 0; gap: 0; padding: 0 10px; } #topbar .status .chip::before { margin: 0; } }   /* narrower windows: the status lights keep only their dot (the words stay in the tooltip and for screen readers) */
+#topbar { overflow: hidden; }
+#topbar .verbadge { height: 28px; border-radius: 8px; color: var(--muted); background: transparent; font-weight: 500; }
+/* the game bar: plain panels, readable numbers */
+#gamebar { background: var(--panel); border-color: var(--line); border-radius: 12px; min-height: 56px; }
+#gamebar .hudbox { background: transparent; border: 0; padding: 2px 6px; }
+#gamebar .hudbox + .hudbox, #gamebar .hudbox.opp, #gamebar .hudbox.life { border-left: 1px solid var(--line); border-radius: 0; padding-left: 12px; }
+#gamebar .hudbox button:not(.sti) { min-width: 34px; height: 34px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600; }
+#gamebar .lifewrap b, #gamebar .hudbox b { font-size: 22px; font-weight: 700; }
+.hudlabel { color: var(--muted); letter-spacing: .12em; font-weight: 600; }
+/* game states: only the ones that apply now; the ⋯ button still shows them all (to set monarch, energy, poison…) */
+body:not(.gs-all) #gstates .sti.off { display: none; }
+#gstates .sti.on { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border: 1px solid var(--accent); color: var(--accent); box-shadow: none; }
+/* the phase strip on the board: five readable steps, the current one in gold */
+#boardstrip { background: var(--panel); border-color: var(--line); border-radius: 12px; padding: 6px 10px; }
+#boardstrip .bs-grp { border: 0; padding: 2px 4px; }
+#boardstrip .bs-grp.cur { background: transparent; }
+#boardstrip .bs-gl { font-size: 10px; font-weight: 600; }
+#boardstrip .bs-step { font-size: 12.5px; padding: 4px 11px; border-radius: 7px; border-color: transparent; background: transparent; color: var(--text); }
+#boardstrip .bs-step.done { opacity: .4; }
+#boardstrip .bs-step.now { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); font-weight: 600; }
+/* zone labels: small, but readable */
+#mat .zlabel, .pilelabel { color: color-mix(in srgb, var(--text) 62%, transparent); font-weight: 600; letter-spacing: .12em; font-size: 11px; }
+/* "you can play this": a thin gold outline and a mark under the card, no glow */
+#row-hand .card.cast-ready { box-shadow: 0 0 0 2px var(--ready), 0 8px 14px -4px rgba(0,0,0,.65); }
+/* the right column: an empty preview stays small; plain panels */
+#right .box { background: var(--panel); border-color: var(--line); border-radius: 12px; }
+#preview:has(> .muted:only-child) { flex: 0 0 auto; min-height: 0; padding: 14px; }
+.boxhead { font-size: 14px; }
+/* abilities you can activate now: a thin green outline on the board instead of a pulsing glow (the floating-board option keeps its own motion) */
+body:not(.bffloat) #mat .card.act-ready { animation: none; box-shadow: 0 0 0 1.5px var(--ready), 0 2px 8px rgba(0,0,0,.45); }
