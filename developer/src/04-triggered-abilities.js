@@ -185,6 +185,7 @@ function fireTrigger(ev, ctx = {}) {
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
   if (state && ev === 'step' && ctx.id === 'upkeep') { openingRevealTriggers('first-upkeep'); openingRevealTriggers('your-upkeep'); runDelayed('upkeep'); suspendUpkeep(); reboundUpkeep(); }   // v0.99.123 each revealed card's delayed trigger at its own time (src/54)
   if (state && ev === 'step' && ctx.id === 'main1') openingRevealTriggers('main1');
+  if (state && ev === 'step' && (ctx.id === 'main1' || ctx.id === 'main2')) delayedManaRun();   // v0.99.145 Mana Drain (603.7)
   if (!state) return;   // v0.99.69 triggered abilities are rules, not a teaching aid: they always trigger (the prompt setting only skips the ordering window)
   if ((ev === 'etb' || ev === 'enters') && ctx.card && torporOrbOn(ctx.card)) { log(`Creatures entering don't cause abilities to trigger: ${ctx.card.name}'s enter-the-battlefield abilities are skipped`); return; }
   if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
@@ -940,7 +941,8 @@ function effectOptionsBase(tx, obj) {
   }
   else if (!delayed && !drawBound && (de = drawEqualRead(tx))) opts.push(drawEqualOpt(de, obj, src));   // v0.99.144 "draw cards equal to <amount>" (src/87-top-cards.js)
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
-  { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }   // v0.99.144 Rishkar's Expertise
+  { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }
+  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
   if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }

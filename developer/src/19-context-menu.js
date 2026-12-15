@@ -124,7 +124,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:(ab.selfSac||ab.selfExile)?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0,sacLki:c.sacLki?c.sacLki.slice():undefined};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
     // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
-    if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
+    if(!targets && /^(?:Choose a colou?r\.\s*)?Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){   // v0.99.145 "Choose a color. Add …" (Nykthos) is a mana ability too (605.1a)
       log(`Activated ${c.name}: ${ab.cost} — a mana ability: it resolves immediately and does not use the stack (rule 605.3b)`);
       if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
       render(); openAbilityEffect(obj,()=>{ render(); }); return;

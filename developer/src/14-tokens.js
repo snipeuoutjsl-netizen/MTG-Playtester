@@ -26,7 +26,8 @@ function maskQuotes(tx) { const s = normQuotes(tx); return s.replace(/"([^"]*)"/
 const hasRawQuote = s => { const n = normQuotes(s); let hit = false; n.replace(/"([^"]*)"/g, (m, inner, off) => { if (!/^\u0001Q\d+\u0001$/.test(inner) && quoteIsTokens(n, off)) hit = true; return m; }); return hit; };
 function unmaskQuotes(s) { return String(s == null ? '' : s).replace(/\u0001Q(\d+)\u0001/g, (m, i) => QUOTE_STORE[+i] != null ? QUOTE_STORE[+i] : ''); }
 function tokenDefsFromText(text, srcName) {
-  const t = unmaskQuotes(normQuotes(text)).replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'");
+  const t = unmaskQuotes(normQuotes(text)).replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'")
+    .replace(/(\btokens?\b[^."']*?\bwith\s+(?:[^."']*?\band\s+)?)'(.+?)'(?=$|[\s,.;"])/gi, '$1"$2"');   // v0.99.145 inside a granted ability the token's own text is in single quotes (Urza's Saga: "... token with 'This token gets +1/+1 ...'")
   const out = [], re = /\bcreates?\s+([^"]*?)\btokens?\b((?:"[^"]*"|[^."])*)/gi; let m;
   const mk = d => { d.from = srcName || ''; d.key = [d.name, d.pt || '', (d.col || []).join(''), d.tx || ''].join('|'); out.push(d); };
   while ((m = re.exec(t))) {

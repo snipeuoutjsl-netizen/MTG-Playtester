@@ -190,6 +190,8 @@ function compileCardOne(c) {
       push(text, 'keyword', !other.length ? 'ok' : known.length ? 'part' : 'part', !other.length ? `Keyword rules known: ${known.join(', ')}.` : `${known.length ? known.join(', ') + ' handled; ' : ''}${other.join(', ')}: explained by the hover tips, but its rules are not enforced.`, { kws: names });
       continue;
     }
+    { const ch = /^((?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))*) \u2014 (.+)$/.exec(stripped);   // v0.99.144 a Saga chapter's effect is read like any triggered ability's (715.2a), even when it gives an ability with a colon (Urza's Saga)
+      if (ch && /\bSaga\b/.test(info.t || '')) { const eff = recognizedEffects(ch[2].replace(nameRe, '~')); push(text, 'triggered', eff.length ? 'ok' : 'part', `Saga chapter ${ch[1]} (rule 715.2b, 715.3): a lore counter is put on it as your precombat main phase begins, and this chapter ability triggers.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.')); continue; } }
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
       const t = trig[trigIx++];
@@ -216,7 +218,8 @@ function compileCardOne(c) {
       const rn = restrictionNote(stripped);
       const what = r ? (r.per ? r.fixed[0] + ' for each ' + r.per : r.multi ? r.multi + ' mana of one colour you choose' : r.fixed ? r.fixed.join('') : r.among ? 'one mana of any color among ' + r.among : r.choice.length === 5 ? 'one mana of any colour' : 'a choice of ' + r.choice.join('/')) : '';
       if (r && r.sac) { push(text, 'mana', rn.ok ? 'ok' : 'part', `Mana ability with a sacrifice cost (rule 605.1a): ${r.tap ? 'tap and sacrifice it' : 'sacrifice it'} for ${what}. Casting and paying use it automatically, after your lands and other mana sources; the sacrifice happens as you pay and it does not use the stack (rule 605.3b).${r.tap ? '' : ' It has no {T}, so it works even while summoning sick or tapped (rule 302.6).'}` + rn.note, { restriction: rn }); continue; }
-      if (isLand && landManaAbilities(card).some(a => a.unread && a.unread.length)) { const un = landManaAbilities(card).flatMap(a => a.unread); push(text, 'mana', 'part', 'Mana ability of a land: the mana is handled, but NOT applied by the app (do this by hand): ' + un.map(x => '"' + x + '"').join(' ')); }
+      if (isLand && landManaAbilities(card).some(a => a.unread && a.unread.length)) { const un = landManaAbilities(card).flatMap(a => a.unread).filter(x => !SPENT_RE.test(x));   // v0.99.145 Path of Ancestry's "when that mana is spent" trigger is applied (src/87-top-cards.js)
+        if (!un.length) push(text, 'mana', 'ok', 'Mana ability of a land: the mana is handled. When that mana is spent to cast a creature spell that shares a creature type with your commander, its ability triggers and goes on the stack.'); else push(text, 'mana', 'part', 'Mana ability of a land: the mana is handled, but NOT applied by the app (do this by hand): ' + un.map(x => '"' + x + '"').join(' ')); }
       else if (isLand) push(text, 'mana', 'ok', 'Mana ability of a land: taps for the listed mana' + (/ for each | \{C\}\{C\}\./.test(stripped) ? ' (the amount is counted from the board when you tap)' : '') + '.' + rn.note);
       else if (r && !extra) push(text, 'mana', rn.ok ? 'ok' : 'part', `Mana ability: taps for ${r.per ? r.fixed[0] + ' for each ' + r.per + ' (counted when you tap)' : r.multi ? r.multi + ' mana of one colour you choose' : r.fixed ? r.fixed.join('') : r.among ? 'one mana of any color among ' + r.among : r.choice.length === 5 ? 'one mana of any colour' : 'a choice of ' + r.choice.join('/')}.` + rn.note, { restriction: rn });
       else if (extra && /^\{T\},\s*Sacrifice [^,:]+:/.test(stripped) && !/,\s*(?!Sacrifice)[A-Z{]/.test(stripped.split(':')[0].replace(/^\{T\},\s*Sacrifice [^,:]+/, '')) && recognizedEffects(stripped.replace(/^[^:]+:\s*/, '').replace(nameRe, '~')).length) push(text, 'mana', 'ok', 'Mana ability with a sacrifice cost: the tap and the sacrifice are paid as you activate it, and the mana is added at once without using the stack (rule 605.3b).' + rn.note);
@@ -285,7 +288,8 @@ function compileCardOne(c) {
   for (const l of lines) {
     if (l.status !== 'ok' || l.def || !['spell', 'triggered', 'activated', 'modal'].includes(l.kind)) continue;
     let part = String(l.text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(nameRe, '~'), mm;   // v0.99.62 reminder text first: "Equip {2} ({2}: Attach ...)" was split at the colon inside it
-    if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
+    if (l.kind === 'triggered' && (mm = part.match(/^(?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))* \u2014 ([\s\S]*)$/))) part = mm[1];   /* v0.99.145 a Saga chapter (715.2b) */
+    else if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
     else if (l.kind === 'activated' && (mm = part.match(/^[^:]+:\s*([\s\S]*)$/))) part = mm[1];
     const parts = l.kind === 'modal' ? ((parseModal(l.text) || { modes: [] }).modes.map(mo => String(mo.text).replace(nameRe, '~'))) : [part];
     const missed = parts.flatMap(p => uncoveredClauses(p));
@@ -295,7 +299,8 @@ function compileCardOne(c) {
   if (CARD_DEFS.length) for (const l of lines) {
     if (!['spell', 'triggered', 'activated', 'modal'].includes(l.kind)) continue;
     let part = String(l.text).replace(nameRe, '~').replace(/^[A-Z][A-Za-z' ]+\s\u2014\s/, ''), mm;   // v0.86: drop a "Landfall — " style word
-    if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
+    if (l.kind === 'triggered' && (mm = part.match(/^(?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))* \u2014 ([\s\S]*)$/))) part = mm[1];   /* v0.99.145 a Saga chapter (715.2b) */
+    else if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
     else if (l.kind === 'activated' && (mm = part.match(/^[^:]+:\s*([\s\S]*)$/))) part = mm[1];
     const L = defLine(info.name, part) || defLine(info.name, l.text);
     if (L) { l.status = 'ok'; l.def = true; l.note = `Hand-written definition: ${L.note || 'the app applies this exactly as written.'}`; }

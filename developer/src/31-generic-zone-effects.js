@@ -37,7 +37,8 @@ function descMatchesCard(desc, name) {
   let any = head === true || /\bwith (?:a )?cycling\b/.test(d);
   for (const [w, re] of Object.entries(words)) { const neg = new RegExp('\\bnon-?' + w + '\\b').test(d); if (neg) { any = true; if (re.test(t)) return false; } else if (new RegExp('\\b' + w + '\\b').test(pos)) { any = true; if (!re.test(t)) return false; } }
   let m;
-  if (/mana cost \{0\} or \{1\}/.test(d)) { if (mvOf(info) > 1) return false; any = true; }
+  if ((m = d.match(/\bmana cost ((?:\{[^}]+\})+)((?:,? (?:or )?(?:\{[^}]+\})+)*)/))) {   // v0.99.145 202.1: a mana cost is its printed symbols: {X}{X} (Hangarback Walker) is not {0}, and a card with no mana cost (Lotus Bloom) has none
+    const want = [m[1], ...(m[2].match(/(?:\{[^}]+\})+/g) || [])].map(x => x.toUpperCase()), mc = String(info.mc || '').split(' // ')[0].toUpperCase(); if (!want.includes(mc)) return false; any = true; }
   if ((m = d.match(/mana value (\d+) or less/))) { if (mvOf(info) > +m[1]) return false; any = true; }
   if ((m = d.match(/mana value (\d+) or greater|mana value (\d+) or more/))) { if (mvOf(info) < +(m[1] || m[2])) return false; any = true; }
   if ((m = d.match(/mana value (\d+)(?! or)/))) { if (mvOf(info) !== +m[1]) return false; any = true; }
@@ -67,7 +68,7 @@ function openPickCards(o) {
       row.addEventListener('click', () => { const free = g.ids.find(i => !chosen.has(i)); if (picked && free === undefined || (picked && chosen.size >= o.max)) { for (const i of g.ids) chosen.delete(i); } else if (free !== undefined && chosen.size < o.max) chosen.add(free); else if (o.max === 1) { chosen.clear(); chosen.add(g.ids[0]); } draw(); });
       grid.append(row);
     }
-    out.append(grid); status.textContent = `${chosen.size} of up to ${o.max} chosen.`;
+    out.append(grid); status.textContent = `${chosen.size} of ${o.min && o.min >= o.max ? "" : "up to "}${o.max} chosen.`;
   };
   m.body.append(h('div', { class: 'psub', text: o.note || '' }), status, out); draw();
   m.foot.append(...(o.min ? [] : [h('button', { text: o.nothing || 'Choose nothing', onclick: () => { m.close(); o.done([]); } })]), h('button', { class: 'primary', text: 'Confirm', onclick: () => { if (chosen.size < (o.min || 0)) { toast('Choose more', `You must choose ${o.min}.`); return; } m.close(); o.done(o.cards.filter(c => chosen.has(c.id))); } }));
@@ -113,7 +114,8 @@ function graveReturnEffect(tx, src, obj) {
   const lifeLoss = /you lose life equal to (?:its|that card's) mana value/i.test(T);
   const okCard = c => (!desc || descMatchesCard(desc, c.name)) && (!mv || (() => { const i = cardInfo(c.name), v = mvOf(i), n = +mv[1]; return mv[2] ? (/less/i.test(mv[2]) ? v <= n : v >= n) : v === n; })());
   const noun = `${desc ? desc + ' ' : ''}card${max === 1 ? '' : 's'}${mv ? ` with mana value ${mv[1]}${mv[2] || ''}` : ''}`;
-  const lbl = all ? `Return all ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}` : `${rnd ? 'Return a random' : 'Return ' + (max === 1 ? 'a' : 'up to ' + max)} ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}`;
+  const exact = !all && !rnd && !m[2] && max > 1 && !/\btarget\b/i.test(m[0]);   // v0.99.145 "returns two land cards" (Fall of the Thran): exactly two if able, not up to two (609.3)
+  const lbl = all ? `Return all ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}` : `${rnd ? 'Return a random' : 'Return ' + (max === 1 ? 'a' : (exact ? '' : 'up to ') + max)} ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}`;
   const move = picked => {
     snap();
     for (const c of picked) {
@@ -129,7 +131,8 @@ function graveReturnEffect(tx, src, obj) {
     if (!cards.length) { toast('Nothing to return', `Your graveyard has no matching card.`); return; }
     if (all) { move(cards); return; }
     if (rnd) { move([cards[Math.floor(Math.random() * cards.length)]]); return; }
-    openPickCards({ title: `${src}: return from your graveyard`, note: `Choose ${max === 1 ? 'a card' : 'up to ' + max + ' cards'} to put ${to === 'hand' ? 'into your hand' : 'onto the battlefield'}.`, cards, max, done: move });
+    if (exact && cards.length <= max) { move(cards); return; }   // as many as possible: no choice to make
+    openPickCards({ title: `${src}: return from your graveyard`, note: `Choose ${max === 1 ? 'a card' : (exact ? '' : 'up to ') + max + ' cards'} to put ${to === 'hand' ? 'into your hand' : 'onto the battlefield'}.`, cards, max, min: exact ? max : undefined, done: move });
   } };
 }
 

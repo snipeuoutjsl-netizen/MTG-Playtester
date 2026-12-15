@@ -1,5 +1,11 @@
 
 
+- src/87-top-cards.js: chooseAddOpt ("Choose a color. Add an amount of mana of that color equal to ..."), topPeekOpt (Herald's Horn, Gathering Stone), cmdToHandOpt (Command Beacon), nextMainManaOpt + delayedManaRun (Mana Drain, 603.7, state.delayedMana), Path of Ancestry's "when that mana is spent" trigger (spentTrigFire on payments, spentTrigNote/spentTrigOnCast for mana floated by hand).
+- 14-tokens: tokenDefsFromText turns single-quoted token text inside a granted ability into double quotes first.
+- 31: "with mana cost {0} or {1}" compares the printed mana cost (202.1); graveReturnEffect: a number without "up to" is exact (min in openPickCards).
+- 37: Saga chapters read as triggered abilities, and the honesty passes strip the chapter numerals.
+- 08: "Pay life equal to <amount>" cost; 02: countExpr "colors in your commander's color identity", and "of the chosen type" uses the source's choice.
+
 - src/87-mana-abilities.js (new). Triggered mana abilities (605.1b) are read by manaTrigRead and never queued (fireTrigger's add returns early for 'tapmana'). manaTapped adds their mana after a tap by hand. manaMult reads "produces twice / three times as much" (106.12b). manaExtraSlots gives payments the extra mana whose colour is known before the tap (xslot sources). PAY_SLOTS records which parts a plan used, and manaTapPaid floats the rest.
 - Rocks: a cost of "Sacrifice a <thing>" (r.sacOther, picked with gatherCosts, never used by an automatic payment); "{C} for each <kind> counter on this artifact" (r.perCtr); rockFixed counts both. grantedLandAny (Chromatic Lantern) and Goldspan Dragon's Treasures in grantedRock.
 - src/87-top-cards.js (new): drawEqualRead/drawEqualOpt ("draw cards equal to <amount>", including "discard your hand. If you do"); freeHandRead/freeHandOpt with state.freeHand (608.2g); castLifeX ("pay X life" as an additional cost, with askLifeAmount); ofEachSplit (Academy Manufactor, 614.1a).
