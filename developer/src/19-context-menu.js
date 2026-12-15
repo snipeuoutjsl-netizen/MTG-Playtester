@@ -49,6 +49,8 @@ function activatedAbilitiesFor(c){
     { const lv=line.match(CLASS_LEVEL_RE);   // CR 717.2a "[Cost]: Level N" = "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery."
       if(lv && isClassCard(c)){ const pc=parseAbilityCost(lv[1],short); res.push({cost:lv[1]+': Level '+lv[2],effect:`~ becomes level ${lv[2]}. Activate only as a sorcery.`,mana:pc.mana,comps:pc.comps,ix:res.length,classLevel:+lv[2]}); continue; } }
     if(/^Station\b(?!\s*\d)/i.test(line)){ res.push({cost:'Station',effect:'Tap another untapped creature you control: put charge counters equal to its power on ~. Activate only as a sorcery.',ix:res.length,station:true}); continue; }   // CR 702.184a
+    if(/^Forecast\s*[\u2014-]/i.test(line)) continue;   // v0.99.147 a forecast ability is activated only from your hand (702.57a): see src/87-keywords-b1.js
+    { const sd=line.match(/^Saddle (\d+)\b/i); if(sd){ res.push({cost:'Saddle '+sd[1],effect:'~ becomes saddled until end of turn. Activate only as a sorcery.',ix:res.length,saddle:+sd[1]}); continue; } }   // v0.99.147 CR 702.171a
     { const cr=line.match(/^Crew (\d+)\b/i);   // Crew (CR 702.122a): "Tap any number of untapped creatures you control with total power N or more: this permanent becomes an artifact creature until end of turn."
       if(cr){ res.push({cost:'Crew '+cr[1],effect:'~ becomes an artifact creature until end of turn.',ix:res.length,crew:+cr[1]}); continue; } }
     { const ol=line.match(/^Outlast\s+((?:\{[^}]+\})+)\s*(?:\(.*\))?$/i);   // Outlast (CR 702.107a): "[Cost], {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery."
@@ -78,6 +80,7 @@ function activatedAbilityFor(c){ return activatedAbilitiesFor(c)[0]||null; }
 function abilityReady(c, ab) {   // can this particular ability be activated right now? returns '' or a reason string for the outline tooltip
   if (ab.tap && (c.tapped || isSick(c))) return 'tap';
   if (ab.crew && crewPower(c) < ab.crew) return 'cost';
+  if (ab.saddle && crewPower(c) < ab.saddle) return 'cost';
   if (ab.station && !stationCands(c).length) return 'cost';
   if (ab.classLevel && classLevelOf(c) !== ab.classLevel - 1) return 'restriction';   // CR 717.2a: only from the level just below
   if (ab.removeN) { const cc = typeof c.counters === 'number' ? { plus: c.counters, minus: 0 } : (c.counters || {}); if ((cc[ab.removeKind] || 0) < ab.removeN) return 'counters'; }
@@ -136,6 +139,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
   };
   if(ab.craft){ craftActivate(f.card, ab); return; }   // v0.99.116 craft: choose the materials, pay, exile them and this, then the ability goes on the stack
   if(ab.crew){ crewPick(f.card, ab.crew, ()=>go(null,null,[])); return; }
+  if(ab.saddle){ saddlePick(f.card, ab.saddle, ()=>go(null,null,[])); return; }
   if(ab.station){ stationPick(f.card, n=>{ ab.effect=`Put ${n} charge counter${n===1?'':'s'} on ~. Activate only as a sorcery.`; go(null,null,[]); }); return; }
   const payThen=target=>{
     { const why=compsFeasible(ab.comps||[],f.card.id); if(why){ toast('Cannot pay the cost',why); return; } }
@@ -199,6 +203,7 @@ function showCardMenu(c, zone, x, y) {
     { const su = suspendFor(c); if (su) items.push({ label: `Suspend ${su.n} (${su.cost})`, fn: () => suspendCard(c.id) }); }
     { const nj = ninjutsuFor(c); if (nj) { const w = ninjutsuWhy(c); items.push({ label: `Ninjutsu (${nj.cost})` + (w ? ' \u2014 not now' : ''), title: w || 'Return an unblocked attacker and put this onto the battlefield tapped and attacking', fn: () => activateNinjutsu(c.id) }); } }
     { const rf = reinforceFor(c); if (rf) items.push({ label: `Reinforce ${rf.n} (${rf.cost})`, title: 'Pay the cost and discard this card: put counters on target creature', fn: () => reinforceCard(c.id) }); }
+    items.push(...kwB1HandItems(c));   // v0.99.147 transmute, forecast
     items.push(...cycleMenuItems(c));   // v0.99.121 every cycling and typecycling ability, printed or given (CR 702.29)
   }
   if (c.token) {

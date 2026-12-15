@@ -64,7 +64,7 @@ function leaveBattlefield(c, dest = 'graveyard', o = {}) {
   c._hostOf = state.battlefield.filter(x => x.att === c.id).map(x => x.id);   // what was attached to it, for "whenever equipped creature dies"
   detachFrom(c);
   if (c.kicks && c.kicks.length) c.lastKicks = c.kicks; else delete c.lastKicks;   // v0.99.141 for an "if it was kicked" ability that resolves after it left (608.2h)
-  for (const k of ['goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'kicks', 'gained', 'exiledWith', 'tributePaid', 'harnessed', 'colFx', 'ts', 'trigN', 'entryWait', 'xLoy']) delete c[k];
+  for (const k of ['saddled', 'saddledBy', 'bargained', 'goadedTurn', 'noRegenTurn', 'becomes', 'basePT', 'tmp', 'tmpKw', 'exileAtEnd', 'overloaded', 'bestowed', 'bestowAura', 'mutating', 'replicateN', 'preAlt', 'miracleNow', 'blitzed', 'dashed', 'casualtyPaid', 'squadN', 'offspringPaid', 'impended', 'target', 'targets', 'dmg', 'xValue', 'modes', 'modeTexts', 'loyalty', 'evoked', 'kicked', 'kicks', 'gained', 'exiledWith', 'tributePaid', 'harnessed', 'colFx', 'ts', 'trigN', 'entryWait', 'xLoy']) delete c[k];
   c.lki = { plus: counterCount(c, 'plus'), minus: counterCount(c, 'minus') };   // last known information (CR 603.10a): persist and undying look at the counters it HAD
   c.tapped = false; c.counters = { plus: 0, minus: 0 }; c._noCtr = false;
   delete c.chosen;

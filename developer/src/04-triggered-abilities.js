@@ -114,6 +114,7 @@ function parseTriggers(c) {
     if (ev !== 'gy-self' && ev !== 'cycle-self' && /\breturn (?:~|this (?:card|creature|permanent)) from your graveyard to your hand/i.test(cm[2])) zone = 'graveyard';   // v0.99.121 CR 113.6m: an effect that moves the object out of your graveyard works only there (Spellpyre Phoenix)
     if (gram && gram.length) { for (const gt of gram) out.push(Object.assign(gt, { cond: gr.cond, effect: gr.effect, line: body, filter: '', optional: mayOpt(gr.effect), special: null, zone })); continue; }
     out.push({ ev, cond: cm[1], effect: cm[2], line: body, filter, optional: mayOpt(cm[2]), special: null, zone, from, cyc, dis, another, nth, manaCond, selfToo, castAny, each: ev === 'step:upkeep' && /^at the beginning of each (?:player['’]s )?upkeep$/.test(cond), unsupported: ev === 'cast' && !nth && /\b(?:first|second|third|fourth|fifth|sixth)\b[^,]*\bspell\b/i.test(cm[1]), test: yaTest || undefined, firstEach: ev === 'discard' && /\bfor the first time each turn$/.test(cond) });
+    if (ev === 'attack-self' && /\bwhile saddled$/.test(cond)) out[out.length - 1].test = a => isSaddled(a);   // v0.99.147 "attacks while saddled" (702.171b)
     if (cyT) for (const x of cyT.extra || []) out.push({ ev: x.ev, cond: cm[1], effect: cm[2], line: body, filter: '', optional: mayOpt(cm[2]), special: null, cyc: !!x.cyc, another: !!x.another, extra: true });   // the other trigger condition of the same ability (113.6k)
     if (ev === 'etb-self' && (q0 = cond.match(/\benters(?: the battlefield)? or transforms into (.+)$/))) out.push({ ev: 'transforms-into', cond: cm[1], effect: cm[2], line: body, filter: q0[1], optional: mayOpt(cm[2]), special: null, extra: true });   // v0.99.120 Huntmaster of the Fells: "Whenever this creature enters or transforms into Huntmaster of the Fells"
     if (ev === 'etb-self' && /enters(?: the battlefield)? or attacks/.test(cond)) out.push({ ev: 'attack-self', cond: cm[1], effect: cm[2], line: body, filter, optional: mayOpt(cm[2]), special: null, extra: true });
@@ -235,7 +236,7 @@ function fireTrigger(ev, ctx = {}) {
     if (d.blitzBody) { delete d.blitzBody; ttPush(d, ev, ctx, { kind: 'ability', cardId: d.id, cardName: d.name, text: 'Blitz (keyword, CR 702.152): when this creature dies, draw a card.', effect: 'Draw a card.', special: null, optional: false, why: `${d.name} was cast for its blitz cost and died.` }); }
     for (const t of parseTriggers(d)) if (t.ev === 'dies-self' && (!t.test || t.test(d))) add(d, t, `${d.name} was put into a graveyard from the battlefield (it died).`);
     for (const t of parseTriggers(d)) if (t.ev === 'dies-other' && t.selfToo) add(d, t, `${d.name} died (it triggers on its own death as well as on another creature's).`);
-    for (const c of bf) if (c.id !== d.id) for (const t of parseTriggers(c)) if (t.ev === 'dies-other' && filterMatches(t.filter, d)) add(c, t, `${d.name} died and matches this ability's condition.`);
+    for (const c of bf) if (c.id !== d.id) for (const t of parseTriggers(c)) if (t.ev === 'dies-other' && filterMatches(t.filter, d) && (!t.dTest || t.dTest(d))) add(c, t, `${d.name} died and matches this ability's condition.`);
     for (const id of (d._hostOf || [])) { const a = findCard(id); if (a) for (const t of parseTriggers(a.card)) if (t.ev === 'host-dies') add(a.card, t, `${d.name} (the creature ${a.card.name} was attached to) died.`); }   // Skullclamp: "Whenever equipped creature dies"
     delete d._hostOf;
     for (const dl of delayedDiesFor(d)) state.pendingTriggers.push({ kind: 'ability', cardId: d.id, cardName: d.name, text: `When ${dl.srcName} dies this turn, ${dl.text}`, effect: dl.text, special: null, optional: /\byou may\b/i.test(dl.text), why: `${d.name} died this turn, so the delayed triggered ability its ability created triggers (rule 603.7).` });   // v0.99.118
@@ -756,6 +757,7 @@ function visibleOptions(all) {
 }
 function kickedSrc(id) { const g = id !== null && id !== undefined && id >= 0 ? (findCard(id) || {}).card : null; return !!(g && (g.kicked || (g.lastKicks && !state.battlefield.includes(g)))); }   // 608.2h: as it last was on the battlefield
 function effectOptions(tx, obj) {
+  { const so = saddleOptions(tx, obj); if (so) return so; }   // v0.99.147 the saddle ability's own effect (702.171a): not a note to remember
   if (obj && obj.sourceId != null) { const it = obj.otherId != null && !obj._it ? ttIt(tx, obj) : ttWhole(tx, obj); if (it) return it; }   // v0.99.143 "put a +1/+1 counter on it": the creature the trigger was about (src/87-trigger-times.js)
   if (!(obj && obj._may) && /\byou may\b/i.test(tx)) { const t2 = mayStrip(tx); if (t2 !== tx) { const o2 = Object.assign({}, obj, { _may: true }), a = effectOptions(tx, o2), b = effectOptions(t2, o2); return mayBetter(a, b); } }   // v0.99.140 "you may destroy target artifact" is "destroy target artifact" once you say yes (src/87-trigger-limits.js)
   if (LIM_RE.test(tx)) tx = limText(tx);   // v0.99.140 src/87-trigger-limits.js
@@ -1137,7 +1139,7 @@ function resolveNoPanel(obj, tx, done) {
   const choice = opts.length > 1 && (!!obj.kw || /\bchoose (?:one|two|up to)\b/i.test(plain) || opts.some(o => o.final) || opts.some(o => /^Decline\b/i.test(o.label || '')));   // v0.99.94 a plain "or" ("mana value 2 or less") is no choice. v0.99.116 a keyword trigger's options are always alternatives (pay or don't, exert or don't, one target among several): you choose one
   (async () => {
     if (!opts.length) { finish(); return; }
-    if (choice) { const i = await appChoose(who, tx, opts.map(o => o.label)); if (i !== null && opts[i] && !/^Decline\b/i.test(opts[i].label || '')) { log(`${who}: ${opts[i].label}`); await run([opts[i]]); } else log(`${who}: declined`); finish(); return; }
+    if (choice) { const i = await appChoose(who, tx, opts.map(o => o.label), opts.every(o => o.must)); if (i !== null && opts[i] && !/^Decline\b/i.test(opts[i].label || '')) { log(`${who}: ${opts[i].label}`); await run([opts[i]]); } else log(`${who}: declined`); finish(); return; }
     const mayPlain = plain.replace(/(?:^|\.\s+)(?:until (?:the )?end of (?:your next )?turn, )?you may (?:cast|play|look at)\b[^.]*\./gi, '. ').replace(/\byou may (?:cast|play) (?:it|that card|them|those cards)\b[^.]*\b(?:this turn|until\b[^.]*)\./gi, '');   // a permission to cast later is no question now
     if (/\byou may\b/i.test(mayPlain) && !opts.some(o => o.def || o.ownMay)) { const all = opts.map(o => o.label).join('; ');   // v0.99.134 ownMay: the option asks its own "you may" when the time comes (a clash's "if you win, you may ... instead")
       if (!(await appAsk(who, `${tx}`, all.length < 60 ? all : 'Do it'))) { log(`${who}: you chose not to`); gaps = []; finish(); return; } }

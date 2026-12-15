@@ -302,7 +302,7 @@ function healHalves() {
     if (c.fromExile && c.madnessCast) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; delete c.madnessCast; delete c.madness; state.graveyard.push(c); log(`${c.name}: madness cast abandoned, so it goes to your graveyard`); } continue; }
     if (c.fromExile) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromExile; state.exile.push(c); } }
     if (c.fromCmd) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); delete c.fromCmd; state.command.push(c); } }   // a cancelled cast from the command zone goes back there
-    if (c.fromGy) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); if (c.fromGy.kind === 'disturb' && c.face) setFace(c, 0); delete c.fromGy; state.graveyard.push(c); } }
+    if (c.fromGy) { const i = state.hand.indexOf(c); if (i >= 0) { state.hand.splice(i, 1); if (c.fromGy.kind === 'disturb' && c.face) setFace(c, 0); harmonizeUndo(c); delete c.fromGy; state.graveyard.push(c); } }
   }
 }
 const isOmenSpell = c => !!c && !!c.half && !!(halfParent(c) || {}).omen;
@@ -341,6 +341,7 @@ function gyCastOptions(c) {
     out.push({ kind: 'disturb', label: `Disturb ${m[1]} (${info.fc[1].name})`, mana: m[1], comps: [], fi: 1 });
   if (info.venge && info.fc && info.fc[1]) { const r = info.fc[1]; out.push({ kind: 'aftermath', label: r.name + ' (then exile it)', mana: r.mc || '', comps: [], fi: 1 }); }   // v0.99.141 Vengeance
   if (info.kind === 'aftermath' && info.fc && info.fc[1]) { const r = info.fc[1]; out.push({ kind: 'aftermath', label: r.name + ' (aftermath)', mana: r.mc || '', comps: [], fi: 1 }); }
+  { const hm = !info.land && harmonizeCost(c); if (hm) out.push({ kind: 'harmonize', label: `Harmonize ${hm} (tap up to one creature: the cost is reduced by its power)`, mana: hm, comps: [], fi: null }); }   // v0.99.147 CR 702.180a
   if (c.gfb && c.gfb === state.turn && !out.some(o => o.kind === 'flashback') && info.mc && !info.land) out.push({ kind: 'flashback', label: 'Flashback ' + info.mc.split(' // ')[0] + ' (granted until end of turn)', mana: info.mc.split(' // ')[0], comps: [], fi: null });
   return out;
 }
@@ -350,7 +351,8 @@ function castFromGraveyard(id, opt) {
   if (!o) { if (!opts.length) return; const mm = modal(`Cast ${c.name} from your graveyard`, { width: 520 }); for (const x of opts) mm.body.append(h('div', { class: 'row' }, h('span', { class: 'nm' }, x.label), h('button', { class: 'primary', text: 'Cast', onclick: () => { mm.close(); castFromGraveyard(id, x); } }))); return; }
   const ok = withGy(c, o, () => canCastNow(c));
   if (!ok) { toast('Wrong timing', 'A card cast from the graveyard follows normal timing: your main phase with an empty stack for permanents and sorceries; instants any time you have priority.'); return; }
-  state.graveyard.splice(i, 1); c.fromGy = { kind: o.kind, label: o.label, mana: o.mana, comps: o.comps, fi: o.fi }; state.hand.push(c); state.halfChosen = id;
+  if (o.kind === 'harmonize' && o.harm === undefined) { harmonizePick(c, x => castFromGraveyard(id, Object.assign({}, o, { harm: x }))); return; }   // v0.99.147 702.180b: the creature is chosen as the cost is chosen
+  state.graveyard.splice(i, 1); c.fromGy = { kind: o.kind, label: o.label, mana: o.mana, comps: o.comps, fi: o.fi, harm: o.harm || null }; state.hand.push(c); state.halfChosen = id;
   if (o.kind === 'disturb') setFace(c, 1);   // CR 702.146a: it is cast transformed, so the back face is the spell (and, 702.146b, the permanent)
   else if (o.fi !== null && o.fi !== undefined) castAsHalf(c, o.fi);
   castSpell(id);

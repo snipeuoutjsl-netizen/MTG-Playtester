@@ -12,9 +12,9 @@ KW_EFFECTS['echo'] = obj => {
   const name = obj.sourceName, cost = String(obj.arg || '').replace(/\.$/, '').trim(), keep = () => { const g = findCard(obj.sourceId); if (g) delete g.card.echoDue; };
   if (!f.card.echoDue) return [{ full: true, label: `${name} has been under your control since your last upkeep: echo does nothing`, fn: () => {} }];
   const out = [];
-  if (/^(?:\{[^}]+\})+$/.test(cost)) out.push({ full: true, label: `Pay ${cost}: keep ${name}`, fn: () => { payManaThen(f.card, cost, `Echo ${cost}`, () => { keep(); log(`${name}: echo paid (${cost}), it stays`); }); } });
-  else out.push({ full: true, label: `I paid the echo cost (${cost}) by hand: keep ${name}`, fn: () => { keep(); log(`${name}: echo paid by hand (${cost}), it stays`); } });
-  out.push({ full: true, label: `Don't pay: sacrifice ${name}`, fn: () => { keep(); sacrificeIt(obj, 'echo not paid'); } });
+  if (/^(?:\{[^}]+\})+$/.test(cost)) out.push({ full: true, must: true, label: `Pay ${cost}: keep ${name}`, fn: () => { payManaThen(f.card, cost, `Echo ${cost}`, () => { keep(); log(`${name}: echo paid (${cost}), it stays`); }); } });
+  else out.push({ full: true, must: true, label: `I paid the echo cost (${cost}) by hand: keep ${name}`, fn: () => { keep(); log(`${name}: echo paid by hand (${cost}), it stays`); } });
+  out.push({ full: true, must: true, label: `Don't pay: sacrifice ${name}`, fn: () => { keep(); sacrificeIt(obj, 'echo not paid'); } });
   return out;
 };
 const returnWithCounter = kind => obj => {

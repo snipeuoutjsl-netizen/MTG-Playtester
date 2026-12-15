@@ -12,7 +12,9 @@ const PICK_KINDS = ['sac', 'discard', 'exile', 'tapOther', 'bounce', 'blight', '
 function splitCostParts(t) {
   return String(t || '').replace(/’/g, "'").replace(/\.$/, '')
     .split(/,\s*(?![^{]*\})|\s+and\s+(?=(?:exile|discard|sacrifice|tap|return|pay|remove)\b)/i)
-    .map(x => (x || '').trim().replace(/^and\s+/i, '')).filter(Boolean);
+    .map(x => (x || '').trim().replace(/^and\s+/i, '')).filter(Boolean)
+    .reduce((a, x) => { const prev = a[a.length - 1];   // v0.99.147 "Sacrifice an artifact, enchantment, or token" (Bargain, 702.166a) is one cost with a list of nouns, not three costs
+      if (prev && /^[a-z]/.test(x) && !/^(?:(?:and\/)?or\s+)?(?:pay|sacrifice|discard|exile|reveal|tap|untap|return|remove|put|mill|blight|behold|forage|collect|waterbend|draw|lose|create)\b/i.test(x) && /^(?:sacrifice|exile|discard|return|reveal|tap|untap)\s+(?:an?|another|one|two|three|\d+)\s/i.test(prev) && /^(?:(?:and\/)?or\s+)?(?:an?\s+)?[a-z-]+$/i.test(x)) a[a.length - 1] = prev + ', ' + x; else a.push(x); return a; }, []);
 }
 // "blue card", "creature or artifact", "another creature", "untapped Elf", "land card" -> a filter object
 function parseCostFilter(phrase) {
@@ -43,7 +45,7 @@ function parseCostFilter(phrase) {
     f.alts.push(a);
   }
   { const last = [...f.alts].reverse().find(a => a.types.length || a.subs.length);
-    if (last) for (const a of f.alts) if (a !== last && !a.types.length && !a.subs.length) { a.types = last.types.slice(); a.subs = last.subs.slice(); } }
+    if (last) for (const a of f.alts) if (a !== last && !a.types.length && !a.subs.length && a.token !== true) {   /* v0.99.147 "token" is a noun: "an artifact, enchantment, or token" (Bargain) */ a.types = last.types.slice(); a.subs = last.subs.slice(); } }
   if (!f.alts.length) f.alts.push({ types: [], colors: [], subs: [], nonland: false });
   return f;
 }
@@ -137,6 +139,7 @@ function effectiveCost(c) {
     if (x.dir === 'more') { out.add += x.gen; out.addSyms.push(...x.syms); } else { out.cut += x.gen; out.cutSyms.push(...x.syms.map(s => ({ s, only: x.only }))); }
     notes.push(x.why);
   }
+  if (c.fromGy && c.fromGy.harm && c.fromGy.harm.p > 0) { out.cut += c.fromGy.harm.p; notes.push(`Harmonize: ${c.fromGy.harm.p} less (the tapped creature's power, rule 702.180a)`); }   // v0.99.147
   out.tri = trinisphereOn(); out.anyColor = !!c.anyColorSpend;   // v0.99.25 Opposition Agent (609.4b)
   if (!base) return out;
   out.cost = costTotal(base, out); const net = symCmc(out.cost) - symCmc(base);
@@ -200,6 +203,7 @@ function additionalCosts(c) {
     else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Kicker', mana: m[1], comps: [], kicker: true });
     else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)\s*$/i))) for (const k of [m[1], m[2]]) optional.push({ label: 'Kicker ' + k, mana: k, comps: [], kicker: true });   // v0.99.141 702.33b
     else if ((m = line.match(/^Multikicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Multikicker', mana: m[1], comps: [], replicate: true, kicker: true, multi: true });   // v0.99.141 702.33c: any number of times
+    else if (/^Bargain\s*$/i.test(line)) optional.push(bargainOffer(c));   // v0.99.147 CR 702.166a
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -228,8 +232,8 @@ function castRoutes(c, extra, extraComps) {
     return r;
   };
   const chs = ad.req.choice && ad.req.choice.length ? ad.req.choice : [null];   // one way to cast per choice of additional cost (CR 601.2b; it applies to flashback too)
-  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.madness, comps: [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }   // v0.99.115
-  if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }
+  if (c.madnessCast && c.madness) { const a = { kind: 'madness', label: `Madness ${c.madness}`, mana: c.xPlan !== undefined ? costWithX(c.madness, c.xPlan) : c.madness, comps: [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }   // v0.99.115
+  if (c.fromGy) { const a = { kind: 'flashback', label: c.fromGy.label, mana: c.xPlan !== undefined ? costWithX(c.fromGy.mana, c.xPlan) : c.fromGy.mana, comps: c.fromGy.comps || [] }; return chs.map(ch => mk(a.label, a.mana, a, '', ch)); }
   const routes = [], base = c.xPlan !== undefined ? costWithX(ec.base, c.xPlan) : ec.base;   // v0.99.141 the X chosen for it
   for (const ch of chs) routes.push(mk(alts.length || ad.optional.length || ch ? 'Normal cost' : 'Cast', base, null, '', ch));
   for (const a of alts) for (const ch of chs) routes.push(mk(a.label, a.mana || '', a, a.cond, ch));
@@ -396,7 +400,7 @@ function applyPicks(src, picks) {
 function applyCostInfo(c, ci) {
   snapMuted = true; costHold = true;
   try {
-    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks;   // v0.99.132 what this cast paid, fresh each time it is cast
+    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks; delete c.bargained;   // v0.99.132 what this cast paid, fresh each time it is cast
     if (ci.life) { state.life -= ci.life; log(`${c.name}: paid ${ci.life} life as a cost`); }
     if (ci.oppLife) { state.oppLife = (state.oppLife ?? 20) + ci.oppLife; log(`${c.name}: your opponent gained ${ci.oppLife} life as the cost`); }   // v0.99.121 Invigorate
     applyPicks(c, ci.picks || []);
@@ -420,6 +424,7 @@ function applyCostInfo(c, ci) {
     else if (ci.alt === 'offering') log(`${c.name}: its offering was paid (an additional cost, CR 702.48a)`);   // v0.99.119
     else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
+    if (ci.bargained) { c.bargained = true; log(`${c.name}: bargained (rule 702.166b)`); }   // v0.99.147
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if (ci.kickCosts && ci.kickCosts.length) { c.kicked = true; c.kicks = ci.kickCosts.slice(); log(`${c.name}: kicked${c.kicks.length > 1 ? ` ${c.kicks.length} times` : ''}${new Set(c.kicks).size > 1 || /and\/or/.test(cardText(c)) ? ` (${c.kicks.join(', ')})` : ''}`); }
   } finally { snapMuted = false; costHold = false; }
@@ -478,7 +483,8 @@ function openCostChooser(c, routes, opts, go) {
 function runCast(c, reopen, modes, route, kicks) {
   const id = c.id; let raw = route.raw; const comps = route.comps.slice(), kicked = [];
   for (const k of kicks) { if (k.mana) raw += k.mana; comps.push(...k.comps); kicked.push(k.label); }
-  let mana = kicks.some(k => k.mana) ? costTotal(raw, route.ec) : route.mana;   // v0.99.141 kicker and the like are part of the total that discounts and taxes change (601.2f)
+  let mana = kicks.some(k => k.mana) ? costTotal(raw, route.ec) : route.mana;
+  { const cut = kicks.reduce((a, k) => a + (k.cut || 0), 0); if (cut) mana = costTotal(raw, Object.assign({}, route.ec, { cut: (route.ec.cut || 0) + cut })); }   // v0.99.147 "This spell costs {2} less to cast if it's bargained" (Hamlet Glutton)   // v0.99.141 kicker and the like are part of the total that discounts and taxes change (601.2f)
   const wbN = (route.wb || 0) + kicks.reduce((a, k) => a + (k.wb || 0), 0);   // v0.99.132 the waterbend part of the cost (701.67b)
   { const cx = kicks.find(k => k.casualtyX);   // v0.99.133 Casualty X: X is chosen first (601.2b), then a creature with power X or greater is sacrificed (601.2h, 702.153a)
     if (cx && !route._cx) { casualtyXChoose(c, X => runCast(c, reopen, modes, Object.assign({}, route, { _cx: { X, copyNotLegendary: !!cx.copyNotLegendary, copyLoyalty: cx.copyLoyaltyX ? X : undefined } }), kicks)); return; }
@@ -492,7 +498,7 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), bargained: kicks.some(k => k.bargain), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV !== undefined ? xMV : c.xPlan, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
@@ -708,7 +714,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   { const pool0 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); withCtx(c,()=>tapManaIds(manaIds)); const pool1 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); c.manaSpent = manaIds.length > 0 || pool1 < pool0; }   // CR 601.2h: was any mana spent on it?
   if(ci) applyCostInfo(c,ci);
   noteCast(c); state.stack.push(c); state.priority={active:true,passed:false}; if(gyLeft) fireTrigger('gyleave',{card:c,to:'stack'});
-  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); casualtyOnCast(c); replicateOnCast(c); render();
+  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); gravestormOnCast(c); casualtyOnCast(c); replicateOnCast(c); render();
   if(state.pendingTriggers.length) resolvePendingTrigger(); else if(reopen)openStack();
 }
 // ---- v0.91.0 copies of spells and Storm (rules 707.10, 702.40)
@@ -761,20 +767,21 @@ function costWithX(cost, x) {
 }
 // Largest X you can pay right now (-1 when even X = 0 cannot be paid).
 function maxXFor(c) { return withCtx(c, () => maxXFor0(c)); }
+function xBaseCost(c, ec) { return c && c.fromGy && /\{X\}/i.test(c.fromGy.mana || '') ? c.fromGy.mana : c && c.madnessCast && /\{X\}/i.test(c.madness || '') ? c.madness : ec.base; }   // v0.99.147 the cost X is part of: a cost from the graveyard (harmonize, flashback) or madness, not the printed mana cost (601.2b, 601.2f)
 function maxXFor0(c) {
-  const ec = effectiveCost(c), q = additionalCosts(c).req, more = !!(q.mana || q.choice || q.comps.length), was = c.xPlan, base = ec.base + kickPlanMana(c); let best = -1;
-  const can = x => { if (!more) return manaFeasible(c, costTotal(costWithX(base, x), ec)); c.xPlan = x; return castRoutes(c).some(r => !r.alt && r.ok); };   // v0.99.141 with its additional costs
+  const ec = effectiveCost(c), q = additionalCosts(c).req, more = !!(q.mana || q.choice || q.comps.length), was = c.xPlan, base = xBaseCost(c, ec) + kickPlanMana(c); let best = -1;
+  const can = x => { if (!more) return manaFeasible(c, costTotal(costWithX(base, x), ec)); c.xPlan = x; return castRoutes(c).some(r => (!r.alt || c.fromGy || c.madnessCast) && r.ok); };   // v0.99.141 with its additional costs
   try { for (let x = 0; x <= 40; x++) { if (can(x)) best = x; else if (x >= ec.cut) break; } } finally { if (was === undefined) delete c.xPlan; else c.xPlan = was; }   // a discount can pay for a part of X
   return best;
 }
 function castXSpell(c, reopen, modes, md) {
   const id = c.id, ec = effectiveCost(c), max = maxXFor(c);
   if (max < 0) { toast('Cannot cast this spell', 'You cannot pay even the fixed part of the cost (X = 0).'); return; }
-  const count = (ec.base.match(/\{X\}/g) || []).length;
+  const count = (xBaseCost(c, ec).match(/\{X\}/g) || []).length;
   const m = modal(`${c.name}: choose X`, { width: 480, sticky: true, onCancel: () => { delete c.kickPlan; } });
   const inp = h('input', { type: 'number', min: 0, max, value: max, style: 'width:80px;font-size:18px' });
   const total = h('div', { class: 'psub' });
-  const upd = () => { const x = Math.max(0, Math.min(max, parseInt(inp.value, 10) || 0)); total.replaceChildren('Total cost with X = ', h('b', { text: String(x) }), ': ', symbols(costTotal(costWithX(ec.base + kickPlanMana(c), x), ec)) || 'no mana'); };
+  const upd = () => { const x = Math.max(0, Math.min(max, parseInt(inp.value, 10) || 0)); total.replaceChildren('Total cost with X = ', h('b', { text: String(x) }), ': ', symbols(costTotal(costWithX(xBaseCost(c, ec) + kickPlanMana(c), x), ec)) || 'no mana'); };
   inp.addEventListener('input', upd); upd();
   m.body.append(
     h('div', { class: 'psub', text: `X is chosen as you cast the spell.${count > 1 ? ` This card has ${count} {X} symbols, so each point of X costs ${count} mana.` : ''} With your current mana, X can be at most ${max}.` }),
@@ -826,7 +833,7 @@ function castSpell0(id,reopen=true,modes) {
         return; }
       targetChosenFor=null;
     } else { delete f.card.targets; delete f.card.target; } }
-  if(/\{X\}/.test(effectiveCost(f.card).base) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes,md); return; }
+  if(/\{X\}/.test(xBaseCost(f.card,effectiveCost(f.card))) && !f.card.wantAlt){ castXSpell(f.card,reopen,modes,md); return; }
   if(lifeXCost(f.card) && !f.card.wantAlt){ castLifeX(f.card,()=>{ const g=findCard(id); if(g&&g.zone==='hand') withCtx(g.card,()=>startCast(g.card,reopen,modes,md)); }); return; }   // v0.99.144 "pay X life" (src/87-top-cards.js)   // v0.99.121 an alternative cost chosen from the hand menu is paid by its own route (Sickening Shoal); X is then 0 unless that cost defines it (107.3b, 107.3c)
   delete f.card.xPlan; startCast(f.card,reopen,modes,md);
 }
