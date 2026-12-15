@@ -106,7 +106,7 @@ function buildStack(m, panel){
     // The old floating stack window and its list, and the "N on the stack · top: …" summary, are gone.
     m.body.replaceChildren(...[
       state.stack.length?h('div',{class:'muted small',text:'The stack is on the table. Add what your opponent casts in response here.'}):h('div',{class:'muted small',text:'Empty. Add what your opponent casts so you can respond to it.'}),
-      h('details',Object.assign({class:'stk-opp'},state.stack.length?{}:{open:true}),h('summary',{text:'Opponent casts something'}),h('div',{class:'setrow'},oppName,oppType,h('button',{text:'Add',onclick:addOpp}))),
+      h('details',{class:'stk-opp'},h('summary',{text:'Opponent casts a spell…'}),h('div',{class:'setrow'},oppName,oppType,h('button',{text:'Add',onclick:addOpp}))),
       h('div',{class:'pbtns',style:'margin-top:8px'},h('button',{text:'View top 10 of library',onclick:()=>openLibraryManipulation()}))
     ].filter(Boolean));
     m.foot.replaceChildren();
