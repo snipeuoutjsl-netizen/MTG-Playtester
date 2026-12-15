@@ -250,7 +250,8 @@ function deliriumSummary() {
 function reserveHandSpace() {
   const stage = $('#stage'), hc = $('#row-hand'); if (!stage || !hc) return;
   const card = hc.querySelector('.card'), h = card ? card.offsetHeight : 0;
-  const cover = h ? Math.round(h * 0.82) + 8 : 0;
+  const barLow = document.body.classList.contains('strip-on') && !document.documentElement.classList.contains('portrait-ui');   // v0.99.149 the phase bar sits on the bottom edge, so the hand keeps clear of all of it
+  const cover = h ? (barLow ? Math.round(h * 0.95) + 16 : Math.round(h * 0.82) + 8) : 0;
   stage.style.setProperty('--handcover', cover + 'px');
   { const hw = $('#handWrap'); if (hw) stage.style.setProperty('--hand-h', hw.offsetHeight + 'px'); }   // v0.99.69 upright phones keep the whole hand clear of the table
   document.documentElement.style.setProperty('--handcover-root', (h ? h + 28 : 0) + 'px');   // v0.96.14 pop-ups centre in the space ABOVE the hand
@@ -322,7 +323,7 @@ function fitBattlefieldCards() {
       const cols = Math.min(count, idealCols);
       const rows = Math.ceil(count / cols); usedCols = cols;
       scale = Math.min(
-        document.documentElement.classList.contains('portrait-ui') ? 1.9 : (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 1.5 : 1),   // v0.99.78 phones and tablets (upright or sideways): cards grow into the room they have
+        document.documentElement.classList.contains('portrait-ui') ? 1.9 : (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 1.5 : 1.5),   // v0.99.78 phones and tablets (upright or sideways): cards grow into the room they have; v0.99.149 so do desktop cards, up to half again their size
         (availW - Math.max(0, cols - 1) * gap) / (cols * baseW),
         (availH - Math.max(0, rows - 1) * gap) / (rows * baseH)
       );
@@ -398,7 +399,7 @@ function spreadHand(row, cards) {
   const avail = $('#handWrap').clientWidth - 70, cw = cards[0].offsetWidth;
   if (!cw) return;
   const need = cards.length * cw + (cards.length - 1) * 8;
-  if (need <= avail) return;
+  if (need <= avail) { const lap = Math.round(cw * 0.06); for (let i = 1; i < cards.length; i++) cards[i].style.marginLeft = (-lap) + 'px'; return; }   // v0.99.149 held like a hand: the cards touch and overlap a little
   const step = (avail - cw) / (cards.length - 1);
   for (let i = 1; i < cards.length; i++) cards[i].style.marginLeft = (step - cw) + 'px';
 }

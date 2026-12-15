@@ -1,5 +1,9 @@
 
 
+- 18-keyword-glossary: battlefield zones may scale cards up to 1.5x on every device (was 1x on a mouse); the hand keeps clear of the whole phase bar when it sits at the bottom; hand cards overlap 6% when they fit.
+- 33-board-layout: lands always pile (no longer spread out when there is room); the phase bar setting text says where it is.
+- app/style.css: section "v0.99.149 polish, part 2": outside the upright phone layout the phase bar is the last row of the mat, under every column.
+
 - app/style.css: one closing section "v0.99.148 polish, part 1" (default colours: gold accent, warmer greys; one top-bar button style; game bar panels; only active game-state icons unless body.gs-all; board strip steps; zone labels; thin playable / act-ready outlines; small empty preview; status chips show only their light under 1600px).
 - 15-symbols: the opponent-casts form is closed by default. 02-card-data: the card-data chip carries its text as a tooltip.
 
