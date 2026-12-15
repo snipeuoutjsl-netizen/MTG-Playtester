@@ -1808,6 +1808,8 @@ function parseTriggers(c) {
     else if (/^(?:when|whenever) (?:equipped|enchanted) creature deals combat damage(?: to (?:a player|an opponent|the opponent|you))?$/.test(cond)) ev = 'host-combat-damage';
     else if (/^whenever you draw/.test(cond)) ev = 'draw';
     else if (/^whenever an opponent draws a card/.test(cond)) ev = 'opp-draw';
+    else if (/^whenever an opponent loses life$/.test(cond)) ev = 'opp-lifeloss';   // v0.99.146 Exquisite Blood
+    else if (/^whenever you create or sacrifice a token$/.test(cond)) ev = 'tok-create-sac';   // v0.99.146 Mirkwood Bats: once for each token (111.1, 701.21)
     else if ((q0 = cond.match(/^whenever an opponent searches their library(?: for (?:an? )?(.+?) cards?)?$/))) { ev = 'opp-search'; filter = q0[1] || ''; }   // v0.99.25 the optional "for a land card" is a filter on what they searched for
     else if (/^(?:when|whenever) (?:~|this \w+) leaves the battlefield/.test(cond)) ev = 'leaves-self';
     else if (/^whenever you gain life/.test(cond)) ev = 'lifegain';
@@ -1940,6 +1942,7 @@ function fireTrigger(ev, ctx = {}) {
     const names = []; ttExtra(src, t, ev, ctx, names);   // v0.99.143 CR 603.2d: how many times it triggers is known before it does (src/87-trigger-times.js)
     const n0 = state.pendingTriggers.length; add0(src, t, why, lb); if (state.pendingTriggers.length > n0) for (const nm of names) add0(src, t, why + ttWhy(nm), lb); };
   const bf = state.battlefield.concat(state.emblems || [], state.graveyard.filter(g => parseTriggers(g).some(t => t.zone === 'graveyard')));
+  if ((ev === 'etb' || ev === 'sacrificed') && ctx.card && ctx.card.token && !ctx.card.opp) for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'tok-create-sac') add(c, t, ev === 'etb' ? `You created ${ctx.card.name}, a token.` : `You sacrificed ${ctx.card.name}, a token.`, ev === 'sacrificed');   // v0.99.146
   gramFire(ev, ctx, bf, add);   // v0.99.127 triggers read by their grammar (src/04-trigger-match.js), before the cases below tidy up the event (_hostOf)
   if (ev === 'step') {
     const label = STEPS.find(x => x.id === ctx.id)?.label || ctx.id;
@@ -2036,6 +2039,8 @@ function fireTrigger(ev, ctx = {}) {
   } else if (ev === 'tapmana') {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
+  } else if (ev === 'opplifeloss') {   // v0.99.146 "Whenever an opponent loses life" (Exquisite Blood): every loss by an effect or by damage, not the manual buttons
+    for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'opp-lifeloss') add(c, t, `Your opponent lost ${ctx.amount || ''} life.`);
   } else if (ev === 'lifeloss') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'lifeloss') add(c, t, `You lost ${ctx.amount || ''} life.`);
   } else if (ev === 'combatdmg' && ctx.to !== 'creature') {   // v0.99.127 combat damage to the practice opponent's blocker is read by the grammar only (src/04-trigger-match.js)
@@ -2278,7 +2283,7 @@ function openTriggerBatch(batch) {
   };
   const pushWith = (t, text, picked) => {
     remaining.splice(remaining.indexOf(t), 1); t._picked = picked; t._text = text;
-    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text: t.lim ? limText(text) : text, lim: t.lim, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
+    const obj = { ability: true, trigger: true, id: state.nextId++, name: `${t.cardName} — trigger`, sourceId: t.cardId, sourceName: t.cardName, text: t.lim ? limText(text) : text, trigLine: t.text, lim: t.lim, special: t.special, spellId: t.spellId, otherId: t.otherId, kw: t.kw, n: t.n, arg: t.arg, amt: t.amt, giftEff: t.giftEff,
       tfAt: (() => { const f = t.cardId != null ? findCard(t.cardId) : null; return f && f.zone === 'battlefield' ? (f.card.tfN || 0) : undefined; })() };   // v0.99.120 CR 701.27g: how often its source had transformed when it went on the stack
     if (picked) { obj.targets = picked; obj._tgtAsked = true; if (picked[0] && picked[0].kind === 'player') obj.target = picked[0].id; }
     state.stack.push(obj);
@@ -2317,7 +2322,7 @@ function openTriggerBatch(batch) {
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };   // v0.99.130 to fifty (Yorion: "at least twenty cards more")
 const numOf = w => NUMW[String(w).toLowerCase()] || parseInt(w, 10) || 1;
 // ---- the one list of effects the app can apply for a piece of rules text (used by the game AND by the card reader)
-const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 };
 const wnum = w => /^x$/i.test(w) ? 'X' : (WORD_NUM[String(w).toLowerCase()] || parseInt(w, 10) || 1);
 // ---- v0.80 hand-written card definitions.
 // A definition says, for one exact piece of rules text on one card, what the app does when it resolves. It is checked BEFORE the general text reader, so a
@@ -2685,7 +2690,7 @@ function effectOptionsBase(tx, obj) {
   else if (!delayed && !drawBound && (de = drawEqualRead(tx))) opts.push(drawEqualOpt(de, obj, src));   // v0.99.144 "draw cards equal to <amount>" (src/87-top-cards.js)
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
   { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }
-  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
+  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src), theyLoseOpt(tx, obj, src), livingDeathOpt(tx, src), attachSelfOpt(tx, obj, src), victimizeOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
   if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
@@ -3373,6 +3378,7 @@ function compsFeasible(comps, srcId) {
       c.slice(0, comp.n).forEach(x => taken.add(x.id));
     }
   }
+  if (life && lifeLocked()) return `Pay ${life} life (your life total can't change, so you can't pay life: rule 119.8)`;   // v0.99.146
   if (life && state.life < life) return `Pay ${life} life (you have ${state.life})`;
   return '';
 }
@@ -4213,7 +4219,7 @@ function parseTargetSpecs(text) {
     let cm; if (specs.length && /\b(?:another|other|a (?:second|third|fourth))\s*$/i.test(before)) sp.notSame = true;   // v0.99.140 not a target already chosen for this spell or ability (601.2c)
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
     else if ((cm = before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
-    else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i)) && !/choose\s+\w+\s*$/i.test(before)) { sp.min = sp.max = wnum(cm[1]); }
+    else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i))) { sp.min = sp.max = wnum(cm[1]); }   // v0.99.146 "Choose two target creature cards in your graveyard" (Victimize) has two targets too (115.1)
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
     const np = isAny ? null : nphScan(rest), p = (np && np.text.length > phrase.length && np.alts.every(a => !a.player) ? np.core : phrase).toLowerCase(); let gm;   // v0.99.139 "artifact, creature, or enchantment": the list goes on after the comma
@@ -5227,6 +5233,7 @@ function enterStep(i, quiet) {
   const id = STEPS[i].id;
   if (id === 'untap') {
     // Rule 502.3: untap everything except permanents that say they don't (v0.63): "~ doesn't untap during your untap step", Back to Basics.
+    phaseInYours();   // v0.99.146 702.26a + 502.1: phasing happens first in the untap step
     const noUntapNonbasic = state.battlefield.some(x => /nonbasic lands don'?t untap during their controllers' untap steps/i.test(cardText(x)));
     const held = [], pendUntap = [];
     for (const c of state.battlefield) {
@@ -5877,6 +5884,7 @@ function addCounter(id,d,type='plus',manual) {
 function changeLife(d, real) {   // real = life gained or lost by a card effect (manual +/- buttons do not trigger anything)
   try { if (d) recapNote('life', d); } catch (e) { /* recap only */ }
   if (!state) return;
+  if (real && d && lifeLocked()) { log(`${lifeLocked().srcName}: your life total can't change, so it stays ${state.life} (rule 119.10)`); toast('Life total can\'t change', `${lifeLocked().srcName}: your life total can't change.`); render(); return; }   // v0.99.146 Teferi's Protection
   if (real && d > 0 && lifeGainBlocked()) { log(`Life gain prevented: ${lifeGainBlocked().g.name} says a player who would gain life gains no life instead`); toast('No life gained', `${lifeGainBlocked().g.name}: if a player would gain life, that player gains no life instead.`); render(); return; }
   snap();
   state.life += d;
@@ -7367,7 +7375,7 @@ function dealCombatDamage(){
   for(const d of dealers){ if(!hasKw(d,'lifelink')) continue; const g=dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n*(hasKw(d,'double strike')?2:1); if(g>0){ lifeGain+=g; lifeParts.push(`${d.name} ${g}`); if(hasKw(d,'double strike')&&g%2===0) gains.push(g/2,g/2); else gains.push(g); } }
   if(blkLife>0){ gains.push(blkLife); lifeGain+=blkLife; lifeParts.push(`${blkLifeName} ${blkLife}`); }
   try { if(total>0) combatFx(fxHits); } catch(e) { /* the arrows are decoration */ }   // v0.99.92
-  const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0) state.oppLifeLostTurn=state.turn; try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
+  const before=state.oppLife; state.oppLife-=total; mpOppLife(-total); if(total>0){ state.oppLifeLostTurn=state.turn; fireTrigger('opplifeloss',{amount:total}); } try { if(total>0) recapNote('opp',-total); } catch(e) { /* recap only */ }   // v0.99.91 combat damage counts in the recap too
   state.dmgHistory=state.dmgHistory||[]; state.dmgHistory.push({turn:state.turn,dmg:total});
   log(`Combat damage: ${parts.join(', ')||'none'} = ${total}. Opponent life ${before} → ${state.oppLife}`);
   if(!(fxHits.length && polishMotion() && state.oppLife>0)) toast(`Combat damage: ${total}`, state.oppLife<=0?`Opponent is at ${state.oppLife}: goldfish kill on turn ${state.turn}!`:`Opponent life ${before} → ${state.oppLife}`);
@@ -7386,7 +7394,7 @@ function dealCombatDamage(){
     if(blkHit.length) runToughnessSBA();
   }
 }
-function changeOppLife(d){ if(!state) return; try { if (d < 0) recapNote('opp', d); } catch (e) { /* recap only */ } if(d>0 && typeof oppGainBlocked==='function' && oppGainBlocked()){ log(`Opponent life gain prevented: ${oppGainBlocked().g.name}`); toast('No life gained',`${oppGainBlocked().g.name}: your opponent can't gain life this turn.`); return; } snap(); if(d<0) state.wayLost=(state.wayLost||0)-d; state.oppLife=(state.oppLife??20)+d; mpOppLife(d); if(d<0) state.oppLifeLostTurn=state.turn; log(`Opponent life ${d>0?'+':''}${d} → ${state.oppLife}`); render(); }
+function changeOppLife(d, manual){ if(!state) return; try { if (d < 0) recapNote('opp', d); } catch (e) { /* recap only */ } if(d>0 && typeof oppGainBlocked==='function' && oppGainBlocked()){ log(`Opponent life gain prevented: ${oppGainBlocked().g.name}`); toast('No life gained',`${oppGainBlocked().g.name}: your opponent can't gain life this turn.`); return; } snap(); if(d<0) state.wayLost=(state.wayLost||0)-d; state.oppLife=(state.oppLife??20)+d; mpOppLife(d); if(d<0) state.oppLifeLostTurn=state.turn; log(`Opponent life ${d>0?'+':''}${d} → ${state.oppLife}`); render(); if(d<0 && !manual){ fireTrigger('opplifeloss',{amount:-d}); flushTriggers(); } }   // v0.99.146 Exquisite Blood
 function promptSkipAttack(){
   const n=eligibleAttackers().length;
   const m=modal('Skip attacking?',{width:460,sticky:true});
@@ -8120,8 +8128,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.145';
+const APP_VERSION = '0.99.146';
 const CHANGELOG = [
+  { v: '0.99.146', title: 'Teferi\'s Protection, Exquisite Blood, Living Death and more of the most played cards', notes: ["NEW (Exquisite Blood): whenever your opponent loses life to an effect or to damage, you gain that much. Changing their life with the life buttons doesn't trigger it. With Sanguine Bond, the two trigger each other one at a time, as the rules say.", "FIX (Sheoldred, the Apocalypse, Massacre Wurm): \"they lose 2 life\" and \"that player loses 2 life\" now take the life from your opponent.", "NEW (Teferi's Protection): your permanents phase out. They don't leave the battlefield, so nothing triggers, and they phase back in at your next untap step, before anything untaps, keeping their counters. Until then your life total can't change, and you can't pay life.", "NEW (Living Death, Living End): the creature cards in your graveyard come back after your creatures are sacrificed; the sacrificed ones stay in the graveyard.", "FIX (Blasphemous Edict): \"thirteen creatures\" is read; you sacrifice all your creatures when you have fewer.", "FIX (Victimize and other \"Choose two target ...\" cards): they have two targets, not one. Victimize sacrifices a creature and returns both cards tapped.", "NEW (Mithril Coat, Embercleave and other Equipment that attach when they enter): the Equipment attaches to its target.", "NEW (Mirkwood Bats): your opponent loses 1 life each time you create or sacrifice a token.", "FIX (Everflowing Chalice): multikicker and its charge counters are now read as handled, so the app no longer tells you to add the counters by hand.", "FIX (Academy Manufactor): its text now reads as handled (the effect already worked)."] },
   { v: '0.99.145', title: 'Urza\'s Saga, Path of Ancestry, Mana Drain and more of the most played cards', notes: ["FIX (Urza's Saga): its Construct token was put into the graveyard as a 0/0. Its own text, written in single quotes inside the ability the Saga gains, was not read. Now a Construct counts itself and your other artifacts. This works for every token made by a granted ability.", "FIX (Urza's Saga, chapter III): the search finds only artifacts whose mana cost is exactly {0} or {1}. Hangarback Walker ({X}{X}) and Lotus Bloom (no mana cost) are no longer offered.", "NEW (Saga chapters): each chapter is read like any other triggered ability, so the app tells you exactly which parts it applies.", "NEW (Path of Ancestry): when its mana pays for a creature spell that shares a creature type with your commander, its scry trigger goes on the stack above the spell. This works whether you tapped it first or the payment did.", "NEW (Mana Drain): at the beginning of your next main phase you add {C} equal to the countered spell's mana value.", "NEW (Three Tree City, Nyx Lotus): choose a color and add that much mana of it.", "NEW (Herald's Horn, Gathering Stone): look at the top card and put it into your hand if it's the right kind. Gathering Stone also lets you put it into your graveyard if you don't.", "NEW (Command Beacon): puts your commander into your hand from the command zone. War Room's life payment is the number of colors in your commander's color identity.", "FIX (Fall of the Thran and similar cards): \"return two land cards\" returns exactly two if you can, not up to two."] },
   { v: '0.99.144', title: 'Mana abilities, Deathrite Shaman and more of the most played cards', notes: ["FIX (Deathrite Shaman): its second ability now makes each opponent lose 2 life. When an ability had a target, an \"each opponent loses\" part after it was skipped. This was fixed for every card worded that way.", "FIX (extra mana when a land is tapped): Wild Growth, Utopia Sprawl, Fertile Ground, Overgrowth, Nissa, Who Shakes the World, Crypt Ghast, Zendikar Resurgent, Mana Flare and others add their mana at once, without the stack, as the rules say. Paying for a spell counts that mana too.", "FIX (Mana Reflection, Nyxbloom Ancient): tapping a permanent for mana makes twice (or three times) as much.", "FIX (Ashnod's Altar, Phyrexian Altar): clicking them asks which creature to sacrifice and adds the mana. The app never sacrifices a creature by itself to pay.", "FIX (Chromatic Lantern): your lands tap for any color. Goldspan Dragon's Treasures make two mana of one color. Everflowing Chalice makes one mana for each charge counter.", "FIX (Academy Manufactor): a Clue, Food or Treasure becomes one of each, and three of each with two Manufactors.", "FIX (Toxic Deluge): you choose X with the life stepper as you cast it, and pay that much life.", "FIX (Rishkar's Expertise, Return of the Wildspeaker, Narset, Jeskai Waymaster): \"draw cards equal to ...\" draws the right number. Rishkar's Expertise lets you cast a spell from your hand for free.", "FIX (Rhythm of the Wild): your creatures get riot. Mox Diamond works with its current wording."] },
   { v: '0.99.143', title: 'Abilities that trigger an additional time, and what "it" is', notes: ["FIX (Dr. Beverly Crusher, Ajani Resolute, Liliana the Faultless): they work together now. Each time you gain life, Crusher and each Ajani's Pridemate get two +1/+1 counters and Ajani gets two loyalty counters. Before, the second trigger never happened, and Crusher's and Ajani's own counters were left for you to add by hand.", "FIX (every \"triggers an additional time\" card): Panharmonicon, Yarok, Elesh Norn, Teysa Karlov, Isshin, Wulfgar, Delney, Harmonic Prodigy, Veyran, Annie Joins Up, Roaming Throne, Krang and the rest of the family, about 40 cards. Each checks what really made the ability trigger and whose ability it is. Several of them add up. An ability that triggers only once each turn still triggers once.", "FIX (short names): about 75 legendary cards call themselves by part of their name (Dr. Crusher, Captain Kirk, Karn, Edgar, Galadriel). The app now knows that means the card itself.", "FIX (\"whenever a creature you control attacks\"): it triggers once for each attacker. Hellrider, Brutal Hordechief, Shared Animosity, Beastmaster Ascension and Druids' Repository triggered once for the whole attack.", "FIX (\"put a +1/+1 counter on it\", \"it gets +2/+2\"): when a trigger is about another creature, \"it\" is that creature. Gleam of Battle and Fervent Charge used to change themselves.", "FIX (\"that much\", \"that many\"): damage and life triggers use the real number, so Boros Reckoner, Brash Taunter, Hornet Nest, Cold-Eyed Selkie and many more apply by themselves.", "FIX (lifelink): two creatures with lifelink are two life gains, so \"whenever you gain life\" triggers for each.", "NEW: Siege cards. Palace Siege, Outpost Siege, Citadel Siege, Windcrag Siege and others ask which side you choose as they enter, and only that side is active.", "NEW: Storied (an enduring story) is tracked, and copying a spell now triggers \"whenever you cast or copy\" abilities."] },
@@ -11173,6 +11182,7 @@ const STATIC_PATTERNS = [
   [/opening hand, you may begin the game with it on the battlefield/i, 'Opening-hand ability: offered on the pre-game screen.'],
   [/enters(?: the battlefield)? with (?:X|twice X|\w+) \+1\/\+1 counters? on it/i, 'Enters with counters: the app adds them when it resolves (X is the X you chose).'],
   [/^(?:.+? spells?|Spells?) you (?:control|cast)(?: of the chosen type)? can'?t be countered\.?$/i, "Static ability: those spells can't be countered (checked when anything tries to counter them, src/78)."],   // v0.99.144 Rhythm of the Wild
+  [/^If you would create an? [A-Z]\w+, [A-Z]\w+, or [A-Z]\w+ token, instead create one of each\.?$/, 'Replacement effect (614.1a): each Clue, Food or Treasure you would create becomes one of each, applied as the tokens are made (two of these give three of each).'],   // v0.99.146 Academy Manufactor
   [/^(?:this spell|~) can'?t be countered\.?$/i, "Can't be countered: counterspells and abilities that counter it do nothing (checked when you try to counter it)."],
   [/enters(?: the battlefield)? with (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X) [a-z-]+ counters? on it/i, 'Enters with counters: the app puts them on as it enters (counter-kind is tracked and shown on the card).'],
   [/you may play (?:an|one|two|three|\d+) additional lands? on each of your turns/i, 'Extra land drops: the app counts land plays against 1 + the additional plays your permanents allow.'],
@@ -11233,7 +11243,7 @@ let RE_SRC_TEXT = '';   // v0.99.144 the whole text of the card being read: an e
 function compileCardOne(c) {
   const info = c && !c.token ? cardInfo(c.name) : null;
   if (!info) return null;
-  RE_SRC_TEXT = info.tx || '';
+  RE_SRC_TEXT = info.tx || ''; RE_TRIG_LINE = '';
   const ck = norm(info.name) + '|' + (info.tx || '').length + '|' + (info.t || '');
   if (COMPILE_CACHE.has(ck)) return COMPILE_CACHE.get(ck);
   const short = info.name.split(' // ')[0];
@@ -11290,6 +11300,7 @@ function compileCardOne(c) {
     { const dn = dmgRepLineNote(stripped, info.name); if (dn) { push(text, dn.kind, dn.st, dn.note); continue; } }   // v0.99.133 damage replacement effects (src/79-copies-and-damage)   // v0.99.130 partner, companion, champion, tribute (src/79-batch3d)
     { const cn = cycleLineNote(stripped); if (cn) { push(text, /^(?:Typecycling|Cycling) \(/.test(cn) ? 'keyword' : 'static', 'ok', cn); continue; } }   // v0.99.121 cycling, typecycling, and the statics that change them (702.29)
     // cost lines (v0.46)
+    if (/^Multikicker\b/i.test(stripped)) { push(text, 'keyword', 'ok', 'Multikicker (702.33c): the cast window has a stepper for how many times you pay it; the kicks are remembered, so "for each time it was kicked" counts them.'); continue; }   // v0.99.146 Everflowing Chalice
     if ((m = stripped.match(/^(Evoke|Kicker|Delve|Convoke|Improvise|Cycling|Warp|Flashback|Affinity for\b)/i))) {
       const w = m[1].toLowerCase();
       const NOTE = { evoke: 'Evoke: when you cast it the app offers the evoke cost as a way to pay (including "exile a card from your hand" costs). If you use it, a sacrifice trigger goes on the stack when it enters.',
@@ -11328,15 +11339,15 @@ function compileCardOne(c) {
       if (ch && /\bSaga\b/.test(info.t || '')) { const eff = recognizedEffects(ch[2].replace(nameRe, '~')); push(text, 'triggered', eff.length ? 'ok' : 'part', `Saga chapter ${ch[1]} (rule 715.2b, 715.3): a lore counter is put on it as your precombat main phase begins, and this chapter ability triggers.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.')); continue; } }
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
-      const t = trig[trigIx++];
+      const t = trig[trigIx++]; RE_TRIG_LINE = text;   // v0.99.146 "they" / "that player" is read from the trigger condition (theyLoseOpt)
       { const mn = manaLineNote(stripped); if (mn && t && t.ev) { push(text, 'triggered', 'ok', mn, { ev: t.ev }); continue; } }   // v0.99.144 (src/87-mana-abilities.js)
       if (t && t.gram) {   // v0.99.127 read by the trigger grammar (src/04-trigger-grammar.js)
-        const eff = recognizedEffects(t.effect), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
+        const eff = recognizedEffects(trigEffRead(t)), cnd = `"${String(t.cond).replace(/~/g, 'this')}"`;
         if (t.handled) push(text, 'triggered', eff.length ? 'ok' : 'part', `${t.handled}.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
         else if (t.gNote) push(text, 'triggered', 'part', `Triggered ability: the app reads when it triggers (${cnd}), but ${t.gNote}, so it does not fire on its own. Put it on the stack by hand when it happens.`, { ev: t.ev });
         else push(text, 'triggered', eff.length && !t.gPart ? 'ok' : 'part', `Triggered ability: the app reads when it triggers (${cnd}) and puts it on the stack when that happens${t.stateTest ? ' (a state trigger, rule 603.8: it triggers whenever that is true and it is not already waiting to resolve)' : ''}.` + (t.gPart ? ` Note: ${t.gPart}.` : '') + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev });
       }
-      else if (t && t.ev) { const eff = recognizedEffects(t.effect); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
+      else if (t && t.ev) { const eff = recognizedEffects(trigEffRead(t)); push(text, 'triggered', eff.length ? 'ok' : 'part', `Triggered ability: the app notices the trigger event (${EVENT_DESC[t.ev] || t.ev.replace(/-/g, ' ').replace(':', ': ')}) and puts it on the stack.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.'), { ev: t.ev }); }
       else if (/^(?:when|whenever) ~ has no [a-z+\/-]+ counters on it/i.test(norml)) push(text, 'triggered', 'ok', 'State trigger (rule 603.8): the app watches the counters and puts this on the stack once, each time the last one is removed.');
       else if (/^At the beginning of (?:your|the) next\b/i.test(text) && /\b(?:Instant|Sorcery)\b/.test(frontType(c) || '')) push(text, 'triggered', 'ok', 'Delayed triggered ability (CR 603.7): the spell sets it up as it resolves, and it triggers at that time.');
       else { const rl = rulingFor(norml) || triggerRuling(norml); if (rl) push(text, 'triggered', 'part', rl); else push(text, 'triggered', 'unk', 'Triggered ability, but the app does not recognise when it triggers, so it will not fire automatically.'); }
@@ -11439,7 +11450,7 @@ function compileCardOne(c) {
     const L = defLine(info.name, part) || defLine(info.name, l.text);
     if (L) { l.status = 'ok'; l.def = true; l.note = `Hand-written definition: ${L.note || 'the app applies this exactly as written.'}`; }
   }
-  for (const l of lines) if (l.status === 'ok' && !l.def && !/^Replacement effect \(CR 614\.1c, 614\.12\)/.test(l.note || '') && /counters? on it for each (?![^.]*\bexiled with it\b)/i.test(String(l.text))) { l.status = 'part'; l.note += ' NOT counted by the app: add the counters for the "for each" part by hand.'; }
+  for (const l of lines) if (l.status === 'ok' && !l.def && !/^Replacement effect \(CR 614\.1c, 614\.12\)/.test(l.note || '') && /counters? on it for each (?![^.]*\bexiled with it\b)(?!time (?:it|~|this \w+) was kicked\b)/i.test(String(l.text))) { l.status = 'part'; l.note += ' NOT counted by the app: add the counters for the "for each" part by hand.'; }
   const counts = { ok: 0, part: 0, unk: 0, info: 0 };
   for (const l of lines) counts[l.status]++;
   const out = { name: info.name, type: info.t || '', mc: info.mc || '', pt: info.pt || '', lines, counts };
@@ -11495,10 +11506,13 @@ function uncoveredClauses(effectText) {
   });
   return missed;
 }
+let RE_TRIG_LINE = '';
+// v0.99.146 "that much life" in a trigger on a life or damage event is the event's amount, put in as the ability triggers (ttAmount); read it as a number here
+function trigEffRead(t) { const e = String((t && t.effect) || ''); return /lifegain|lifeloss|damage|damaged|combatdmg/.test(String((t && t.ev) || '')) ? e.replace(/\bthat much (damage|life)\b/gi, '1 $1') : e; }
 function recognizedEffects(tx) {
   if (!state) { state = freshState(); try { return recognizedEffects(tx); } finally { state = null; } }   // v0.99.32 read cards with no game running (an empty board), instead of crashing on 837 cards
   if (hasRawQuote(tx)) return recognizedEffects(maskQuotes(tx)).map(o => o && typeof o.label === 'string' && o.label.includes('\u0001') ? Object.assign({}, o, { label: unmaskQuotes(o.label) }) : o);
-  const r = effectOptions(tx, { sourceName: '~', sourceId: -1, srcText: RE_SRC_TEXT }).map(o => o.label ? o.label.toLowerCase() : o.summary);
+  const r = effectOptions(tx, { sourceName: '~', sourceId: -1, srcText: RE_SRC_TEXT, trigLine: RE_TRIG_LINE }).map(o => o.label ? o.label.toLowerCase() : o.summary);
   if (r.length) return r;
   // effects on a chosen target are applied once the target is picked (targetedOptions), so they count as handled
   const t = String(tx).replace(/\([^)]*\)/g, '');
@@ -11769,7 +11783,7 @@ function init() {
   $('#btnOppDraw').addEventListener('click', openOppDraw);
   $('#btnOppSearch').addEventListener('click', openOppSearch);
   $('#btnTokens').addEventListener('click', openTokenTray);
-  for (const b of $$('[data-opp]')) b.addEventListener('click', () => changeOppLife(parseInt(b.dataset.opp, 10)));
+  for (const b of $$('[data-opp]')) b.addEventListener('click', () => changeOppLife(parseInt(b.dataset.opp, 10), true));
   $('#btnCombat').addEventListener('click', openCombatHelper);
   for (const b of $$('[data-life]')) b.addEventListener('click', () => changeLife(parseInt(b.dataset.life, 10)));
   $('#mat').addEventListener('click', () => { if (selected) { selected = null; render(); } });
@@ -11912,7 +11926,7 @@ const RULES_TABLE = [
   ['702.23', 'Rampage', 'ability', 'none'],
   ['702.24', 'Cumulative Upkeep', 'ability', 'tested'],
   ['702.25', 'Flanking', 'ability', 'none'],
-  ['702.26', 'Phasing', 'ability', 'none'],
+  ['702.26', 'Phasing', 'ability', 'tested'],
   ['702.27', 'Buyback', 'ability', 'tested'],
   ['702.28', 'Shadow', 'ability', 'tested'],
   ['702.29', 'Cycling', 'ability', 'tested'],
@@ -17507,7 +17521,7 @@ function exileSelfOnResolve(c) {
 //    triggered or activated ability) "Each player / target player sacrifices a creature of their choice." "Put target card from your graveyard on top of your library."
 //  - "Return target instant or sorcery card from your graveyard to your hand." from a triggered or activated ability asked again instead of using the target (601.2c, 608.2b)
 //  - the same sentence printed three times (Seeds of Strength) was done once; "Destroy target creature. All creatures get -3/-3" gave -3/-3 to the target only
-const PLS_N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\\d+)';
+const PLS_N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\\d+)';
 const PLS_WHO = '(each player|each opponent|target player|target opponent|you)';
 const plsWho = (w, obj) => { w = String(w || 'you').toLowerCase(); if (w === 'you') return { me: true }; if (w === 'each player') return { me: true, opp: true }; if (w === 'each opponent') return { opp: true }; const t = (obj.targets || [])[0]; if (!t) return { ask: true, opp: w === 'target opponent' }; return t.id === 'you' ? { me: true } : { opp: true }; };
 const plsS = (n, w) => `${n === 1 ? (/^[aeiou]/i.test(w) ? 'an' : 'a') : n} ${w}${n === 1 ? '' : 's'}`;
@@ -18875,6 +18889,71 @@ function spentTrigOnCast(sp) {
     if (sharesCmdType(sp) || now === 0) { spentTrigFire(card, sp); continue; } keep.push(Object.assign(e, { mark: now })); }
   state.spentMana = keep;
 }
+// ---- v0.99.146
+// "Whenever an opponent draws a card, they lose 2 life." (Sheoldred, the Apocalypse) / "Whenever a creature an opponent controls dies, that player loses
+// 2 life." (Massacre Wurm): "they" and "that player" are the opponent the trigger event was about (608.2c), read from the trigger condition.
+function theyLoseOpt(tx, obj, src) {
+  const m = /^(?:they|that player) loses? (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) life\.?$/i.exec(String(tx || '').trim()); if (!m) return null;
+  const line = String((obj && (obj.trigLine || obj.text)) || ''), cond = line.split(',')[0];
+  if (!/\b(?:an opponent|each opponent|opponents? controls?|defending player)\b/i.test(cond)) return null;
+  const n = /^\d+$/.test(m[1]) ? +m[1] : WORD_NUM[m[1].toLowerCase()] || 1;
+  return { label: `Your opponent loses ${n} life`, covers: [m[0]], fn: () => { changeOppLife(-n); log(`${src}: your opponent loses ${n} life`); } };
+}
+// Living Death: "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way
+// onto the battlefield." The exiled cards are tracked, so a creature that was sacrificed stays in the graveyard. The practice opponent has no graveyard.
+const LIVING_DEATH_RE = /^Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield\.?$/i;
+function livingDeathOpt(tx, src) {
+  const m = LIVING_DEATH_RE.exec(String(tx || '').trim()); if (!m) return null;
+  return { label: 'Exile the creature cards in your graveyard, sacrifice your creatures, then put the exiled cards onto the battlefield', covers: [m[0]], fn: () => { snap();
+    const ex = state.graveyard.filter(c => { try { return permTypeInfo(c).types.has('creature'); } catch (e) { return false; } });
+    for (const c of ex) { state.graveyard.splice(state.graveyard.indexOf(c), 1); state.exile.push(c); }
+    const mine = state.battlefield.filter(c => !c.opp && isCreaturePerm(c));
+    for (const c of mine) asSacrifice(c.id, () => leaveBattlefield(c, 'graveyard'));
+    for (const c of ex) { const i = state.exile.indexOf(c); if (i < 0) continue; state.exile.splice(i, 1); enterBattlefield(c, { from: 'exile', logMsg: `${src}: ${c.name} put onto the battlefield` }); }
+    log(`${src}: exiled ${ex.length} creature card${ex.length === 1 ? '' : 's'} from your graveyard, sacrificed ${mine.length} creature${mine.length === 1 ? '' : 's'}, then put the exiled cards onto the battlefield`); render(); flushTriggers(); } };
+}
+// Phasing (702.26). "All permanents you control phase out." (Teferi's Protection) A phased-out permanent is treated as though it doesn't exist, but it does
+// not leave the battlefield: nothing triggers, and it keeps its counters, its attachments and its tapped state (702.26d-f). It phases in during your next
+// untap step, before anything untaps (502.1), and that is not entering the battlefield either. Here it is kept apart in state.phased until then.
+function phaseOutYours(src) {
+  const mine = state.battlefield.filter(c => !c.opp); if (!mine.length) { log(`${src}: you control no permanents to phase out`); return; }
+  snap(); for (const c of mine) { state.battlefield.splice(state.battlefield.indexOf(c), 1); c.phasedOut = state.turn; (state.phased = state.phased || []).push(c); }
+  if (state.combat) { state.combat.attackers = (state.combat.attackers || []).filter(id => !mine.some(c => c.id === (id && id.id !== undefined ? id.id : id))); }
+  log(`${src}: ${mine.length} permanent${mine.length === 1 ? '' : 's'} you control phased out (rule 702.26): they are treated as though they don't exist until they phase in during your next untap step`); render();
+}
+function phaseInYours() {
+  if (!state || !state.phased || !state.phased.length) return; const back = state.phased.filter(c => c.phasedOut < state.turn); if (!back.length) return;
+  state.phased = state.phased.filter(c => !back.includes(c)); for (const c of back) { delete c.phasedOut; state.battlefield.push(c); }
+  log(`Phasing: ${back.map(c => c.name).join(', ')} phased in (rule 502.1: before anything untaps; it isn't entering the battlefield, so nothing triggers)`);
+}
+// "Your life total can't change" (Teferi's Protection, Platinum Emperion): gains and losses by effects and damage do nothing (119.10)
+function lifeLocked() { return state && (state.fx || []).find(e => e.kind === 'lifelock'); }
+// "When Mithril Coat enters, attach it to target legendary creature you control." An Equipment attached by an effect, not by its equip ability (701.3a)
+function attachSelfOpt(tx, obj, src) {
+  const m = /^(?:you may )?attach (?:it|~|this (?:equipment|aura|artifact)) to target ([^.]+?)\.?$/i.exec(String(tx || '').trim()); if (!m) return null;
+  const t = obj && (obj.targets || []).find(x => x && x.kind !== 'player' && x.kind !== 'gy');
+  return { label: t ? `Attach ${src} to ${t.name}` : `Attach ${src} to the target ${m[1]}`, covers: [m[0]], ownMay: /^you may/i.test(m[0]), fn: () => {
+    const me = obj && obj.sourceId != null ? findCard(obj.sourceId) : null, tg = t ? findCard(t.id) : null;
+    if (!me || me.zone !== 'battlefield') { log(`${src}: it is no longer on the battlefield, so it isn't attached`); return; }
+    if (!tg || tg.zone !== 'battlefield') { log(`${src}: its target is gone, so it isn't attached`); return; }
+    attachTo(me.card.id, tg.card.id, src); render(); } };
+}
+// Victimize: "Choose two target creature cards in your graveyard. Sacrifice a creature. If you do, return the chosen cards to the battlefield tapped."
+// The sacrifice is part of the effect, not a cost (608.2c): with no creature to sacrifice, nothing returns. A target that left the graveyard stays where it is.
+const VICTIM_RE = /^Choose (two|three) target creature cards in your graveyard\. Sacrifice a creature\. If you do, return the chosen cards to the battlefield tapped\.?$/i;
+function victimizeOpt(tx, obj, src) {
+  const m = VICTIM_RE.exec(String(tx || '').replace(/\s+/g, ' ').trim()); if (!m) return null;
+  const ts = ((obj && obj.targets) || []).filter(t => t && t.kind === 'gy');
+  return { label: `Sacrifice a creature; if you do, return ${ts.length ? ts.map(t => t.name).join(' and ') : 'the chosen cards'} to the battlefield tapped`, covers: m[0].split(/(?<=\.)\s+/).map(x => /\.$/.test(x) ? x : x + '.'), fn: () => {
+    const back = () => { const cards = ts.map(t => state.graveyard.find(c => c.id === t.id)).filter(Boolean); snap();
+      for (const c of cards) { state.graveyard.splice(state.graveyard.indexOf(c), 1); enterBattlefield(c, { from: 'graveyard', tapped: true, logMsg: `${src}: ${c.name} returned to the battlefield tapped` }); }
+      if (cards.length < ts.length) log(`${src}: ${ts.length - cards.length} of the chosen cards had left your graveyard, so ${cards.length ? 'only the other returns' : 'none return'}`); render(); flushTriggers(); };
+    const go = c => { snap(); log(`${src}: you sacrificed ${c.name}`); asSacrifice(c.id, () => leaveBattlefield(c, 'graveyard')); back(); };
+    const cands = state.battlefield.filter(c => !c.opp && isCreaturePerm(c));
+    if (!cands.length) { log(`${src}: you control no creature to sacrifice, so the chosen cards stay in your graveyard`); return; }
+    if (cands.length === 1) { go(cands[0]); return; }
+    openPickCards({ title: `${src}: sacrifice a creature`, note: 'Choose a creature you control to sacrifice.', cards: cands, max: 1, min: 1, done: p => p[0] && go(p[0]) }); } };
+}
 // ---- v0.99.140 How often a triggered ability may trigger or be used (CR 603.2h)
 //  - "This ability triggers only once each turn." / "only twice each turn" / "only once.": the count belongs to that object and that ability. It is taken as the
 //    ability triggers, and a permanent that leaves and comes back is a new object (400.7), so it starts again.
@@ -19050,7 +19129,7 @@ function ttNote(ev, ctx) {
 // ability triggers. Only where the sentence has no other amount before it ("discard any number of cards, then draw that many"), and not for "one or more", where the app sees each part by itself.
 const TT_NW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 function ttAmount(t, ev, ctx) {
-  const tx = t.effect, n = ctx && ctx.amount; if (!/\bthat (?:much|many)\b/i.test(tx || '') || !(n > 0) || t.batch || !/^(?:damaged|combatdmg|lifegain|lifeloss)$/.test(ev) || /\bexcess\b|\bone or more\b/i.test(t.cond || '')) return tx;
+  const tx = t.effect, n = ctx && ctx.amount; if (!/\bthat (?:much|many)\b/i.test(tx || '') || !(n > 0) || t.batch || !/^(?:damaged|combatdmg|lifegain|lifeloss|opplifeloss)$/.test(ev) || /\bexcess\b|\bone or more\b/i.test(t.cond || '')) return tx;
   const k = tx.search(/\.(?:\s|$)/), first = k < 0 ? tx : tx.slice(0, k), rest = k < 0 ? '' : tx.slice(k), before = first.slice(0, first.search(/\bthat (?:much|many)\b/i));
   if (/\b(?:any number|pay|discards?|sacrifices?|roll|reveals?|chooses?|\d+|X)\b/i.test(before)) return tx;
   return first.replace(/\bthat much (damage|life)\b/gi, n + ' $1').replace(/\bthat many\b/gi, TT_NW[n] || String(n)) + rest;
@@ -19248,6 +19327,15 @@ function batch4Options(t, sents, obj, src, out, drop) {
         const s2 = s.replace(m[1], land ? v : /colors/.test(m[1]) ? v : v); log(`${src}: chose ${v}`); b4RunSentence(s2, obj, src); }) });
       remDrop(s); continue;
     }
+    // 1a. v0.99.146 Teferi's Protection: "Until your next turn, your life total can't change and you gain protection from everything." and "All permanents you control phase out."
+    if ((m = /^(?:until (your next turn|end of turn), )?your life total can't change(?: and you gain (protection from everything))?(?: (until your next turn|until end of turn|this turn))?\.?$/i.exec(s))) {
+      const u = /next turn/i.test(m[1] || m[3] || '') ? 'yourNextTurn' : (m[1] || m[3]) ? 'eot' : 'yourNextTurn', uw = u === 'eot' ? 'until end of turn' : 'until your next turn', every = !!m[2];
+      if (m[1] || m[3]) { out.push({ covers: [s], full: sents.length === 1, label: `Your life total can't change${every ? ' and you gain protection from everything' : ''} ${uw}`, fn: () => { snap();
+        addFx({ kind: 'lifelock', until: u, turn: state.turn, srcName: src, text: `Your life total can't change ${uw}` });
+        if (every) addShield('you', Infinity, src, `Protection from everything ${uw}: damage to you is prevented`, false, u);
+        log(`${src}: your life total can't change ${uw}${every ? ', and you have protection from everything: damage that would be dealt to you is prevented, and you can\'t be targeted, enchanted or blocked by anything (CR 702.16)' : ''}`); render(); } });
+        remDrop(s); continue; } }
+    if (/^all permanents you control phase out\.?$/i.test(s)) { out.push({ covers: [s], full: sents.length === 1, label: 'All permanents you control phase out', fn: () => phaseOutYours(src) }); remDrop(s); continue; }
     // 1b. CR 702.16b/e a player with protection from everything: damage that would be dealt to you is prevented (The One Ring)
     if ((m = /^you gain (protection from everything|protection from [a-z ]+|hexproof|shroud) (until your next turn|until end of turn|this turn)\.?$/i.exec(s))) {
       const u = /next turn/i.test(m[2]) ? 'yourNextTurn' : 'eot', every = /everything/i.test(m[1]), uw = u === 'eot' ? 'until end of turn' : 'until your next turn';

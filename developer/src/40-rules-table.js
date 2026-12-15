@@ -96,7 +96,7 @@ const RULES_TABLE = [
   ['702.23', 'Rampage', 'ability', 'none'],
   ['702.24', 'Cumulative Upkeep', 'ability', 'tested'],
   ['702.25', 'Flanking', 'ability', 'none'],
-  ['702.26', 'Phasing', 'ability', 'none'],
+  ['702.26', 'Phasing', 'ability', 'tested'],
   ['702.27', 'Buyback', 'ability', 'tested'],
   ['702.28', 'Shadow', 'ability', 'tested'],
   ['702.29', 'Cycling', 'ability', 'tested'],
