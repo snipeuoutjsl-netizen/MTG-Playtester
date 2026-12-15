@@ -969,13 +969,14 @@ function countExpr(expr, g) {
   if (/^differently named lands you control$/i.test(expr)) { const n = new Set(state.battlefield.filter(x => !x.opp && permTypeInfo(x).types.has('land')).map(x => x.name)).size; return { n, why: `${n} differently named land${n === 1 ? '' : 's'}` }; }   // v0.99.141
   if (/^cards? in all graveyards$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in graveyards (only yours is tracked)` };   // Lord of Extinction
   if (/^cards? in your hand$/i.test(expr)) return { n: state.hand.length, why: `${state.hand.length} cards in your hand` };
+  if (/^colou?rs in your commanders?'?s?'? colou?r identity$/i.test(expr)) { const n = cmdIdentity().length; return { n, why: `${n} color${n === 1 ? '' : 's'} in your commander's color identity` }; }   // v0.99.145 War Room (903.4)
   if (/^spells you'?ve cast this turn$/i.test(expr)) { const n = spellsCastNow(); return { n, why: `${n} spell${n === 1 ? '' : 's'} you've cast this turn` }; }   // v0.99.144 Narset, Jeskai Waymaster
   if (/^cards? in your graveyard$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in your graveyard` };
   if (/^cards? in your library$/i.test(expr)) return { n: state.library.length, why: `${state.library.length} cards in your library` };
   if (/^your life total$|^life you have$/i.test(expr)) return { n: Math.max(0, state.life), why: `your life total (${state.life})` };
   // "<subject> you control": creatures, lands, Elves, other artifacts, legendary creatures, ...
   if (/\byou control\b/i.test(expr)) {
-    const subj = parseSubject(expr, { id: -1, name: '' });
+    const subj = parseSubject(expr, g && g.id !== undefined && /\bchosen\b/i.test(expr) ? g : { id: -1, name: '' });   // v0.99.145 "of the chosen type" is the source's choice (Three Tree City)
     if (subj) { const n = state.battlefield.filter(x => subj.test(x)).length; return { n, why: `${n} ${expr.replace(/\s+you control$/i, '')} you control` }; }
   }
   return null;
@@ -1927,6 +1928,7 @@ function fireTrigger(ev, ctx = {}) {
   memOnEvent(ev, ctx);   // v0.99.81 the turn's record (src/88)
   if (state && ev === 'step' && ctx.id === 'upkeep') { openingRevealTriggers('first-upkeep'); openingRevealTriggers('your-upkeep'); runDelayed('upkeep'); suspendUpkeep(); reboundUpkeep(); }   // v0.99.123 each revealed card's delayed trigger at its own time (src/54)
   if (state && ev === 'step' && ctx.id === 'main1') openingRevealTriggers('main1');
+  if (state && ev === 'step' && (ctx.id === 'main1' || ctx.id === 'main2')) delayedManaRun();   // v0.99.145 Mana Drain (603.7)
   if (!state) return;   // v0.99.69 triggered abilities are rules, not a teaching aid: they always trigger (the prompt setting only skips the ordering window)
   if ((ev === 'etb' || ev === 'enters') && ctx.card && torporOrbOn(ctx.card)) { log(`Creatures entering don't cause abilities to trigger: ${ctx.card.name}'s enter-the-battlefield abilities are skipped`); return; }
   if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
@@ -2682,7 +2684,8 @@ function effectOptionsBase(tx, obj) {
   }
   else if (!delayed && !drawBound && (de = drawEqualRead(tx))) opts.push(drawEqualOpt(de, obj, src));   // v0.99.144 "draw cards equal to <amount>" (src/87-top-cards.js)
   else if (!delayed && !drawBound && !/opponent/i.test(tx) && (mm = tx.match(/\b(?:you draw|draws?)\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+cards?(?! for each)/i))) { const n = wnum(mm[1]); opts.push({ label: `Draw ${n} card${pl(n)}`, fn: () => { snap(); if (dredgeOptions().length && teach('dredgePrompts')) { askDredge(+n || 0); return; } const d = drawCards(+n || 0); log(`${src}: drew ${d}`); render(); } }); }
-  { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }   // v0.99.144 Rishkar's Expertise
+  { const fh = freeHandRead(tx, obj); if (fh) opts.push(freeHandOpt(fh, src)); }
+  for (const f of [chooseAddOpt(tx, obj, src), topPeekOpt(tx, obj, src), cmdToHandOpt(tx, src), nextMainManaOpt(tx, obj, src)]) if (f) opts.push(f);   // v0.99.145 (src/87-top-cards.js)   // v0.99.144 Rishkar's Expertise
   if ((mm = txs.match(/\byou gain (an?|\d+) life for each ([^.,]+)/i))) { const per = /^\d+$/.test(mm[1]) ? +mm[1] : 1, what = mm[2], n = per * (eachQty(what, obj) || 0); opts.push({ label: `Gain ${n} life (${per} for each ${what.trim()})`, fn: () => changeLife(per * (eachQty(what, obj) || 0), true) }); }   // v0.99.111 "what" kept: mm is reused below (Fumigate crashed)
   else if ((mm = tx.match(/\byou gain (\d+|X) life/i)) && mm[1] !== 'X') { const v = +mm[1]; opts.push({ label: `Gain ${v} life`, fn: () => changeLife(v, true) }); }
   if ((fe = forEachAmount(tx, 'you lose', obj))) { const fl = fe, now = fl.now(); opts.push({ label: now === null ? `Lose life (for each ${fl.what}: count it yourself)` : `Lose ${fl.per === 1 ? '1 life' : fl.per + ' life'} for each ${fl.what} (counts when it happens; now ${now})`, fn: () => { const n = fl.now(); if (n === null) { toast('Count it yourself', `The app cannot count "${fl.what}". Change your life by hand.`); return; } changeLife(-n); } }); }
@@ -3320,7 +3323,8 @@ function parseCostComps(text, short) {
     else if (new RegExp('^Sacrifice (?:' + nameRe + '|this \\w+|~|it)$', 'i').test(part)) out.push({ k: 'sacSelf' });
     else if ((m = part.match(new RegExp('^Remove (a|an|one|two|three|\\d+) (\\+1/\\+1|[\\u2212-]1/[\\u2212-]1) counters? from (?:' + nameRe + '|this \\w+|~|it)$', 'i')))) out.push({ k: 'removeCounter', n: numw(m[1]), kind: /^\+/.test(m[2]) ? 'plus' : 'minus' });
     else if ((m = part.match(/^Pay (\d+) life$/i))) out.push({ k: 'life', n: +m[1] });
-    else if (/^Pay X life$/i.test(part)) out.push({ k: 'life', n: 0, x: true, text: part });   // v0.99.144 Toxic Deluge: X is chosen as it is cast
+    else if (/^Pay X life$/i.test(part)) out.push({ k: 'life', n: 0, x: true, text: part });
+    else if ((m = part.match(/^Pay life equal to (.+)$/i)) && (() => { try { return countExpr(m[1]); } catch (e) { return null; } })()) { const ex = m[1]; out.push({ k: 'life', get n() { const r = countExpr(ex); return r ? r.n : 0; }, text: part }); }   // v0.99.145 War Room   // v0.99.144 Toxic Deluge: X is chosen as it is cast
     else if ((m = part.match(/^Pay ((?:\{[^}]+\})+)$/i))) out.push({ k: 'mana', mana: m[1] });   // v0.99.121 "you may pay {0} rather than pay this spell's mana cost" (Mindbreak Trap)
     else if ((m = part.match(/^Have (?:an opponent|target opponent|each other player|each opponent) gain (\d+) life$/i))) out.push({ k: 'oppLife', n: +m[1], text: part });   // v0.99.121 Invigorate, Reverent Silence (one opponent in a goldfish game)
     else if ((m = part.match(/^Discard (a|an) (.+?) card and another card$/i))) { out.push({ k: 'discard', n: 1, f: parseCostFilter(m[2]), text: `Discard ${m[1]} ${m[2]} card` }); out.push({ k: 'discard', n: 1, f: parseCostFilter('card'), text: 'Discard another card' }); }   // v0.99.121 Foil: two cards, one of them of that kind
@@ -3933,7 +3937,7 @@ function tapManaIds(manaIds){
   const sacs=[];
   for(const [mid,n0] of used){const mf=findCard(mid); const keys=PAY_SLOTS.get(mid), n=keys?keys.filter(k=>k==='b').length||(keys.length?0:n0):n0;   // v0.99.144 the extra mana (src/87-mana-abilities.js) is not its own mana
     if(mf&&mf.zone==='battlefield'){const rr=!isLandName(mf.card.name)&&rockInfo(mf.card); if(rr&&rr.sac){ if(rr.tap) mf.card.tapped=true; sacs.push([mf.card,rr]); if(rr.fixed&&n<rockFixed(mf.card,rr).length){ rockFixed(mf.card,rr).slice(n).forEach(col=>addFloatingMana(col)); } if(rr.tap) manaTapPaid(mf.card,keys||null,null); continue; }
-    mf.card.tapped=true; mf.card.mt={cols:[],spent:true,life:0}; fireTrigger('tapmana',{card:mf.card});
+    mf.card.tapped=true; mf.card.mt={cols:[],spent:true,life:0}; fireTrigger('tapmana',{card:mf.card}); if(PAY_CTX && !state.battlefield.includes(PAY_CTX)) spentTrigFire(mf.card, PAY_CTX);   // v0.99.145 Path of Ancestry: its mana is spent on this spell
     if(isLandName(mf.card.name)){ const lm=landMulti(mf.card); if(lm){ applyLandCost(mf.card,{dmg:lm.dmg,life:lm.life}); if(n<lm.fixed.length){ if(lm.only){ lm.fixed.slice(n).forEach(col=>addFloatingMana(col,1,lm.only)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats (spend it only to ${lm.only})`); } else { lm.fixed.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats`); } } } else applyLandCost(mf.card,landColorCost(mf.card,LAND_PAY_COLS.has(mid)?LAND_PAY_COLS.get(mid):null)); }
     const r=!isLandName(mf.card.name)&&rockInfo(mf.card);   // a multi-mana rock taps once: unused mana floats
     if(r&&r.fixed&&n<rockFixed(mf.card,r).length){ const fx=rockFixed(mf.card,r); fx.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${fx.length-n} unused mana floats`); }
@@ -3945,7 +3949,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; state.freeHand=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  spentTrigOnCast(c); state.halfChosen=null; state.freeHand=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }
@@ -5820,7 +5824,7 @@ function tapForMana(id) {
     if (!fresh || fresh.zone!=='battlefield' || fresh.card.tapped) return;
     snap();
     fresh.card.tapped=true; noteManaTap(fresh.card,[color]); fireTrigger('tapmana',{card:fresh.card});
-    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } manaTapped(fresh.card,[color]); applyLandCost(fresh.card,landColorCost(fresh.card,color));
+    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } spentTrigNote(fresh.card,color); manaTapped(fresh.card,[color]); applyLandCost(fresh.card,landColorCost(fresh.card,color));
     log(`${fresh.card.name} tapped → floated ${color}`);
     render();
   });
@@ -5911,7 +5915,8 @@ function maskQuotes(tx) { const s = normQuotes(tx); return s.replace(/"([^"]*)"/
 const hasRawQuote = s => { const n = normQuotes(s); let hit = false; n.replace(/"([^"]*)"/g, (m, inner, off) => { if (!/^\u0001Q\d+\u0001$/.test(inner) && quoteIsTokens(n, off)) hit = true; return m; }); return hit; };
 function unmaskQuotes(s) { return String(s == null ? '' : s).replace(/\u0001Q(\d+)\u0001/g, (m, i) => QUOTE_STORE[+i] != null ? QUOTE_STORE[+i] : ''); }
 function tokenDefsFromText(text, srcName) {
-  const t = unmaskQuotes(normQuotes(text)).replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'");
+  const t = unmaskQuotes(normQuotes(text)).replace(/\([^)]*\)/g, ' ').replace(/\n/g, ' ').replace(/\u2019/g, "'")
+    .replace(/(\btokens?\b[^."']*?\bwith\s+(?:[^."']*?\band\s+)?)'(.+?)'(?=$|[\s,.;"])/gi, '$1"$2"');   // v0.99.145 inside a granted ability the token's own text is in single quotes (Urza's Saga: "... token with 'This token gets +1/+1 ...'")
   const out = [], re = /\bcreates?\s+([^"]*?)\btokens?\b((?:"[^"]*"|[^."])*)/gi; let m;
   const mk = d => { d.from = srcName || ''; d.key = [d.name, d.pt || '', (d.col || []).join(''), d.tx || ''].join('|'); out.push(d); };
   while ((m = re.exec(t))) {
@@ -7591,7 +7596,7 @@ function activateAbility(id, ack, ix, modes){ /* ack = restriction already ackno
     const obj={ability:true,id:state.nextId++,name:`${c.name} — ability`,sourceId:(ab.selfSac||ab.selfExile)?null:c.id,sourceName:c.name,cost:ab.cost,text:ab.effect,target,targets,tfAt:c.tfN||0,sacLki:c.sacLki?c.sacLki.slice():undefined};   // v0.99.120 tfAt: how often its source had transformed when it went on the stack (CR 701.27g)
     // v0.86 rule 605.3b: a mana ability (no target, adds mana, not a loyalty ability) does not use the stack: it resolves the moment it is activated, so Black Lotus works.
     // v0.99.117 CR 605.1a (6 November 2026): not if its cost or effect moves a card to or from a library (Skycloud Egg's draw, Millikin's mill): that ability uses the stack.
-    if(!targets && /^Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){
+    if(!targets && /^(?:Choose a colou?r\.\s*)?Add\b/i.test(String(ab.effect).trim()) && !movesLibraryCard(ab.cost, ab.effect)){   // v0.99.145 "Choose a color. Add …" (Nykthos) is a mana ability too (605.1a)
       log(`Activated ${c.name}: ${ab.cost} — a mana ability: it resolves immediately and does not use the stack (rule 605.3b)`);
       if(ab.other) toast('Other costs',`Pay the rest of the cost yourself: ${ab.other}.`);
       render(); openAbilityEffect(obj,()=>{ render(); }); return;
@@ -8115,8 +8120,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.144';
+const APP_VERSION = '0.99.145';
 const CHANGELOG = [
+  { v: '0.99.145', title: 'Urza\'s Saga, Path of Ancestry, Mana Drain and more of the most played cards', notes: ["FIX (Urza's Saga): its Construct token was put into the graveyard as a 0/0. Its own text, written in single quotes inside the ability the Saga gains, was not read. Now a Construct counts itself and your other artifacts. This works for every token made by a granted ability.", "FIX (Urza's Saga, chapter III): the search finds only artifacts whose mana cost is exactly {0} or {1}. Hangarback Walker ({X}{X}) and Lotus Bloom (no mana cost) are no longer offered.", "NEW (Saga chapters): each chapter is read like any other triggered ability, so the app tells you exactly which parts it applies.", "NEW (Path of Ancestry): when its mana pays for a creature spell that shares a creature type with your commander, its scry trigger goes on the stack above the spell. This works whether you tapped it first or the payment did.", "NEW (Mana Drain): at the beginning of your next main phase you add {C} equal to the countered spell's mana value.", "NEW (Three Tree City, Nyx Lotus): choose a color and add that much mana of it.", "NEW (Herald's Horn, Gathering Stone): look at the top card and put it into your hand if it's the right kind. Gathering Stone also lets you put it into your graveyard if you don't.", "NEW (Command Beacon): puts your commander into your hand from the command zone. War Room's life payment is the number of colors in your commander's color identity.", "FIX (Fall of the Thran and similar cards): \"return two land cards\" returns exactly two if you can, not up to two."] },
   { v: '0.99.144', title: 'Mana abilities, Deathrite Shaman and more of the most played cards', notes: ["FIX (Deathrite Shaman): its second ability now makes each opponent lose 2 life. When an ability had a target, an \"each opponent loses\" part after it was skipped. This was fixed for every card worded that way.", "FIX (extra mana when a land is tapped): Wild Growth, Utopia Sprawl, Fertile Ground, Overgrowth, Nissa, Who Shakes the World, Crypt Ghast, Zendikar Resurgent, Mana Flare and others add their mana at once, without the stack, as the rules say. Paying for a spell counts that mana too.", "FIX (Mana Reflection, Nyxbloom Ancient): tapping a permanent for mana makes twice (or three times) as much.", "FIX (Ashnod's Altar, Phyrexian Altar): clicking them asks which creature to sacrifice and adds the mana. The app never sacrifices a creature by itself to pay.", "FIX (Chromatic Lantern): your lands tap for any color. Goldspan Dragon's Treasures make two mana of one color. Everflowing Chalice makes one mana for each charge counter.", "FIX (Academy Manufactor): a Clue, Food or Treasure becomes one of each, and three of each with two Manufactors.", "FIX (Toxic Deluge): you choose X with the life stepper as you cast it, and pay that much life.", "FIX (Rishkar's Expertise, Return of the Wildspeaker, Narset, Jeskai Waymaster): \"draw cards equal to ...\" draws the right number. Rishkar's Expertise lets you cast a spell from your hand for free.", "FIX (Rhythm of the Wild): your creatures get riot. Mox Diamond works with its current wording."] },
   { v: '0.99.143', title: 'Abilities that trigger an additional time, and what "it" is', notes: ["FIX (Dr. Beverly Crusher, Ajani Resolute, Liliana the Faultless): they work together now. Each time you gain life, Crusher and each Ajani's Pridemate get two +1/+1 counters and Ajani gets two loyalty counters. Before, the second trigger never happened, and Crusher's and Ajani's own counters were left for you to add by hand.", "FIX (every \"triggers an additional time\" card): Panharmonicon, Yarok, Elesh Norn, Teysa Karlov, Isshin, Wulfgar, Delney, Harmonic Prodigy, Veyran, Annie Joins Up, Roaming Throne, Krang and the rest of the family, about 40 cards. Each checks what really made the ability trigger and whose ability it is. Several of them add up. An ability that triggers only once each turn still triggers once.", "FIX (short names): about 75 legendary cards call themselves by part of their name (Dr. Crusher, Captain Kirk, Karn, Edgar, Galadriel). The app now knows that means the card itself.", "FIX (\"whenever a creature you control attacks\"): it triggers once for each attacker. Hellrider, Brutal Hordechief, Shared Animosity, Beastmaster Ascension and Druids' Repository triggered once for the whole attack.", "FIX (\"put a +1/+1 counter on it\", \"it gets +2/+2\"): when a trigger is about another creature, \"it\" is that creature. Gleam of Battle and Fervent Charge used to change themselves.", "FIX (\"that much\", \"that many\"): damage and life triggers use the real number, so Boros Reckoner, Brash Taunter, Hornet Nest, Cold-Eyed Selkie and many more apply by themselves.", "FIX (lifelink): two creatures with lifelink are two life gains, so \"whenever you gain life\" triggers for each.", "NEW: Siege cards. Palace Siege, Outpost Siege, Citadel Siege, Windcrag Siege and others ask which side you choose as they enter, and only that side is active.", "NEW: Storied (an enduring story) is tracked, and copying a spell now triggers \"whenever you cast or copy\" abilities."] },
   { v: '0.99.142', title: 'The Open World: Bestiary, bounties and nights', notes: ["NEW: The Bestiary. A book of all 111 enemies of the Open World, a page for each land. One you have not met is a dark outline. Meet it and you see its name; beat it and you see its power and toughness, its abilities, its home land, where it is found and what it drops. Beat every creature of a page and the page pays coins and a pack, once. Open it from the bar, with B, with Menu or the right bumper on a controller, or from the quest board.", "NEW: Bounties. The quest board in town posts hunts for 16 strong creatures, at most two at a time, in lands you have walked in. Each says where the creature was last seen. Take one and it is marked on your Map; beat the creature for its coins, and sometimes its card. New ones come after you rest or with the next day. You can give one back.", "NEW: Nights. Time passes as you walk in the Open World: morning, afternoon, dusk, night. By night the map is dark, the wild ground has stronger creatures, and 16 come out only then. They pay half as much again and drop more, and a creature of the night can drop its own card, which no shop sells. Roads stay safe.", "NEW: Resting at the camp, you choose to wake in the morning or at night.", "NEW: 32 more real Magic creatures to fight in the Open World, and three new pictures: lizards, octopuses and Eldrazi, and spirits.", "FIX: With the arrow keys or a controller, left and right now go to the button beside you. They could jump to a nearer one in the next row.", "FIX: \"a Elixir\" in the list of what an enemy dropped.", "Your Open World save carries over: it starts in the morning of day 1, and the Bestiary already has the guards, bosses and legends you have beaten."] },
@@ -10086,7 +10092,8 @@ function descMatchesCard(desc, name) {
   let any = head === true || /\bwith (?:a )?cycling\b/.test(d);
   for (const [w, re] of Object.entries(words)) { const neg = new RegExp('\\bnon-?' + w + '\\b').test(d); if (neg) { any = true; if (re.test(t)) return false; } else if (new RegExp('\\b' + w + '\\b').test(pos)) { any = true; if (!re.test(t)) return false; } }
   let m;
-  if (/mana cost \{0\} or \{1\}/.test(d)) { if (mvOf(info) > 1) return false; any = true; }
+  if ((m = d.match(/\bmana cost ((?:\{[^}]+\})+)((?:,? (?:or )?(?:\{[^}]+\})+)*)/))) {   // v0.99.145 202.1: a mana cost is its printed symbols: {X}{X} (Hangarback Walker) is not {0}, and a card with no mana cost (Lotus Bloom) has none
+    const want = [m[1], ...(m[2].match(/(?:\{[^}]+\})+/g) || [])].map(x => x.toUpperCase()), mc = String(info.mc || '').split(' // ')[0].toUpperCase(); if (!want.includes(mc)) return false; any = true; }
   if ((m = d.match(/mana value (\d+) or less/))) { if (mvOf(info) > +m[1]) return false; any = true; }
   if ((m = d.match(/mana value (\d+) or greater|mana value (\d+) or more/))) { if (mvOf(info) < +(m[1] || m[2])) return false; any = true; }
   if ((m = d.match(/mana value (\d+)(?! or)/))) { if (mvOf(info) !== +m[1]) return false; any = true; }
@@ -10116,7 +10123,7 @@ function openPickCards(o) {
       row.addEventListener('click', () => { const free = g.ids.find(i => !chosen.has(i)); if (picked && free === undefined || (picked && chosen.size >= o.max)) { for (const i of g.ids) chosen.delete(i); } else if (free !== undefined && chosen.size < o.max) chosen.add(free); else if (o.max === 1) { chosen.clear(); chosen.add(g.ids[0]); } draw(); });
       grid.append(row);
     }
-    out.append(grid); status.textContent = `${chosen.size} of up to ${o.max} chosen.`;
+    out.append(grid); status.textContent = `${chosen.size} of ${o.min && o.min >= o.max ? "" : "up to "}${o.max} chosen.`;
   };
   m.body.append(h('div', { class: 'psub', text: o.note || '' }), status, out); draw();
   m.foot.append(...(o.min ? [] : [h('button', { text: o.nothing || 'Choose nothing', onclick: () => { m.close(); o.done([]); } })]), h('button', { class: 'primary', text: 'Confirm', onclick: () => { if (chosen.size < (o.min || 0)) { toast('Choose more', `You must choose ${o.min}.`); return; } m.close(); o.done(o.cards.filter(c => chosen.has(c.id))); } }));
@@ -10162,7 +10169,8 @@ function graveReturnEffect(tx, src, obj) {
   const lifeLoss = /you lose life equal to (?:its|that card's) mana value/i.test(T);
   const okCard = c => (!desc || descMatchesCard(desc, c.name)) && (!mv || (() => { const i = cardInfo(c.name), v = mvOf(i), n = +mv[1]; return mv[2] ? (/less/i.test(mv[2]) ? v <= n : v >= n) : v === n; })());
   const noun = `${desc ? desc + ' ' : ''}card${max === 1 ? '' : 's'}${mv ? ` with mana value ${mv[1]}${mv[2] || ''}` : ''}`;
-  const lbl = all ? `Return all ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}` : `${rnd ? 'Return a random' : 'Return ' + (max === 1 ? 'a' : 'up to ' + max)} ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}`;
+  const exact = !all && !rnd && !m[2] && max > 1 && !/\btarget\b/i.test(m[0]);   // v0.99.145 "returns two land cards" (Fall of the Thran): exactly two if able, not up to two (609.3)
+  const lbl = all ? `Return all ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}` : `${rnd ? 'Return a random' : 'Return ' + (max === 1 ? 'a' : (exact ? '' : 'up to ') + max)} ${noun} from your graveyard to ${to === 'hand' ? 'your hand' : 'the battlefield' + (tapped ? ' tapped' : '')}`;
   const move = picked => {
     snap();
     for (const c of picked) {
@@ -10178,7 +10186,8 @@ function graveReturnEffect(tx, src, obj) {
     if (!cards.length) { toast('Nothing to return', `Your graveyard has no matching card.`); return; }
     if (all) { move(cards); return; }
     if (rnd) { move([cards[Math.floor(Math.random() * cards.length)]]); return; }
-    openPickCards({ title: `${src}: return from your graveyard`, note: `Choose ${max === 1 ? 'a card' : 'up to ' + max + ' cards'} to put ${to === 'hand' ? 'into your hand' : 'onto the battlefield'}.`, cards, max, done: move });
+    if (exact && cards.length <= max) { move(cards); return; }   // as many as possible: no choice to make
+    openPickCards({ title: `${src}: return from your graveyard`, note: `Choose ${max === 1 ? 'a card' : (exact ? '' : 'up to ') + max + ' cards'} to put ${to === 'hand' ? 'into your hand' : 'onto the battlefield'}.`, cards, max, min: exact ? max : undefined, done: move });
   } };
 }
 
@@ -11315,6 +11324,8 @@ function compileCardOne(c) {
       push(text, 'keyword', !other.length ? 'ok' : known.length ? 'part' : 'part', !other.length ? `Keyword rules known: ${known.join(', ')}.` : `${known.length ? known.join(', ') + ' handled; ' : ''}${other.join(', ')}: explained by the hover tips, but its rules are not enforced.`, { kws: names });
       continue;
     }
+    { const ch = /^((?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))*) \u2014 (.+)$/.exec(stripped);   // v0.99.144 a Saga chapter's effect is read like any triggered ability's (715.2a), even when it gives an ability with a colon (Urza's Saga)
+      if (ch && /\bSaga\b/.test(info.t || '')) { const eff = recognizedEffects(ch[2].replace(nameRe, '~')); push(text, 'triggered', eff.length ? 'ok' : 'part', `Saga chapter ${ch[1]} (rule 715.2b, 715.3): a lore counter is put on it as your precombat main phase begins, and this chapter ability triggers.` + (eff.length ? ` It can apply: ${eff.join('; ')}.` : ' Its effect is applied by hand.')); continue; } }
     // triggered ability
     if (/^(?:[A-Z][A-Za-z' ]+ — )?(?:When|Whenever|At)\b/.test(stripped)) {
       const t = trig[trigIx++];
@@ -11341,7 +11352,8 @@ function compileCardOne(c) {
       const rn = restrictionNote(stripped);
       const what = r ? (r.per ? r.fixed[0] + ' for each ' + r.per : r.multi ? r.multi + ' mana of one colour you choose' : r.fixed ? r.fixed.join('') : r.among ? 'one mana of any color among ' + r.among : r.choice.length === 5 ? 'one mana of any colour' : 'a choice of ' + r.choice.join('/')) : '';
       if (r && r.sac) { push(text, 'mana', rn.ok ? 'ok' : 'part', `Mana ability with a sacrifice cost (rule 605.1a): ${r.tap ? 'tap and sacrifice it' : 'sacrifice it'} for ${what}. Casting and paying use it automatically, after your lands and other mana sources; the sacrifice happens as you pay and it does not use the stack (rule 605.3b).${r.tap ? '' : ' It has no {T}, so it works even while summoning sick or tapped (rule 302.6).'}` + rn.note, { restriction: rn }); continue; }
-      if (isLand && landManaAbilities(card).some(a => a.unread && a.unread.length)) { const un = landManaAbilities(card).flatMap(a => a.unread); push(text, 'mana', 'part', 'Mana ability of a land: the mana is handled, but NOT applied by the app (do this by hand): ' + un.map(x => '"' + x + '"').join(' ')); }
+      if (isLand && landManaAbilities(card).some(a => a.unread && a.unread.length)) { const un = landManaAbilities(card).flatMap(a => a.unread).filter(x => !SPENT_RE.test(x));   // v0.99.145 Path of Ancestry's "when that mana is spent" trigger is applied (src/87-top-cards.js)
+        if (!un.length) push(text, 'mana', 'ok', 'Mana ability of a land: the mana is handled. When that mana is spent to cast a creature spell that shares a creature type with your commander, its ability triggers and goes on the stack.'); else push(text, 'mana', 'part', 'Mana ability of a land: the mana is handled, but NOT applied by the app (do this by hand): ' + un.map(x => '"' + x + '"').join(' ')); }
       else if (isLand) push(text, 'mana', 'ok', 'Mana ability of a land: taps for the listed mana' + (/ for each | \{C\}\{C\}\./.test(stripped) ? ' (the amount is counted from the board when you tap)' : '') + '.' + rn.note);
       else if (r && !extra) push(text, 'mana', rn.ok ? 'ok' : 'part', `Mana ability: taps for ${r.per ? r.fixed[0] + ' for each ' + r.per + ' (counted when you tap)' : r.multi ? r.multi + ' mana of one colour you choose' : r.fixed ? r.fixed.join('') : r.among ? 'one mana of any color among ' + r.among : r.choice.length === 5 ? 'one mana of any colour' : 'a choice of ' + r.choice.join('/')}.` + rn.note, { restriction: rn });
       else if (extra && /^\{T\},\s*Sacrifice [^,:]+:/.test(stripped) && !/,\s*(?!Sacrifice)[A-Z{]/.test(stripped.split(':')[0].replace(/^\{T\},\s*Sacrifice [^,:]+/, '')) && recognizedEffects(stripped.replace(/^[^:]+:\s*/, '').replace(nameRe, '~')).length) push(text, 'mana', 'ok', 'Mana ability with a sacrifice cost: the tap and the sacrifice are paid as you activate it, and the mana is added at once without using the stack (rule 605.3b).' + rn.note);
@@ -11410,7 +11422,8 @@ function compileCardOne(c) {
   for (const l of lines) {
     if (l.status !== 'ok' || l.def || !['spell', 'triggered', 'activated', 'modal'].includes(l.kind)) continue;
     let part = String(l.text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(nameRe, '~'), mm;   // v0.99.62 reminder text first: "Equip {2} ({2}: Attach ...)" was split at the colon inside it
-    if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
+    if (l.kind === 'triggered' && (mm = part.match(/^(?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))* \u2014 ([\s\S]*)$/))) part = mm[1];   /* v0.99.145 a Saga chapter (715.2b) */
+    else if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
     else if (l.kind === 'activated' && (mm = part.match(/^[^:]+:\s*([\s\S]*)$/))) part = mm[1];
     const parts = l.kind === 'modal' ? ((parseModal(l.text) || { modes: [] }).modes.map(mo => String(mo.text).replace(nameRe, '~'))) : [part];
     const missed = parts.flatMap(p => uncoveredClauses(p));
@@ -11420,7 +11433,8 @@ function compileCardOne(c) {
   if (CARD_DEFS.length) for (const l of lines) {
     if (!['spell', 'triggered', 'activated', 'modal'].includes(l.kind)) continue;
     let part = String(l.text).replace(nameRe, '~').replace(/^[A-Z][A-Za-z' ]+\s\u2014\s/, ''), mm;   // v0.86: drop a "Landfall — " style word
-    if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
+    if (l.kind === 'triggered' && (mm = part.match(/^(?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))* \u2014 ([\s\S]*)$/))) part = mm[1];   /* v0.99.145 a Saga chapter (715.2b) */
+    else if (l.kind === 'triggered' && (mm = part.match(/^(?:When|Whenever|At)\b[^,]*,\s*([\s\S]*)$/i))) part = mm[1];
     else if (l.kind === 'activated' && (mm = part.match(/^[^:]+:\s*([\s\S]*)$/))) part = mm[1];
     const L = defLine(info.name, part) || defLine(info.name, l.text);
     if (L) { l.status = 'ok'; l.def = true; l.note = `Hand-written definition: ${L.note || 'the app applies this exactly as written.'}`; }
@@ -18792,6 +18806,74 @@ function ofEachSplit(d, n) {
   if (!k) return null; const each = n * Math.pow(3, k - 1);
   log(`Replacement effect (rule 614.1a): instead of ${n} ${d.name} token${n === 1 ? '' : 's'}, ${each} of each: ${set.join(', ')}`);
   return set.map(nm => { const pre = TOKEN_PRE[nm.toLowerCase()]; const d2 = String(d.name).toLowerCase() === nm.toLowerCase() ? Object.assign({}, d) : { name: nm, pt: '', col: [], types: (pre && pre.types) || ['Artifact'], subs: [nm.toLowerCase()], tx: (pre && pre.tx) || '', type: 'Token Artifact \u2014 ' + nm }; d2._ofEach = true; return [d2, each]; });
+}
+// ---- v0.99.145
+// "Choose a color. Add an amount of mana of that color equal to <amount>." (Nykthos, Shrine to Nyx and Nyx Lotus: your devotion to that color; Three Tree
+// City: the creatures you control of the chosen type). A mana ability (605.1a): it is activated and resolves at once.
+const CHOOSE_ADD_RE = /^Choose a colou?r\. Add an amount of mana of that colou?r equal to ([^.]+)\.?$/i;
+function chooseAddOpt(tx, obj, src) {
+  const m = CHOOSE_ADD_RE.exec(String(tx || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim()); if (!m) return null;
+  const g = obj && obj.sourceId !== undefined && obj.sourceId !== -1 ? ((findCard(obj.sourceId) || {}).card || null) : null;
+  const amount = col => { const e = m[1].replace(/\bthat colou?r\b/i, COLOR_NAME[col] || 'that color'); try { return countExpr(e, g || undefined); } catch (err) { return null; } };
+  return { label: `Choose a color and add mana of it equal to ${m[1]}`, covers: m[0].split(/(?<=\.)\s+/), fn: () => openManaChoice({ name: src }, col => { if (!col) return; const r = amount(col);
+    if (!r) { toast('Count it yourself', `The app cannot count "${m[1]}". Add the mana by hand.`); return; } snap(); addFloatingMana(col, r.n, null, g); log(`${src}: added ${r.n} {${col}} (${r.why})`); render(); }, MA_ANY.slice()) };
+}
+// "Look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand." (Herald's Horn, Gathering Stone)
+const TOP_PEEK_RE = /\blook at the top card of your library\. If it's an? ([^.,]+?), you may reveal it and put it into your hand\.?(?:\s*If you don't put the card into your hand, you may put it into your graveyard\.?)?/i;
+function topPeekOk(f, c, g) {
+  if (!c) return false; const ti = permTypeInfo(c), words = f.toLowerCase().replace(/\bcard\b/g, ' ').trim();
+  return words.split(/\s+or\s+/).some(alt => { let a = alt.trim(), sub = null;
+    if (/\bof the chosen type$/.test(a)) { if (!g || !g.chosen) return false; sub = String(g.chosen).toLowerCase(); a = a.replace(/\s*of the chosen type$/, ''); }
+    if (sub && !(ti.subs.has(sub) || /\bchangeling\b/i.test(cardText(c) || ''))) return false;
+    return a.split(/\s+/).filter(Boolean).every(w => /^non/.test(w) ? !ti.types.has(w.slice(3)) && !ti.subs.has(w.slice(3)) : ti.types.has(w) || ti.subs.has(w)); });
+}
+function topPeekOpt(tx, obj, src) {
+  const m = TOP_PEEK_RE.exec(String(tx || '').replace(/\([^)]*\)/g, '')); if (!m) return null;
+  const g = obj && obj.sourceId !== undefined && obj.sourceId !== -1 ? ((findCard(obj.sourceId) || {}).card || null) : null;
+  const gyToo = /into your graveyard/i.test(m[0]), toGy = async top => { if (!gyToo || state.library[0] !== top) return; const j = await appChoose(src, `You didn't put ${top.name} into your hand. You may put it into your graveyard.`, ['Put it into your graveyard', 'Leave it on top']); if (j === 0 && state.library[0] === top) { snap(); state.library.shift(); state.graveyard.push(top); log(`${src}: put ${top.name} into your graveyard`); render(); } };
+  return { label: `Look at the top card of your library; if it's ${/^[aeiou]/i.test(m[1]) ? 'an' : 'a'} ${m[1]}, you may put it into your hand${gyToo ? ' (if you don\'t, you may put it into your graveyard)' : ''}`, covers: m[0].replace(/^look/, 'Look').split(/(?<=\.)\s+/).map(x => /\.$/.test(x) ? x : x + '.'), ownMay: true, fn: async () => {
+    const top = state.library[0]; if (!top) { log(`${src}: your library is empty`); return; }
+    if (!topPeekOk(m[1], top, g)) { log(`${src}: you look at the top card of your library (it stays there)`); await appChoose(src, `The top card of your library is ${top.name}. It isn't ${/^[aeiou]/i.test(m[1]) ? 'an' : 'a'} ${m[1]}${gyToo ? '' : ', so it stays on top'}.`, ['OK']); await toGy(top); return; }
+    const i = await appChoose(src, `The top card of your library is ${top.name}, ${/^[aeiou]/i.test(m[1]) ? 'an' : 'a'} ${m[1]}. You may reveal it and put it into your hand.`, ['Put it into your hand', 'Leave it on top']);
+    if (i === 0 && state.library[0] === top) { snap(); state.library.shift(); state.hand.push(top); log(`${src}: revealed ${top.name} and put it into your hand`); render(); } else { log(`${src}: ${top.name} stays on top of your library`); await toGy(top); } } };
+}
+// "Put your commander into your hand from the command zone." (Command Beacon)
+function cmdToHandOpt(tx, src) {
+  if (!/\bput your commander into your hand from the command zone\b/i.test(String(tx || ''))) return null;
+  return { label: 'Put your commander into your hand from the command zone', fn: async () => {
+    const cs = (state.command || []).filter(c => c.isCommander); if (!cs.length) { log(`${src}: your commander isn't in the command zone, so nothing happens`); toast(src, "Your commander isn't in the command zone."); return; }
+    const k = cs.length === 1 ? 0 : await appChoose(src, 'Which commander do you put into your hand?', cs.map(c => c.name)); const c = cs[k]; if (!c) return;
+    snap(); state.command.splice(state.command.indexOf(c), 1); state.hand.push(c); log(`${src}: put ${c.name} into your hand from the command zone (its commander tax stays, rule 903.8)`); render(); } };
+}
+// Mana Drain: "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value." A delayed triggered
+// ability (603.7) made as it resolves; it triggers as your next main phase begins.
+function nextMainManaOpt(tx, obj, src) {
+  if (!/\bAt the beginning of your next main phase, add an amount of \{C\} equal to that spell's mana value\b/i.test(String(tx || ''))) return null;
+  const t = obj && Array.isArray(obj.targets) && obj.targets.find(x => x && x.kind !== 'player'), sp = t && (state.stack.find(x => x.id === t.id) || t);
+  const mv = sp ? (sp.copy ? ((cardInfo(sp.name) || {}).cmc || 0) : sp.token ? 0 : ((cardInfo(sp.name) || {}).cmc || 0)) : 0;
+  return { label: `At the beginning of your next main phase, add ${mv} {C}`, covers: ['At the beginning of your next main phase, add an amount of {C} equal to that spell\'s mana value.'], fn: () => { (state.delayedMana = state.delayedMana || []).push({ n: mv, src, srcId: obj.sourceId || null }); log(`${src}: at the beginning of your next main phase, you add ${mv} {C}`); } };
+}
+function delayedManaRun() {
+  if (!state || !state.delayedMana || !state.delayedMana.length) return; const list = state.delayedMana; state.delayedMana = [];
+  for (const e of list) { const tx = e.n ? `Add ${'{C}'.repeat(e.n)}.` : 'Add no mana.'; state.pendingTriggers.push({ kind: 'ability', cardId: e.srcId, cardName: e.src, text: `At the beginning of your next main phase, ${tx[0].toLowerCase() + tx.slice(1)}`, effect: tx, special: null, optional: false, why: `${e.src} made a delayed triggered ability as it resolved; your main phase has begun, so it triggers (rule 603.7).` }); }
+}
+// Path of Ancestry: "When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1." The ability triggers
+// when the mana is spent (106.12 / 603.2), and goes on the stack above the spell.
+const SPENT_RE = /\bWhen that mana is spent to cast a creature spell that shares a creature type with your commander, (.+?)\.?$/i;
+function cmdSubs() { const out = new Set(); for (const z of ['command', 'battlefield', 'graveyard', 'exile', 'hand', 'library']) for (const c of (state && state[z]) || []) if (c.isCommander) { try { permTypeInfo(c).subs.forEach(x => out.add(x)); } catch (e) { /* no type line */ } } return out; }
+function sharesCmdType(sp) { if (!sp) return false; let ti; try { ti = permTypeInfo(sp); } catch (e) { return false; } if (!ti.types.has('creature')) return false; const cs = cmdSubs(); if (!cs.size) return false;
+  if (/\bchangeling\b/i.test(cardText(sp) || '')) return true; return [...ti.subs].some(x => cs.has(x)); }
+function spentTrigOf(card) { const tx = String(cardText(card) || '').replace(/\([^)]*\)/g, ''); for (const ln of tx.split('\n')) { const m = SPENT_RE.exec(ln.trim().split(/(?<=\.)\s+/).slice(1).join(' ')); if (m) return m[1]; } return null; }
+function spentTrigFire(card, sp) { const eff = spentTrigOf(card); if (!eff || !sharesCmdType(sp)) return;
+  { const ef = eff[0].toUpperCase() + eff.slice(1) + '.'; state.pendingTriggers.push({ kind: 'ability', cardId: card.id, cardName: card.name, text: `When that mana is spent to cast a creature spell that shares a creature type with your commander, ${eff}.`, effect: ef, special: null, optional: false, why: `Mana from ${card.name} was spent to cast ${sp.name} (rule 603.2).` }); } log(`${card.name}: its mana was spent on ${sp.name}, a creature spell that shares a creature type with your commander, so its ability triggers`); }
+// mana floated by hand: remembered until it is spent on a spell (or empties)
+function spentTrigNote(card, col) { if (!spentTrigOf(card)) return; (state.spentMana = state.spentMana || []).push({ id: card.id, name: card.name, col, mark: (state.manaPool || {})[col] || 0 }); }
+function spentTrigOnCast(sp) {
+  if (!state || !state.spentMana || !state.spentMana.length) return; const keep = [];
+  for (const e of state.spentMana) { const now = (state.manaPool || {})[e.col] || 0; if (now >= e.mark) { keep.push(e); continue; }
+    const card = (findCard(e.id) || {}).card || { id: e.id, name: e.name };   // that mana was spent: the ability is the land's even if the land has left (it still triggers)
+    if (sharesCmdType(sp) || now === 0) { spentTrigFire(card, sp); continue; } keep.push(Object.assign(e, { mark: now })); }
+  state.spentMana = keep;
 }
 // ---- v0.99.140 How often a triggered ability may trigger or be used (CR 603.2h)
 //  - "This ability triggers only once each turn." / "only twice each turn" / "only once.": the count belongs to that object and that ability. It is taken as the

@@ -68,7 +68,8 @@ function parseCostComps(text, short) {
     else if (new RegExp('^Sacrifice (?:' + nameRe + '|this \\w+|~|it)$', 'i').test(part)) out.push({ k: 'sacSelf' });
     else if ((m = part.match(new RegExp('^Remove (a|an|one|two|three|\\d+) (\\+1/\\+1|[\\u2212-]1/[\\u2212-]1) counters? from (?:' + nameRe + '|this \\w+|~|it)$', 'i')))) out.push({ k: 'removeCounter', n: numw(m[1]), kind: /^\+/.test(m[2]) ? 'plus' : 'minus' });
     else if ((m = part.match(/^Pay (\d+) life$/i))) out.push({ k: 'life', n: +m[1] });
-    else if (/^Pay X life$/i.test(part)) out.push({ k: 'life', n: 0, x: true, text: part });   // v0.99.144 Toxic Deluge: X is chosen as it is cast
+    else if (/^Pay X life$/i.test(part)) out.push({ k: 'life', n: 0, x: true, text: part });
+    else if ((m = part.match(/^Pay life equal to (.+)$/i)) && (() => { try { return countExpr(m[1]); } catch (e) { return null; } })()) { const ex = m[1]; out.push({ k: 'life', get n() { const r = countExpr(ex); return r ? r.n : 0; }, text: part }); }   // v0.99.145 War Room   // v0.99.144 Toxic Deluge: X is chosen as it is cast
     else if ((m = part.match(/^Pay ((?:\{[^}]+\})+)$/i))) out.push({ k: 'mana', mana: m[1] });   // v0.99.121 "you may pay {0} rather than pay this spell's mana cost" (Mindbreak Trap)
     else if ((m = part.match(/^Have (?:an opponent|target opponent|each other player|each opponent) gain (\d+) life$/i))) out.push({ k: 'oppLife', n: +m[1], text: part });   // v0.99.121 Invigorate, Reverent Silence (one opponent in a goldfish game)
     else if ((m = part.match(/^Discard (a|an) (.+?) card and another card$/i))) { out.push({ k: 'discard', n: 1, f: parseCostFilter(m[2]), text: `Discard ${m[1]} ${m[2]} card` }); out.push({ k: 'discard', n: 1, f: parseCostFilter('card'), text: 'Discard another card' }); }   // v0.99.121 Foil: two cards, one of them of that kind
@@ -681,7 +682,7 @@ function tapManaIds(manaIds){
   const sacs=[];
   for(const [mid,n0] of used){const mf=findCard(mid); const keys=PAY_SLOTS.get(mid), n=keys?keys.filter(k=>k==='b').length||(keys.length?0:n0):n0;   // v0.99.144 the extra mana (src/87-mana-abilities.js) is not its own mana
     if(mf&&mf.zone==='battlefield'){const rr=!isLandName(mf.card.name)&&rockInfo(mf.card); if(rr&&rr.sac){ if(rr.tap) mf.card.tapped=true; sacs.push([mf.card,rr]); if(rr.fixed&&n<rockFixed(mf.card,rr).length){ rockFixed(mf.card,rr).slice(n).forEach(col=>addFloatingMana(col)); } if(rr.tap) manaTapPaid(mf.card,keys||null,null); continue; }
-    mf.card.tapped=true; mf.card.mt={cols:[],spent:true,life:0}; fireTrigger('tapmana',{card:mf.card});
+    mf.card.tapped=true; mf.card.mt={cols:[],spent:true,life:0}; fireTrigger('tapmana',{card:mf.card}); if(PAY_CTX && !state.battlefield.includes(PAY_CTX)) spentTrigFire(mf.card, PAY_CTX);   // v0.99.145 Path of Ancestry: its mana is spent on this spell
     if(isLandName(mf.card.name)){ const lm=landMulti(mf.card); if(lm){ applyLandCost(mf.card,{dmg:lm.dmg,life:lm.life}); if(n<lm.fixed.length){ if(lm.only){ lm.fixed.slice(n).forEach(col=>addFloatingMana(col,1,lm.only)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats (spend it only to ${lm.only})`); } else { lm.fixed.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${lm.fixed.length-n} unused mana floats`); } } } else applyLandCost(mf.card,landColorCost(mf.card,LAND_PAY_COLS.has(mid)?LAND_PAY_COLS.get(mid):null)); }
     const r=!isLandName(mf.card.name)&&rockInfo(mf.card);   // a multi-mana rock taps once: unused mana floats
     if(r&&r.fixed&&n<rockFixed(mf.card,r).length){ const fx=rockFixed(mf.card,r); fx.slice(n).forEach(col=>addFloatingMana(col)); log(`${mf.card.name}: ${fx.length-n} unused mana floats`); }
@@ -693,7 +694,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   const f=findCard(id); if(!f||f.zone!=='hand'||isLandName(f.card.name))return;
   const fromC=centerOf(`#row-hand .card[data-id="${id}"]`); noteFlightFrom(id,`#row-hand .card[data-id="${id}"]`);
   snap(); const [c]=state.hand.splice(f.idx,1); sfx('cast'); spotlight(c,'cast',fromC);
-  state.halfChosen=null; state.freeHand=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
+  spentTrigOnCast(c); state.halfChosen=null; state.freeHand=null; delete c.preAlt; delete c.wantAlt; delete c.miracleNow; delete c.tgtSays; delete c.xPlan; delete c.kickPlan; let gyLeft=false; const castFrom0=c.fromGy?'graveyard':c.fromExile?'exile':c.fromCmd?'command zone':'hand';
   if(c.giftChoice!==undefined){ if(c.giftChoice){ c.giftPromised=true; log(`${c.name}: the gift is promised to your opponent (CR 702.174k)`); } delete c.giftChoice; }   // v0.99.119
   if(c.fromGy){ if(c.fromGy.kind==='escape') c.escaped=true;   /* v0.99.119 CR 702.138b: it escaped */ if(c.fromGy.kind==='warp') c.warped=true; else if(c.fromGy.kind!=='escape'&&c.fromGy.kind!=='static'&&c.fromGy.kind!=='retrace') c.gyExile=true;   /* retrace: back to the graveyard, so it can be retraced again */ log(`${c.faceOf||c.name}: cast from the graveyard (${c.fromGy.kind})`); delete c.fromGy; gyLeft=true; }
   if(c.prepCopy!==undefined){ const pf=findCard(c.prepCopy); if(pf&&pf.card.prepared){ delete pf.card.prepared; log(`${pf.card.name}: cast its prepared spell, so it is no longer prepared (CR 723.3c + 601.2i)`); } }

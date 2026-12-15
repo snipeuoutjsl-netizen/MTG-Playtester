@@ -883,13 +883,14 @@ function countExpr(expr, g) {
   if (/^differently named lands you control$/i.test(expr)) { const n = new Set(state.battlefield.filter(x => !x.opp && permTypeInfo(x).types.has('land')).map(x => x.name)).size; return { n, why: `${n} differently named land${n === 1 ? '' : 's'}` }; }   // v0.99.141
   if (/^cards? in all graveyards$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in graveyards (only yours is tracked)` };   // Lord of Extinction
   if (/^cards? in your hand$/i.test(expr)) return { n: state.hand.length, why: `${state.hand.length} cards in your hand` };
+  if (/^colou?rs in your commanders?'?s?'? colou?r identity$/i.test(expr)) { const n = cmdIdentity().length; return { n, why: `${n} color${n === 1 ? '' : 's'} in your commander's color identity` }; }   // v0.99.145 War Room (903.4)
   if (/^spells you'?ve cast this turn$/i.test(expr)) { const n = spellsCastNow(); return { n, why: `${n} spell${n === 1 ? '' : 's'} you've cast this turn` }; }   // v0.99.144 Narset, Jeskai Waymaster
   if (/^cards? in your graveyard$/i.test(expr)) return { n: state.graveyard.length, why: `${state.graveyard.length} cards in your graveyard` };
   if (/^cards? in your library$/i.test(expr)) return { n: state.library.length, why: `${state.library.length} cards in your library` };
   if (/^your life total$|^life you have$/i.test(expr)) return { n: Math.max(0, state.life), why: `your life total (${state.life})` };
   // "<subject> you control": creatures, lands, Elves, other artifacts, legendary creatures, ...
   if (/\byou control\b/i.test(expr)) {
-    const subj = parseSubject(expr, { id: -1, name: '' });
+    const subj = parseSubject(expr, g && g.id !== undefined && /\bchosen\b/i.test(expr) ? g : { id: -1, name: '' });   // v0.99.145 "of the chosen type" is the source's choice (Three Tree City)
     if (subj) { const n = state.battlefield.filter(x => subj.test(x)).length; return { n, why: `${n} ${expr.replace(/\s+you control$/i, '')} you control` }; }
   }
   return null;

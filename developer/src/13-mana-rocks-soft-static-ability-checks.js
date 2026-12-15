@@ -262,7 +262,7 @@ function tapForMana(id) {
     if (!fresh || fresh.zone!=='battlefield' || fresh.card.tapped) return;
     snap();
     fresh.card.tapped=true; noteManaTap(fresh.card,[color]); fireTrigger('tapmana',{card:fresh.card});
-    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } manaTapped(fresh.card,[color]); applyLandCost(fresh.card,landColorCost(fresh.card,color));
+    { const ab=landColorAbility(fresh.card,color); addFloatingMana(color,1,ab&&ab.only,fresh.card); } spentTrigNote(fresh.card,color); manaTapped(fresh.card,[color]); applyLandCost(fresh.card,landColorCost(fresh.card,color));
     log(`${fresh.card.name} tapped → floated ${color}`);
     render();
   });
