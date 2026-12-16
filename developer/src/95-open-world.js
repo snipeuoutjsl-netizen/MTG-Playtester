@@ -391,12 +391,10 @@ function owDuelEnd(D, won, why) {
   wildsLog(D, `You win! +${coins} coins${pack ? ` and ${pack === 1 ? 'a pack' : pack + ' packs'}` : ''}.`);
 }
 function owEndDlg(D) {
-  const R = D.reward || {}, e = owExp(owState());
-  if (D.phase === 'won') wildsDialog('Victory!', [`+${R.coins} coins${R.pack ? ` and ${R.pack === 1 ? 'a pack' : R.pack + ' packs'}: open ${R.pack === 1 ? 'it' : 'them'} at the Card Shop in town` : ''}. +${R.xp || 0} experience.`, R.drops && R.drops.length ? `Dropped: ${wildsList(R.drops)}.` : '', R.extra,
-    R.found && R.found.length ? `New in the Bestiary: ${wildsList(R.found)}.${R.page.length ? ` The page of ${R.page.join(' and ')} is complete: open the Bestiary for its reward.` : ''}` : '',
-    R.up ? `Level up! Level ${R.up}: life up to ${e.max}, deck capacity ${e.cap}.` : '', `Life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.`].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
-  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'You rested till morning: life full, every card back, mana 1. Nothing else is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+  if (D.phase === 'won') { wildsDialog('Victory!', [], [{ text: 'Back to the map', primary: true, fn: owView }], owWinPanel(D), true); sgJingle('win'); }   // v0.99.157 (src/95-open-world-feel.js)
+  else { wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'You rested till morning: life full, every card back, mana 1. Nothing else is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true); sgJingle('lose'); }
 }
+
 // running keeps what the fight cost: your life, your mana level, and the cards you cast (creatures still standing come back) (v0.99.138)
 function owFlee() { wildsDialog('Run away?', ['You get away safely and this fight is over. Your life and mana stay as they are now, and the cards you cast stay used (creatures still standing come back).'], [{ text: 'Run', primary: true, fn: () => { const D = wildsDuel; if (D && D.stop && D.stop.world && D.phase !== 'won' && D.phase !== 'lost') { const st = owState(), e = owExp(st); owSpend(D, st); st.life = Math.max(1, Math.min(e.max, D.life)); st.mana = Math.max(1, Math.min(10, D.max)); owSave(st); } owView(); } }]); }
 function owBuyRepel() { const t = townState(); if (t.coins < OW_REPEL_PRICE) return false; t.coins -= OW_REPEL_PRICE; t.log.unshift({ at: Date.now(), text: `Bought ${OW_REPEL_PACK} Repels (-${OW_REPEL_PRICE} coins)` }); townSave(t); const s = owState(); s.bag.repel += OW_REPEL_PACK; owSave(s); return true; }
@@ -416,10 +414,12 @@ function owDraw(ts) {
   for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
+  owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
   if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
     townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left'); }
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+  owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }

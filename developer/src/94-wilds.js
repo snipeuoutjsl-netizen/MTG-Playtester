@@ -1149,7 +1149,7 @@ function wildsRender() {
 }
 function wildsEndDlg() {
   if (wildsDuel && wildsDuel.stop && wildsDuel.stop.world) { owEndDlg(wildsDuel); return; }   // v0.99.136
-  const D = wildsDuel, S = WILDS_TRAIL[D.stop];
+  const D = wildsDuel, S = WILDS_TRAIL[D.stop]; sgJingle(D.phase === 'won' ? 'win' : 'lose');   // v0.99.157 (src/96-game-music.js)
   if (D.phase === 'won') wildsDialog('Victory!', [`You cleared ${S.name}.`, `+${D.reward.coins} coins${D.reward.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, D.stop < WILDS_TRAIL.length - 1 && D.reward.first ? `The way to ${WILDS_TRAIL[D.stop + 1].name} is open.` : '', D.unlocksWorld ? 'You have cleared the training grounds! The north gate in town is open now: the Open World lies beyond it.' : ''].filter(Boolean), [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
   else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', 'Nothing is lost: try again whenever you like.'], [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
 }

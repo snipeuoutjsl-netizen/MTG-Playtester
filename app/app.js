@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.156';
+const APP_VERSION = '0.99.157';
 const CHANGELOG = [
+  { v: '0.99.157', title: 'Victory fanfares, music for the side games, and livelier towns', notes: ["VICTORY SCREEN: after an Open World fight, what you won pops up as coins, experience and items, then your experience bar fills. If you go up a level the bar fills to the end, a LEVEL UP banner shows your new life and deck capacity, and a jingle plays. It also says how far the fight took your quests (for example 'Too many spiders: 1 of 3').", "A victory fanfare plays when you win a fight, in the Wilds and the Open World, and a sad little tune when you lose. Finishing a quest has its own chime.", "MUSIC FOR THE SIDE GAMES: with music on, the town, the Wilds and the Open World now play their own tunes in the style of old console RPGs, made in the app like its other music: one for the fields by day, a quiet one at night, a waltz for towns and buildings, a low one in dungeons, a fast battle theme and a harder boss theme. The app's own music comes back when you leave. Turn it off in Settings, Sound: Side-game music.", "LIVELIER TOWNS: hens, cats, dogs, goats, gulls, crows, crabs and an ibis wander about the towns' lands (each town has its own), and scatter when you walk up to them.", "Townsfolk near you now say things now and then in a speech bubble ('Polish your armour!', 'Fair winds!'), and snore at night.", "Fixed: in a battle, the creatures' boxes could show on top of the victory window."] },
   { v: '0.99.156', title: 'Quests, a Journal, and gear to wear', notes: ["QUESTS: eighteen people across the lands have work for you. Someone with a quest has a yellow ! over their head; talk to them to hear it, and agree or say not now. When you have done what they asked, their mark turns to a blue ? and the Journal button lights up: go back and hand it in for coins, Potions, Elixirs, Lotus Petals, Repels, bait or gear.", "Quests ask you to beat creatures (counted from when you agree, so earlier wins do not count), catch a fish, beat a land's legend, find a curio, walk to a land, or bring Potions. Some of the creatures only come out at night, and the quest says so.", "THE JOURNAL (the Journal button, J on a keyboard, L1 on a controller): what to do next on the main road (which dungeon, the Shrine, then the legends), the quests you have and where to take them, and how much of the world you have done, from lands walked to fish caught, with an overall percentage. It also opens your gear, curios and the Bestiary.", "GEAR: a weapon, an armour and a charm, worn together. They work in every Open World fight. Ten pieces: the Short Sword (+1/+0 for your creatures), the Benalish Longsword (+1/+0 and 2 more life), Bonesplitter (+2/+0), the Leather Jerkin (+2 life), the Fur Cloak (+3 life), Benalish Plate (+5 life), the Mind Stone (+1 mana on your first turn), the Blessed Silver Charm (1 life at the start of each of your turns), the Kraken-Tooth Charm (+0/+1) and the Lightning Greaves (haste). Most are quest rewards; Benalia sells the Short Sword and the Plate. Change what you wear in Items, Gear (or the Journal).", "The Open World's bar has a Journal button; 'Back to town' is now just 'Town', so the bar still fits on two rows on a handheld."] },
   { v: '0.99.155', title: 'Fishing spots, curios to collect, secret characters and mounts', notes: ["FISHING IN THE OPEN WORLD: look for rings on the water where fish are rising, in ten lands (the Crossroads lake, the Deepwood, the Gloomfen, the isles, a hole in the ice, under the iron bridge, Benalia's garden pond, the river by Kinsbaile, Sea Gate's harbour and the Luxa). Walk into one to fish. Each land has two fish of its own, from the Mossback Gar to the Tazeem Swordfish; the Trader in town buys them all. Bait is sold at every shop and market stall.", "PLANAR CURIOS: 24 things to find. 15 glint on the ground in far corners of the lands, 3 are fished up and 6 are gifts. Find them in Items, Curios (L1 on a controller). The expedition master at Sea Gate's Expeditionary House pays for every 6.", "SECRET CHARACTERS: seven famous travellers of the planes appear only sometimes: one by day, two at night, one only once a legend is beaten, one only with three emblems, and one always there if you can find him. Rumours in the towns point the way. Meet them all, and the last one gives you something special.", "MOUNTS: buy a Benalish warhorse at Benalia's stables (once you hold an emblem) or a springjack from a Kinsbaile farmer. Press R (R1 on a controller) to ride or get down. Riding is faster and wild creatures find you half as often. You get down at doors.", "NEW ITEMS: Lotus Petals (+1 mana for a turn in a fight, from the Bag), sold in Naktamun and Sea Gate, and a Lantern that lights up the night, sold in Thraben."] },
   { v: '0.99.154', title: 'A bigger world: six new lands, four towns and buildings to walk into', notes: ["THE OPEN WORLD IS TWICE AS BIG: it is now four lands by four, with six new lands to the east and south.", "Benalia (Dominaria): a walled knights' city with an inn, an outfitter, the Hall of the Seven Families, the chapel of Serra and the Benalish stables.", "The Goldmeadow (Lorwyn): Kinsbaile, a kithkin village of round thatched cottages among the wheat.", "The Saltwind Coast (Zendikar): Sea Gate on the shore, with a lighthouse, the Salt and Anchor and the Expeditionary House.", "The Hedron Fields (Zendikar): wild ground under floating hedrons.", "The Moorland (Innistrad): Thraben, with its cathedral, an apothecary and shuttered houses. Lady Orca waits behind the grave gate.", "The Sunscorched Desert (Amonkhet): Naktamun, with the Temple of the Gods and a bazaar.", "WALK INTO BUILDINGS: step onto a door to go inside. Inns let you sleep till morning or till night for 10 coins (life to full, used cards back); shops sell Potions, Elixirs and Repels; priests heal you; bookshelves have books to read, and some rooms have a chest.", "Towns have people to talk to, signs, statues, market stalls, wells and lamps that light up at night.", "35 new creatures to meet, among them five legends (Sir Shandlar of Eberyn, Torsten Von Ursus, Jerrard of the Closed Fist, Lady Orca and the Elder Dragon Palladia-Mors), and 15 new cards to win.", "The signs at the edges of the old lands now point the way, and the map shows all 16 lands."] },
@@ -9215,6 +9216,7 @@ let music = null;
 function musicVolume() { return Math.max(0, Math.min(1, settings.sound.musicVol === undefined ? 0.4 : settings.sound.musicVol)) * 0.22; }
 function startMusic() {
   if (music || !settings.sound.on || !settings.sound.music) return;
+  if (sgMusicWant()) return;   // v0.99.157 a side game is open: its own music plays (src/96-game-music.js)
   const ac = audio(); if (!ac) return;
   const bus = ac.createGain(); bus.gain.value = 0.0001; bus.gain.linearRampToValueAtTime(musicVolume() || 0.0001, ac.currentTime + 3);
   const M = { bus, ac, next: ac.currentTime + 0.3, i: 0, timer: null, style: musicStyleId() }; music = M;
@@ -10976,6 +10978,7 @@ function openSettings() {
     (()=>{ const sel=h('select',null,h('option',{value:'ambient',text:'Calm ambient (pads and bells)'}),...Object.entries(LOFI_SONGS).map(([k,v])=>h('option',{value:k,text:v.label}))); sel.value=musicStyleId(); sel.addEventListener('change',()=>{settings.sound.musicStyle=sel.value;saveSettings();musicSettingsChanged();const d=document.querySelector('.modal .drums-opt');if(d)d.hidden=!LOFI_SONGS[sel.value];}); return h('div',{class:'setrow'},h('label',{text:'Music style'}),sel); })(),
     (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound.musicBeat!==false; cb.addEventListener('change',()=>{settings.sound.musicBeat=cb.checked;saveSettings();}); return h('label',{class:'teachopt drums-opt',hidden:!LOFI_SONGS[settings.sound.musicStyle]},cb,h('span',null,h('b',{text:'Low-fi drums'}),h('span',{class:'muted small',text:'Kick, snare and hats in the low-fi and hip-hop songs. Turn off for just keys, bass and crackle.'}))); })(),
     (()=>{ const r=h('input',{type:'range',min:0,max:1,step:0.05}); r.value=settings.sound.musicVol; r.addEventListener('input',()=>{settings.sound.musicVol=+r.value;saveSettings();musicSettingsChanged();}); return h('div',{class:'setrow'},h('label',{text:'Music volume'}),r); })(),
+    (()=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound.sgMusic!==false; cb.addEventListener('change',()=>{settings.sound.sgMusic=cb.checked;saveSettings();sgMusicTick();}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:'Side-game music'}),h('span',{class:'muted small',text:'In the town, the Wilds and the Open World: tunes for the fields, the night, towns, dungeons, battles and bosses, in place of the music above.'}))); })(),   // v0.99.157
     h('div',{class:'setgrid'},SOUND_DEFS.map(([k,label,desc])=>{ const cb=h('input',{type:'checkbox'}); cb.checked=settings.sound[k]!==false; cb.addEventListener('change',()=>{settings.sound[k]=cb.checked;saveSettings();if(cb.checked)sfx(k);}); return h('label',{class:'teachopt'},cb,h('span',null,h('b',{text:label}),h('span',{class:'muted small',text:desc}))); }))
   ); }; drawSound();
   P.snd.append(h('div',{class:'fhead',text:'Sound'}),soundBox);
@@ -22029,7 +22032,7 @@ function wildsRender() {
 }
 function wildsEndDlg() {
   if (wildsDuel && wildsDuel.stop && wildsDuel.stop.world) { owEndDlg(wildsDuel); return; }   // v0.99.136
-  const D = wildsDuel, S = WILDS_TRAIL[D.stop];
+  const D = wildsDuel, S = WILDS_TRAIL[D.stop]; sgJingle(D.phase === 'won' ? 'win' : 'lose');   // v0.99.157 (src/96-game-music.js)
   if (D.phase === 'won') wildsDialog('Victory!', [`You cleared ${S.name}.`, `+${D.reward.coins} coins${D.reward.pack ? ' and a pack: open it at the Card Shop in town' : ''}.`, D.stop < WILDS_TRAIL.length - 1 && D.reward.first ? `The way to ${WILDS_TRAIL[D.stop + 1].name} is open.` : '', D.unlocksWorld ? 'You have cleared the training grounds! The north gate in town is open now: the Open World lies beyond it.' : ''].filter(Boolean), [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
   else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', 'Nothing is lost: try again whenever you like.'], [{ text: 'Back to the trail', primary: true, fn: wildsMapView }], null, true);
 }
@@ -22321,6 +22324,128 @@ function owDrawHunts(ctx, r, st, ox, oy, ts, mark) {
   if (r.G.dg || r.G.inside) return; for (const b of st.hunts) { if (!owHuntAt(st, b.x, b.y)) continue; const px = b.x * TS - ox, py = b.y * TS - oy, bob = Math.floor(Math.abs(Math.sin(ts / 400 + b.x)) * 2); if (px < -24 || py < -24 || px > r.vw * TS + 8 || py > r.vh * TS + 16) continue;
     if (!mark) { ctx.fillStyle = '#00000040'; ctx.fillRect(px + 1, py + 13, 14, 3); ctx.drawImage(owSprite(b.n), px - 4, py - 8 - bob, 24, 24); }
     else { ctx.fillStyle = '#000'; ctx.fillRect(px + 5, py - 17 - bob, 6, 10); ctx.fillStyle = '#ff9af0'; ctx.fillRect(px + 7, py - 16 - bob, 2, 5); ctx.fillRect(px + 7, py - 10 - bob, 2, 2); } }
+}
+// ---- v0.99.157 The feel of the RPG (the owner: "make it better. Everything about the rpg portion").
+// - The victory screen: what you won as chips, an experience bar that fills (and fills again on a level up, with a banner and a fanfare from
+//   src/96-game-music.js), and how far the fight took your quests.
+// - Livelier towns: hens, cats, dogs, goats, gulls, crows, crabs and an ibis wander near the townsfolk of the lands with towns, and scatter when
+//   you come close; and now and then someone near you says something (a speech bubble), or snores at night.
+// ---- the victory screen
+function owXpSpan(xp) { const L = owLevel(xp), lo = OW_LEVELS[L - 1] || 0, hi = OW_LEVELS[L]; return { L, lo, hi, pct: hi ? Math.max(0, Math.min(100, Math.round((xp - lo) / (hi - lo) * 100))) : 100 }; }
+const owXpText = (s, xp) => `Lv ${s.L}${s.hi ? ` · ${xp - s.lo}/${s.hi - s.lo}` : ' · the highest'}`;
+// the quests this fight moved on: { text, ready }
+function owQuestWin(st, D) {
+  const foes = (D.stop && D.stop.foes) || [], land = D.stop && D.stop.land, out = [];
+  for (const q of OW_QUESTS) { if ((st.quests[q.id] || [])[0] !== 'on') continue; const g = q.goal;
+    if (!(g.beat && foes.includes(g.beat)) && !(g.legend && D.stop.world === 'legend' && land === g.legend)) continue;
+    const [a, b] = owQuestCount(st, q); out.push(a >= b ? { text: `${q.title}: done! Go back to ${owQuestWhere(q)}.`, ready: true } : { text: `${q.title}: ${a} of ${b}.`, ready: false }); }
+  return out;
+}
+function owWinPanel(D) {
+  const R = D.reward || {}, st = owState(), xp1 = st.xp, xp0 = Math.max(0, xp1 - (R.xp || 0)), a = owXpSpan(xp0), b = owXpSpan(xp1), e = owExp(st), still = owStill();
+  const fill = h('em', { style: `width:${a.pct}%` }), lab = h('span', { class: 'ow-xp-n', text: owXpText(a, xp0) });
+  const card = (R.drops || []).find(d => /\(/.test(d));
+  const chips = [h('span', { class: 'ow-chip coin', text: `● +${R.coins || 0}` }), h('span', { class: 'ow-chip xp', text: `+${R.xp || 0} EXP` }),
+    ...(R.pack ? [h('span', { class: 'ow-chip pack', text: R.pack === 1 ? '+1 pack' : `+${R.pack} packs` })] : []), ...(R.drops || []).map(d => h('span', { class: 'ow-chip drop', text: d.replace(/ \(.*\)$/, '') }))];
+  const up = R.up ? h('div', { class: 'ow-lvup' + (still ? ' on' : ''), role: 'status' }, h('b', { text: `LEVEL UP! Level ${R.up}` }), h('span', { text: `Life up to ${e.max} · deck capacity ${e.cap}` })) : null;
+  const lines = [...owQuestWin(st, D).map(q => h('p', { class: 'ow-winq' + (q.ready ? ' ready' : ''), text: (q.ready ? '? ' : '') + q.text })),
+    R.found && R.found.length ? h('p', { text: `New in the Bestiary: ${wildsList(R.found)}.${R.page && R.page.length ? ` The page of ${R.page.join(' and ')} is complete: open the Bestiary for its reward.` : ''}` }) : null,
+    R.extra ? h('p', { text: R.extra }) : null, card ? h('p', { text: `Dropped ${card}.` }) : null,
+    R.pack ? h('p', { text: `Open your ${R.pack === 1 ? 'pack' : 'packs'} at the Card Shop in town.` }) : null,
+    h('p', { class: 'ow-winst', text: `Life ${e.life}/${e.max} · cards ${e.avail}/${e.deckN} · mana ${e.mana}` })];
+  const box = h('div', { class: 'ow-winbox' }, h('div', { class: 'ow-chips' }, ...chips), h('div', { class: 'ow-xp' }, h('b', { text: 'EXP' }), h('i', null, fill), lab), up, ...lines);
+  if (still) { fill.style.width = b.pct + '%'; lab.textContent = owXpText(b, xp1); return box; }
+  setTimeout(() => {
+    if (b.L > a.L) { fill.style.width = '100%';
+      setTimeout(() => {   // after the fanfare's last note begins
+        fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = b.pct + '%'; lab.textContent = owXpText(b, xp1); if (up) up.classList.add('on'); sgJingle('level'); }, 2000); }
+    else { fill.style.width = b.pct + '%'; lab.textContent = owXpText(b, xp1); }
+  }, 300);
+  return box;
+}
+// ---- critters in the towns' lands: kinds, by land
+const OW_CRITTERS = { X: ['hen', 'hen'], J: ['dog', 'hen', 'cat', 'hen'], O: ['hen', 'goat', 'hen', 'goat'], Q: ['gull', 'crab', 'cat', 'gull'], M: ['crow', 'dog', 'crow', 'cat'], K: ['cat', 'ibis', 'cat'] };
+const OW_CAT_COAT = { J: '#e08a3a', Q: '#8a8a94', M: '#2a2630', K: '#d8b878', X: '#e08a3a', O: '#e08a3a' };
+let owCrit = null;
+function owCritterList(r, st) {
+  const G = r.G; if (G.dg || G.inside) return null;
+  if (owCrit && owCrit.W === G.W) return owCrit.list;
+  const W = G.W, list = [], ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y));
+  for (const [land, kinds] of Object.entries(OW_CRITTERS)) {
+    let folk = Object.keys(W.npcs).map(k => k.split(',').map(Number)).filter(([x, y]) => wwRegionAt(x, y).id === land);
+    folk = folk.concat(Object.entries(W.rdoors || {}).filter(([id]) => id[0] === land).map(([, at]) => [at[0], at[1] + 1]));   // and by the town's doors (some towns' people are all indoors)
+    if (!folk.length) continue;
+    kinds.forEach((kind, i) => { const [nx, ny] = folk[(i * 3) % folk.length]; let spot = null;
+      for (let d = 1; d <= 3 && !spot; d++) for (const [a, b] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) if (!spot && ok(nx + a, ny + b) && !list.some(c => c.x === nx + a && c.y === ny + b)) spot = [nx + a, ny + b];
+      if (spot) list.push({ kind, land, hx: spot[0], hy: spot[1], x: spot[0], y: spot[1], x0: spot[0], y0: spot[1], t0: 0, dur: 1, next: 800 + i * 700, flip: i % 2 === 1, hop: 0 }); });
+  }
+  owCrit = { W: G.W, list }; return list;
+}
+// a step: wander near home, or scatter from you
+function owCritterMove(c, r, st, ts) {
+  if (ts - c.t0 < c.dur || owStill()) return;
+  const G = r.G, near = Math.abs(r.x - c.x) + Math.abs(r.y - c.y) <= 1, ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y)) && !(x === r.x && y === r.y) && Math.abs(x - c.hx) <= 4 && Math.abs(y - c.hy) <= 3;
+  if (!near && ts < c.next) return;
+  const fly = c.kind === 'gull' || c.kind === 'crow', far = near && fly ? 2 : 1, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.x + a * far, c.y + b * far]).filter(([x, y]) => ok(x, y));
+  if (!dirs.length) { c.next = ts + 1500; return; }
+  const pick = near ? dirs.sort((p, q) => (Math.abs(q[0] - r.x) + Math.abs(q[1] - r.y)) - (Math.abs(p[0] - r.x) + Math.abs(p[1] - r.y)))[0] : dirs[Math.floor(Math.random() * dirs.length)];
+  c.x0 = c.x; c.y0 = c.y; [c.x, c.y] = pick; if (pick[0] !== c.x0) c.flip = pick[0] < c.x0; c.t0 = ts;
+  c.dur = near ? (fly ? 520 : 260) : c.kind === 'crab' ? 700 : 420; c.hop = near && fly ? 8 : near ? 3 : c.kind === 'hen' || c.kind === 'goat' ? 1 : 0;
+  c.next = ts + c.dur + 1400 + Math.random() * 3200;
+}
+function owDrawCritters(ctx, r, st, ox, oy, ts) {
+  const list = owCritterList(r, st); if (!list) return;
+  for (const c of list) {
+    owCritterMove(c, r, st, ts);
+    const k = Math.min(1, (ts - c.t0) / c.dur), fx = c.x0 + (c.x - c.x0) * k, fy = c.y0 + (c.y - c.y0) * k, px = Math.round(fx * TS) - ox, py = Math.round(fy * TS) - oy;
+    if (px < -16 || py < -16 || px > r.vw * TS + 16 || py > r.vh * TS + 16) continue;
+    const lift = k < 1 ? Math.round(Math.sin(k * Math.PI) * c.hop) : 0, moving = k < 1, frame = moving ? Math.floor(ts / 90) % 2 : (Math.floor(ts / 700 + c.hx) % 5 === 0 ? 1 : 0);
+    ctx.fillStyle = '#00000038'; ctx.fillRect(px + 4, py + 13, 8, 2);
+    owCritterArt(ctx, c.kind, px, py - lift, c.flip, frame, moving, c.land);
+  }
+}
+// tiny pixel critters (16 by 16, feet at the bottom); flip: facing left; frame 1: pecking, stepping or a tail flick
+function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
+  const R = (col, a, b, w, hh) => { ctx.fillStyle = col; ctx.fillRect(px + (flip ? 16 - a - w : a), py + b, w, hh); }, leg = moving && frame;
+  if (kind === 'hen') { const dn = frame && !moving ? 2 : 0;
+    R('#f4f0e8', 4, 8, 7, 5); R('#ddd6c8', 5, 10, 4, 2); R('#f4f0e8', 9, 5 + dn, 4, 4); R('#e03a3a', 10, 4 + dn, 2, 1); R('#f0a030', 13, 7 + dn, 2, 1); R('#1c1a22', 11, 6 + dn, 1, 1); R('#e03a3a', 12, 9 + dn, 1, 1);
+    R('#f4f0e8', 3, 7, 2, 3); R('#f0a030', 6 + (leg ? 1 : 0), 13, 1, 2); R('#f0a030', 9 - (leg ? 1 : 0), 13, 1, 2); return; }
+  if (kind === 'cat') { const C = OW_CAT_COAT[land] || '#e08a3a', D = townShade(C, -0.25);
+    R(C, 3, 9, 8, 4); R(C, 10, 6, 4, 4); R(C, 10, 5, 1, 1); R(C, 13, 5, 1, 1); R('#9ff07a', 11, 7, 1, 1); R('#9ff07a', 13, 7, 1, 1); R(D, 4, 10, 1, 2); R(D, 7, 10, 1, 2);
+    R(C, 2, frame ? 5 : 6, 1, frame ? 5 : 4); R(C, 1, frame ? 4 : 5, 1, 2); R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 9 - (leg ? 1 : 0), 13, 1, 2); return; }
+  if (kind === 'dog') { const C = '#8a5a34', D = '#5a3a20';
+    R(C, 3, 8, 9, 5); R(C, 10, 5, 5, 5); R(D, 10, 5, 2, 4); R('#1c1a22', 14, 7, 1, 1); R('#1c1a22', 12, 6, 1, 1); R(C, 2, frame ? 5 : 6, 1, 3);
+    R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 6, 13, 1, 2); R(D, 9, 13, 1, 2); R(D, 11 - (leg ? 1 : 0), 13, 1, 2); return; }
+  if (kind === 'goat') { const C = '#e8e0d0', D = '#a89a88', dn = frame && !moving ? 2 : 0;
+    R(C, 3, 7, 9, 5); R(C, 10, 4 + dn, 4, 4); R(D, 10, 3 + dn, 1, 2); R(D, 12, 3 + dn, 1, 2); R('#1c1a22', 12, 5 + dn, 1, 1); R(C, 13, 8 + dn, 1, 2); R(C, 2, 6, 2, 2);
+    R(D, 4 + (leg ? 1 : 0), 12, 1, 3); R(D, 6, 12, 1, 3); R(D, 9, 12, 1, 3); R(D, 11 - (leg ? 1 : 0), 12, 1, 3); return; }
+  if (kind === 'gull' || kind === 'crow') { const gull = kind === 'gull', B = gull ? '#f4f4f0' : '#1c1a22', W = gull ? '#b8c0c8' : '#3a3644', K = gull ? '#f0c030' : '#5a5660', up = moving && frame;
+    R(B, 5, 9, 6, 4); R(B, 10, 7, 3, 3); R(K, 13, 8, 2, 1); R(gull ? '#1c1a22' : '#e8e0d0', 11, 8, 1, 1); R(B, 3, 10, 2, 2);
+    if (moving) { R(W, 5, up ? 5 : 8, 5, 2); R(W, 6, up ? 4 : 9, 3, 1); } else R(W, 6, 10, 4, 2);
+    R(gull ? '#f0a030' : '#5a5660', 7, 13, 1, 2); R(gull ? '#f0a030' : '#5a5660', 9, 13, 1, 2); return; }
+  if (kind === 'crab') { const C = '#d0482a', D = '#8a2a1a', s = frame ? 1 : 0;
+    R(C, 4, 10, 8, 4); R(D, 5, 13, 6, 1); R('#1c1a22', 6, 9, 1, 1); R('#1c1a22', 9, 9, 1, 1); R(C, 2, 8 - s, 2, 2); R(C, 12, 8 + s - 1, 2, 2); R(D, 3, 13, 1, 2); R(D, 12, 13, 1, 2); return; }
+  if (kind === 'ibis') { const W = '#f4f0e8', K = '#1c1a22', dn = frame && !moving ? 3 : 0;
+    R(W, 4, 6, 7, 4); R(K, 3, 7, 2, 2); R(K, 10, 3 + dn, 1, 4); R(K, 10, 2 + dn, 3, 2); R(K, 13, 3 + dn, 1, 1); R(K, 14, 4 + dn, 1, 1); R(K, 15, 5 + dn, 1, 1);
+    R('#c06040', 6 + (leg ? 1 : 0), 10, 1, 5); R('#c06040', 9 - (leg ? 1 : 0), 10, 1, 5); }
+}
+// ---- now and then, someone near you says something
+const OW_CHATTER = { any: ['♪', '…', 'Hm?', 'Lovely day.', 'Hello!', '♪ ♫', 'Busy, busy.', 'Morning!'], night: ['zZ', 'Yawn…', 'Late, isn’t it?', 'zZz'],
+  X: ['Safe travels!', 'Mind the grass.'], J: ['For the Families!', 'Serra watch over us.', 'Polish your armour!'], O: ['Seen my scarecrow?', 'Mind the boggarts!', 'Fresh bread!'],
+  Q: ['Fair winds!', 'The hedrons hum.', 'Fish for sale!'], M: ['Did you hear that?', 'Silver keeps them off.', 'Lock your door.'], K: ['Hot one today.', 'Hydrate!', 'The trials begin soon.'] };
+let owChat = null, owChatNext = 2500;
+function owDrawChatter(ctx, r, st, ox, oy, ts) {
+  const G = r.G, npcs = G.inside ? G.npcs : G.dg ? null : G.W.npcs; if (!npcs) return;
+  if (owChat && (ts > owChat.until || owChat.G !== G)) owChat = null;
+  if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
+    const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
+    if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
+      const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+  if (!owChat) return;
+  const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
+  ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
+  ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
+  ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
 }
 // ---- v0.99.140 The lands of the Open World, each drawn by hand as a map of characters (the owner, 9 December 2026: "I would like to see each area
 // make more sense as to where things are placed, like grass patches, roads, bridges"). Before this they were strewn by a random number generator.
@@ -23131,7 +23256,7 @@ function owQuestDone(q) {
   if (r.bait) { const t = townState(); t.bait += r.bait; townSave(t); }
   if (r.coins) townEarn(r.coins, `the quest "${q.title}"`);
   if (r.gear) owGetGear(r.gear, true);
-  owHud(); try { sfx('win', true); } catch (e) { /* no sound */ }
+  owHud(); sgJingle('quest');
   owSay(`Quest done: ${q.title}!${r.gear ? ` You wear ${OW_GEAR[r.gear].name} now (Items, Gear).` : ''}`);
 }
 // the mark over someone: ! work to offer, ? ready to hand in
@@ -24086,12 +24211,10 @@ function owDuelEnd(D, won, why) {
   wildsLog(D, `You win! +${coins} coins${pack ? ` and ${pack === 1 ? 'a pack' : pack + ' packs'}` : ''}.`);
 }
 function owEndDlg(D) {
-  const R = D.reward || {}, e = owExp(owState());
-  if (D.phase === 'won') wildsDialog('Victory!', [`+${R.coins} coins${R.pack ? ` and ${R.pack === 1 ? 'a pack' : R.pack + ' packs'}: open ${R.pack === 1 ? 'it' : 'them'} at the Card Shop in town` : ''}. +${R.xp || 0} experience.`, R.drops && R.drops.length ? `Dropped: ${wildsList(R.drops)}.` : '', R.extra,
-    R.found && R.found.length ? `New in the Bestiary: ${wildsList(R.found)}.${R.page.length ? ` The page of ${R.page.join(' and ')} is complete: open the Bestiary for its reward.` : ''}` : '',
-    R.up ? `Level up! Level ${R.up}: life up to ${e.max}, deck capacity ${e.cap}.` : '', `Life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.`].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
-  else wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'You rested till morning: life full, every card back, mana 1. Nothing else is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true);
+  if (D.phase === 'won') { wildsDialog('Victory!', [], [{ text: 'Back to the map', primary: true, fn: owView }], owWinPanel(D), true); sgJingle('win'); }   // v0.99.157 (src/95-open-world-feel.js)
+  else { wildsDialog('Beaten', [D.endWhy || 'You were beaten.', D.owWake || '', 'You rested till morning: life full, every card back, mana 1. Nothing else is lost.'].filter(Boolean), [{ text: 'Back to the map', primary: true, fn: owView }], null, true); sgJingle('lose'); }
 }
+
 // running keeps what the fight cost: your life, your mana level, and the cards you cast (creatures still standing come back) (v0.99.138)
 function owFlee() { wildsDialog('Run away?', ['You get away safely and this fight is over. Your life and mana stay as they are now, and the cards you cast stay used (creatures still standing come back).'], [{ text: 'Run', primary: true, fn: () => { const D = wildsDuel; if (D && D.stop && D.stop.world && D.phase !== 'won' && D.phase !== 'lost') { const st = owState(), e = owExp(st); owSpend(D, st); st.life = Math.max(1, Math.min(e.max, D.life)); st.mana = Math.max(1, Math.min(10, D.max)); owSave(st); } owView(); } }]); }
 function owBuyRepel() { const t = townState(); if (t.coins < OW_REPEL_PRICE) return false; t.coins -= OW_REPEL_PRICE; t.log.unshift({ at: Date.now(), text: `Bought ${OW_REPEL_PACK} Repels (-${OW_REPEL_PRICE} coins)` }); townSave(t); const s = owState(); s.bag.repel += OW_REPEL_PACK; owSave(s); return true; }
@@ -24111,10 +24234,12 @@ function owDraw(ts) {
   for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
+  owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
   if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
     townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left'); }
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+  owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }
@@ -24394,6 +24519,130 @@ function owBuyItem(k) {
   const price = k === 'potion' ? OW_POTION_PRICE : k === 'petal' ? OW_PETAL_PRICE : OW_ELIXIR_PRICE, t = townState(); if (t.coins < price) return false;   // v0.99.155 and Lotus Petals
   t.coins -= price; t.log.unshift({ at: Date.now(), text: `Bought ${k === 'potion' ? 'a Potion' : k === 'petal' ? 'a Lotus Petal' : 'an Elixir'} (-${price} coins)` }); townSave(t);
   const s = owState(); s.bag[k] = (s.bag[k] || 0) + 1; owSave(s); return true;
+}
+// ---- v0.99.157 Music for the side games (town, the Wilds, the Open World): generated chiptune-style tracks in the way of old console RPGs, made
+// on the fly like the app's other music (no files). While a side game is open and music is on (Settings, Sound: Music, and "Side-game music"),
+// the app's own music pauses and a track plays for where you are: the field by day, the night, a town, a dungeon, a battle, a boss. A fight you
+// win plays a victory fanfare, a level up and a quest done their own jingles (those play whenever sound is on).
+// Each track is a recipe: key (MIDI), scale, tempo, beats in a bar, a chord loop (scale degrees), a lead voice, a bass pattern, drums and a pad.
+// Its melody is made once from a seed, so a track is the same tune every time you hear it.
+const SG_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harm: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10] };
+const SG_TRACKS = {
+  field: { key: 60, scale: 'major', bpm: 116, beats: 4, prog: [0, 4, 5, 3, 0, 3, 4, 4], lead: 'pulse25', bass: 'rootfifth', drums: 'light', vol: 1, seed: 11 },
+  night: { key: 57, scale: 'minor', bpm: 76, beats: 4, prog: [0, 5, 2, 6, 0, 5, 6, 4], lead: 'bell', bass: 'long', arp: true, pad: true, vol: 0.9, seed: 23, sparse: 0.45 },
+  town: { key: 65, scale: 'major', bpm: 132, beats: 3, prog: [0, 3, 1, 4, 0, 3, 4, 0], lead: 'pluck', bass: 'oompah', drums: 'tick', vol: 1, seed: 37 },
+  dungeon: { key: 50, scale: 'dorian', bpm: 84, beats: 4, prog: [0, 0, 6, 6, 0, 0, 3, 4], lead: 'pulse12', bass: 'long', drums: 'pulse', pad: true, vol: 0.85, seed: 41, sparse: 0.5 },
+  battle: { key: 57, scale: 'minor', bpm: 152, beats: 4, prog: [0, 5, 6, 0, 0, 5, 6, 4], lead: 'pulse50', bass: 'drive', drums: 'full', vol: 0.95, seed: 53 },
+  boss: { key: 52, scale: 'harm', bpm: 164, beats: 4, prog: [0, 5, 3, 4, 0, 5, 1, 4], lead: 'saw', bass: 'drive', drums: 'full', vol: 0.95, seed: 67 }
+};
+const sgRng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const sgNote = (T, i) => T.key + 12 * Math.floor(i / 7) + SG_SCALES[T.scale][((i % 7) + 7) % 7];
+// the melody: one note (a scale step, or null for a rest) and its length in eighths, for every eighth of the loop. Bars 5 and 6 repeat bars 1
+// and 2 over their own chords, and the last bar comes home to the key's root
+function sgMelody(T) {
+  const R = sgRng(T.seed), steps = T.beats * 2, bars = T.prog.length, out = new Array(bars * steps).fill(null), rhythm = [];
+  for (let b = 0; b < 2; b++) { const row = []; for (let s = 0; s < steps; s++) { const strong = s % 2 === 0; row.push(R() < (strong ? 0.92 : 0.55) * (1 - (T.sparse || 0) * (strong ? 0.4 : 1)) ? 1 : 0); } row[0] = 1; rhythm.push(row); }
+  let prev = 7 + 2;
+  const tones = d => [d, d + 2, d + 4, d + 7, d + 9, d + 11].filter(i => i >= 4 && i <= 15);
+  for (let b = 0; b < bars; b++) { const row = rhythm[b % 2 === 0 ? 0 : 1], d = T.prog[b];
+    for (let s = 0; s < steps; s++) { if (!row[s]) continue; let i;
+      if (b === bars - 1 && s === 0) i = 7; else if (b === bars - 1) continue;
+      else if (s % 2 === 0) { const ct = tones(d).sort((x, y) => Math.abs(x - prev) - Math.abs(y - prev)); i = ct[R() < 0.7 ? 0 : Math.min(1, ct.length - 1)]; }
+      else { const m = R(); i = m < 0.65 ? prev + (R() < 0.5 ? 1 : -1) : m < 0.85 ? prev : prev + (R() < 0.5 ? 2 : -2); i = Math.max(4, Math.min(15, i)); }
+      let len = 1; while (s + len < steps && !row[s + len] && len < 4) len++;
+      if (b === bars - 1 && s === 0) len = steps / 2 + 1;
+      out[b * steps + s] = [i, len]; prev = i; }
+    if (b === 4 || b === 5) for (let s = 0; s < steps; s++) { const src = out[(b - 4) * steps + s]; if (src && s % 2 === 1) out[b * steps + s] = src; }   // the hook again
+  }
+  return out;
+}
+let sgM = null, sgPulse = {};
+function sgWave(ac, duty) {
+  const k = ac === (sgPulse.ac || null) ? sgPulse[duty] : (sgPulse = { ac }, null); if (k) return k;
+  const n = 32, re = new Float32Array(n), im = new Float32Array(n); for (let i = 1; i < n; i++) re[i] = 2 / (i * Math.PI) * Math.sin(i * Math.PI * duty);
+  return sgPulse[duty] = ac.createPeriodicWave(re, im);
+}
+function sgVoice(M, kind, hz, t, dur, peak) {
+  const ac = M.ac, o = ac.createOscillator(), g = ac.createGain();
+  if (kind.startsWith('pulse')) o.setPeriodicWave(sgWave(ac, +kind.slice(5) / 100)); else o.type = kind === 'saw' ? 'sawtooth' : kind === 'tri' ? 'triangle' : kind === 'bell' ? 'sine' : 'triangle';
+  o.frequency.value = hz; const fall = kind === 'pluck' ? Math.min(dur, 0.5) : kind === 'bell' ? Math.max(dur, 1.4) : dur;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + (kind === 'bell' ? 0.01 : 0.008));
+  if (kind === 'pluck' || kind === 'bell') g.gain.exponentialRampToValueAtTime(0.0001, t + fall);
+  else { g.gain.setValueAtTime(peak * 0.8, t + Math.max(0.02, dur - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03); }
+  if (kind === 'saw') { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; o.connect(f); f.connect(g); } else o.connect(g);
+  if (kind === 'bell') { const o2 = ac.createOscillator(); o2.type = 'sine'; o2.frequency.value = hz * 3.01; const g2 = ac.createGain(); g2.gain.value = 0.18; o2.connect(g2); g2.connect(g); o2.start(t); o2.stop(t + fall + 0.05); }
+  g.connect(M.bus); o.start(t); o.stop(t + fall + 0.08);
+}
+function sgNoise(M, t, dur, freq, peak, type) {
+  const ac = M.ac; if (!M.noise) { const b = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; M.noise = b; }
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = M.noise; f.type = type || 'highpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t); s.stop(t + dur + 0.02);
+}
+function sgKick(M, t, peak) { const ac = M.ac, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t + 0.25); }
+// one eighth of the loop
+function sgStep(M, n, t) {
+  const T = M.T, steps = T.beats * 2, bar = Math.floor(n / steps) % T.prog.length, s = n % steps, d = T.prog[bar], e = M.e, root = sgNote(T, d) - 24, fifth = sgNote(T, d + 4) - 24;
+  const mel = M.mel[(bar * steps) + s]; if (mel) sgVoice(M, T.lead, midiHz(sgNote(T, mel[0])), t, mel[1] * e * 0.92, T.lead === 'bell' ? 0.16 : T.lead === 'pluck' ? 0.2 : 0.09);
+  if (T.bass === 'rootfifth' && s % 2 === 0) sgVoice(M, 'tri', midiHz((s / 2) % 2 ? fifth : root), t, e * 1.8, 0.3);
+  if (T.bass === 'drive') sgVoice(M, 'tri', midiHz(s % 2 ? root + 12 : root), t, e * 0.9, 0.32);
+  if (T.bass === 'long' && s === 0) sgVoice(M, 'tri', midiHz(root), t, e * steps * 0.98, 0.26);
+  if (T.bass === 'oompah') { if (s === 0) sgVoice(M, 'tri', midiHz(root), t, e * 1.6, 0.32); else if (s === 2 || s === 4) for (const i of [d + 2, d + 4]) sgVoice(M, 'pulse25', midiHz(sgNote(T, i)), t, e * 0.7, 0.035); }
+  if (T.arp) sgVoice(M, 'tri', midiHz(sgNote(T, d + [0, 2, 4, 7][s % 4]) - 12), t, e * 0.9, 0.07);
+  if (T.pad && s === 0) for (const i of [d, d + 2, d + 4]) sgVoice(M, 'tri', midiHz(sgNote(T, i) - 12), t, e * steps * 1.02, 0.04);
+  if (T.drums === 'light') { if (s === 0 || s === 4) sgKick(M, t, 0.5); if (s === 2 || s === 6) sgNoise(M, t, 0.12, 1800, 0.18, 'bandpass'); if (s % 2) sgNoise(M, t, 0.03, 7000, 0.06); }
+  if (T.drums === 'full') { if (s === 0 || s === 3 || s === 4) sgKick(M, t, 0.6); if (s === 2 || s === 6) sgNoise(M, t, 0.14, 1600, 0.26, 'bandpass'); sgNoise(M, t, 0.025, 8000, s % 2 ? 0.07 : 0.04); }
+  if (T.drums === 'tick' && s % 2 === 0) sgNoise(M, t, 0.025, 6000, s === 0 ? 0.07 : 0.04);
+  if (T.drums === 'pulse' && s === 0) sgKick(M, t, 0.35);
+}
+const sgVol = id => (typeof musicVolume === 'function' ? musicVolume() : 0.09) * 1.25 * ((SG_TRACKS[id] && SG_TRACKS[id].vol) || 1);
+function sgPlay(id) {
+  sgHush(); const T = SG_TRACKS[id], ac = audio(); if (!T || !ac) return;
+  const bus = ac.createGain(); bus.gain.setValueAtTime(0.0001, ac.currentTime); bus.gain.linearRampToValueAtTime(sgVol(id) || 0.0001, ac.currentTime + 0.8);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; bus.connect(lp); lp.connect(ac.destination); const wet = ac.createGain(); wet.gain.value = 0.25; lp.connect(wet); try { wet.connect(reverbIn(ac)); } catch (e) { /* no reverb */ }
+  const M = sgM = { id, T, ac, bus, e: 60 / T.bpm / 2, n: 0, next: ac.currentTime + 0.15, mel: sgMelody(T), timer: 0 };
+  M.timer = setInterval(() => { try { while (M.next < ac.currentTime + 0.6) { sgStep(M, M.n, M.next); M.n++; M.next += M.e; } } catch (e) { /* never break the game */ } }, 150);
+}
+function sgHush() {
+  const M = sgM; if (!M) return; sgM = null; clearInterval(M.timer);
+  try { M.bus.gain.cancelScheduledValues(M.ac.currentTime); M.bus.gain.setValueAtTime(M.bus.gain.value, M.ac.currentTime); M.bus.gain.linearRampToValueAtTime(0.0001, M.ac.currentTime + 0.5); setTimeout(() => { try { M.bus.disconnect(); } catch (e) {} }, 900); } catch (e) {}
+}
+// what should play now: a track, 'hush' (silence: a fight just ended), or null (no side game open: the app's own music)
+function sgMusicWant() {
+  const so = typeof settings !== 'undefined' && settings.sound; if (!so || !so.on || !so.music || so.sgMusic === false) return null;
+  const w = document.getElementById('wildsRoot'), town = document.getElementById('townRoot'); if (!w && !town) return null;
+  if (w) {
+    const D = wildsDuel; if (D && document.getElementById('wdBox')) { if (D.phase === 'won' || D.phase === 'lost') return 'hush'; const k = D.stop && D.stop.world;
+      return ['boss', 'legend', 'shrine'].includes(k) || (!k && D.stop === WILDS_TRAIL.length - 1) ? 'boss' : 'battle'; }
+    if (w.dataset.ow) { const st = owState(); if (st.dg) return 'dungeon'; if (st.room) return 'town'; if (owIsNight(st)) return 'night'; const reg = wwRegionAt(st.x, st.y); return WW_LANDS[reg.id] && (WW_LANDS[reg.id].rooms || []).length ? 'town' : 'field'; }
+    return 'field';
+  }
+  return 'town';
+}
+let sgWas = null;
+function sgMusicTick() {
+  try {
+    const want = sgMusicWant();
+    if (want) { if (music) stopMusic(); if (want === 'hush') { sgHush(); sgWas = 'hush'; return; } if (!sgM || sgM.id !== want) sgPlay(want); else { const v = sgVol(want); try { if (Math.abs(sgM.bus.gain.value - v) > 0.002 && sgM.ac.currentTime > 1) sgM.bus.gain.setTargetAtTime(v || 0.0001, sgM.ac.currentTime, 0.2); } catch (e) {} } sgWas = want; return; }
+    if (sgM) sgHush(); if (sgWas && sgWas !== 'none' && !music) startMusic(); sgWas = 'none';
+  } catch (e) { /* music is never allowed to break the game */ }
+}
+setInterval(sgMusicTick, 700);
+// jingles: the victory fanfare, a level up, a quest done, a defeat. They play over a hush, whenever sound is on
+const SG_JINGLES = {
+  win: [[72, 0, 0.12], [72, 0.13, 0.12], [72, 0.26, 0.12], [72, 0.39, 0.5], [68, 0.95, 0.4], [70, 1.4, 0.4], [72, 1.85, 0.22], [70, 2.1, 0.12], [72, 2.25, 1.1]],
+  level: [[67, 0, 0.1], [72, 0.1, 0.1], [76, 0.2, 0.1], [79, 0.3, 0.1], [84, 0.4, 0.6], [88, 0.55, 0.6]],
+  quest: [[76, 0, 0.14], [79, 0.15, 0.14], [84, 0.3, 0.5]],
+  lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]]
+};
+function sgJingle(kind) {
+  try {
+    const so = settings.sound; if (!so || !so.on) return; const ac = audio(), J = SG_JINGLES[kind]; if (!ac || !J) return;
+    const bus = ac.createGain(), t0 = ac.currentTime + 0.05; bus.gain.value = Math.max(0.0001, (so.vol === undefined ? 0.5 : so.vol) * 0.3); bus.connect(ac.destination);
+    const M = { ac, bus };
+    for (const [m, at, len] of J) { sgVoice(M, 'pulse25', midiHz(m), t0 + at, len, 0.22); if (kind === 'win') sgVoice(M, 'tri', midiHz(m - 24), t0 + at, len, 0.3); }
+    if (kind === 'win') for (const [m, at] of [[56, 0.95], [58, 1.4], [60, 1.85]]) sgVoice(M, 'tri', midiHz(m - 12), t0 + at, 0.42, 0.25);
+    setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 4500);
+  } catch (e) { /* no sound */ }
 }
 // ---- v0.99.90 Puzzles: "win this turn". A puzzle is a frozen moment: your hand, your battlefield, the graveyard, both life totals,
 // the turn and your Main phase 1. Solve it before the turn ends (the opponent reaches 0 life). Built-in puzzles use real cards the

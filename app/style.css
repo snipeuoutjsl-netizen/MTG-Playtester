@@ -3463,3 +3463,24 @@ body.pad-on #row-hand .card.pad-cur { transform: translateY(-14px); z-index: 6; 
 .ow-gear-btns .town-btn { font-size: 12px; padding: 3px 8px; }
 @media (max-width: 560px) { .ow-jbars { grid-template-columns: 1fr; } }
 @media (max-height: 500px) and (min-width: 600px) { .ow .town-hud { gap: 5px 6px; } .ow .town-hud .town-btn { padding: 5px 7px; } }   /* v0.99.156 the Journal button: the HUD stays on two rows on a handheld */
+/* v0.99.157 the Open World's victory screen (src/95-open-world-feel.js) */
+.ow-winbox { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; min-width: min(78vw, 420px); }
+.ow-winbox p { margin: 0; }
+.ow-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ow-chip { padding: 2px 8px; border-radius: 10px; background: #2a2140; border: 1px solid #ffffff2a; font-weight: bold; animation: owChipIn .35s ease-out both; }
+.ow-chip:nth-child(2) { animation-delay: .08s; } .ow-chip:nth-child(3) { animation-delay: .16s; } .ow-chip:nth-child(4) { animation-delay: .24s; } .ow-chip:nth-child(n+5) { animation-delay: .32s; }
+.ow-chip.coin { color: #ffd447; border-color: #ffd44766; } .ow-chip.xp { color: #8ff0ff; border-color: #8ff0ff66; } .ow-chip.pack { color: #ffb0f0; } .ow-chip.drop { color: #b8f5a8; }
+@keyframes owChipIn { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+.ow-xp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.ow-xp b { color: #8ff0ff; font-size: 12px; }
+.ow-xp i { display: block; height: 9px; background: #ffffff1a; border: 1px solid #ffffff33; border-radius: 5px; overflow: hidden; }
+.ow-xp em { display: block; height: 100%; background: linear-gradient(90deg, #4fc8ff, #8ff0ff); transition: width .9s ease-out; }
+.ow-xp-n { font-size: 12px; opacity: .9; white-space: nowrap; }
+.ow-lvup { display: none; flex-direction: column; align-items: center; padding: 5px 8px; border-radius: 6px; background: linear-gradient(90deg, #5a3a10, #8a6420, #5a3a10); border: 1px solid #ffd447; }
+.ow-lvup.on { display: flex; animation: owLvUp .6s ease-out; }
+.ow-lvup b { color: #ffd447; font-size: 15px; letter-spacing: 1px; } .ow-lvup span { font-size: 12px; }
+@keyframes owLvUp { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
+.ow-winq { color: #ffd447; } .ow-winq.ready { color: #8ff0ff; font-weight: bold; }
+.ow-winst { opacity: .8; font-size: 12px; }
+body.a11y-calm .ow-chip, body.a11y-calm .ow-lvup.on { animation: none; } body.a11y-calm .ow-xp em { transition: none; }
+.wd-stage { isolation: isolate; }   /* v0.99.157 the creatures' stacking stays inside the scene, under the victory window */
