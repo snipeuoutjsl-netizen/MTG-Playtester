@@ -1,5 +1,9 @@
 
 
+- New src/87-keywords-b2.js: conspire and teamwork offers (additionalCosts), the 'tapPower' cost (any number of creatures, total power N), assist (runCast asks how much generic mana another player pays, after X), demonstrate trigger (special 'demonstrate', the opponent's copy is an opp copy on the stack), freerunning (state.freerunTurn from combat damage), sneak (ALT_KW with an unblocked-attacker bounce, canCastNow/routeLimits in the declare blockers step, enters tapped and attacking), speed (state.gs.speed: SBA 702.179a in runToughnessSBA, trigger 702.179d on opplifeloss once a turn, speedText drops "Max speed" lines below 4).
+- Max speed: statics read "Max speed — X" as "As long as you have max speed, X" (evalCond); triggers carry t.maxSpeed and fire only at speed 4. countExpr reads "your speed".
+- 09-targeting: "one or two target creatures" is min 1, max 2. 79-batch4a: skulk against the practice opponent's 1/1.
+
 - 18-keyword-glossary: battlefield zones may scale cards up to 1.5x on every device (was 1x on a mouse); the hand keeps clear of the whole phase bar when it sits at the bottom; hand cards overlap 6% when they fit.
 - 33-board-layout: lands always pile (no longer spread out when there is room); the phase bar setting text says where it is.
 - app/style.css: section "v0.99.149 polish, part 2": outside the upright phone layout the phase bar is the last row of the mat, under every column.

@@ -225,6 +225,7 @@ function runToughnessSBA() {
       const pw = state.battlefield.find(c => c.loyalty !== undefined && c.loyalty <= 0 && permTypeInfo(c).types.has('planeswalker') && !loyaltyStays(c)); if (!pw) break;
       log(`${pw.name} has no loyalty counters: put into the graveyard (state-based action)`); toast(`${pw.name} dies`, 'A planeswalker with loyalty 0 is put into its owner\'s graveyard.'); leaveBattlefield(pw, 'graveyard'); sbaFlush = true;
     }
+    speedSBA();   // v0.99.150 702.179a
     if (state.phase === 'play') {
       if (state.gs && (state.gs.poison || 0) >= 10 && !state.lossShown) { state.lossShown = 'poison'; log('You have ten or more poison counters: you lose the game (state-based action)'); lethalFx('you', 'Ten poison counters', 'In a real game you would lose here.'); }
       if (state.drewEmpty && !state.lossShown) { state.lossShown = 'library'; log('You tried to draw from an empty library: you lose the game (state-based action)'); lethalFx('you', 'Drew from an empty library', 'In a real game you would lose here.'); }

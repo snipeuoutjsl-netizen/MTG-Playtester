@@ -15,6 +15,7 @@ function practiceBlockWhyNot(c) {
   if (hasKw(c, 'horsemanship')) return `${nm} has horsemanship: it can be blocked only by creatures with horsemanship (rule 702.31b)`;
   if (hasKw(c, 'fear')) return `${nm} has fear: it can be blocked only by artifact creatures and/or black creatures (rule 702.36b); the 1/1 is colourless and not an artifact`;
   if (hasKw(c, 'intimidate')) return `${nm} has intimidate: it can be blocked only by artifact creatures and/or creatures that share a colour with it (rule 702.13b); the 1/1 is colourless and not an artifact`;
+  if (hasKw(c, 'skulk') && ptCalc(c).p < 1) return `${nm} has skulk: it can't be blocked by creatures with greater power (rule 702.118b), and the 1/1 has power 1 while ${nm} has ${ptCalc(c).p}`;   // v0.99.150
   if (hasKw(c, 'menace')) return `${nm} has menace: it can be blocked only by two or more creatures (rule 702.111b), and the practice opponent blocks with one`;
   for (const q of ['creatures', 'everything', 'colorless']) if (hasKw(c, 'protection from ' + q)) return `${nm} has protection from ${q}: it can't be blocked by the 1/1 (rule 702.16b)`;
   const why = unblockableWhy(c); if (why) return why;

@@ -7,7 +7,7 @@
 //   5. pay the mana (floating mana first, then lands)
 // Nothing changes in the game until every choice is made; cancelling at any window leaves the game untouched.
 const numw = w => (String(w).toLowerCase() === 'another' ? 1 : numOf(w));
-const PICK_KINDS = ['sac', 'discard', 'exile', 'tapOther', 'bounce', 'blight', 'reveal', 'behold', 'forage'];   // v0.99.132 behold (701.4a), forage (701.61a)
+const PICK_KINDS = ['sac', 'discard', 'exile', 'tapOther', 'bounce', 'blight', 'reveal', 'behold', 'forage', 'tapPower'];   // v0.99.150 teamwork (702.194a)   // v0.99.132 behold (701.4a), forage (701.61a)
 
 function splitCostParts(t) {
   return String(t || '').replace(/’/g, "'").replace(/\.$/, '')
@@ -97,7 +97,9 @@ const manaOf = comps => comps.filter(k => k.k === 'mana').map(k => k.mana).join(
 function compCands(comp, srcId, taken) {
   const ok = c => !taken.has(c.id) && cardMatchesFilter(c, comp.f, srcId);
   switch (comp.k) {
-    case 'sac': case 'bounce': return state.battlefield.filter(ok);
+    case 'sac': return state.battlefield.filter(ok);
+    case 'bounce': return comp.unblocked ? unblockedAttackers().filter(ok) : state.battlefield.filter(ok);   // v0.99.150 sneak returns an unblocked attacker (702.190a)
+    case 'tapPower': return tapPowerCands(comp, taken);
     case 'tapOther': return state.battlefield.filter(c => !c.tapped && ok(c));
     case 'discard': case 'reveal': return state.hand.filter(c => c.id !== srcId && ok(c));
     case 'blight': return state.battlefield.filter(c => !taken.has(c.id) && permTypeInfo(c).types.has('creature'));
@@ -116,6 +118,7 @@ function compsFeasible(comps, srcId) {
     else if (PICK_KINDS.includes(comp.k)) {
       const c = compCands(comp, srcId, taken);
       if (comp.k === 'forage' && !c.length) return 'Forage (you have no Food and fewer than three cards in your graveyard)';
+      if (comp.k === 'tapPower') { const w = tapPowerFeasible(comp, taken); if (w) return w; continue; }
       if (c.length < comp.n) return `${comp.text} (you do not have ${comp.n === 1 ? 'one' : comp.n} to use)`;
       c.slice(0, comp.n).forEach(x => taken.add(x.id));
     }
@@ -204,6 +207,8 @@ function additionalCosts(c) {
     else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)\s*$/i))) for (const k of [m[1], m[2]]) optional.push({ label: 'Kicker ' + k, mana: k, comps: [], kicker: true });   // v0.99.141 702.33b
     else if ((m = line.match(/^Multikicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Multikicker', mana: m[1], comps: [], replicate: true, kicker: true, multi: true });   // v0.99.141 702.33c: any number of times
     else if (/^Bargain\s*$/i.test(line)) optional.push(bargainOffer(c));   // v0.99.147 CR 702.166a
+    else if (/^Conspire\s*$/i.test(line)) optional.push(conspireOffer(c));   // v0.99.150 CR 702.78a
+    else if ((m = line.match(/^Teamwork (\d+)\s*$/i))) optional.push(teamworkOffer(+m[1]));   // v0.99.150 CR 702.194a
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -225,7 +230,7 @@ function castRoutes(c, extra, extraComps) {
     if (altWhy) { r.ok = false; r.why = 'condition'; r.detail = altWhy; }
     else if (condV === false) { r.ok = false; r.why = 'condition'; r.detail = `only if ${condTxt}`; }
     else if (cw) { r.ok = false; r.why = 'additional'; r.detail = cw; }
-    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : wbReduced(r.mana, r.wb))) {
+    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : assistFor(c) ? reduceGenericBy(wbReduced(r.mana, r.wb), 99) : wbReduced(r.mana, r.wb))) {   // v0.99.150 assist: another player may pay the generic part
       const total = manaTotal() + withCtx(c, manaSources).length; r.ok = false;
       r.why = total < symCmc(r.mana) ? 'amount' : 'color'; r.detail = r.why === 'amount' ? 'not enough mana' : 'not the right colours of mana';
     }
@@ -368,6 +373,7 @@ function gatherCosts(src, comps, cb) {
     if (ix >= need.length) { cb(picks); return; }
     const comp = need[ix++], cands = compCands(comp, src.id, taken);
     const done = ids => { ids.forEach(x => taken.add(x)); picks.push({ comp, ids }); next(); };
+    if (comp.k === 'tapPower') { tapPowerPick(src, comp, taken, done); return; }   // v0.99.150 teamwork: any number, total power N or more
     if (comp.k === 'forage') { forageChoose(src.name, src.id, taken, pk => { pk.ids.forEach(x => taken.add(x)); picks.push(pk); next(); }); return; }   // v0.99.132 701.61a: three graveyard cards or a Food
     if (cands.length < comp.n) { toast('Cannot pay the cost', comp.text); return; }
     if (cands.length === comp.n) { done(cands.map(x => x.id)); return; }
@@ -388,7 +394,7 @@ function applyPicks(src, picks) {
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
       case 'exile': log(`${src.name}: exiled ${nm} ${p.comp.zone === 'battlefield' ? '(a permanent you controlled)' : 'from your ' + p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
-      case 'tapOther': case 'convoke': case 'improvise': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : ' (' + p.comp.k + ')'}`); break;
+      case 'tapOther': case 'convoke': case 'improvise': case 'tapPower': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : p.comp.k === 'tapPower' ? ' (teamwork)' : ' (' + p.comp.k + ')'}`); break;
       case 'bounce': log(`${src.name}: returned ${nm} to your hand as a cost`); moveCard(id, 'hand'); break;
       case 'blight': addCounter(id, p.comp.cnt || 1, 'minus'); log(`${src.name}: blight ${p.comp.cnt || 1} — put ${p.comp.cnt || 1} -1/-1 counter${(p.comp.cnt || 1) === 1 ? '' : 's'} on ${nm}`); break;
       case 'reveal': log(`${src.name}: revealed ${nm} from your hand as a cost (it stays in your hand)`); break;
@@ -400,7 +406,7 @@ function applyPicks(src, picks) {
 function applyCostInfo(c, ci) {
   snapMuted = true; costHold = true;
   try {
-    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks; delete c.bargained;   // v0.99.132 what this cast paid, fresh each time it is cast
+    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks; delete c.bargained; delete c.teamwork; delete c.conspiredN; delete c.sneaked;   // v0.99.132 what this cast paid, fresh each time it is cast
     if (ci.life) { state.life -= ci.life; log(`${c.name}: paid ${ci.life} life as a cost`); }
     if (ci.oppLife) { state.oppLife = (state.oppLife ?? 20) + ci.oppLife; log(`${c.name}: your opponent gained ${ci.oppLife} life as the cost`); }   // v0.99.121 Invigorate
     applyPicks(c, ci.picks || []);
@@ -425,6 +431,10 @@ function applyCostInfo(c, ci) {
     else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
     if (ci.bargained) { c.bargained = true; log(`${c.name}: bargained (rule 702.166b)`); }   // v0.99.147
+    if (ci.teamwork) { c.teamwork = true; log(`${c.name}: cast using teamwork (rule 702.194b)`); }   // v0.99.150
+    if (ci.conspired) c.conspiredN = ci.conspired;   // v0.99.150 702.78a: one copy trigger for each conspire paid
+    if (ci.alt === 'sneak') c.sneaked = true;   // v0.99.150 702.190b
+    if (ci.assist) log(`${c.name}: assist, another player paid {${ci.assist}} of its generic mana (rule 702.132a)`);
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if (ci.kickCosts && ci.kickCosts.length) { c.kicked = true; c.kicks = ci.kickCosts.slice(); log(`${c.name}: kicked${c.kicks.length > 1 ? ` ${c.kicks.length} times` : ''}${new Set(c.kicks).size > 1 || /and\/or/.test(cardText(c)) ? ` (${c.kicks.join(', ')})` : ''}`); }
   } finally { snapMuted = false; costHold = false; }
@@ -489,6 +499,8 @@ function runCast(c, reopen, modes, route, kicks) {
   { const cx = kicks.find(k => k.casualtyX);   // v0.99.133 Casualty X: X is chosen first (601.2b), then a creature with power X or greater is sacrificed (601.2h, 702.153a)
     if (cx && !route._cx) { casualtyXChoose(c, X => runCast(c, reopen, modes, Object.assign({}, route, { _cx: { X, copyNotLegendary: !!cx.copyNotLegendary, copyLoyalty: cx.copyLoyaltyX ? X : undefined } }), kicks)); return; }
     if (route._cx) { for (let i = 0; i < comps.length; i++) if (comps[i].casualtyX) comps[i] = Object.assign({}, comps[i], { f: Object.assign({}, comps[i].f, { minPower: route._cx.X }), text: `Sacrifice a creature with power ${route._cx.X} or greater` }); log(`${c.name}: casualty X, X = ${route._cx.X}`); } }
+  if (assistFor(c) && genericOf(mana) > 0 && route._as === undefined) { assistChoose(c, mana, N => runCast(c, reopen, modes, Object.assign({}, route, { _as: N }), kicks)); return; }   // v0.99.150 assist (702.132a): after the total cost is known (601.2f), before it is paid
+  if (route._as) mana = reduceGenericBy(mana, route._as);
   const why = compsFeasible(comps.filter(k => k.k !== 'other'), id);
   if (why) { toast('Cannot pay the cost', why); return; }
   if (!manaFeasible(c, route.alt && route.alt.offering ? offeringBestMana(c, mana) : route.alt && route.alt.reduceBySac ? reduceGenericBy(mana, bestSacMV()) : wbReduced(mana, wbN))) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }   // v0.99.119 the sacrifice reduces the cost (offering 702.48c, emerge 702.119a), so check the reduced cost
@@ -498,7 +510,7 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), bargained: kicks.some(k => k.bargain), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), bargained: kicks.some(k => k.bargain), teamwork: kicks.some(k => k.teamwork), conspired: kicks.filter(k => k.conspire).length, assist: route._as || 0, casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV !== undefined ? xMV : c.xPlan, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
@@ -714,7 +726,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   { const pool0 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); withCtx(c,()=>tapManaIds(manaIds)); const pool1 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); c.manaSpent = manaIds.length > 0 || pool1 < pool0; }   // CR 601.2h: was any mana spent on it?
   if(ci) applyCostInfo(c,ci);
   noteCast(c); state.stack.push(c); state.priority={active:true,passed:false}; if(gyLeft) fireTrigger('gyleave',{card:c,to:'stack'});
-  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); gravestormOnCast(c); casualtyOnCast(c); replicateOnCast(c); render();
+  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); gravestormOnCast(c); casualtyOnCast(c); replicateOnCast(c); conspireOnCast(c); demonstrateOnCast(c); render();
   if(state.pendingTriggers.length) resolvePendingTrigger(); else if(reopen)openStack();
 }
 // ---- v0.91.0 copies of spells and Storm (rules 707.10, 702.40)

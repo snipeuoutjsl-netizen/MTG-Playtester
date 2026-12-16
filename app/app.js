@@ -328,7 +328,7 @@ function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.l
 function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
 function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token) return r; let tx = r.tx; try { tx = anchorText(c, r.tx); if (state) tx = levelerText(c, classText(c, stationText(c, roomText(c, tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
 function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return infInfo(c, awInfo(base)); }   // v0.99.134 a ∞ ability only while harnessed (702.186b)
-function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(anchorText(c, infText(c, cardTextRaw(c)))))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
+function cardText(c) { const t = speedText(c, levelerText(c, classText(c, stationText(c, roomText(c, stripAW(anchorText(c, infText(c, cardTextRaw(c))))))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
 function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return ov.grant.concat(c.gained || []).join('\n'); } if (c && c.token) return (c.tk && c.tk.tx) || ''; const i = c && cardInfo(c.name); let b = i && i.tx ? i.tx : ''; if (c && c.mutParts) { const mx = mutExtraText(c); if (mx) b += '\n' + mx; } if (c && c.splicedTx) b += '\n' + c.splicedTx; return c && c.gained && c.gained.length ? b + '\n' + c.gained.join('\n') : b; }
 // ---- v0.73 faces of a card in play
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
@@ -640,8 +640,8 @@ function canCastNow(c) {
   if (c.miracleNow) return true;   // v0.96.3 a miracle is cast as its trigger resolves, whatever the step
   // No player receives priority during untap or the normal cleanup step.
   if (state.step === 0 || state.step === CLEANUP) return false;
-  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c) || beholdFlashOk(c);   // v0.99.132 Molten Exhale: as though it had flash if you behold a Dragon   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
-  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c) || beholdFlashOk(c);
+  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c) || beholdFlashOk(c) || sneakOk(c);   // v0.99.132 Molten Exhale: as though it had flash if you behold a Dragon   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
+  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c) || beholdFlashOk(c) || sneakOk(c);   // v0.99.150 sneak: any time you could cast an instant during your declare blockers step (702.190a)
 }
 // ---- keywords that change what you may do (v0.27)
 // A keyword counts when it sits in a keyword list line ("Flying, haste") or is granted by a permanent you control
@@ -759,7 +759,8 @@ function parseStaticCard(g) {
   {
     const info = rulesInfo(g); if (!info || !info.tx) return list;   // v0.95.0 tokens are read like cards (their rules text is on the token itself)
     const nm = g.name.split(' // ')[0];
-    const tx = info.tx.replace(/,\n/g, ', ').replace(/’/g, "'").replace(selfNameRe(g.token ? '\u0000' : nm.replace(/’/g, "'")), '~').replace(/\([^)]*\)/g, '');
+    const tx = info.tx.replace(/^Max speed\s*[\u2014-]\s*(\S)/gim, (x, ch) => 'As long as you have max speed, ' + ch.toLowerCase()).replace(/,\n/g, ', ').replace(/’/g, "'")   // v0.99.150 702.178a: "Max speed — [ability]" means "As long as you have max speed, [ability]"
+    .replace(selfNameRe(g.token ? '\u0000' : nm.replace(/’/g, "'")), '~').replace(/\([^)]*\)/g, '');
     const txLines = tx.split('\n').flatMap(l => { const m = l.trim().match(/^((?:other |each |all )?[A-Za-z', -]+?(?: you control)?) (gets? [+-]\d+\/[+-]\d+) and (has|have) (.+)$/i); return m && !/^(~|equipped|enchanted)(?!\w)/i.test(m[1]) && !/\bif\b|\bas long as\b|"/i.test(l) ? [m[1] + ' ' + m[2], m[1] + ' ' + m[3] + ' ' + m[4]] : [l]; });   // "Other Merfolk get +1/+1 and have islandwalk" is two static effects (CR 611.3)
     for (const raw of txLines) {
       list.push(...colorStaticsOf(raw, g));   // v0.99.140 colour-setting parts of longer lines (src/87-colors.js)
@@ -950,6 +951,7 @@ function countExpr(expr, g) {
   if (!state) return null;
   expr = String(expr).trim().replace(/\.$/, '').replace(/^(?:the )?number of\s+/i, '');
   let m;
+  if (/^your speed$/i.test(expr)) { const n = speedVal(); return { n, why: `your speed is ${n}` }; }   // v0.99.150 CR 702.179f: no speed counts as 0
   if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(expr))) { const cs = [m[1], m[2]].filter(Boolean).map(x => DEV_COLORS[x.toLowerCase()]), n = devotionTo(cs); return { n, why: `${n} devotion to ${[m[1], m[2]].filter(Boolean).join(' and ')}` }; }   // v0.99.140 Renata, Daxos, Anax, Callaphe, Tymaret (700.5)
   if ((m = /^(?:a )?colou?rs? among (.+)$/i.exec(expr))) { const r = colorsAmong(m[1], g); return r && { n: r.length, why: `${r.length} color${r.length === 1 ? '' : 's'} among ${m[1]}${r.length ? ' (' + clrSay(r) + ')' : ''}` }; }   // v0.99.140
   if (/basic land types? among lands you control/i.test(expr)) { const l = domainTypeList(); return { n: l.length, why: `${l.length} basic land type${l.length === 1 ? '' : 's'} among your lands${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
@@ -1271,6 +1273,7 @@ function runToughnessSBA() {
       const pw = state.battlefield.find(c => c.loyalty !== undefined && c.loyalty <= 0 && permTypeInfo(c).types.has('planeswalker') && !loyaltyStays(c)); if (!pw) break;
       log(`${pw.name} has no loyalty counters: put into the graveyard (state-based action)`); toast(`${pw.name} dies`, 'A planeswalker with loyalty 0 is put into its owner\'s graveyard.'); leaveBattlefield(pw, 'graveyard'); sbaFlush = true;
     }
+    speedSBA();   // v0.99.150 702.179a
     if (state.phase === 'play') {
       if (state.gs && (state.gs.poison || 0) >= 10 && !state.lossShown) { state.lossShown = 'poison'; log('You have ten or more poison counters: you lose the game (state-based action)'); lethalFx('you', 'Ten poison counters', 'In a real game you would lose here.'); }
       if (state.drewEmpty && !state.lossShown) { state.lossShown = 'library'; log('You tried to draw from an empty library: you lose the game (state-based action)'); lethalFx('you', 'Drew from an empty library', 'In a real game you would lose here.'); }
@@ -1871,6 +1874,7 @@ function parseTriggers(c) {
   for (let k = cascadeCount(info.tx); k > 0; k--) out.push({ ev: 'cast-self', cond: 'When you cast this spell', effect: 'Cascade: exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.', line: 'Cascade (keyword): exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it free.', filter: '', optional: true, special: 'cascade' });
   { const n = prowessCount(info.tx); for (let k = 0; k < n; k++) out.push({ ...PROWESS_TRIG }); }   // CR 702.108: each instance triggers separately
   for (const kt of kwTriggersFor(info)) out.push(kt);   // v0.96.1 keyword triggers (exalted, evolve, renown ...)
+  { const ms = new Set(info.tx.split('\n').map(l => /^Max speed\s*[\u2014-]\s*(.+)$/i.exec(l.trim())).filter(Boolean).map(m => m[1].replace(nameRe, '~'))); if (ms.size) for (const t of out) if (ms.has(t.line)) t.maxSpeed = true; }   // v0.99.150 702.178a: only while you have max speed
   TRIG_CACHE.set(key, out);
   return out;
 }
@@ -1940,7 +1944,7 @@ function fireTrigger(ev, ctx = {}) {
   if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
   if (ev === 'cast' || ev === 'loyalty') nextCastFire(ev, ctx);   // v0.99.140 "When you next cast an instant or sorcery spell this turn, copy that spell"
   const inGy = x => state.graveyard.some(g => g.id === x.id);
-  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: ttAmount(t, ev, ctx), special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx._other !== undefined ? ctx._other : ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add0 = (src, t, why, lb) => { if (t.maxSpeed && (src.opp || speedVal() < 4)) return;   /* v0.99.150 a max speed ability works only at speed 4 (702.178a) */ if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: ttAmount(t, ev, ctx), special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx._other !== undefined ? ctx._other : ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
   const add = (src, t, why, lb) => { if (ev === 'tapmana' && manaTrigRead(t.effect)) return;   // v0.99.144 a triggered mana ability (605.1b): its mana is added at once (src/87-mana-abilities.js)
     { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
     const names = []; ttExtra(src, t, ev, ctx, names);   // v0.99.143 CR 603.2d: how many times it triggers is known before it does (src/87-trigger-times.js)
@@ -2044,6 +2048,7 @@ function fireTrigger(ev, ctx = {}) {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
   } else if (ev === 'opplifeloss') {   // v0.99.146 "Whenever an opponent loses life" (Exquisite Blood): every loss by an effect or by damage, not the manual buttons
+    speedOnOppLoss();   // v0.99.150 702.179d
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'opp-lifeloss') add(c, t, `Your opponent lost ${ctx.amount || ''} life.`);
   } else if (ev === 'lifeloss') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'lifeloss') add(c, t, `You lost ${ctx.amount || ''} life.`);
@@ -2790,6 +2795,8 @@ function openAbilityEffect(obj, done) {
     }
     render(); if (done) done(); return;
   }
+  if (obj.special === 'demonstrate') { demonstrateResolve(obj, done); return; }   // v0.99.150 702.144a
+  if (obj.special === 'speed') { speedResolve(done); return; }   // v0.99.150 702.179d
   if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName, obj.copyMods); render(); if (done) done(); return; }
   if (obj.special === 'suspendCast') { suspendCastFree(obj.sourceId, done); return; }
   if (obj.special === 'soulbondSelf' || obj.special === 'soulbondOther') { soulbondResolve(obj, done); return; }
@@ -3272,7 +3279,7 @@ function symCmc(mc) {
 //   5. pay the mana (floating mana first, then lands)
 // Nothing changes in the game until every choice is made; cancelling at any window leaves the game untouched.
 const numw = w => (String(w).toLowerCase() === 'another' ? 1 : numOf(w));
-const PICK_KINDS = ['sac', 'discard', 'exile', 'tapOther', 'bounce', 'blight', 'reveal', 'behold', 'forage'];   // v0.99.132 behold (701.4a), forage (701.61a)
+const PICK_KINDS = ['sac', 'discard', 'exile', 'tapOther', 'bounce', 'blight', 'reveal', 'behold', 'forage', 'tapPower'];   // v0.99.150 teamwork (702.194a)   // v0.99.132 behold (701.4a), forage (701.61a)
 
 function splitCostParts(t) {
   return String(t || '').replace(/’/g, "'").replace(/\.$/, '')
@@ -3362,7 +3369,9 @@ const manaOf = comps => comps.filter(k => k.k === 'mana').map(k => k.mana).join(
 function compCands(comp, srcId, taken) {
   const ok = c => !taken.has(c.id) && cardMatchesFilter(c, comp.f, srcId);
   switch (comp.k) {
-    case 'sac': case 'bounce': return state.battlefield.filter(ok);
+    case 'sac': return state.battlefield.filter(ok);
+    case 'bounce': return comp.unblocked ? unblockedAttackers().filter(ok) : state.battlefield.filter(ok);   // v0.99.150 sneak returns an unblocked attacker (702.190a)
+    case 'tapPower': return tapPowerCands(comp, taken);
     case 'tapOther': return state.battlefield.filter(c => !c.tapped && ok(c));
     case 'discard': case 'reveal': return state.hand.filter(c => c.id !== srcId && ok(c));
     case 'blight': return state.battlefield.filter(c => !taken.has(c.id) && permTypeInfo(c).types.has('creature'));
@@ -3381,6 +3390,7 @@ function compsFeasible(comps, srcId) {
     else if (PICK_KINDS.includes(comp.k)) {
       const c = compCands(comp, srcId, taken);
       if (comp.k === 'forage' && !c.length) return 'Forage (you have no Food and fewer than three cards in your graveyard)';
+      if (comp.k === 'tapPower') { const w = tapPowerFeasible(comp, taken); if (w) return w; continue; }
       if (c.length < comp.n) return `${comp.text} (you do not have ${comp.n === 1 ? 'one' : comp.n} to use)`;
       c.slice(0, comp.n).forEach(x => taken.add(x.id));
     }
@@ -3469,6 +3479,8 @@ function additionalCosts(c) {
     else if ((m = line.match(/^Kicker\s+((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)\s*$/i))) for (const k of [m[1], m[2]]) optional.push({ label: 'Kicker ' + k, mana: k, comps: [], kicker: true });   // v0.99.141 702.33b
     else if ((m = line.match(/^Multikicker\s+((?:\{[^}]+\})+)\s*$/i))) optional.push({ label: 'Multikicker', mana: m[1], comps: [], replicate: true, kicker: true, multi: true });   // v0.99.141 702.33c: any number of times
     else if (/^Bargain\s*$/i.test(line)) optional.push(bargainOffer(c));   // v0.99.147 CR 702.166a
+    else if (/^Conspire\s*$/i.test(line)) optional.push(conspireOffer(c));   // v0.99.150 CR 702.78a
+    else if ((m = line.match(/^Teamwork (\d+)\s*$/i))) optional.push(teamworkOffer(+m[1]));   // v0.99.150 CR 702.194a
     else if ((m = line.match(/^Kicker—(.+?)\.?$/i))) { const cs = parseCostComps(m[1], c.name); optional.push({ label: 'Kicker — ' + m[1], mana: manaOf(cs), comps: cs.filter(k => k.k !== 'mana'), kicker: true }); }
   }
   for (const o of spliceOffers(c)) optional.push(o);   // v0.98.3 Splice (CR 702.47)
@@ -3490,7 +3502,7 @@ function castRoutes(c, extra, extraComps) {
     if (altWhy) { r.ok = false; r.why = 'condition'; r.detail = altWhy; }
     else if (condV === false) { r.ok = false; r.why = 'condition'; r.detail = `only if ${condTxt}`; }
     else if (cw) { r.ok = false; r.why = 'additional'; r.detail = cw; }
-    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : wbReduced(r.mana, r.wb))) {
+    else if (!manaFeasible(c, alt && alt.reduceBySac ? reduceGenericBy(r.mana, bestSacMV()) : alt && alt.offering ? offeringBestMana(c, r.mana) : assistFor(c) ? reduceGenericBy(wbReduced(r.mana, r.wb), 99) : wbReduced(r.mana, r.wb))) {   // v0.99.150 assist: another player may pay the generic part
       const total = manaTotal() + withCtx(c, manaSources).length; r.ok = false;
       r.why = total < symCmc(r.mana) ? 'amount' : 'color'; r.detail = r.why === 'amount' ? 'not enough mana' : 'not the right colours of mana';
     }
@@ -3633,6 +3645,7 @@ function gatherCosts(src, comps, cb) {
     if (ix >= need.length) { cb(picks); return; }
     const comp = need[ix++], cands = compCands(comp, src.id, taken);
     const done = ids => { ids.forEach(x => taken.add(x)); picks.push({ comp, ids }); next(); };
+    if (comp.k === 'tapPower') { tapPowerPick(src, comp, taken, done); return; }   // v0.99.150 teamwork: any number, total power N or more
     if (comp.k === 'forage') { forageChoose(src.name, src.id, taken, pk => { pk.ids.forEach(x => taken.add(x)); picks.push(pk); next(); }); return; }   // v0.99.132 701.61a: three graveyard cards or a Food
     if (cands.length < comp.n) { toast('Cannot pay the cost', comp.text); return; }
     if (cands.length === comp.n) { done(cands.map(x => x.id)); return; }
@@ -3653,7 +3666,7 @@ function applyPicks(src, picks) {
       case 'discard': log(`${src.name}: discarded ${nm} as a cost`); moveCard(id, 'graveyard'); break;
       case 'exile': log(`${src.name}: exiled ${nm} ${p.comp.zone === 'battlefield' ? '(a permanent you controlled)' : 'from your ' + p.comp.zone} as a cost`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
       case 'delve': log(`${src.name}: delved ${nm} (exiled from your graveyard)`); (src.exiledWith = src.exiledWith || []).push({ name: nm }); moveCard(id, 'exile'); break;
-      case 'tapOther': case 'convoke': case 'improvise': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : ' (' + p.comp.k + ')'}`); break;
+      case 'tapOther': case 'convoke': case 'improvise': case 'tapPower': f.card.tapped = true; log(`${src.name}: tapped ${nm} as a cost${p.comp.k === 'tapOther' ? '' : p.comp.k === 'tapPower' ? ' (teamwork)' : ' (' + p.comp.k + ')'}`); break;
       case 'bounce': log(`${src.name}: returned ${nm} to your hand as a cost`); moveCard(id, 'hand'); break;
       case 'blight': addCounter(id, p.comp.cnt || 1, 'minus'); log(`${src.name}: blight ${p.comp.cnt || 1} — put ${p.comp.cnt || 1} -1/-1 counter${(p.comp.cnt || 1) === 1 ? '' : 's'} on ${nm}`); break;
       case 'reveal': log(`${src.name}: revealed ${nm} from your hand as a cost (it stays in your hand)`); break;
@@ -3665,7 +3678,7 @@ function applyPicks(src, picks) {
 function applyCostInfo(c, ci) {
   snapMuted = true; costHold = true;
   try {
-    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks; delete c.bargained;   // v0.99.132 what this cast paid, fresh each time it is cast
+    delete c.addPaid; delete c.beheld; delete c.kicked; delete c.kicks; delete c.bargained; delete c.teamwork; delete c.conspiredN; delete c.sneaked;   // v0.99.132 what this cast paid, fresh each time it is cast
     if (ci.life) { state.life -= ci.life; log(`${c.name}: paid ${ci.life} life as a cost`); }
     if (ci.oppLife) { state.oppLife = (state.oppLife ?? 20) + ci.oppLife; log(`${c.name}: your opponent gained ${ci.oppLife} life as the cost`); }   // v0.99.121 Invigorate
     applyPicks(c, ci.picks || []);
@@ -3690,6 +3703,10 @@ function applyCostInfo(c, ci) {
     else if (ci.alt && ci.alt !== 'beholdflash' && ci.alt !== 'mtmte') log(`${c.name}: cast using an alternative cost (${ci.label})`);
     if (ci.addPaid) { c.addPaid = true; log(`${c.name}: its optional additional cost was paid`); }   // v0.99.132 "if this spell's additional cost was paid"
     if (ci.bargained) { c.bargained = true; log(`${c.name}: bargained (rule 702.166b)`); }   // v0.99.147
+    if (ci.teamwork) { c.teamwork = true; log(`${c.name}: cast using teamwork (rule 702.194b)`); }   // v0.99.150
+    if (ci.conspired) c.conspiredN = ci.conspired;   // v0.99.150 702.78a: one copy trigger for each conspire paid
+    if (ci.alt === 'sneak') c.sneaked = true;   // v0.99.150 702.190b
+    if (ci.assist) log(`${c.name}: assist, another player paid {${ci.assist}} of its generic mana (rule 702.132a)`);
     if (ci.wb) b4bWaterbent(c);   // v0.99.132 701.67c
     if (ci.kickCosts && ci.kickCosts.length) { c.kicked = true; c.kicks = ci.kickCosts.slice(); log(`${c.name}: kicked${c.kicks.length > 1 ? ` ${c.kicks.length} times` : ''}${new Set(c.kicks).size > 1 || /and\/or/.test(cardText(c)) ? ` (${c.kicks.join(', ')})` : ''}`); }
   } finally { snapMuted = false; costHold = false; }
@@ -3754,6 +3771,8 @@ function runCast(c, reopen, modes, route, kicks) {
   { const cx = kicks.find(k => k.casualtyX);   // v0.99.133 Casualty X: X is chosen first (601.2b), then a creature with power X or greater is sacrificed (601.2h, 702.153a)
     if (cx && !route._cx) { casualtyXChoose(c, X => runCast(c, reopen, modes, Object.assign({}, route, { _cx: { X, copyNotLegendary: !!cx.copyNotLegendary, copyLoyalty: cx.copyLoyaltyX ? X : undefined } }), kicks)); return; }
     if (route._cx) { for (let i = 0; i < comps.length; i++) if (comps[i].casualtyX) comps[i] = Object.assign({}, comps[i], { f: Object.assign({}, comps[i].f, { minPower: route._cx.X }), text: `Sacrifice a creature with power ${route._cx.X} or greater` }); log(`${c.name}: casualty X, X = ${route._cx.X}`); } }
+  if (assistFor(c) && genericOf(mana) > 0 && route._as === undefined) { assistChoose(c, mana, N => runCast(c, reopen, modes, Object.assign({}, route, { _as: N }), kicks)); return; }   // v0.99.150 assist (702.132a): after the total cost is known (601.2f), before it is paid
+  if (route._as) mana = reduceGenericBy(mana, route._as);
   const why = compsFeasible(comps.filter(k => k.k !== 'other'), id);
   if (why) { toast('Cannot pay the cost', why); return; }
   if (!manaFeasible(c, route.alt && route.alt.offering ? offeringBestMana(c, mana) : route.alt && route.alt.reduceBySac ? reduceGenericBy(mana, bestSacMV()) : wbReduced(mana, wbN))) { toast('Cannot cast this spell', 'Not enough mana for that way of paying.'); return; }   // v0.99.119 the sacrifice reduces the cost (offering 702.48c, emerge 702.119a), so check the reduced cost
@@ -3763,7 +3782,7 @@ function runCast(c, reopen, modes, route, kicks) {
     if (route.alt && route.alt.offering) { const sp = picks.find(p => p.comp.offering); const sc = sp && findCard(sp.ids[0]); const by = sc ? permManaCost(sc.card) : ''; manaE = reduceByManaCost(mana, by); log(`${c.name}: ${route.alt.offering} offering, sacrificing ${sc ? sc.card.name : 'nothing'}${by ? ` reduces the cost by ${by}` : ' (it has no mana cost)'} (CR 702.48c)`); }   // v0.99.119
     if (route.alt && route.alt.reduceBySac) { const sp = picks.find(p => p.comp.emerge); const sc = sp && findCard(sp.ids[0]); const mv = sc && !sc.card.token ? (cardInfo(sc.card.name) || {}).cmc || 0 : 0; manaE = reduceGenericBy(mana, mv); log(`${c.name}: emerge, ${sc ? sc.card.name : 'the sacrificed creature'} has mana value ${mv}, so the cost is reduced by ${mv}`); }
     waterbendStep(c, manaE, wbN, null, (manaW, wpicks) => runReducers(c, manaW, reducerKinds(c), (mana2, rpicks0) => { const rpicks = wpicks.concat(rpicks0);   // v0.99.132 waterbend first, then delve / convoke / improvise
-      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), bargained: kicks.some(k => k.bargain), casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
+      const ci = { picks: picks.concat(rpicks), life: comps.filter(x => x.k === 'life').reduce((a, x) => a + (x.x ? (c.xPlan || 0) : x.n), 0), oppLife: comps.filter(x => x.k === 'oppLife').reduce((a, x) => a + x.n, 0), alt: route.alt ? route.alt.kind : null, label: route.label, kicked, casualty: kicks.some(k => k.casualty), kickCosts: kicks.filter(k => k.kicker).map(k => k.mana || k.label), replicate: kicks.filter(k => k.replicate && !k.squad && !k.kicker).length, squad: kicks.filter(k => k.squad).length, offspring: kicks.some(k => k.offspring), buyback: kicks.some(k => k.buyback), evoked: !!(route.alt && route.alt.kind === 'evoke'), splice: kicks.filter(k => k.splice).map(k => k.splice), wb: wbN, addPaid: kicks.some(k => k.addCost), bargained: kicks.some(k => k.bargain), teamwork: kicks.some(k => k.teamwork), conspired: kicks.filter(k => k.conspire).length, assist: route._as || 0, casualtyMods: route._cx ? { copyNotLegendary: route._cx.copyNotLegendary, copyLoyalty: route._cx.copyLoyalty } : null };
       const xMV = (() => { const xp = picks.find(p => p.comp.xMV); const xf = xp && findCard(xp.ids[0]); return xf ? mvOf(cardInfo(xf.card.name)) : undefined; })();   // v0.99.121 Sickening Shoal: X is the exiled card's mana value (107.3c)
       const finish = ids => { if (route.alt && route.alt.onPay) route.alt.onPay(); commitSpellToStack(id, ids, reopen, xMV !== undefined ? xMV : c.xPlan, modes, ci); if (manual.length) toast('Other costs', `Pay the rest of the cost yourself: ${manual.join(', ')}.`); };
       const full = mergeGeneric(mana2);
@@ -3979,7 +3998,7 @@ function commitSpellToStack(id,manaIds=[],reopen=true,x,modes,ci){
   { const pool0 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); withCtx(c,()=>tapManaIds(manaIds)); const pool1 = Object.values(state.manaPool || {}).reduce((s, v) => s + (v || 0), 0); c.manaSpent = manaIds.length > 0 || pool1 < pool0; }   // CR 601.2h: was any mana spent on it?
   if(ci) applyCostInfo(c,ci);
   noteCast(c); state.stack.push(c); state.priority={active:true,passed:false}; if(gyLeft) fireTrigger('gyleave',{card:c,to:'stack'});
-  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); gravestormOnCast(c); casualtyOnCast(c); replicateOnCast(c); render();
+  log(`Cast ${c.name}${c.targets&&c.targets.length?' targeting '+c.targets.map(t=>t.name).join(', '):''} — put it on the stack`); fireTrigger('cast',{card:c}); stormOnCast(c); gravestormOnCast(c); casualtyOnCast(c); replicateOnCast(c); conspireOnCast(c); demonstrateOnCast(c); render();
   if(state.pendingTriggers.length) resolvePendingTrigger(); else if(reopen)openStack();
 }
 // ---- v0.91.0 copies of spells and Storm (rules 707.10, 702.40)
@@ -4231,6 +4250,7 @@ function parseTargetSpecs(text) {
     let cm; if (specs.length && /\b(?:another|other|a (?:second|third|fourth))\s*$/i.test(before)) sp.notSame = true;   // v0.99.140 not a target already chosen for this spell or ability (601.2c)
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
     else if ((cm = before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
+    else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+) or (one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i))) { sp.min = wnum(cm[1]); sp.max = wnum(cm[2]); }   // v0.99.150 "One or two target creatures" (Heroic Teamwork, Leonardo's Technique): one or two of them (601.2c)
     else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i))) { sp.min = sp.max = wnum(cm[1]); }   // v0.99.146 "Choose two target creature cards in your graveyard" (Victimize) has two targets too (115.1)
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
@@ -4562,7 +4582,8 @@ function resolveTopOfStack() {
   else if (c.copy && isPermanentCard(c)) resolvePermanentCopy(c);   // v0.99.133 608.3f: a copy of a permanent spell becomes a token as it resolves
   else if (isPermanentCard(c) && c.mutating && mutateMerge(c)) { /* merged into its target: no new permanent enters (CR 702.140c) */ }
   else if (isPermanentCard(c)) {
-    enterBattlefield(c,{from:'stack',logMsg:`Resolved ${c.name} → battlefield`,afterPlace:()=>{
+    enterBattlefield(c,Object.assign({from:'stack',logMsg:`Resolved ${c.name} → battlefield`},c.sneaked?{tapped:true}:{},{afterPlace:()=>{
+    if(c.sneaked) sneakEnters(c);   // v0.99.150 702.190b
     if(c.warped){ delete c.warped; c.warpExile=state.turn; addFx({kind:'delayed',when:'end',action:'exile',targetId:c.id,targetName:c.name,text:`Exile ${c.name} (warp).`,srcName:c.name}); log(`${c.name}: warped, it will be exiled at the beginning of the next end step; you may cast it from exile on a later turn`); }
     if(c.bestowed) bestowResolved(c);
     if(c.impended) impendingEnter(c);
@@ -4570,7 +4591,7 @@ function resolveTopOfStack() {
     if(c.giftPromised) giftEnters(c);   // v0.99.119 CR 702.174b
     if(c.evoked){ delete c.evoked; queueTrigger({kind:'ability',cardId:c.id,cardName:c.name,text:'Evoke: when this enters, sacrifice it.',effect:'Sacrifice ~.',special:'sacSelf',optional:false,why:'You cast it for its evoke cost, so it is sacrificed when it enters. Its other enters-the-battlefield abilities still trigger; you choose the order they go on the stack.'}); }
     // v0.99.32 "enters with X counters" is applied once, by etbCounters (with replacement effects such as Hardened Scales). This block added them a second time: Walking Ballista cast for X = 3 got 6 counters.
-    }});
+    }}));
   } else {
     const nm0=c.name, adv0=c.half && (halfParent(c)||{}).kind==='adventure' && !isOmenSpell(c) && !(halfParent(c)||{}).venge, cf0=c.castFrom, op0=!!c.kicked, ks0=c.kicks||[];
     // v0.90.11 rule 608.2n: an instant or sorcery stays on the stack until its effect is done, then goes to the graveyard. The effect window opens first.
@@ -6780,6 +6801,15 @@ const KEYWORDS = [
   ['Evoke', /\bevoke\b/i, 'You may cast this for its evoke cost. If you do, it’s sacrificed when it enters the battlefield.'],
   ['Madness', /\bmadness\b/i, 'If you discard this card, you may cast it for its madness cost instead of putting it into your graveyard.'],
   ['Dash', /\bdash\b(?=\s*[{—])/i, 'You may cast this for its dash cost. It gains haste and returns to your hand at end of turn.'],
+  ['Sneak', /\bsneak\b/i, 'During your declare blockers step, cast this for its sneak cost by also returning an unblocked attacker you control to hand. A permanent enters tapped and attacking.'],
+  ['Freerunning', /\bfreerunning\b/i, 'You may cast this for its freerunning cost if an Assassin or commander you controlled dealt combat damage to a player this turn.'],
+  ['Conspire', /\bconspire\b/i, 'As you cast this, you may tap two untapped creatures you control that share a color with it. If you do, copy it.'],
+  ['Demonstrate', /\bdemonstrate\b/i, 'When you cast this, you may copy it. If you do, an opponent also copies it.'],
+  ['Teamwork', /\bteamwork\b/i, 'As you cast this, you may tap any number of creatures you control with the total power shown, for a bonus.'],
+  ['Assist', /\bassist\b/i, 'Another player can pay some of the generic mana in this spell\u2019s cost.'],
+  ['Skulk', /\bskulk\b/i, 'This creature can\u2019t be blocked by creatures with greater power.'],
+  ['Start your engines!', /\bstart your engines!/i, 'If you have no speed, it becomes 1. It goes up by 1 once on each of your turns when an opponent loses life, up to 4 (max speed).'],
+  ['Max speed', /\bmax speed\b/i, 'This ability works only while your speed is 4.'],
   ['Ninjutsu', /\bninjutsu\b/i, 'Pay the cost and return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking.'],
   ['Toxic', /\btoxic \d/i, 'Whenever this creature deals combat damage to a player, that player gets that many poison counters.'],
   ['Infect', /\binfect\b/i, 'Deals damage to creatures as -1/-1 counters and to players as poison counters.'],
@@ -7396,7 +7426,7 @@ function dealCombatDamage(){
   if(state.oppLife<=0) log(`Goldfish kill on turn ${state.turn}`);
   if(lifeGain>0 && lifeGainBlocked()){ log(`Lifelink: no life gained (${lifeGainBlocked().g.name})`); lifeGain=0; }
   if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); for(const n of gains) fireTrigger('lifegain',{amount:n}); }   // v0.99.143 each source's lifelink is its own life-gaining event (CR 702.15e)
-  noteCombatDealers(dealers); commanderDamage(dealers);
+  noteCombatDealers(dealers); commanderDamage(dealers); noteFreerun(fxHits.map(x=>(findCard(x.id)||{}).card));   // v0.99.150 freerunning (702.173a)
   for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n});
   // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back
   if(!(state.fx||[]).some(e=>e.kind==='fog')){
@@ -8147,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.149';
+const APP_VERSION = '0.99.150';
 const CHANGELOG = [
+  { v: '0.99.150', title: 'Keywords, part 2: Conspire, Demonstrate, Assist, Teamwork, Freerunning, Sneak, Skulk and speed', notes: ["KEYWORDS, part 2: nine more keywords now work by the rules, each checked with real cards.", "Conspire (Ghastly Discovery, Burn Trail): as you cast it you may tap two untapped creatures that share a colour with it, and it is copied.", "Demonstrate (Replication Technique and the other Techniques): when you cast it you may copy it; if you do, your opponent gets a copy too, shown on the stack as their spell.", "Assist (Charging Binox, Huddle Up): another player can pay some of the generic mana. You choose how much with the + and − buttons, and you can cast it even if you can only pay the coloured part.", "Teamwork (Heroic Teamwork, Go Nuts!): tap any of your creatures with enough total power, and \"if this spell was cast using teamwork\" applies.", "Freerunning (Eagle Vision, Petty Larceny): the cheaper cost works once an Assassin or your commander has dealt combat damage this turn.", "Sneak (the Ninja Turtles cards): in the declare blockers step, return an unblocked attacker to cast it for its sneak cost; a creature enters tapped and attacking. A sorcery with sneak can be cast then too.", "Skulk (Fogwalker): the practice opponent can't block it with a bigger creature.", "Start your engines! and Max speed (the Aetherdrift racers): you get speed 1, it goes up once on each of your turns when your opponent loses life, up to 4, shown with a gauge in the game-state icons. \"Max speed\" abilities work only at 4 (before, their triggered abilities worked at any speed).", "Also fixed: \"one or two target creatures\" now lets you choose one (it asked for exactly two)."] },
   { v: '0.99.149', title: 'A new look, part 2: bigger cards, the phase bar at the bottom, a held hand', notes: ["NEW LOOK, part 2: the cards on the battlefield grow to fill the room they have, up to half again their old size, and shrink only when the board gets crowded.", "The phase bar now runs along the bottom edge of the table, just above your hand, so the battlefield is one open space.", "Your hand is held like a real hand: the cards sit close together in a fan, and the one you point at still lifts and straightens.", "Lands always stay grouped: lands that make the same colour share one pile with a count (×3), and each land's name stays readable. Clicking one land still taps just that land.", "Upright phones keep their layout. Card movement and the card preview come in the next part."] },
   { v: '0.99.148', title: 'A new look, part 1: the table', notes: ["NEW LOOK, part 1: the table has one style. Every button in the top bar has the same shape, gold is the one highlight colour, and only the main action (Next phase) stands out.", "The row of small game-state icons (monarch, day/night, storm…) now shows only the ones that apply. The ⋯ button still shows them all, to set monarch, energy, poison and the rest.", "The phase strip on the board is easier to read: larger step names, and the current step in gold.", "Cards you can play now have a thin green outline instead of a glow, and permanents with an ability you can use no longer pulse.", "The card preview stays small until you point at a card, and \"Opponent casts a spell…\" stays closed until you open it.", "The status lights (pictures, card data) no longer get cut off; on narrower windows they show just their light, with the words as a tooltip.", "Every UI theme still applies. Bigger cards, the hand fan and card movement come in the next parts."] },
   { v: '0.99.147', title: 'Keywords, part 1: Harmonize, Bargain, Transmute, Forecast, Gravestorm, Saddle and Recover', notes: ["NEW (Harmonize, for example Nature's Rhythm and Wild Ride): cast the card from your graveyard for its harmonize cost. You may tap one of your untapped creatures, and the cost goes down by that creature's power. The card is exiled afterwards.", "NEW (Bargain, for example Candy Grapple, High Fae Negotiator and Hamlet Glutton): as you cast the spell you may sacrifice an artifact, enchantment or token. \"If this spell was bargained\" and \"if it was bargained\" then do the stronger effect, and \"costs {2} less if it's bargained\" lowers the cost.", "NEW (Transmute, for example Muddle the Mixture): right-click the card in your hand during your main phase, pay, and discard it to find a card with the same mana value.", "NEW (Forecast, for example Skyscribing): right-click the card in your hand during your upkeep. You reveal it, it stays in your hand, and its ability goes on the stack. Once each turn.", "NEW (Gravestorm, for example Follow the Bodies): the spell is copied once for each permanent put into a graveyard from the battlefield this turn.", "NEW (Saddle, for example Ornery Tumblewagg): tap your other creatures with enough total power to saddle a Mount until end of turn. \"Whenever this creature attacks while saddled\" now triggers only when it is saddled.", "NEW (Recover, for example Grim Harvest and Garza's Assassin): when one of your creatures goes to your graveyard, pay the recover cost to return the card to your hand, or it is exiled.", "NEW (Aftermath, Dusk // Dawn): \"Return all creature cards with power 2 or less\" now works.", "FIX: a spell cast from the graveyard with X in its cost (Nature's Rhythm's harmonize) now uses that cost for X, not the card's printed cost.", "FIX: a choice that must be made, such as echo's \"pay or sacrifice\" or recover's \"pay or exile\", no longer offers \"Neither\".", "NEW (behind the scenes): Flashback, Affinity, Enchant and Aftermath have rules tests with real cards, so the app now treats them as fully handled."] },
@@ -10262,6 +10293,7 @@ const GS_ICON = {
   poison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5"/>',
   opppoison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5M12 12.500v5"/>',   // v0.99.113 the opponent's poison
   dungeon: '<path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/><path d="M4 13h3M17 13h3"/>',
+  speed: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M6.500 16h1M16.500 16h1M12 9.500v1"/>',   // v0.99.150
   experience: '<path d="M12 3l2.600 5.600 6 .8-4.400 4.200 1.100 6L12 16.700 6.700 19.600l1.100-6L3.400 9.400l6-.8z"/>'
 };
 function gameStates() {
@@ -10287,6 +10319,7 @@ function gameStates() {
   add('energy', 'Energy', (gs.energy || 0) > 0, gs.energy || '', 'Energy counters (rule 107.14): you pay them with {E}. Click to add one, right-click to remove one.', { counter: 'energy' });
   add('poison', 'Poison', (gs.poison || 0) > 0, gs.poison || '', 'Poison counters (rule 704.5c): at ten or more you lose the game. Click to add one, right-click to remove one.', { counter: 'poison' });
   add('opppoison', 'Opponent poison', (gs.oppPoison || 0) > 0, gs.oppPoison || '', 'Poison counters on your opponent (infect, toxic, proliferate): at ten they lose. Click to add one, right-click to remove one.', { counter: 'oppPoison' });   // v0.99.113
+  if (speedNow() !== null) add('speed', 'Speed', true, String(speedNow()), `Your speed (rule 702.179): ${speedNow()}${speedNow() >= 4 ? ', max speed' : ''}. It goes up by 1 once on each of your turns when an opponent loses life, up to 4. "Max speed" abilities work only at 4.`, { functional: true });   // v0.99.150
   add('experience', 'Experience', (gs.exp || 0) > 0, gs.exp || '', 'Experience counters: some cards count them. Click to add one, right-click to remove one.', { counter: 'exp' });
   return L;
 }
@@ -12003,7 +12036,7 @@ const RULES_TABLE = [
   ['702.75', 'Hideaway', 'ability', 'tested'],
   ['702.76', 'Prowl', 'ability', 'tested'],
   ['702.77', 'Reinforce', 'ability', 'tested'],
-  ['702.78', 'Conspire', 'ability', 'named'],
+  ['702.78', 'Conspire', 'ability', 'tested'],
   ['702.79', 'Persist', 'ability', 'tested'],
   ['702.80', 'Wither', 'ability', 'tested'],
   ['702.81', 'Retrace', 'ability', 'tested'],
@@ -12043,7 +12076,7 @@ const RULES_TABLE = [
   ['702.115', 'Ingest', 'ability', 'none'],
   ['702.116', 'Myriad', 'ability', 'none'],
   ['702.117', 'Surge', 'ability', 'tested'],
-  ['702.118', 'Skulk', 'ability', 'named'],
+  ['702.118', 'Skulk', 'ability', 'tested'],
   ['702.119', 'Emerge', 'ability', 'tested'],
   ['702.120', 'Escalate', 'ability', 'tested'],
   ['702.121', 'Melee', 'ability', 'tested'],
@@ -12057,7 +12090,7 @@ const RULES_TABLE = [
   ['702.129', 'Eternalize', 'ability', 'tested'],
   ['702.130', 'Afflict', 'ability', 'none'],
   ['702.131', 'Ascend', 'ability', 'tested'],
-  ['702.132', 'Assist', 'ability', 'named'],
+  ['702.132', 'Assist', 'ability', 'tested'],
   ['702.133', 'Jump-Start', 'ability', 'tested'],
   ['702.134', 'Mentor', 'ability', 'tested'],
   ['702.135', 'Afterlife', 'ability', 'tested'],
@@ -12069,7 +12102,7 @@ const RULES_TABLE = [
   ['702.141', 'Encore', 'ability', 'tested'],
   ['702.142', 'Boast', 'ability', 'tested'],
   ['702.143', 'Foretell', 'ability', 'tested'],
-  ['702.144', 'Demonstrate', 'ability', 'named'],
+  ['702.144', 'Demonstrate', 'ability', 'tested'],
   ['702.145', 'Daybound and Nightbound', 'ability', 'none'],
   ['702.146', 'Disturb', 'ability', 'tested'],
   ['702.147', 'Decayed', 'ability', 'tested'],
@@ -12098,13 +12131,13 @@ const RULES_TABLE = [
   ['702.170', 'Plot', 'ability', 'tested'],
   ['702.171', 'Saddle', 'ability', 'tested'],
   ['702.172', 'Spree', 'ability', 'tested'],
-  ['702.173', 'Freerunning', 'ability', 'named'],
+  ['702.173', 'Freerunning', 'ability', 'tested'],
   ['702.174', 'Gift', 'ability', 'tested'],
   ['702.175', 'Offspring', 'ability', 'tested'],
   ['702.176', 'Impending', 'ability', 'tested'],
   ['702.177', 'Exhaust', 'ability', 'none'],
-  ['702.178', 'Max Speed', 'ability', 'named'],
-  ['702.179', 'Start Your Engines!', 'ability', 'none'],
+  ['702.178', 'Max Speed', 'ability', 'tested'],
+  ['702.179', 'Start Your Engines!', 'ability', 'tested'],
   ['702.180', 'Harmonize', 'ability', 'tested'],
   ['702.181', 'Mobilize', 'ability', 'tested'],
   ['702.182', 'Job Select', 'ability', 'none'],
@@ -12115,11 +12148,11 @@ const RULES_TABLE = [
   ['702.187', 'Mayhem', 'ability', 'none'],
   ['702.188', 'Web-slinging', 'ability', 'none'],
   ['702.189', 'Firebending', 'ability', 'none'],
-  ['702.190', 'Sneak', 'ability', 'named'],
+  ['702.190', 'Sneak', 'ability', 'tested'],
   ['702.191', 'Increment', 'ability', 'none'],
   ['702.192', 'Paradigm', 'ability', 'none'],
   ['702.193', 'Power-up', 'ability', 'none'],
-  ['702.194', 'Teamwork', 'ability', 'named'],
+  ['702.194', 'Teamwork', 'ability', 'tested'],
   ['702.195', 'Storied', 'ability', 'tested'],
   ['702.196', 'Beam me up', 'ability', 'none'],
 ];
@@ -12245,6 +12278,8 @@ const ALT_KW = [
   { cr: '702.76', kw: 'prowl', cond: 'If an opponent was dealt combat damage by a creature you controlled that shares a type with this card', test: c => prowlWhy(c) },
   { cr: '702.94', kw: 'miracle', cond: 'As you draw it, if it is the first card you drew this turn', test: c => (c.miracleNow ? '' : 'miracle only works right after you draw this card as the first card you draw this turn') },
   { cr: '702.143', kw: 'foretell', cond: 'It was foretold on an earlier turn', test: c => (c.fromExile && c.foretold && state.turn > c.foretold ? '' : 'it has not been foretold on an earlier turn') },
+  { cr: '702.173', kw: 'freerunning', cond: 'If a player was dealt combat damage this turn by an Assassin or commander you controlled', test: () => freerunWhy() },   // v0.99.150
+  { cr: '702.190', kw: 'sneak', cond: 'During your declare blockers step, also return an unblocked attacker you control to its owner\'s hand', test: () => sneakWhy(), comps: () => sneakComps(), note: 'A permanent enters tapped and attacking.' },   // v0.99.150
   { cr: '702.117', kw: 'surge', cond: 'If you or a teammate has cast another spell this turn', test: () => (spellsCastNow() > 0 ? '' : 'you have not cast another spell this turn') }
 ];
 function altKwLine(line, c) {
@@ -12252,7 +12287,7 @@ function altKwLine(line, c) {
     if (im) { const cs = parseCostComps(im[2], c.name); return { kind: 'impending', cr: '702.176', label: `Impending ${im[1]}`, mana: manaOf(cs), comps: cs.filter(x => x.k !== 'mana'), cond: '', test: null, note: `It enters with ${im[1]} time counters and is not a creature until the last is removed.` }; } }
   for (const k of ALT_KW) {
     let m = line.match(new RegExp('^' + k.kw + '\\s+((?:\\{[^}]+\\})+)\\s*$', 'i'));
-    if (m) return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1), mana: m[1], comps: [], cond: k.cond, test: k.test || null, note: k.note || '', reduceBySac: !!k.reduceBySac, comps: k.reduceBySac ? parseCostComps('Sacrifice a creature', c.name).map(x => Object.assign(x, { emerge: true })) : [] };
+    if (m) return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1), mana: m[1], comps: [], cond: k.cond, test: k.test || null, note: k.note || '', reduceBySac: !!k.reduceBySac, comps: k.reduceBySac ? parseCostComps('Sacrifice a creature', c.name).map(x => Object.assign(x, { emerge: true })) : k.comps ? k.comps(c) : [] };
     m = line.match(new RegExp('^' + k.kw + '\\s*[\\u2014-]\\s*(.+?)\\.?$', 'i'));
     if (m) { const cs = parseCostComps(m[1], c.name); return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1) + ' — ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(x => x.k !== 'mana'), cond: k.cond, test: k.test || null, note: k.note || '' }; }
   }
@@ -12348,7 +12383,8 @@ function altKwExtra(c) {
 }
 function routeLimits(c, routes) {
   if (offeringInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'offering');   // v0.99.119 CR 702.48a: at instant speed only by paying the offering
-  if (beholdFlashInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'beholdflash');   // v0.99.132 at instant speed only with the behold paid
+  if (beholdFlashInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'beholdflash');
+  if (sneakInfo(c) && state && !isInstantSpeed(c) && !canPlaySorcerySpeedNow()) return routes.filter(r => r.alt && r.alt.kind === 'sneak');   // v0.99.150 in the declare blockers step only with sneak (702.190a)   // v0.99.132 at instant speed only with the behold paid
   if (c.wantAlt) { const [wk, wl] = String(c.wantAlt).split('|'), w = routes.filter(r => r.alt && r.alt.kind === wk && (!wl || r.label === wl || r.label.startsWith(wl + ' — '))); if (w.length) return w; }   // v0.99.120 chosen from the hand menu ("Cast with Evoke ...")
   if (c.preAlt) return routes.filter(r => r.alt && r.alt.kind === c.preAlt);
   if (c.preAlt === '') return routes.filter(r => !(r.alt && PRE_ALT.includes(r.alt.kind)));
@@ -13790,7 +13826,10 @@ function evalCond(text, g) {
   let t = String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase(), m;
   if (!t) return null;
   if (/^you have an enduring story$/.test(t)) return !!state.enduring;
-  if (/^(?:it|~|this (?:spell|creature|permanent|artifact|enchantment)) was bargained$/.test(t)) return !!(g && g.bargained);   // v0.99.147 CR 702.166b   // v0.99.143 CR 702.195b
+  if (/^(?:it|~|this (?:spell|creature|permanent|artifact|enchantment)) was bargained$/.test(t)) return !!(g && g.bargained);
+  if (/^(?:it|~|this spell) was cast using teamwork$/.test(t)) return !!(g && g.teamwork);   // v0.99.150 CR 702.194b
+  if (/^you have max speed$/.test(t)) return speedVal() >= 4;   // v0.99.150 CR 702.179e
+  if (/^you don't have max speed$/.test(t)) return speedVal() < 4;   // v0.99.147 CR 702.166b   // v0.99.143 CR 702.195b
   { const cc = colorCond(t, g); if (cc !== null) return cc; }   // v0.99.140 "there are five colors among permanents you control", "~ is blue" (src/87-colors.js)
   if (/^(?:it|~|this \w+|he|she) was(?:n't| not)? kicked(?: twice| with its (?:\{[^}]+\})+ kicker)?$/.test(t)) {   // v0.99.141 CR 702.33d-f: what was paid as it was cast
     if (!g || !(g.id >= 0)) return null; const ks = g.kicks || (!state.battlefield.includes(g) && g.lastKicks) || [], k = t.match(/with its ((?:\{[^}]+\})+) kicker/); const v = k ? ks.some(x => x.toLowerCase() === k[1]) : /twice/.test(t) ? ks.length >= 2 : !!g.kicked || ks.length > 0; return /wasn't|was not/.test(t) ? !v : v; }
@@ -16044,6 +16083,7 @@ function practiceBlockWhyNot(c) {
   if (hasKw(c, 'horsemanship')) return `${nm} has horsemanship: it can be blocked only by creatures with horsemanship (rule 702.31b)`;
   if (hasKw(c, 'fear')) return `${nm} has fear: it can be blocked only by artifact creatures and/or black creatures (rule 702.36b); the 1/1 is colourless and not an artifact`;
   if (hasKw(c, 'intimidate')) return `${nm} has intimidate: it can be blocked only by artifact creatures and/or creatures that share a colour with it (rule 702.13b); the 1/1 is colourless and not an artifact`;
+  if (hasKw(c, 'skulk') && ptCalc(c).p < 1) return `${nm} has skulk: it can't be blocked by creatures with greater power (rule 702.118b), and the 1/1 has power 1 while ${nm} has ${ptCalc(c).p}`;   // v0.99.150
   if (hasKw(c, 'menace')) return `${nm} has menace: it can be blocked only by two or more creatures (rule 702.111b), and the practice opponent blocks with one`;
   for (const q of ['creatures', 'everything', 'colorless']) if (hasKw(c, 'protection from ' + q)) return `${nm} has protection from ${q}: it can't be blocked by the 1/1 (rule 702.16b)`;
   const why = unblockableWhy(c); if (why) return why;
@@ -16288,9 +16328,9 @@ function beholdFlashRoute(c) { const bi = beholdFlashInfo(c); return bi ? { kind
 // ---- "If this spell's additional cost was paid, ..." / "If a Dragon was beheld, ..." (601.2b, 701.4b): read as the spell resolves
 function beheldMatch(c, q) { return (c.beheld || []).some(b => !q || String(b.q || '').toLowerCase().replace(/s$/, '') === String(q).toLowerCase().replace(/s$/, '') || filterMatches(q, { name: b.name })); }
 function b4bPaidText(tx, c) {
-  let t = String(tx || ''); if (!c || !/\badditional cost was paid\b|\bwas beheld\b|\bwas bargained\b/i.test(t)) return t;
-  const condV = cond => /was bargained/i.test(cond) ? !!c.bargained : /additional cost was paid/i.test(cond) ? !!c.addPaid : (q => beheldMatch(c, q))((cond.match(/^an? (.+?) was beheld$/i) || [])[1]);
-  const COND = "(this spell's additional cost was paid|this spell was bargained|an? [A-Za-z ]+? was beheld)";   /* v0.99.147 bargain (702.166c) */
+  let t = String(tx || ''); if (!c || !/\badditional cost was paid\b|\bwas beheld\b|\bwas bargained\b|\bcast using teamwork\b/i.test(t)) return t;
+  const condV = cond => /was bargained/i.test(cond) ? !!c.bargained : /using teamwork/i.test(cond) ? !!c.teamwork : /additional cost was paid/i.test(cond) ? !!c.addPaid : (q => beheldMatch(c, q))((cond.match(/^an? (.+?) was beheld$/i) || [])[1]);
+  const COND = "(this spell's additional cost was paid|this spell was bargained|this spell was cast using teamwork|an? [A-Za-z ]+? was beheld)";   /* v0.99.147 bargain (702.166c) */
   const sents = t.split(/(?<=\.)\s+/); const out = [];
   for (const s of sents) {
     let m;
@@ -18374,6 +18414,135 @@ function kwB1LineNote(line, name) {
     return { kind: 'keyword', st: ok ? 'ok' : 'part', note: `Forecast (702.57): right-click the card in your hand during your upkeep (once each turn). The app pays the cost, the card is revealed and stays in your hand, and "${fc.effect}" goes on the stack${ok ? '' : ', but the app does not fully apply that effect: finish it by hand'}.` };
   }
   return null;
+}
+// v0.99.150 keywords, batch 2 (Comprehensive Rules, 6 November 2026): Conspire (702.78), Skulk (702.118), Assist (702.132), Demonstrate (702.144),
+// Freerunning (702.173), Max Speed and Start Your Engines! (702.178, 702.179), Sneak (702.190) and Teamwork (702.194).
+// Each one uses the engine's own pieces: optional additional costs (additionalCosts), the copy trigger of replicate and casualty (special 'storm'),
+// the alternative-cost table (ALT_KW), ninjutsu's unblocked attackers, the practice opponent's blocking rules and the card-text filters (cardText).
+
+// ---- Conspire (702.78a): "As an additional cost to cast this spell, you may tap two untapped creatures you control that each share a color with it"
+// and "When you cast this spell, if its conspire cost was paid, copy it. If the spell has any targets, you may choose new targets for the copy."
+// Each instance is paid and triggers on its own (702.78b).
+function conspireOffer(c) {
+  const f = parseCostFilter('untapped creature'), cols = (() => { try { return effColors(c); } catch (e) { return []; } })();
+  for (const a of f.alts) a.colors = cols.slice();
+  const text = 'Tap two untapped creatures you control that share a color with it';
+  return { label: 'Conspire — tap two untapped creatures you control that share a color with it', mana: '', comps: cols.length ? [{ k: 'tapOther', n: 2, f, text }] : [{ k: 'other', text: text + ' (it has no color, so no creature shares one)' }], conspire: true };
+}
+function conspireOnCast(c) {
+  const n = c.conspiredN || 0; if (!n || c.copy) return; delete c.conspiredN;
+  for (let i = 0; i < n; i++) state.stack.push({ ability: true, trigger: true, special: 'storm', id: state.nextId++, name: `${c.name} — conspire`, sourceId: c.id, sourceName: c.name, spellId: c.id, n: 1, text: 'Conspire — when you cast this spell, if its conspire cost was paid, copy it. If the spell has any targets, you may choose new targets for the copy (rule 702.78a).' });
+  log(`${c.name}: its conspire cost was paid, so a copy is created when the trigger resolves`);
+}
+
+// ---- Teamwork N (702.194a): "As an additional cost to cast this spell, you may tap any number of creatures you control with total power N or more."
+// "If this spell was cast using teamwork" (702.194b) is read as the spell resolves, like "if it was bargained".
+function teamworkOffer(n) {
+  return { label: `Teamwork ${n} — tap any number of untapped creatures you control with total power ${n} or more`, mana: '', comps: [{ k: 'tapPower', n: 1, need: n, f: parseCostFilter('untapped creature'), text: `Tap untapped creatures you control with total power ${n} or more` }], teamwork: true };
+}
+const tapPowerOf = x => { try { return Math.max(0, ptCalc(x).p); } catch (e) { return 0; } };
+function tapPowerCands(comp, taken) { return state.battlefield.filter(x => !x.opp && !x.tapped && !taken.has(x.id) && permTypeInfo(x).types.has('creature')); }
+function tapPowerFeasible(comp, taken) { const cs = tapPowerCands(comp, taken); return cs.reduce((a, x) => a + tapPowerOf(x), 0) >= comp.need ? '' : `${comp.text} (your untapped creatures have ${cs.reduce((a, x) => a + tapPowerOf(x), 0)} power in all)`; }
+function tapPowerPick(src, comp, taken, done) {
+  const cands = tapPowerCands(comp, taken);
+  openPickCards({ title: `${src.name}: teamwork`, note: `Tap any number of untapped creatures you control with total power ${comp.need} or more (rule 702.194a). Summoning-sick creatures can be tapped this way.`, cards: cands, min: 1, max: cands.length,
+    done: picked => { const ids = (picked || []).map(x => x.id), p = (picked || []).reduce((a, x) => a + tapPowerOf(x), 0);
+      if (p < comp.need) { toast('Not enough power', `Those creatures have ${p} power in all; teamwork ${comp.need} needs ${comp.need} or more.`); tapPowerPick(src, comp, taken, done); return; }
+      done(ids); } });
+}
+
+// ---- Assist (702.132a): if the total cost has a generic part, another player may pay some of that generic mana before you pay the rest.
+function assistFor(c) { return !!c && /^Assist\b/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, '')); }
+function genericOf(mana) { return (String(mana || '').match(/\{(\d+)\}/g) || []).reduce((a, s) => a + +s.slice(1, -1), 0); }
+function assistChoose(c, mana, cb) {
+  const max = genericOf(mana); if (!max) { cb(0); return; }
+  const m = modal(`${c.name}: assist`, { width: 440, sticky: true });
+  let k = 0; const num = h('b', { class: 'cost-n', text: '0', 'aria-live': 'polite' });
+  const st = d => { k = Math.max(0, Math.min(max, k + d)); num.textContent = String(k); minus.disabled = k <= 0; plus.disabled = k >= max; };
+  const minus = h('button', { class: 'amt-btn cost-step', text: '−', title: 'One less', onclick: () => st(-1) }), plus = h('button', { class: 'amt-btn cost-step', text: '+', title: 'One more', onclick: () => st(1) });
+  m.body.append(h('div', { class: 'psub', text: `Another player may pay for some of the generic mana in this spell's total cost (${mana}), before you pay the rest (rule 702.132a). How much do they pay?` }),
+    h('div', { class: 'amt-step' }, minus, num, plus), h('div', { class: 'muted small', text: `Up to ${max}. The app does not track the other player's mana: they pay it from their own.` }));
+  m.foot.append(h('button', { text: 'Cancel', onclick: () => m.close() }), h('button', { class: 'primary', text: 'Continue', onclick: () => { m.close(); cb(k); } }));
+  st(0);
+}
+
+// ---- Demonstrate (702.144a): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new
+// targets for their copies." Your opponent's copy is theirs: it resolves as an opponent's spell, whose effects you apply at the table.
+function demonstrateFor(c) { return !!c && /^Demonstrate\b/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, '')); }
+function demonstrateOnCast(c) {
+  if (!demonstrateFor(c) || c.copy) return;
+  state.stack.push({ ability: true, trigger: true, special: 'demonstrate', id: state.nextId++, name: `${c.name} — demonstrate`, sourceId: c.id, sourceName: c.name, spellId: c.id, text: 'Demonstrate — when you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies (rule 702.144a).' });
+}
+function demonstrateResolve(obj, done) {
+  const sp = state.stack.find(x => x.id === obj.spellId);
+  if (!sp) { log(`${obj.sourceName}: the spell is no longer on the stack, so nothing is copied`); render(); if (done) done(); return; }
+  appAsk(`${obj.sourceName}: demonstrate`, `Copy ${sp.name}? If you do, your opponent also copies it.`, 'Copy it', false, "Don't copy").then(yes => {
+    if (!yes) { log(`${obj.sourceName}: demonstrate, you don't copy it (so your opponent doesn't either)`); render(); if (done) done(); return; }
+    makeSpellCopies(sp.id, 1, `${obj.sourceName} (demonstrate)`);
+    const oc = JSON.parse(JSON.stringify(sp)); oc.id = state.nextId++; oc.copy = true; oc.opp = true; delete oc.targets; delete oc.target; delete oc.gyExile;
+    state.stack.push(oc); state.priority = { active: true, passed: false };
+    log(`${obj.sourceName}: your opponent also copies it. Their copy is their spell: they choose its targets, and you apply what it does to them at the table (rule 702.144a)`);
+    render(); if (done) done();
+  });
+}
+
+// ---- Freerunning (702.173a): cast for the freerunning cost if a player was dealt combat damage this turn by a creature that, as it dealt that
+// damage, was an Assassin creature or a commander you controlled.
+function noteFreerun(cards) {
+  const hit = (cards || []).filter(Boolean).find(d => d.isCommander || permTypeInfo(d).subs.has('assassin') || /\bchangeling\b/i.test(cardText(d) || ''));
+  if (hit) state.freerunTurn = { turn: state.turn, name: hit.name };
+}
+function freerunWhy() { const f = state.freerunTurn; return f && f.turn === state.turn ? '' : 'no Assassin or commander you controlled has dealt combat damage to a player this turn'; }
+
+// ---- Sneak (702.190): any time you could cast an instant during your declare blockers step, you may cast it by paying the sneak cost and returning
+// an unblocked creature you control to its owner's hand instead of its mana cost. A permanent spell cast this way enters tapped and attacking.
+function sneakComps() { return [{ k: 'bounce', n: 1, f: parseCostFilter('creature'), unblocked: true, text: 'Return an unblocked attacking creature you control to its owner\'s hand' }]; }
+function sneakInfo(c) { return !!c && !c.fromGy && !c.fromExile && /^Sneak\s+\{/im.test(String(cardText(c) || '').replace(/\([^)]*\)/g, '')); }
+function sneakWhy() {
+  if (!state || state.phase !== 'play') return 'start a game first';
+  if (!STEPS[state.step] || STEPS[state.step].id !== 'block') return 'only during your declare blockers step';
+  if (!unblockedAttackers().length) return 'you have no unblocked attacking creature to return to your hand';
+  return '';
+}
+function sneakOk(c) { return sneakInfo(c) && !sneakWhy() && altCostsFor(c).some(a => a.kind === 'sneak'); }
+function sneakEnters(c) {
+  if (!c.sneaked) return; delete c.sneaked;
+  const cb = state.combat; if (!cb || !cb.declared) { log(`${c.name}: cast with sneak, but combat is over, so it isn't attacking`); return; }
+  cb.attackers = (cb.attackers || []).concat([c.id]);   // attacking without being declared as an attacker: "whenever ~ attacks" does not trigger (CR 508.4)
+  log(`${c.name}: cast with sneak, it entered tapped and attacking (rule 702.190b)`);
+}
+
+// ---- Start Your Engines! and Max Speed (702.179, 702.178). A player has no speed until a rule or effect gives one (702.179b); for effects a player
+// with no speed has speed 0 (702.179f).
+function speedNow() { const gs = state && state.gs; return gs && gs.speed !== undefined ? gs.speed : null; }
+const speedVal = () => speedNow() || 0;
+// 702.179a: a state-based action. If you control a permanent with start your engines! and have no speed, your speed becomes 1.
+function speedSBA() {
+  if (!state || state.phase !== 'play') return; const gs = state.gs || (state.gs = {}); if (gs.speed !== undefined) return;
+  const src = state.battlefield.find(c => !c.opp && /^Start your engines!/im.test(String(cardText(c) || '')));
+  if (!src) return; gs.speed = 1; log(`${src.name}: start your engines! You have no speed, so your speed becomes 1 (rule 702.179a)`);
+}
+// 702.179d: an inherent triggered ability with no source: "Whenever one or more opponents lose life during your turn, if your speed is less than 4,
+// your speed increases by 1. This ability triggers only once each turn." The app's game turns are yours; the practice opponent's turn happens between them.
+function speedOnOppLoss() {
+  const s = speedNow(); if (s === null || s < 1 || s >= 4 || state.phase !== 'play' || state.speedTrig === state.turn) return;
+  state.speedTrig = state.turn;
+  state.stack.push({ ability: true, trigger: true, special: 'speed', id: state.nextId++, name: 'Speed', sourceId: null, sourceName: 'Your speed', text: 'Whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed increases by 1. This ability triggers only once each turn (rule 702.179d).' });
+  state.priority = { active: true, passed: false };
+  log(`Your opponent lost life during your turn: your speed trigger goes on the stack (speed ${s})`);
+}
+function speedResolve(done) {
+  const gs = state.gs || (state.gs = {}), s = gs.speed || 0;
+  if (s >= 4) log('Speed: your speed is already 4, so it does nothing (rule 603.4)');
+  else { gs.speed = s + 1; log(`Your speed increases to ${gs.speed}${gs.speed === 4 ? ': max speed (rule 702.179e)' : ''}`); if (gs.speed === 4) toast('Max speed', 'Your speed is 4. "Max speed" abilities now work.'); }
+  render(); if (done) done();
+}
+// 702.178a: "Max speed — [ability]" means "As long as you have max speed, this object has [ability]." Outside a game the text is left as printed.
+const MAXSPEED_RE = /^Max speed\s*[—-]\s*(.+)$/i;
+function speedText(c, txt) {
+  if (!txt || !/^Max speed\s*[—-]/im.test(txt) || !state || state.phase !== 'play') return txt;
+  const max = speedVal() >= 4 && !(c && c.opp);
+  return String(txt).split('\n').map(l => { const m = MAXSPEED_RE.exec(l.trim()); return m ? (max ? m[1] : null) : l; }).filter(l => l !== null).join('\n');
 }
 // v0.99.141 Kicker (CR 702.33), one reader for what "If this spell was kicked, ..." does to the rest of the text:
 //   "... , it also deals 4 damage to target player"            is done after the rest (an addition)

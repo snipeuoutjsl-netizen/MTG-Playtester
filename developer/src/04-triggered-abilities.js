@@ -125,6 +125,7 @@ function parseTriggers(c) {
   for (let k = cascadeCount(info.tx); k > 0; k--) out.push({ ev: 'cast-self', cond: 'When you cast this spell', effect: 'Cascade: exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.', line: 'Cascade (keyword): exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it free.', filter: '', optional: true, special: 'cascade' });
   { const n = prowessCount(info.tx); for (let k = 0; k < n; k++) out.push({ ...PROWESS_TRIG }); }   // CR 702.108: each instance triggers separately
   for (const kt of kwTriggersFor(info)) out.push(kt);   // v0.96.1 keyword triggers (exalted, evolve, renown ...)
+  { const ms = new Set(info.tx.split('\n').map(l => /^Max speed\s*[\u2014-]\s*(.+)$/i.exec(l.trim())).filter(Boolean).map(m => m[1].replace(nameRe, '~'))); if (ms.size) for (const t of out) if (ms.has(t.line)) t.maxSpeed = true; }   // v0.99.150 702.178a: only while you have max speed
   TRIG_CACHE.set(key, out);
   return out;
 }
@@ -194,7 +195,7 @@ function fireTrigger(ev, ctx = {}) {
   if (ev === 'cast' && ctx && ctx.card) { const cc = state.castCols && state.castCols.turn === state.turn ? state.castCols.cols : []; state.castCols = { turn: state.turn, cols: [...new Set([...cc, ...effColors(ctx.card)])] }; }   // v0.99.140 "spells you've cast this turn" (src/87-colors.js)
   if (ev === 'cast' || ev === 'loyalty') nextCastFire(ev, ctx);   // v0.99.140 "When you next cast an instant or sorcery spell this turn, copy that spell"
   const inGy = x => state.graveyard.some(g => g.id === x.id);
-  const add0 = (src, t, why, lb) => { if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: ttAmount(t, ev, ctx), special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx._other !== undefined ? ctx._other : ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
+  const add0 = (src, t, why, lb) => { if (t.maxSpeed && (src.opp || speedVal() < 4)) return;   /* v0.99.150 a max speed ability works only at speed 4 (702.178a) */ if (!lb && t.ev !== 'dies-self' && t.ev !== 'leaves-self' && t.ev !== 'host-dies' && t.ev !== 'cycle-self' &&!(t.ev === 'dies-other' && t.selfToo) && (t.zone === 'graveyard') !== inGy(src)) return; /* CR 603.10a: a "leaves the battlefield" ability looks back, so a card that just went to the graveyard still triggers */ const li = limAllows(src, t); if (!li.ok) return;   /* v0.99.140 "This ability triggers only once each turn" (src/87-trigger-limits.js) */ state.pendingTriggers.push({ lim: li.lim, kind: 'ability', cardId: src.id, cardName: src.name, text: t.line, effect: ttAmount(t, ev, ctx), special: t.special, kw: t.kw, n: t.n, arg: t.arg, optional: t.optional, why, amt: ctx.amount, otherId: ctx._other !== undefined ? ctx._other : ctx.card && ctx.card.id !== src.id ? ctx.card.id : undefined }); };
   const add = (src, t, why, lb) => { if (ev === 'tapmana' && manaTrigRead(t.effect)) return;   // v0.99.144 a triggered mana ability (605.1b): its mana is added at once (src/87-mana-abilities.js)
     { const ii = interveningIf(t.effect, src); if (ii && ii.value === false) { log(`${src.name}: its ability does not trigger, because ${ii.cond} is not true (CR 603.4)`); return; } }   // v0.99.81 intervening "if"
     const names = []; ttExtra(src, t, ev, ctx, names);   // v0.99.143 CR 603.2d: how many times it triggers is known before it does (src/87-trigger-times.js)
@@ -298,6 +299,7 @@ function fireTrigger(ev, ctx = {}) {
     const d = ctx.card;
     for (const t of parseTriggers(d)) if (t.ev === 'tap-self') add(d, t, `You tapped ${d.name} for mana.`);
   } else if (ev === 'opplifeloss') {   // v0.99.146 "Whenever an opponent loses life" (Exquisite Blood): every loss by an effect or by damage, not the manual buttons
+    speedOnOppLoss();   // v0.99.150 702.179d
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'opp-lifeloss') add(c, t, `Your opponent lost ${ctx.amount || ''} life.`);
   } else if (ev === 'lifeloss') {
     for (const c of bf) for (const t of parseTriggers(c)) if (t.ev === 'lifeloss') add(c, t, `You lost ${ctx.amount || ''} life.`);
@@ -1044,6 +1046,8 @@ function openAbilityEffect(obj, done) {
     }
     render(); if (done) done(); return;
   }
+  if (obj.special === 'demonstrate') { demonstrateResolve(obj, done); return; }   // v0.99.150 702.144a
+  if (obj.special === 'speed') { speedResolve(done); return; }   // v0.99.150 702.179d
   if (obj.special === 'storm') { makeSpellCopies(obj.spellId, obj.n || 0, obj.sourceName, obj.copyMods); render(); if (done) done(); return; }
   if (obj.special === 'suspendCast') { suspendCastFree(obj.sourceId, done); return; }
   if (obj.special === 'soulbondSelf' || obj.special === 'soulbondOther') { soulbondResolve(obj, done); return; }

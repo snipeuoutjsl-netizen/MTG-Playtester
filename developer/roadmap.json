@@ -41,6 +41,10 @@
         {
           "name": "Keywords, part 1 (v0.99.147): Harmonize, Bargain, Transmute, Forecast, Gravestorm, Saddle, Recover made to work; Flashback, Affinity, Enchant, Aftermath tested (195 of 266 keywords tested)",
           "done": true
+        },
+        {
+          "name": "Keywords, part 2 (v0.99.150): Conspire, Demonstrate, Assist, Teamwork, Freerunning, Sneak, Skulk, Start your engines! and Max speed made to work (204 of 266 keywords tested)",
+          "done": true
         }
       ]
     },

@@ -18,6 +18,7 @@ function parseTargetSpecs(text) {
     let cm; if (specs.length && /\b(?:another|other|a (?:second|third|fourth))\s*$/i.test(before)) sp.notSame = true;   // v0.99.140 not a target already chosen for this spell or ability (601.2c)
     if (/\bany number of\s*$/i.test(before)) { sp.min = 0; sp.max = 99; }
     else if ((cm = before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s+(?:other\s+)?$/i) || before.match(/\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s*$/i))) { sp.min = 0; sp.max = wnum(cm[1]) === 'X' ? 1 : wnum(cm[1]); }   // v0.99.118 "up to two other target creatures" is up to two (support, 701.41a), not exactly two
+    else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+) or (one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i))) { sp.min = wnum(cm[1]); sp.max = wnum(cm[2]); }   // v0.99.150 "One or two target creatures" (Heroic Teamwork, Leonardo's Technique): one or two of them (601.2c)
     else if ((cm = before.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:other\s+)?$/i))) { sp.min = sp.max = wnum(cm[1]); }   // v0.99.146 "Choose two target creature cards in your graveyard" (Victimize) has two targets too (115.1)
     { const cq = (' ' + phrase + ' ' + after).match(/\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i) || after.match(/^\s+that(?:'s| is| are) (one or more colors|colorless|multicolored|white|blue|black|red|green)\b/i); if (cq) sp.colorWord = cq[1].toLowerCase(); }   // "target permanent that's one or more colors"
     const wq = after.match(/^\s+with ([^.,;:]+)/i); if (wq) sp.qual = 'with ' + wq[1];
@@ -349,7 +350,8 @@ function resolveTopOfStack() {
   else if (c.copy && isPermanentCard(c)) resolvePermanentCopy(c);   // v0.99.133 608.3f: a copy of a permanent spell becomes a token as it resolves
   else if (isPermanentCard(c) && c.mutating && mutateMerge(c)) { /* merged into its target: no new permanent enters (CR 702.140c) */ }
   else if (isPermanentCard(c)) {
-    enterBattlefield(c,{from:'stack',logMsg:`Resolved ${c.name} → battlefield`,afterPlace:()=>{
+    enterBattlefield(c,Object.assign({from:'stack',logMsg:`Resolved ${c.name} → battlefield`},c.sneaked?{tapped:true}:{},{afterPlace:()=>{
+    if(c.sneaked) sneakEnters(c);   // v0.99.150 702.190b
     if(c.warped){ delete c.warped; c.warpExile=state.turn; addFx({kind:'delayed',when:'end',action:'exile',targetId:c.id,targetName:c.name,text:`Exile ${c.name} (warp).`,srcName:c.name}); log(`${c.name}: warped, it will be exiled at the beginning of the next end step; you may cast it from exile on a later turn`); }
     if(c.bestowed) bestowResolved(c);
     if(c.impended) impendingEnter(c);
@@ -357,7 +359,7 @@ function resolveTopOfStack() {
     if(c.giftPromised) giftEnters(c);   // v0.99.119 CR 702.174b
     if(c.evoked){ delete c.evoked; queueTrigger({kind:'ability',cardId:c.id,cardName:c.name,text:'Evoke: when this enters, sacrifice it.',effect:'Sacrifice ~.',special:'sacSelf',optional:false,why:'You cast it for its evoke cost, so it is sacrificed when it enters. Its other enters-the-battlefield abilities still trigger; you choose the order they go on the stack.'}); }
     // v0.99.32 "enters with X counters" is applied once, by etbCounters (with replacement effects such as Hardened Scales). This block added them a second time: Walking Ballista cast for X = 3 got 6 counters.
-    }});
+    }}));
   } else {
     const nm0=c.name, adv0=c.half && (halfParent(c)||{}).kind==='adventure' && !isOmenSpell(c) && !(halfParent(c)||{}).venge, cf0=c.castFrom, op0=!!c.kicked, ks0=c.kicks||[];
     // v0.90.11 rule 608.2n: an instant or sorcery stays on the stack until its effect is done, then goes to the graveyard. The effect window opens first.

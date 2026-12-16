@@ -242,7 +242,7 @@ function awInfo(base) { if (!base || !base.tx || !AW_RE.test(base.tx)) { AW_RE.l
 function rulesInfo(c) { const r = rulesInfo1(c), g = fxTextGrants(c); return g ? Object.assign({}, r || { name: c.name, t: permTypeLine(c), pt: '' }, { tx: (r && r.tx ? r.tx + '\n' : '') + g, ovr: true }) : r; }   // v0.99.116 rules text granted until end of turn (backup) is read too
 function rulesInfo1(c) { const r = rulesInfo0(c); if (!r || !r.tx || !c || c.token) return r; let tx = r.tx; try { tx = anchorText(c, r.tx); if (state) tx = levelerText(c, classText(c, stationText(c, roomText(c, tx)))); } catch (e) { return r; } return tx === r.tx ? r : Object.assign({}, r, { tx, ovr: true }); }
 function rulesInfo0(c) { if (!c) return null; if (c.token) return c.tk && c.tk.tx ? { name: c.name, tx: c.tk.tx, t: c.tk.type || '', pt: c.tk.pt || '' } : null; const base = cardInfo(c.name); if (base && state) { const ov = ovrOf(c); if (ov && ov.lose) return Object.assign({}, base, { tx: stripAW(ov.grant.concat(c.gained || []).join('\n')), ovr: true }); } return infInfo(c, awInfo(base)); }   // v0.99.134 a ∞ ability only while harnessed (702.186b)
-function cardText(c) { const t = levelerText(c, classText(c, stationText(c, roomText(c, stripAW(anchorText(c, infText(c, cardTextRaw(c)))))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
+function cardText(c) { const t = speedText(c, levelerText(c, classText(c, stationText(c, roomText(c, stripAW(anchorText(c, infText(c, cardTextRaw(c))))))))), g = fxTextGrants(c); return g ? (t ? t + '\n' : '') + g : t; }   // v0.99.116 leveler sections (CR 711) and text granted until end of turn
 function cardTextRaw(c) { { const ov = c && ovrOf(c); if (ov && ov.lose) return ov.grant.concat(c.gained || []).join('\n'); } if (c && c.token) return (c.tk && c.tk.tx) || ''; const i = c && cardInfo(c.name); let b = i && i.tx ? i.tx : ''; if (c && c.mutParts) { const mx = mutExtraText(c); if (mx) b += '\n' + mx; } if (c && c.splicedTx) b += '\n' + c.splicedTx; return c && c.gained && c.gained.length ? b + '\n' + c.gained.join('\n') : b; }
 // ---- v0.73 faces of a card in play
 function faceParent(c) { return c && !c.token ? cardInfo(c.faceOf || c.name) : null; }
@@ -554,8 +554,8 @@ function canCastNow(c) {
   if (c.miracleNow) return true;   // v0.96.3 a miracle is cast as its trigger resolves, whatever the step
   // No player receives priority during untap or the normal cleanup step.
   if (state.step === 0 || state.step === CLEANUP) return false;
-  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c) || beholdFlashOk(c);   // v0.99.132 Molten Exhale: as though it had flash if you behold a Dragon   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
-  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c) || beholdFlashOk(c);
+  if (state.stack.length) return isInstantSpeed(c) || offeringOk(c) || beholdFlashOk(c) || sneakOk(c);   // v0.99.132 Molten Exhale: as though it had flash if you behold a Dragon   // v0.99.119 CR 702.48a: with its offering paid, any time you could cast an instant
+  return isInstantSpeed(c) || canPlaySorcerySpeedNow() || offeringOk(c) || beholdFlashOk(c) || sneakOk(c);   // v0.99.150 sneak: any time you could cast an instant during your declare blockers step (702.190a)
 }
 // ---- keywords that change what you may do (v0.27)
 // A keyword counts when it sits in a keyword list line ("Flying, haste") or is granted by a permanent you control
@@ -673,7 +673,8 @@ function parseStaticCard(g) {
   {
     const info = rulesInfo(g); if (!info || !info.tx) return list;   // v0.95.0 tokens are read like cards (their rules text is on the token itself)
     const nm = g.name.split(' // ')[0];
-    const tx = info.tx.replace(/,\n/g, ', ').replace(/’/g, "'").replace(selfNameRe(g.token ? '\u0000' : nm.replace(/’/g, "'")), '~').replace(/\([^)]*\)/g, '');
+    const tx = info.tx.replace(/^Max speed\s*[\u2014-]\s*(\S)/gim, (x, ch) => 'As long as you have max speed, ' + ch.toLowerCase()).replace(/,\n/g, ', ').replace(/’/g, "'")   // v0.99.150 702.178a: "Max speed — [ability]" means "As long as you have max speed, [ability]"
+    .replace(selfNameRe(g.token ? '\u0000' : nm.replace(/’/g, "'")), '~').replace(/\([^)]*\)/g, '');
     const txLines = tx.split('\n').flatMap(l => { const m = l.trim().match(/^((?:other |each |all )?[A-Za-z', -]+?(?: you control)?) (gets? [+-]\d+\/[+-]\d+) and (has|have) (.+)$/i); return m && !/^(~|equipped|enchanted)(?!\w)/i.test(m[1]) && !/\bif\b|\bas long as\b|"/i.test(l) ? [m[1] + ' ' + m[2], m[1] + ' ' + m[3] + ' ' + m[4]] : [l]; });   // "Other Merfolk get +1/+1 and have islandwalk" is two static effects (CR 611.3)
     for (const raw of txLines) {
       list.push(...colorStaticsOf(raw, g));   // v0.99.140 colour-setting parts of longer lines (src/87-colors.js)
@@ -864,6 +865,7 @@ function countExpr(expr, g) {
   if (!state) return null;
   expr = String(expr).trim().replace(/\.$/, '').replace(/^(?:the )?number of\s+/i, '');
   let m;
+  if (/^your speed$/i.test(expr)) { const n = speedVal(); return { n, why: `your speed is ${n}` }; }   // v0.99.150 CR 702.179f: no speed counts as 0
   if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(expr))) { const cs = [m[1], m[2]].filter(Boolean).map(x => DEV_COLORS[x.toLowerCase()]), n = devotionTo(cs); return { n, why: `${n} devotion to ${[m[1], m[2]].filter(Boolean).join(' and ')}` }; }   // v0.99.140 Renata, Daxos, Anax, Callaphe, Tymaret (700.5)
   if ((m = /^(?:a )?colou?rs? among (.+)$/i.exec(expr))) { const r = colorsAmong(m[1], g); return r && { n: r.length, why: `${r.length} color${r.length === 1 ? '' : 's'} among ${m[1]}${r.length ? ' (' + clrSay(r) + ')' : ''}` }; }   // v0.99.140
   if (/basic land types? among lands you control/i.test(expr)) { const l = domainTypeList(); return { n: l.length, why: `${l.length} basic land type${l.length === 1 ? '' : 's'} among your lands${l.length ? ' (' + l.join(', ') + ')' : ''}` }; }
