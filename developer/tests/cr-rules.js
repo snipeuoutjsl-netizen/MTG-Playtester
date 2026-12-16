@@ -3494,7 +3494,7 @@ const { setup } = require('./common.js');
       && r.fled === 'life 9 mana 6 used {"Shock":1,"Grizzly Bears":1}' && r.spring === 'life 9 mana 6 used {} revived G' && r.dry && r.potion === 'life 19 potions 1' && r.elixir === 'used {} elixirs 1'
       && r.rest === 'life 20 mana 1 used {} revived 0' && r.lost === 'life 20 used {} guards 1' && r.levels === '1,1,2,3,10,15 22 36' && r.up === '2 life 17 xp 60' && r.cost === '1,2,3,6'
       && r.over && r.noFight && r.max === '28 false' && r.buyFull === '1 0 28' && r.locked === 0 && r.unlocked && r.supplies && r.bought === '1 20', why: JSON.stringify(r) }; });
-  await T('UI wilds 7', "Blocking and playing with no mouse (v0.99.138): when the enemies attack, a panel lists each attacker with a button for each of your creatures; Grizzly Bears can't block the flying Wind Drake (greyed out, says why) but Giant Spider (reach) can; pressing a button blocks, pressing it again takes the block back, choosing a creature for another attacker moves it; a creature that can block only one attacker blocks it with one press; the arrow keys move the focus, E finishes blocking, the next turn puts the focus on a card, a controller's A casts Shock and picks its target, B (Escape) with nothing to drop asks whether to flee; on the Open World map a controller's d-pad walks", async () => {
+  await T('UI wilds 7', "Blocking and playing with no mouse (v0.99.138): when the enemies attack, a panel lists each attacker with a button for each of your creatures; Grizzly Bears can't block the flying Wind Drake (greyed out, says why) but Giant Spider (reach) can; pressing a button blocks, pressing it again takes the block back, choosing a creature for another attacker moves it; a creature that can block only one attacker blocks it with one press; the arrow keys move the focus, E finishes blocking, the next turn puts the focus on a card, a controller's A casts Shock and picks its target from the list, B goes back from the hand to the commands (v0.99.151) and then, with nothing to drop, asks whether to flee; on the Open World map a controller's d-pad walks", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
       localStorage.removeItem('mtgpt.wilds'); d.openWilds(); await W(150);
       const D = X('wildsStart')({ id: 't', name: 'Test', foes: ['Wind Drake', 'Grizzly Bears'], scene: 0 }, [], { hand: ['Shock'], lib: ['Shock', 'Shock', 'Shock'] }); X('wildsDuelView')();
@@ -3514,10 +3514,11 @@ const { setup } = require('./common.js');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true })); await W(30);
       o.turn2 = `${D.phase} ${D.turn} ${(document.activeElement || {}).className || ''}`.replace(/ c-\w+/, '');
       D.foes.push(X('wildsFoeUnit')('Hill Giant')); X('wildsRender')(); await W(20);
-      X('sgPadDown')('Enter'); await W(30); o.pend = !!D.pend && (document.activeElement || {}).classList && document.activeElement.classList.contains('tgt');
-      const tgt = +document.activeElement.dataset.id, hp0 = X('wildsFind')(D, tgt) ? X('wHP')(X('wildsFind')(D, tgt)) : -1; X('sgPadDown')('Enter'); await W(30);
+      X('padPress')('A'); await W(30); o.pend = !!D.pend && (document.activeElement || {}).classList && document.activeElement.classList.contains('tgt');
+      const tgt = +(document.activeElement.dataset.u || document.activeElement.dataset.id), hp0 = X('wildsFind')(D, tgt) ? X('wHP')(X('wildsFind')(D, tgt)) : -1; X('padPress')('A'); await W(30);
       const after = X('wildsFind')(D, tgt); o.shock = `${!D.pend} ${after ? hp0 - X('wHP')(after) : 'gone'}`;
-      X('sgPadDown')('Escape'); await W(40); o.flee = (document.querySelector('#wildsRoot .town-dlg b') || {}).textContent || 'none'; X('sgPadDown')('Escape'); await W(30); o.fleeClosed = !document.querySelector('#wildsRoot .town-dlg');
+      X('padPress')('B'); await W(40); o.back = (document.activeElement || {}).dataset ? document.activeElement.dataset.cmd || 'none' : 'none';   // v0.99.151 from the hand back to the commands first
+      X('padPress')('B'); await W(40); o.flee = (document.querySelector('#wildsRoot .town-dlg b') || {}).textContent || 'none'; X('padPress')('B'); await W(30); o.fleeClosed = !document.querySelector('#wildsRoot .town-dlg');
       X('closeWilds')(false);
       // a controller's d-pad on the Open World map
       const gp0 = navigator.getGamepads; const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); localStorage.removeItem('mtgpt.world');
@@ -3527,7 +3528,7 @@ const { setup } = require('./common.js');
       o.padWalk = p0 !== X('owRun').x + ',' + X('owRun').y;
       navigator.getGamepads = gp0; delete window.__pad; d.owClose(false); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
-    return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && r.turn2 === 'main 2 wd-card' && r.pend && r.shock === 'true gone' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
+    return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && r.turn2 === 'main 2 wd-card' && r.pend && r.shock === 'true gone' && r.back === 'spells' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
   // v0.99.139 found by the card-behaviour sweep (behaviour.js); the sweep's sample runs with these checks, so these are the rules behind it and what it can't judge
   await T('106.12 + 207.2d + 702.85 + 608.2h', 'An effect that taps a land makes no mana: Silt Crawler taps every land you control and your mana pool stays empty, and City of Brass still deals its 1 damage (once, also when tapped for mana); the name of a mode is not part of what it does (You See a Pair of Goblins); Plasma Cascade has no cascade, Bloodbraid Elf has it once and Apex Devastator four times; Might of the Masses counts your creatures as it resolves; Tomb of the Spirit Dragon counts only colorless creatures', async () => {
     const r = await kb3(`const out = {}; const topBd = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop();
@@ -4186,7 +4187,7 @@ const { setup } = require('./common.js');
       o.lands = X('WILDS_REGIONS').filter(g => g.tier).map(g => { const take = c => { got.length = 0; set({ clock: c }); for (let k = 0; k < 60; k++) X('owEncounter')(g); return got.slice(); }, N = take(280), D = take(50), only = X('owNightOnly')(g), names = L => new Set(L.flatMap(S => S.foes)); return `${only.length}${avg(g.night.pool) > avg(g.pool) ? '>' : '?'}${N.every(S => S.night && /, at night$/.test(S.name) && S.foes.every(n => g.night.pool.some(p => p[0] === n))) && only.every(n => names(N).has(n)) ? 'y' : 'n'}${D.every(S => !S.night && S.foes.every(n => g.pool.some(p => p[0] === n))) && !only.some(n => names(D).has(n)) ? 'y' : 'n'}`; }).join(' ');
       got.length = 0; for (let k = 0; k < 60; k++) { set({ safe: 99, repel: 0 }); walk(260, ...X('WW_ARRIVE').map((v, i) => i ? v - 1 : v)); } o.road = got.length; X('owFight = window.__owFight'); delete window.__owFight; delete window.__owCatch;
       const wild = night => win({ world: 'wild', land: 'G', tier: 1, foes: ['Ambush Viper'], night }); Math.random = () => 0.3; let a = wild(true), b = wild(false); o.pay = `${a.coins} ${a.xp} ${a.drops} / ${b.coins} ${b.xp} ${b.drops}`; Math.random = () => 0; const own = X('wildsState')().own['Ambush Viper'] || 0; a = wild(true); o.card = `${(X('wildsState')().own['Ambush Viper'] || 0) - own} ${a.drops.join(', ')}`;
-      const rest = async (c, re) => { shut(); set({ clock: c, day: 5, life: 3, fresh: false, used: { Shock: 1 } }); X('owCampDlg')(); const ok = press(re); await W(30); const v = st(); return `${ok} ${v.clock} ${v.day} ${v.life > 3} ${Object.keys(v.used).length} ${v.fresh}`; }; shut(); X('owCampDlg')(); await W(60); { const b = re => all('.town-dlg button').find(x => re.test(x.textContent)); b(/till morning/).focus(); X('sgPadDown')('ArrowRight'); o.pad = document.activeElement === b(/till night/); } o.rest = [await rest(50, /till night/), await rest(280, /till night/), await rest(50, /till morning/), await rest(280, /till morning/)].join(' | ');
+      const rest = async (c, re) => { shut(); set({ clock: c, day: 5, life: 3, fresh: false, used: { Shock: 1 } }); X('owCampDlg')(); const ok = press(re); await W(30); const v = st(); return `${ok} ${v.clock} ${v.day} ${v.life > 3} ${Object.keys(v.used).length} ${v.fresh}`; }; shut(); X('owCampDlg')(); await W(60); { const b = re => all('.town-dlg button').find(x => re.test(x.textContent)); b(/till morning/).focus(); X('padPress')('right'); o.pad = document.activeElement === b(/till night/); } o.rest = [await rest(50, /till night/), await rest(280, /till night/), await rest(50, /till morning/), await rest(280, /till morning/)].join(' | ');
       set({ clock: 300, day: 5 }); win({ world: 'wild', land: 'G', tier: 1, foes: ['Ambush Viper'], night: true }, false); o.lost = X('owTimeText')(st());
     });
     return owCheck(r, { old: 'Day 1, morning G 2 true 0', town: 'true 0', trail: 0, step: 1, bar: 'Day 1, morning | Day 1, afternoon | Day 1, dusk', noDlg: true, door: 'G false', first: true, night: 'Day 1, night true', second: true, dawn: 'Day 2, morning 2 true true', dark: true, lands: Array(8).fill('2>yy').join(' '), road: 0, pad: true, pay: '15 8 a Potion / 10 5 ', card: '1 a Potion, an Elixir, an Ambush Viper card (add it from Deck)', rest: 'true 240 5 true 0 true | true 240 6 true 0 true | true 0 6 true 0 true | true 0 6 true 0 true', lost: 'Day 6, morning' }); });
@@ -4219,11 +4220,93 @@ const { setup } = require('./common.js');
       X('owFight')({ id: 'wild-G', name: 'x', foes: [V], world: 'wild', land: 'G', tier: 1, night: true }); await until(() => X('wildsDuel')); X('owBook')('G'); cell(V).click(); o.met = `${cell(V).innerText.trim()} ${colours() > 2} ${/You have met it/.test(card())} ${/2\/1|deathtouch/.test(card())}`; shut();
       X('wildsEnd')(X('wildsDuel'), true); o.found = (X('wildsDuel').reward.found || []).join(); X('wildsDuel = null'); X('owView')(); shut(); X('owBook')('G'); cell(V).click(); o.won = card(); shut();
       const page = X('owPage')('G').map(e => e.n), last = page.find(n => n !== V); s = st(); for (const n of page) if (n !== last) s.book[n] = 1; X('owSave')(s); X('owHud')(); o.notDue = !q('#owBookTab.due') && !X('owPagePay')('G'); const w = win({ world: 'wild', land: 'G', tier: 1, foes: [last] }); o.last = (w.page || []).join(); X('owHud')(); o.badge = !!q('#owBookTab.due');
-      document.activeElement && document.activeElement.blur(); X('sgPadDown')('B'); await W(60); chip('G').click(); await W(30); const c0 = coins(), p0 = X('packState')().bank, claim = q('.bk-claim'); o.claim = !claim.hidden && claim.textContent; claim.focus(); X('sgPadDown')('Enter'); await W(30); o.paid = `${coins() - c0} ${X('packState')().bank - p0} ${q('.bk-claim').hidden} ${X('owPagePay')('G')} ${st().pages} ${!!q('#owBookTab.due')}`; o.line = /This page is complete, and paid/.test(q('.bk-line').textContent);
-      const C = all('.bk-cell'); C[0].focus(); X('sgPadDown')('ArrowRight'); const a = document.activeElement; o.arrow = a !== C[0] && a.classList.contains('bk-cell') && q('.bk-name').textContent === a.dataset.n; X('sgPadDown')('Escape'); o.padEsc = !q('.bk-dlg'); X('owClose')();
+      document.activeElement && document.activeElement.blur(); X('padPress')('Start'); await W(60); chip('G').click(); await W(30); const c0 = coins(), p0 = X('packState')().bank, claim = q('.bk-claim'); o.claim = !claim.hidden && claim.textContent; claim.focus(); X('padPress')('A'); await W(30); o.paid = `${coins() - c0} ${X('packState')().bank - p0} ${q('.bk-claim').hidden} ${X('owPagePay')('G')} ${st().pages} ${!!q('#owBookTab.due')}`; o.line = /This page is complete, and paid/.test(q('.bk-line').textContent);
+      const C = all('.bk-cell'); C[0].focus(); X('padPress')('right'); const a = document.activeElement; o.arrow = a !== C[0] && a.classList.contains('bk-cell') && q('.bk-name').textContent === a.dataset.n; X('padPress')('B'); o.padEsc = !q('.bk-dlg'); X('owClose')();
       X('openTown')(); X('townBoard')(); all('#townRoot .bn-head button')[0].click(); o.fromTown = !!q('#townRoot .bk-dlg');
     });
     return owCheck(r, { all: 'true missing: extra:', pages: true, facts: 0, seed: 'true true 0', key: true, unseen: '??? 2 true false', esc: true, met: 'Ambush Viper true true false', found: 'Ambush Viper', won: /^Ambush Viper 2\/1 · flash, deathtouch Creature — Snake Home: The Deepwood Found: the wild ground of the Deepwood, only at night\. Drops: At night: a Potion 40%, an Elixir 15%, its own card 12%\. Fights won against it: 1\.$/, notDue: true, last: 'the Deepwood', badge: true, claim: 'Claim 125 coins and a pack', paid: '125 1 true 0 G false', line: true, arrow: true, padEsc: true, fromTown: true }); });
+  await T('UI wilds 12', "The battle screen (v0.99.151): a message window, the scene, then a list window and a command window. On your turn the commands are Spells, Fight, Bag, Run and End turn, and the list starts on your hand; Fight with no creature says to cast one; a creature cast from the list, once it can fight, is a row in Fight's list, and choosing it lists the enemies to fight; a spell that needs a target lists only the legal targets with Cancel as the only command, and the row you are on points at its creature in the scene; the trail's Bag says Potions work in the Open World; when the enemies attack the commands are Spells, Block, Bag, Run and Done blocking with the blockers in the list; squeezed into a short screen with twelve cards and the blockers the battle doesn't scroll (the list scrolls in its window) and its commands stay on screen; with a controller A on a hand card goes to its targets, B goes from the hand back to the commands", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wdBox ' + s), qa = s => [...document.querySelectorAll('#wdBox ' + s)];
+      const cmds = () => qa('.wd-cmdb').map(b => b.textContent).join(','), click = s => { const e = q(s); if (e) e.click(); return !!e; };
+      localStorage.removeItem('mtgpt.wilds'); d.openWilds(); await W(150);
+      const D = X('wildsStart')({ id: 't', name: 'Test', foes: ['Grizzly Bears', 'Wind Drake'], scene: 0 }, [], { hand: ['Lightning Bolt', 'Grizzly Bears', 'Giant Growth'], lib: ['Shock', 'Shock', 'Shock', 'Shock'] }); X('wildsDuelView')(); D.mana = D.max = 5; X('wildsRender')(); await W(30);
+      o.parts = ['.wd-msg', '.wd-stage', '.wd-win', '.wd-cmds'].every(s => !!q(s)) && q('.wd-msg').compareDocumentPosition(q('.wd-stage')) & 4 ? 'ok' : 'missing';
+      o.main = `${cmds()} | ${qa('.wd-list .wd-card').length} ${q('[data-cmd="spells"]').getAttribute('aria-pressed')}`;
+      click('[data-cmd="fight"]'); await W(20); o.noFight = (q('.wd-list .wd-none') || {}).textContent;
+      click('[data-cmd="spells"]'); click('.wd-card[data-i="1"]'); await W(20); D.mine[0].sick = false; click('[data-cmd="fight"]'); await W(20);
+      o.fight = qa('.wd-list .wd-row.mine').map(e => e.querySelector('.wd-rnote').textContent).join();
+      click('.wd-row.mine'); await W(20); o.foes = `${qa('.wd-list .wd-row.foe').length} ${q('.wd-prompt').textContent}`;
+      D.sel = null; click('[data-cmd="spells"]'); click('.wd-card[data-i="0"]'); await W(20);
+      o.targets = `${qa('.wd-list .wd-row.tgt').length} ${cmds()} | ${q('.wd-prompt').textContent}`;
+      const row = qa('.wd-list .wd-row.tgt')[1]; row.focus(); o.aim = !!q('.wd-unit.aim') && q('.wd-unit.aim').dataset.id === row.dataset.u;
+      row.click(); await W(20); o.cast = `${D.pend} ${D.foes.filter(c => !X('wDead')(c)).length}`;
+      click('[data-cmd="bag"]'); await W(20); o.bag = (q('.wd-list .wd-none') || {}).textContent;
+      D.foes.forEach(c => { c.dmg = 0; c.dead = false; }); X('wildsEndTurn')(); X('wildsRender')(); await W(20);
+      o.block = `${D.phase} ${cmds()} ${!!q('.wd-list .wd-blockp')}`;
+      // a short screen: twelve cards and the blockers
+      const root = document.getElementById('wildsRoot'); root.style.bottom = 'auto'; root.style.height = '560px';
+      D.hand = Array.from({ length: 12 }, (_, i) => ['Lightning Bolt', 'Grizzly Bears', 'Giant Growth'][i % 3]); click('[data-cmd="spells"]'); await W(20);
+      const bx = document.getElementById('wdBox'), list = q('.wd-list'), rb = root.getBoundingClientRect();
+      o.fits = `${bx.scrollHeight <= bx.clientHeight + 1} ${list.scrollHeight > list.clientHeight} ${qa('.wd-cmdb').every(b => { const r = b.getBoundingClientRect(); return r.top >= rb.top && r.bottom <= rb.bottom + 1; })} ${q('.wd-stage').getBoundingClientRect().height >= 120}`;
+      root.style.bottom = ''; root.style.height = '';
+      // the controller
+      X('wildsDoneBlocking')(); D.hand = ['Lightning Bolt', 'Grizzly Bears']; D.mana = 5; X('wildsRender')(); await W(20);
+      q('.wd-card[data-i="0"]').focus(); X('padPress')('A'); await W(30); o.padA = `${!!D.pend} ${document.activeElement.matches('.wd-row.tgt')}`;
+      X('padPress')('B'); await W(30); X('padPress')('B'); await W(30); o.padB = (document.activeElement.dataset || {}).cmd || document.activeElement.className;
+      X('padMode')(false); X('closeWilds')(false); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    return { ok: r.parts === 'ok' && r.main === 'Spells 3,Fight,Bag,Run,End turn | 3 true' && r.noFight === 'You have no creatures yet: cast one from Spells.' && r.fight === 'ready to fight' && r.foes === '2 Grizzly Bears is ready: choose an enemy to fight.'
+      && r.targets === '3 Cancel | Choose a creature for Lightning Bolt: 3 damage to any target.' && r.aim && r.cast === 'null 1' && r.bag === 'Your bag is empty. Potions work in the Open World.' && r.block === 'block Spells 1,Block,Bag,Run,Done blocking true' && r.fits === 'true true true true'
+      && r.padA === 'true true' && r.padB === 'spells', why: JSON.stringify(r) }; });
+  // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
+  await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
+    const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
+      const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+      window.__padOrig = Object.getOwnPropertyDescriptor(Navigator.prototype, 'getGamepads'); window.__padStub = pad;
+      Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [pad] });
+      const press = async i => { pad.buttons[i] = { pressed: true, value: 1 }; await W(70); pad.buttons[i] = { pressed: false, value: 0 }; await W(90); };
+      const at = sel => { const e = P().cur; return !!e && e.isConnected && e.matches(sel); };
+      const seek = async (sel, dirs, n) => { for (let k = 0; k < n && !at(sel); k++) await press(dirs[k % dirs.length]); return at(sel); };
+      P().seen = false; window.dispatchEvent(new Event('gamepadconnected')); await W(150);
+      out.tip = !!document.querySelector('#padTip') && /A: press/.test(document.querySelector('#padTip').textContent);
+      window.__get('Forest', 'hand'); window.__get('Grizzly Bears', 'hand'); d.render(); await W(100);
+      await press(13); out.first = !!P().cur && document.body.classList.contains('pad-on');
+      out.hand = await seek('#row-hand .card', [13], 12);
+      out.forest = await seek('#row-hand .card[title^="Forest"]', [14, 14, 15, 15, 15, 15], 8);
+      const S = () => d.state, id = P().cur && P().cur.dataset.id, h0 = S().hand.length, b0 = S().battlefield.length;   // S(): undo puts back a saved state object
+      await press(0); await press(0); await W(400);
+      out.played = S().hand.length === h0 - 1 && S().battlefield.length === b0 + 1 && at(`#mat .card[data-id="${id}"].pad-cur`);
+      await press(2); await W(120); out.menu = !document.getElementById('ctxMenu').hidden && document.getElementById('ctxMenu').contains(P().cur);
+      await press(1); await W(100); out.menuClosed = document.getElementById('ctxMenu').hidden;
+      const l0 = S().library.length; await press(3); await W(250); out.drew = S().library.length === l0 - 1; await press(4); await W(250); out.undid = S().library.length === l0;
+      const st0 = S().step; await press(9); await W(300); out.phase = S().step !== st0;
+      await press(8); await W(200); out.gear = !document.getElementById('utilityMenu').hidden && document.getElementById('utilityMenu').contains(P().cur);
+      await press(1); await W(150); out.gearClosed = document.getElementById('utilityMenu').hidden;
+      d.settings.a11y = Object.assign({}, d.settings.a11y, { padSwap: true }); const l1 = S().library.length; await press(2); await W(250); out.swap = S().library.length === l1 - 1;
+      await press(4); await W(200); d.settings.a11y = Object.assign({}, d.settings.a11y, { padSwap: false });
+      window.__live('openLifeTracker')(); window.__live('ltNewGame')({ n: 2, fmt: '60', layout: 'flat' }); window.__live('ltDrawTable')(); await W(300);
+      const L = () => window.__live('LT').players.map(q => q.life).join(','), lt0 = L();
+      await press(13); out.minus = await seek('.lt-minus', [13, 14], 8);
+      const panel = P().cur && P().cur.closest('.lt-cell'); await press(15); out.plus = at('.lt-plus') && P().cur.closest('.lt-cell') === panel;
+      await press(0); await W(150); out.life = lt0 + ' -> ' + L();
+      document.getElementById('ltRoot').remove(); document.body.classList.remove('lt-on'); await W(100);
+      localStorage.removeItem('mtgpt.town'); d.openTown(); await W(200); const R = () => window.__live('townRun');
+      R().x = 13; R().y = 8; R().fx = 13; R().fy = 8; pad.axes[0] = -1; await W(450); pad.axes[0] = 0; await W(300);
+      out.walk = R().x < 13 && !R().held; if (document.querySelector('#townRoot .town-dlg')) { await press(1); await W(150); }
+      await press(9); await W(250); const dlg = document.querySelector('#townRoot .town-dlg'); out.places = !!dlg && dlg.getAttribute('aria-label') === 'Places' && dlg.contains(P().cur);
+      await press(1); await W(150); out.placesClosed = !document.querySelector('#townRoot .town-dlg') && !!document.getElementById('townRoot');
+      await press(1); await W(150); out.left = !document.getElementById('townRoot');
+      out.cost = (() => { const t = performance.now(); for (let k = 0; k < 5; k++) window.__live('padCands')(); return Math.round((performance.now() - t) / 5); })();
+      return out;
+    });
+    await p.mouse.click(4, 400); await p.waitForTimeout(100);
+    const r2 = await ev(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), pad = window.__padStub, off = !document.body.classList.contains('pad-on') && !document.querySelector('.pad-cur');
+      const h0 = __d.state.hand.length, m0 = document.querySelectorAll('#modalRoot > *').length; pad.buttons[0] = { pressed: true, value: 1 }; await W(70); pad.buttons[0] = { pressed: false, value: 0 }; await W(120);
+      const back = document.body.classList.contains('pad-on') && !!document.querySelector('.pad-cur') && __d.state.hand.length === h0 && document.querySelectorAll('#modalRoot > *').length === m0;
+      if (window.__padOrig) Object.defineProperty(Navigator.prototype, 'getGamepads', window.__padOrig); else delete Navigator.prototype.getGamepads; window.__live('padMode')(false); return off && back; });
+    r.touchHides = r2;
+    const [a, b] = r.life.split(' -> ').map(x => x.split(',').reduce((m, v) => m + +v, 0));
+    return { ok: r.tip && r.first && r.hand && r.forest && r.played && r.menu && r.menuClosed && r.drew && r.undid && r.phase && r.gear && r.gearClosed && r.swap && r.minus && r.plus && b === a + 1 && r.walk && r.places && r.placesClosed && r.left && r.touchHides && r.cost < 50, why: JSON.stringify(r) }; });
   if (SH) { console.log('SHARDJSON ' + JSON.stringify(out)); await b.close(); return; }   // one group of a parallel run: run-checks.js prints the report
   console.log('\nRULES CHECK (Comprehensive Rules, 6 November 2026)\n');
   for (const t of out) console.log((t.ok ? 'PASS' : 'FAIL') + '  CR ' + t.rule.padEnd(14) + t.name + (t.ok ? '' : '\n        -> ' + t.why));

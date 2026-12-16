@@ -1,6 +1,6 @@
 {
   "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "phases": [
     {
       "id": "fixes",
@@ -92,7 +92,8 @@
       "Open packs",
       "Make the app your own",
       "Alexandria Town: the Card Shop (packs, Wilds cards and outfits), fishing at the pier, the Trader and daily quests (your Home and townsfolk next)",
-      "The Wilds: side-view card battles on a trail past the town gate, with its own cards (dungeons next)"
+      "The Wilds: side-view card battles with a command window (Spells, Fight, Bag, Run), on a trail past the town gate and in the Open World (dungeons next)",
+      "Play with a game controller: a handheld's own buttons (a Retroid, a Steam Deck) or a pad, everywhere in the app"
     ]
   }
 }

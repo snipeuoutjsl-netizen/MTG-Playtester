@@ -65,6 +65,8 @@ The desktop app and the browser version keep **separate storage**, so load the c
 | Counters, abilities | Right-click a battlefield card |
 | Scry, search, view graveyard / exile / sideboard | Left-hand panel |
 
+**Game controller** (a handheld's built-in controls such as a Retroid or a Steam Deck in its browser, or an Xbox or PlayStation pad): press any button and it works, everywhere in the app. The D-pad or left stick moves a yellow highlight; **A** presses (twice on a card: play it or tap it); **B** goes back; **X** opens a card's menu; **Y** draws; **Start** goes to the next phase; **Select** opens the gear menu; **L1** undoes; **R1** untaps everything; the right stick scrolls. In a Wilds or Open World battle **X** ends your turn and **Y** drinks a Potion; in Alexandria Town and on the Open World map the D-pad walks. If your confirm button is on the right, turn on ⚙ → Settings → Accessibility → Nintendo-style buttons.
+
 ## How accurate is it?
 
 It follows the Comprehensive Rules where it can, and it is tested against a growing suite of rules checks (`tests/`, organised by CR section). Those tests use mock cards and a headless browser, so real games can still surface cases they miss. Where the app cannot apply an effect itself it says so and leaves it to you. If something behaves wrongly, please open an issue.

@@ -3,8 +3,8 @@
 //  - Windows, menus, the Wilds trail and battles: the arrow keys move to the nearest button, card or creature that way; Enter or Space presses it;
 //    Escape goes back (closes a window, drops a choice; in a battle with nothing to drop it asks whether to run).
 //  - Battles: E ends your turn (or finishes blocking), P drinks a Potion (Open World). On the Open World map: I opens Items, C your deck, M the map, B the Bestiary.
-//  - A game controller (the browser's Gamepad API, standard layout): the d-pad or left stick is the arrow keys, A is Enter, B is Escape,
-//    X is E in a battle (I on the map), Y is P in a battle (C on the map), View or the left bumper is M, Menu or the right bumper is B. Holding a direction repeats it in menus.
+//  - A game controller: src/97-gamepad.js (v0.99.151). It walks as the arrow keys do; in a battle X is E and Y is P; on the map X is I, Y is C,
+//    Select is M and Start is B.
 const SG_FOCUS = 'button:not([disabled]), [tabindex="0"], input:not([disabled]), select:not([disabled])';
 const sgRoot = () => document.getElementById('wildsRoot') || document.getElementById('townRoot');
 // where the arrow keys move the focus: an open window, a battle, or the Wilds trail map (null = the arrows walk instead)
@@ -44,42 +44,8 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && scope && !typing && !(t && t !== document.body && scope.contains(t))) { e.preventDefault(); sgMove('down'); return; }   // nothing chosen yet: choose the first
   if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : '';
-  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); sgClick('#wdPotion'); } return; }
+  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); if (wildsDuel.stop && wildsDuel.stop.world) owBattlePotion(); } return; }
   if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(owDeckLock()); } else if (k === 'm') { e.preventDefault(); owMapDlg(); } else if (k === 'b') { e.preventDefault(); owBook(); } }
 }, true);
-// ---- the game controller: polled while the side game is open
-const SG_PAD = { held: {}, next: {}, raf: 0 };
-function sgSend(key, type) {
-  // a key from the controller goes to what has the focus, or to the page when nothing in the side game has it (so A on the map uses what is in front of you)
-  const a = document.activeElement, root = sgRoot(), on = a && a !== document.body && root && root.contains(a) && sgScope() && sgScope().contains(a);
-  (on ? a : document).dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
-}
-function sgPadDown(k) {
-  try { wildsKeyNav = true; } catch (x) { /* no Wilds */ }
-  const battle = !!(wildsDuel && document.getElementById('wdBox'));
-  if (k === 'M' || k === 'B') { if (!battle && !sgScope()) sgSend(k.toLowerCase()); return; }
-  if (k === 'X' || k === 'Y') { sgSend(battle ? (k === 'X' ? 'e' : 'p') : (k === 'X' ? 'i' : 'c')); return; }
-  if (k === 'Enter') {   // a key event made in code doesn't press a button by itself
-    const a = document.activeElement, scope = sgScope();
-    if (scope && a && scope.contains(a) && a.tagName === 'BUTTON') { a.click(); return; }
-  }
-  sgSend(k);
-}
-function sgPadLoop() {
-  SG_PAD.raf = 0; if (!sgRoot()) { SG_PAD.held = {}; return; }
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-  if (gp) {
-    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), now = performance.now();
-    const st = { ArrowUp: b(12) || ay < -0.5, ArrowDown: b(13) || ay > 0.5, ArrowLeft: b(14) || ax < -0.5, ArrowRight: b(15) || ax > 0.5, Enter: b(0), Escape: b(1), X: b(2), Y: b(3), M: b(8) || b(4), B: b(9) || b(5) };
-    for (const [k, on] of Object.entries(st)) {
-      const was = SG_PAD.held[k], dir = !!SG_DIRS[k];
-      if (on && !was) { SG_PAD.held[k] = true; SG_PAD.next[k] = now + 380; sgPadDown(k); }
-      else if (on && dir && sgScope() && now >= SG_PAD.next[k]) { SG_PAD.next[k] = now + 150; sgPadDown(k); }
-      else if (!on && was) { SG_PAD.held[k] = false; if (dir) sgSend(k, 'keyup'); }
-    }
-  }
-  SG_PAD.raf = requestAnimationFrame(sgPadLoop);
-}
-const sgPadStart = () => { if (!SG_PAD.raf && sgRoot() && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) SG_PAD.raf = requestAnimationFrame(sgPadLoop); };
-window.addEventListener('gamepadconnected', sgPadStart);
-setInterval(sgPadStart, 1000);
+// The game controller: src/97-gamepad.js (v0.99.151) runs the whole app's, this side game included: it walks with the arrow keys above, and
+// moves a highlight between buttons, cards and creatures everywhere else.
