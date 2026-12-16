@@ -4331,6 +4331,39 @@ const { setup } = require('./common.js');
       return o; });
     return { ok: r.fish === 'true 1 true' && r.curio === 'true true true 2' && r.karn === 'karn true 150 true 150' && r.when === '010101' && r.stable === 'true false 250 horse none' && r.ride === 'horse 85 0.5 none 150'
       && r.master === '100 6 true' && r.shops === 'true true true 1' && r.petal === '1 2 0', why: JSON.stringify(r) }; });
+  // v0.99.156 quests, the Journal and gear (src/95-open-world-quests.js)
+  await T('UI wilds 15', "Quests and gear (v0.99.156): the Crossroads' gate warden has a ! and offers 'Clear the road'; agreeing counts the bears beaten from then on, so beating two makes a ?, the Journal tab glows and handing it in pays 40 coins and 2 Potions once; the boggart's quest takes the 2 Potions it asks for; a quest's gear is worn at once (the jerkin: 2 more life); Benalia sells a Short Sword for 220; in a fight the Bonesplitter gives your creatures +2/+0, the Greaves haste, the Mind Stone +1 mana on the first turn only and the silver charm 1 life a turn; J opens the Journal with the next goal and the progress", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
+      const until = async (f, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
+      const dlg = () => { const e = document.querySelector('#wildsRoot .town-dlg'); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, shut = () => document.querySelectorAll('#wildsRoot .town-dlg').forEach(e => e.remove());
+      const press = re => { const b = [...document.querySelectorAll('#wildsRoot .town-dlg button')].find(x => re.test(x.textContent)); if (b && !b.disabled) { b.click(); return true; } return false; };
+      const put = (x, y) => { const s = d.owState(); Object.assign(s, { x, y, room: null, dg: null, safe: 0, repel: 99 }); d.owSave(s); d.owView(); };
+      const coins = () => X('townState')().coins, edit = f => { const s = d.owState(); f(s); d.owSave(s); };
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut(); { const t = X('townState')(); t.coins = 1000; X('townSave')(t); }
+      // the gate warden
+      const W0 = X('wwWorld')(), gw = Object.entries(W0.npcs).find(([, v]) => v.name === 'The gate warden'), [gx, gy] = gw[0].split(',').map(Number), mark = () => X('owQuestMark')(gw[1], 'X', d.owState());
+      const nb = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [gx + a, gy + b]).find(([x, y]) => !X('owSolid')(d.owGrid(d.owState()), d.owState(), x, y)); put(...nb); await W(60);
+      edit(s => { s.book['Grizzly Bears'] = 5; }); o.bears = [mark()]; d.owWalkTo(gx, gy); await until(() => /Clear the road/.test(dlg())); press(/do it/); await W(60);
+      o.bears.push(JSON.stringify(d.owState().quests.bears), mark() || '-'); edit(s => { s.book['Grizzly Bears'] = 7; }); X('owHud')(); o.bears.push(mark(), document.getElementById('owJournalTab').classList.contains('due'));
+      const c0 = coins(), p0 = d.owState().bag.potion; d.owWalkTo(gx, gy); await until(() => /Hand it in/.test(dlg())); press(/Hand it in/); await W(60);
+      o.bears.push(coins() - c0, d.owState().bag.potion - p0, d.owState().quests.bears[0], mark() || '-'); d.owWalkTo(gx, gy); await until(() => /Thanks/.test(dlg()), 2000); o.bears.push(coins() - c0); shut(); o.bears = o.bears.join(' ');
+      // the boggart takes 2 Potions; the forester's jerkin is worn at once
+      edit(s => { s.bag.potion = 3; s.quests.boggart = ['on', 0]; }); X('owQuestDone')(X('owQuest')('boggart')); o.bring = [d.owState().bag.potion, d.owState().bag.petal, d.owState().quests.boggart[0]].join(' ');
+      const m0 = X('owExp')(d.owState()).max; edit(s => { s.quests.spiders = ['on', 0]; s.book['Giant Spider'] = 3; }); X('owQuestDone')(X('owQuest')('spiders'));
+      o.jerkin = [d.owState().wear.armour, X('owExp')(d.owState()).max - m0].join(' ');
+      // Benalia's shop
+      X('owShopDlg')({ name: 'An outfitter', lines: [] }, 'J'); const c1 = coins(); o.shop = [press(/Short Sword/)]; await W(40); o.shop.push(c1 - coins(), d.owState().wear.weapon); shut(); o.shop = o.shop.join(' ');
+      // a fight in gear
+      edit(s => { s.gear = ['bonesplitter', 'greaves', 'mindstone', 'silvercharm']; s.wear = { weapon: 'bonesplitter', armour: '', charm: 'mindstone' }; s.mana = 2; s.life = null; });
+      put(44, 49); await W(60); d.owEncounter(d.WILDS_REGIONS.find(x => x.id === 'G')); await W(800); const D = X('wildsDuel'), c = { foe: false, p: 2, t: 2, pp: 0, pt: 0, ctr: 0, kw: [] };
+      o.fight = [D.max, D.mana, X('wP')(c), X('wT')(c), X('wHas')(c, 'haste')]; X('wildsNextTurn')(D); o.fight.push(D.mana); D.gear.haste = 1; D.gear.regen = 1; D.life = 3; o.fight.push(X('wHas')(c, 'haste')); X('wildsNextTurn')(D); o.fight.push(D.life);
+      o.fight = o.fight.join(' '); X('wildsEnd')(X('wildsDuel'), true); await W(100); shut();
+      // the Journal
+      d.owView(); await W(60); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true })); await until(() => /Journal/.test(dlg()), 2000); o.journal = [/Next/.test(dlg()), /Your adventure: \d+%/.test(dlg()), /Quests 3\/18/.test(dlg())].join(' '); shut();
+      d.owClose && d.owClose(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    return { ok: r.bears === '! ["on",5] - ? true 40 2 done - 40' && r.bring === '1 2 done' && r.jerkin === 'jerkin 2' && r.shop === 'true 220 shortsword' && r.fight === '2 3 4 2 false 3 true 4' && r.journal === 'true true true', why: JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};

@@ -17,7 +17,7 @@ function owLevel(xp) { let L = 1; for (let i = 1; i < OW_LEVELS.length; i++) if 
 const owMaxLife = L => 20 + 2 * (L - 1), owCapacity = L => 32 + 4 * (L - 1);
 // v0.99.140 for good, from the bosses of the lands that open later: the Heart of the Mountain (life) and the core of the Foundry (capacity)
 const owBonus = (st, k) => WILDS_REGIONS.reduce((a, r) => a + (r.prize && r.prize[k] && (st.bosses || []).includes(r.id) ? r.prize[k] : 0), 0);
-const owLifeBonus = st => owBonus(st, 'life');
+const owLifeBonus = st => owBonus(st, 'life') + owGearSum(st, 'life');   // v0.99.156 armour (src/95-open-world-quests.js)
 const wildsWorth = n => wildsPrice(n) || WILDS_FOUND[n] || 0;   // a card that is found, not sold, still has a worth
 function owCardCost(n) { if (WILDS_POWER9.has(n)) return 6; const p = wildsWorth(n); if (p >= 200 && WILDS_FOUND[n]) return 4; return p >= 100 ? 3 : p >= 50 ? 2 : 1; }
 function owDeckCost(ws) { ws = ws || wildsState(); return Object.entries(ws.deck).reduce((a, [n, k]) => a + k * owCardCost(n), 0); }
@@ -62,7 +62,7 @@ function owItems() {
   const btns = [{ text: `Drink a Potion`, primary: true, disabled: !st.bag.potion || e.life >= e.max, fn: () => { const s = owState(), x = owExp(s); if (!s.bag.potion) return; s.bag.potion--; s.life = Math.min(x.max, x.life + OW_POTION_LIFE); owSave(s); owHud(); owSay(`A Potion: life ${s.life}/${x.max}.`); } },
     { text: 'Use an Elixir…', disabled: !st.bag.elixir || !used.length, close: false, fn: owElixirDlg },
     { text: st.repel ? 'Use another Repel' : 'Use a Repel', disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } },
-    { text: 'Curios…', close: false, fn: owCurios }];
+    { text: 'Curios…', close: false, fn: owCurios }, { text: `Gear… (${st.gear.length})`, close: false, fn: owGearDlg }];
   if (st.mounts.length) btns.push(owRiding(st) ? { text: 'Get down (R)', fn: () => owRide() } : { text: 'Ride (R)', disabled: !!(st.dg || st.room), title: st.dg || st.room ? 'Only outdoors' : '', fn: () => owRide() });
   wildsDialog('Items', lines, btns);
 }
