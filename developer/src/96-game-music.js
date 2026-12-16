@@ -73,11 +73,11 @@ function sgStep(M, n, t) {
   if (T.drums === 'pulse' && s === 0) sgKick(M, t, 0.35);
 }
 const sgVol = id => (typeof musicVolume === 'function' ? musicVolume() : 0.09) * 1.25 * ((SG_TRACKS[id] && SG_TRACKS[id].vol) || 1);
-function sgPlay(id) {
-  sgHush(); const T = SG_TRACKS[id], ac = audio(); if (!T || !ac) return;
-  const bus = ac.createGain(); bus.gain.setValueAtTime(0.0001, ac.currentTime); bus.gain.linearRampToValueAtTime(sgVol(id) || 0.0001, ac.currentTime + 0.8);
+function sgPlay(id, delay) {
+  sgHush(); const T = SG_TRACKS[id], ac = audio(); if (!T || !ac) return; const t0 = ac.currentTime + Math.max(0, delay || 0);   // delay: it starts after the encounter sting
+  const bus = ac.createGain(); bus.gain.setValueAtTime(0.0001, ac.currentTime); bus.gain.setValueAtTime(0.0001, t0); bus.gain.linearRampToValueAtTime(sgVol(id) || 0.0001, t0 + 0.8);
   const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; bus.connect(lp); lp.connect(ac.destination); const wet = ac.createGain(); wet.gain.value = 0.25; lp.connect(wet); try { wet.connect(reverbIn(ac)); } catch (e) { /* no reverb */ }
-  const M = sgM = { id, T, ac, bus, e: 60 / T.bpm / 2, n: 0, next: ac.currentTime + 0.15, mel: sgMelody(T), timer: 0 };
+  const M = sgM = { id, T, ac, bus, e: 60 / T.bpm / 2, n: 0, next: t0 + 0.15, mel: sgMelody(T), timer: 0 };
   M.timer = setInterval(() => { try { while (M.next < ac.currentTime + 0.6) { sgStep(M, M.n, M.next); M.n++; M.next += M.e; } } catch (e) { /* never break the game */ } }, 150);
 }
 function sgHush() {
@@ -100,6 +100,7 @@ let sgWas = null;
 function sgMusicTick() {
   try {
     const want = sgMusicWant();
+    if (want && want !== 'hush' && sgTransit > Date.now()) { if (music) stopMusic(); if (!sgM || sgM.id !== want) sgPlay(want, (sgTransit - Date.now()) / 1000); sgWas = want; return; }   // v0.99.160 the encounter sting first, then the battle's tune
     if (want) { if (music) stopMusic(); if (want === 'hush') { sgHush(); sgWas = 'hush'; return; } if (!sgM || sgM.id !== want) sgPlay(want); else { const v = sgVol(want); try { if (Math.abs(sgM.bus.gain.value - v) > 0.002 && sgM.ac.currentTime > 1) sgM.bus.gain.setTargetAtTime(v || 0.0001, sgM.ac.currentTime, 0.2); } catch (e) {} } sgWas = want; return; }
     if (sgM) sgHush(); if (sgWas && sgWas !== 'none' && !music) startMusic(); sgWas = 'none';
   } catch (e) { /* music is never allowed to break the game */ }
@@ -115,6 +116,20 @@ const SG_JINGLES = {
   boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]],
   spot: [[76, 0, 0.07], [83, 0.08, 0.3]]   // v0.99.159 a duelist has seen you
 };
+// v0.99.160 the sting as a fight begins (src/95-wilds-encounter.js): a fast run up a minor scale with each note's neighbour a half step above it
+// (the shiver), a rush of noise rising as the bars sweep in, and a stab on the beat; a boss's is lower and slower and ends on a clash
+let sgTransit = 0;   // until then the music is hushed, so the sting is heard
+function sgEncounter(kind) {
+  const so = settings.sound; if (!so || !so.on) return; const ac = audio(); if (!ac) return;
+  const bus = ac.createGain(), t0 = ac.currentTime + 0.03, boss = kind === 'boss'; bus.gain.value = Math.max(0.0001, (so.vol === undefined ? 0.5 : so.vol) * 0.3); bus.connect(ac.destination);
+  const M = { ac, bus }, base = boss ? 52 : 64, step = boss ? 0.052 : 0.04, sc = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19, 20, 22];
+  sc.forEach((d, k) => { const t = t0 + k * step; sgVoice(M, 'pulse12', midiHz(base + d), t, step * 0.9, 0.15); sgVoice(M, 'pulse25', midiHz(base + d + 1), t + step / 2, step * 0.45, 0.07); });
+  for (let k = 0; k < 4; k++) sgNoise(M, t0 + 0.14 + k * 0.1, 0.18, 1400 + k * 1700, 0.05 + k * 0.015);
+  const tEnd = t0 + sc.length * step;
+  if (boss) { sgVoice(M, 'saw', midiHz(base - 12), tEnd, 0.55, 0.2); sgVoice(M, 'saw', midiHz(base - 11), tEnd, 0.55, 0.15); sgVoice(M, 'tri', midiHz(base - 24), tEnd, 0.8, 0.35); sgNoise(M, tEnd, 0.4, 160, 0.3, 'lowpass'); }
+  else { for (const d of [0, 7, 12]) sgVoice(M, 'pulse25', midiHz(base + 12 + d), tEnd, 0.2, 0.11); sgVoice(M, 'tri', midiHz(base - 12), tEnd, 0.32, 0.3); sgNoise(M, tEnd, 0.14, 220, 0.22, 'lowpass'); }
+  setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 2500);
+}
 function sgJingle(kind) {
   try {
     const so = settings.sound; if (!so || !so.on) return; const ac = audio(), J = SG_JINGLES[kind]; if (!ac || !J) return;

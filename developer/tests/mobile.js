@@ -121,7 +121,7 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
   const fits = sel => p.evaluate(sel => { const b=document.querySelector(sel); if (!b) return null; const r=b.getBoundingClientRect(); return { ok: r.left >= -1 && r.right <= innerWidth + 1, sw: document.documentElement.scrollWidth <= innerWidth, w: innerWidth }; }, sel);
   const map = await fits('#wildsRoot .wm-stage'), stops = await fits('#wildsRoot .wm-stops');
   await p.evaluate(()=>__d.wildsStopDlg(0)); await p.waitForTimeout(200); const dlg = await fits('#wildsRoot .town-dlg .town-box');
-  await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForTimeout(300);
+  await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForFunction(()=>window.__live('wildsDuel') && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .wd-trans:not(.open)'), null, { timeout: 5000 }); await p.waitForTimeout(300);
   await p.evaluate(()=>{ const D=window.__live('wildsDuel'); D.hand=['Lightning Bolt','Savannah Lions','Grizzly Bears','Shock','Giant Growth']; __d.wildsRender(); }); await p.waitForTimeout(200);
   const duel = await p.evaluate(()=>{ const r=document.getElementById('wdBox').getBoundingClientRect(), cards=[...document.querySelectorAll('#wdBox .wd-card')].map(c=>c.getBoundingClientRect()), end=document.getElementById('wdEnd').getBoundingClientRect(), foes=[...document.querySelectorAll('#wdBox .wd-unit.foe')].map(c=>c.getBoundingClientRect());
     const stage=document.querySelector('#wdBox .wd-stage').getBoundingClientRect(), hero=document.querySelector('#wdBox .wd-hero').getBoundingClientRect();
@@ -153,7 +153,7 @@ ok('upright Library: the shelf of deck boxes fits (two to a row), picking a box 
     await p.evaluate(()=>__d.wildsDeckDlg()); await p.waitForTimeout(200);
     const deckTop = Math.round(await top('#wildsRoot .town-dlg .town-box') * pt);
     await p.evaluate(()=>{ document.querySelector('#wildsRoot .town-dlg').remove(); __d.wildsStopDlg(0); }); await p.waitForTimeout(200);
-    await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForTimeout(300);
+    await p.evaluate(()=>[...document.querySelectorAll('#wildsRoot .town-dlg button')].find(b=>/^Fight!/.test(b.textContent)).click()); await p.waitForFunction(()=>window.__live('wildsDuel') && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .wd-trans:not(.open)'), null, { timeout: 5000 }); await p.waitForTimeout(300);
     const duel = await p.evaluate(k => { const hud=document.querySelector('#wildsRoot .town-hud').getBoundingClientRect(), end=document.getElementById('wdEnd').getBoundingClientRect(), box=document.getElementById('wdBox'); return { hudTop: Math.round(hud.top*k), endGap: Math.round((innerHeight-end.bottom)*k), noScroll: box.scrollHeight <= box.clientHeight + 1 }; }, pt);
     // drawing extra cards: the hand wraps into rows instead of running off the right edge, and the scene gives up height so End turn stays on screen
     await p.evaluate(()=>{ const D=window.__live('wildsDuel'), pool=['Lightning Bolt','Savannah Lions','Grizzly Bears','Shock','Giant Growth']; D.hand=Array.from({ length: 12 }, (_, i) => pool[i % pool.length]); __d.wildsRender(); }); await p.waitForTimeout(200);

@@ -2937,7 +2937,7 @@ const { setup } = require('./common.js');
       serra('.dk-own').click(); await W(30); out.plus = txt('#wildsRoot .wm-count') + ' ' + serra('.dk-own').getAttribute('aria-disabled');
       if (decks0 === null) localStorage.removeItem('mtgpt.decks'); else localStorage.setItem('mtgpt.decks', decks0);
       Q('#wildsRoot .dk-done').click(); await W(30);
-      Q('#wildsRoot .wm-stop[data-stop="edge"]').click(); await W(50); btn(/^Fight!$/).click(); await W(100);
+      Q('#wildsRoot .wm-stop[data-stop="edge"]').click(); await W(50); btn(/^Fight!$/).click(); for (let i = 0; i < 100 && !window.__live('wildsDuel'); i++) await W(40); await W(100);   // v0.99.160 the way in takes a moment
       const D = window.__live('wildsDuel'); out.duel = QA('#wdBox .wd-unit.foe').length + ' foes, ' + QA('#wdBox .wd-card').length + ' cards';
       D.hand = ['Lightning Bolt', 'Savannah Lions', 'Shock', 'Giant Growth', 'Grizzly Bears']; D.lib = ['Murder', 'Divination', 'Wind Drake']; d.wildsRender();
       Q('#wdBox .wd-card[data-i="0"]').click(); await W(30); out.pick = txt('#wdBox .wd-prompt') + ' / targets ' + QA('#wdBox .wd-unit.tgt').length;
@@ -4375,7 +4375,7 @@ const { setup } = require('./common.js');
       const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut();
       { const s = d.owState(); s.xp = 55; s.quests.spiders = ['on', 0]; s.book['Giant Spider'] = 0; d.owSave(s); }
       put(20, 50); o.music = [want()]; { const s = d.owState(); s.clock = Math.floor(X('OW_DAY') * 0.9); d.owSave(s); } o.music.push(want()); { const s = d.owState(); s.clock = 0; d.owSave(s); }
-      X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false }); await W(900); o.music.push(want());
+      X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false }); for (let i = 0; i < 100 && !X('wildsDuel'); i++) await W(40); await W(400); o.music.push(want());
       X('wildsEnd')(X('wildsDuel'), true); X('wildsRender')(); await W(300); o.music.push(want());
       const t = dlg(); o.win = [/Victory!/.test(t), /\+10/.test(t) && /\+5 EXP/.test(t), !!document.querySelector('.ow-xp em'), /LEVEL UP! Level 2/.test((document.querySelector('.ow-lvup') || {}).textContent), /Too many spiders: 1 of 3/.test(t)];
       { const box = document.querySelector('#wildsRoot .town-dlg .town-box').getBoundingClientRect(), u = document.querySelector('.wd-unit'); u.scrollIntoView && 0;
@@ -4386,7 +4386,7 @@ const { setup } = require('./common.js');
       // music by place
       put(30 * 2 + 5, 20 * 3 + 5); { const s = d.owState(); const J = d.WILDS_REGIONS.find(x => x.id === 'J'); s.x = J.cell[0] * 30 + 15; s.y = J.cell[1] * 20 + 10; d.owSave(s); } o.music.push(want());
       { const s = d.owState(); s.room = 'J0'; d.owSave(s); } o.music.push(want()); { const s = d.owState(); s.room = null; s.dg = { id: 'G' }; d.owSave(s); } o.music.push(want());
-      { const s = d.owState(); s.dg = null; d.owSave(s); } X('owFight')({ id: 'boss-G', name: 'The Hollow Oak', foes: ['Giant Spider'], world: 'boss', land: 'G', tier: 1, scene: X('OW_SCENE').G }); await W(900); o.music.push(want());
+      { const s = d.owState(); s.dg = null; d.owSave(s); } X('owFight')({ id: 'boss-G', name: 'The Hollow Oak', foes: ['Giant Spider'], world: 'boss', land: 'G', tier: 1, scene: X('OW_SCENE').G }); for (let i = 0; i < 100 && !X('wildsDuel'); i++) await W(40); await W(400); o.music.push(want());
       X('wildsEnd')(X('wildsDuel'), false); X('wildsRender')(); await W(200); shut(); d.owView(); await W(100);
       X('sgMusicTick')(); o.music.push(!!X('sgM'), !!X('music')); o.music = o.music.join(' ');
       // critters in Benalia
@@ -4414,13 +4414,13 @@ const { setup } = require('./common.js');
       const B = d.WILDS_REGIONS.find(x => x.id === 'B'), s1 = d.owState(); s1.day = fogDay; s1.clock = 0; s1.x = B.cell[0] * 30 + 15; s1.y = B.cell[1] * 20 + 10; d.owSave(s1); d.owView(); await W(80);
       o.weather = [snow > 70, X('owWeatherHere')(d.owState()), /▒/.test(document.getElementById('owTime').textContent), X('owWeatherOdds')(d.owState())].join(' ');
       // a foil fight, won
-      X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false, foil: true }); await W(900);
+      X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false, foil: true }); for (let i = 0; i < 100 && !X('wildsDuel'); i++) await W(40); await W(400);
       { const D = X('wildsDuel'), f = D.foes[0]; o.foil = [f.foil, X('wP')(f), X('wT')(f), !!document.querySelector('.wd-unit.foil')]; }
       const c0 = X('townState')().coins, e0 = d.owState().bag.elixir, own0 = X('wildsState')().own['Giant Spider'] || 0;
       X('wildsEnd')(X('wildsDuel'), true); X('wildsRender')(); await W(200);
       o.foil.push(X('townState')().coins - c0, d.owState().bag.elixir - e0 >= 1, (X('wildsState')().own['Giant Spider'] || 0) - own0, d.owState().foils.join(',')); o.foil = o.foil.join(' '); shut(); d.owView(); await W(80);
       // a boss banner
-      X('owFight')({ id: 'boss-G', name: 'The Hollow Oak', foes: ['Giant Spider'], world: 'boss', land: 'G', tier: 1, scene: X('OW_SCENE').G }); await W(900);
+      X('owFight')({ id: 'boss-G', name: 'The Hollow Oak', foes: ['Giant Spider'], world: 'boss', land: 'G', tier: 1, scene: X('OW_SCENE').G }); for (let i = 0; i < 100 && !X('wildsDuel'); i++) await W(40); await W(400);
       { const e = document.querySelector('.ow-intro'); o.banner = e ? e.innerText.replace(/\s+/g, ' ') : 'none'; }
       X('wildsEnd')(X('wildsDuel'), false); X('wildsRender')(); await W(100); shut();
       d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
@@ -4491,6 +4491,47 @@ const { setup } = require('./common.js');
     const want = { placed: '15 15', seen: 'true true false', challenge: 'Pip the apprentice true false', banner: 'A DUELIST CHALLENGES YOU Pip the apprentice Grizzly Bears and Tundra Wolves', again: 'false true', hound: 'true true true', dig: 'true 1 true', beastDlg: true, allyFight: 'Elvish Archer 1/3 true', rank: 'Hero true 0', card: true };
     const bad = Object.keys(want).filter(k => r[k] !== want[k]);
     if (!/^50 pip (10|1[0-9]) true$/.test(r.won || '')) bad.push('won'); if (!/^true true 2 1 true \S+/.test(r.beast || '')) bad.push('beast'); if (!/^\{"id":"archer","wins":0\} 450 1 null true$/.test(r.ally || '')) bad.push('ally');
+    return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
+  await T('UI wilds 20', "Battles, clearer (v0.99.160): a fight opens with two flashes and black bars sweeping in (and a sting), and opens out as they slide away; another fight can't start while one is on its way in; a ready creature in the Fight list says which enemy it can beat, and once chosen each enemy shows what that fight will do, the best one starred; in your turn each enemy that will attack shows for how much, and the prompt sums it; while they attack, what gets through your blocks shows on you and under the prompt (in red when it is your last life), each blocker button says how that block goes, and Best blocks (Start on a controller, B on a keyboard) picks blockers that win, then hold, then trade, and throws a small one in front only when the hits would be your last life; the scene shakes when you are hit, KO! shows as an enemy falls, End turn glows when nothing is left to do, and the message window (Select, or L) opens the whole battle log", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), all = s => [...document.querySelectorAll('#wildsRoot ' + s)];
+      const shut = () => all('.town-dlg').forEach(e => e.remove()), until = async (f, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut();
+      const S = { id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider', 'Grizzly Bears'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false };
+      X('owFight')(S); await W(60); const D0 = X('wildsDuel'); o.trans = `${!!q('.wd-trans')} ${all('.wd-trans i').length} ${!!q('.wd-trans .wd-snap')} ${!!D0} ${X('wildsComing')()}`;
+      X('owFight')(S); await W(950); o.reveal = `${!!q('.wd-trans.open')}`; await W(700); o.reveal += ` ${!q('.wd-trans')}`; o.once = X('wildsDuel') === D0;
+      // a fight we set up: three enemies, three of yours
+      const D = X('wildsDuel'), U = X('wildsUnit'); D.hand = []; D.mana = 0; D.life = 20; D.log = [];
+      const spider = U({ name: 'Giant Spider', p: 2, t: 4, kw: ['reach'], col: ['G'], foe: true }), bears = U({ name: 'Grizzly Bears', p: 2, t: 2, col: ['G'], foe: true }), courser = U({ name: 'Centaur Courser', p: 3, t: 3, col: ['G'], foe: true });
+      const serra = U({ name: 'Serra Angel', p: 4, t: 4, kw: ['flying', 'vigilance'], col: ['W'] }), mine = U({ name: 'Grizzly Bears', p: 2, t: 2, col: ['G'] }), elves = U({ name: 'Llanowar Elves', p: 1, t: 1, col: ['G'], mana: 1 });
+      D.foes = [spider, bears, courser]; D.mine = [serra, mine, elves]; X('wildsRender')(); await W(40);
+      o.threat = `${X('wildsThreat')(D)} ${all('.wd-intent').map(e => e.textContent).join(' ')} / ${q('.wd-danger').textContent}`;
+      D.ui = 'fight'; X('wildsRender')(); o.ready = all('.wd-list .wd-row .wd-rnote').map(e => e.textContent).join(' | ');
+      X('wildsUnitClick')(serra.id); o.odds = all('.wd-list .wd-row').map(e => [...e.classList].filter(c => /^odds-|^best$/.test(c)).join('+') + ' ' + e.querySelector('.wd-rnote').textContent).join(' | ');
+      X('wildsUnitClick')(courser.id); await W(40); o.fought = `${D.foes.length} ${all('.wd-ko').length}`;
+      mine.tapped = true; elves.tapped = true; serra.tapped = true; X('wildsRender')(); o.idle = `${X('wildsIdle')(D)} ${!!q('#wdEnd.nudge')} ${!!q('.wd-danger.idle')}`;
+      elves.tapped = false; o.notIdle = X('wildsIdle')(D); elves.tapped = true;   // it could still fight
+      // their attack
+      for (const c of D.mine) c.tapped = false; X('wildsEndTurn')(); X('wildsRender')(); await W(40);
+      o.inc = `${D.phase} ${q('.wd-inc').textContent} / ${q('.wd-danger').textContent} / ${(q('#wdBest .wd-rpt') || {}).textContent}`;
+      o.chips = all('.wd-chip').map(e => e.querySelector('.wd-odds') ? e.querySelector('.wd-odds').textContent : '-').join(' ');
+      X('padPress')('Start'); X('padMode')(false); await W(40);
+      const nm = id => (D.mine.find(c => c.id === id) || {}).name; o.best = Object.entries(D.blocks).map(([a, L]) => `${D.foes.find(c => c.id === +a).name}:${L.map(nm).join('+')}`).sort().join(' ');
+      o.after = `${q('.wd-inc') ? 'shown' : 'none'} / ${q('.wd-danger').textContent} / ${/^Best blocks: 2 blockers chosen, 0 damage/.test((q('.wd-tip') || {}).textContent)}`;
+      D.blocks = {}; D.life = 3; X('wildsRender')(); o.lethal = `${!!q('.wd-danger.lethal')} ${!!q('.wd-inc.lethal')}`;
+      { const keep = D.mine, att = D.attackers; D.mine = [elves]; D.attackers = [spider.id]; D.life = 2; o.chump = JSON.stringify(X('wildsBestBlocks')(D)) === JSON.stringify({ [spider.id]: [elves.id] }); D.life = 10; o.chump += ' ' + JSON.stringify(X('wildsBestBlocks')(D)); D.mine = keep; D.attackers = att; }
+      D.life = 20; D.blocks = {}; X('wildsDoneBlocking')(); X('wildsRender')(); o.hit = `${D.life} ${!!q('.wd-stage.quake')}`;
+      q('.wd-msg').click(); await W(20); o.log = `${!!q('.wd-list.log')} ${all('.wd-logl').length === D.log.length} ${q('.wd-prompt').textContent}`;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true })); await W(20); o.logOff = !q('.wd-list.log');
+      o.spell = [X('wildsSpellOdds')({ k: 'dmg', n: 3 }, bears).t, X('wildsSpellOdds')({ k: 'dmg', n: 1 }, spider).t, X('wildsSpellOdds')({ k: 'kill' }, spider).t].join(' / ');
+      X('wildsEnd')(D, true); X('wildsRender')(); await W(60); shut(); X('wildsDuel = null');
+      d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    const want = { trans: 'true 8 true true true', reveal: 'true true', once: true, threat: '7 \u26942 \u26942 \u26943 / The enemies will attack for 7 next.', ready: 'ready: can beat Centaur Courser | ready to fight | ready to fight',
+      odds: 'odds-good defeats it, and yours lives \u00b7 reach | odds-good defeats it, and yours lives (it can\u2019t strike back) | odds-good+best \u2605 defeats it, and yours lives (it can\u2019t strike back)', fought: '2 1', idle: 'true true true', notIdle: false,
+      inc: 'block \u22124 / 4 damage gets through (you\u2019d have 16 life left). / 0 through', chips: 'wins falls falls wins trade falls', best: 'Giant Spider:Serra Angel Grizzly Bears:Grizzly Bears', after: 'none / Nothing gets through your blocks. / true',
+      lethal: 'true true', chump: 'true {}', hit: '16 true', log: 'true true The battle so far, newest first.', logOff: true, spell: 'defeats it / 1 damage: it keeps 3 HP / destroys it' };
+    const bad = Object.keys(want).filter(k => r[k] !== want[k]);
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
