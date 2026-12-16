@@ -101,12 +101,12 @@ function owQuestDone(q) {
   const st = owState(); if (!owQuestReady(st, q)) return; const r = q.reward;
   if (q.goal.bring) st.bag[q.goal.bring] = Math.max(0, (st.bag[q.goal.bring] || 0) - q.goal.n);
   for (const k of ['potion', 'elixir', 'petal', 'repel']) if (r[k]) st.bag[k] = (st.bag[k] || 0) + r[k];
-  st.quests[q.id] = ['done', st.quests[q.id][1]]; owSave(st);
+  st.quests[q.id] = ['done', st.quests[q.id][1]]; const fame = owRenownAdd(st, 10); owSave(st);   // v0.99.159 renown
   if (r.bait) { const t = townState(); t.bait += r.bait; townSave(t); }
   if (r.coins) townEarn(r.coins, `the quest "${q.title}"`);
   if (r.gear) owGetGear(r.gear, true);
   owHud(); sgJingle('quest');
-  owSay(`Quest done: ${q.title}!${r.gear ? ` You wear ${OW_GEAR[r.gear].name} now (Items, Gear).` : ''}`);
+  owSay(`Quest done: ${q.title}!${r.gear ? ` You wear ${OW_GEAR[r.gear].name} now (Items, Gear).` : ''}${fame ? ' ' + fame : ''}`);
 }
 // the mark over someone: ! work to offer, ? ready to hand in
 function owQuestMark(p, land, st) {
@@ -146,7 +146,7 @@ function owProgress(st) {
   const lands = WILDS_REGIONS.length, beasts = owBeasts().length, beat = owBeasts().filter(b => st.book[b.n] > 0).length, fishAll = TOWN_FISH.filter(f => f.id !== 'chest').length, fishGot = TOWN_FISH.filter(f => f.id !== 'chest' && (townState().fish[f.id] || 0) > 0).length;
   const done = OW_QUESTS.filter(q => (st.quests[q.id] || [])[0] === 'done').length, legends = WILDS_REGIONS.filter(r => WW_LANDS[r.id] && WW_LANDS[r.id].legend).length, dgs = Object.keys(WILDS_DUNGEONS).length;
   const rows = [['Lands', st.seen.filter(id => id !== 'X').length + 1, lands], ['Emblems', owEmblems(st), 5], ['Dungeons', Object.keys(WILDS_DUNGEONS).filter(id => st.bosses.includes(id)).length, dgs], ['Spirit Dragon', st.bosses.includes('S') ? 1 : 0, 1],
-    ['Legends', st.legends.length, legends], ['Quests', done, OW_QUESTS.length], ['Bestiary', beat, beasts], ['Curios', st.curios.length, OW_CURIOS.length], ['Secrets', st.secrets.length, OW_SECRETS.length], ['Fish', fishGot, fishAll], ['Gear', st.gear.length, Object.keys(OW_GEAR).length]];
+    ['Legends', st.legends.length, legends], ['Quests', done, OW_QUESTS.length], ['Bestiary', beat, beasts], ['Curios', st.curios.length, OW_CURIOS.length], ['Secrets', st.secrets.length, OW_SECRETS.length], ['Fish', fishGot, fishAll], ['Gear', st.gear.length, Object.keys(OW_GEAR).length], ['Duelists', st.rivals.length, OW_RIVALS.length], ['Great beasts', st.beasts.length, new Set(Object.values(OW_BEAST_OF)).size]];   // v0.99.159
   const pct = Math.round(rows.reduce((a, r) => a + Math.min(1, r[1] / r[2]), 0) / rows.length * 100);
   return { rows, pct };
 }

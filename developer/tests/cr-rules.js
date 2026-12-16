@@ -4451,6 +4451,47 @@ const { setup } = require('./common.js');
     const want = { full: 'true true true true', down: 'Items', items: 'true Items', back: true, shut: true, due: 'true quests', btn: true, tap: 'true' };
     const bad = Object.keys(want).filter(k => r[k] !== want[k]); if (!/^Journal,Items,Gear,Deck,Map,Bestiary,Curios,Save,To town,Close \| Journal \| true true 5$/.test(r.menu)) bad.push('menu'); if (!/^true \S/.test(r.place || '')) bad.push('place');
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
+  await T('UI wilds 19', "Duelists, the hound, great beasts, companions and renown (v0.99.159): a duelist stands by a road in every land; step into their sight and they see you (a !), walk up and challenge you; beating one pays coins and renown, and they will only duel again the next day, for half; a stray hound by the camp follows you once you whistle, takes the tile you leave, and with it you dig up treasure buried that day; with an emblem a great beast stands in a land you have walked, its fight has two lives and pays a pack; a companion hired at an inn starts every fight on your side with a tip about the strongest enemy, counts the wins and leaves if it falls; enough renown gives a new title on the menu card and free inns", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), all = s => [...document.querySelectorAll('#wildsRoot ' + s)];
+      const shut = () => all('.town-dlg').forEach(e => e.remove()), btn = re => all('.town-dlg button').find(b => re.test(b.textContent)), until = async (f, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut();
+      { const s = d.owState(); s.repel = 99; d.owSave(s); }
+      const places = [...X('owRivalPlaces')().values()]; o.placed = `${places.length} ${new Set(places.map(P => P.R.land)).size}`;
+      // Pip sees you
+      const P = places.find(P => P.R.id === 'pip'), [dx, dy] = X('TOWN_DIRS')[P.dir];
+      { const s = d.owState(), G = X('owGrid')(s), open = (x, y) => !X('owSolid')(G, s, x, y) && !/[YSqVHDE]/.test(X('owTile')(G, x, y)); let from = null;   // step into its sight from the side
+        for (const k of [3, 2, 4]) for (const [ax, ay, mv] of dx ? [[0, 1, 'up'], [0, -1, 'down']] : [[1, 0, 'left'], [-1, 0, 'right']]) { const tx = P.x + dx * k, ty = P.y + dy * k; if (!from && open(tx, ty) && open(tx + ax, ty + ay)) from = [tx + ax, ty + ay, mv]; }
+        s.x = from[0]; s.y = from[1]; d.owSave(s); d.owView(); await W(60); X('owTry')(from[2]); }
+      await W(250); o.seen = `${!!X('owRun').spot} ${X('owRun').lock} ${X('owTry')('down')}`;
+      await until(() => q('.town-dlg')); o.challenge = `${(q('.town-dlg b') || {}).textContent} ${!!btn(/^Duel!$/)} ${X('owRun').lock}`;
+      const c0 = X('townState')().coins; btn(/^Duel!$/).click(); await until(() => X('wildsDuel')); o.banner = (q('.ow-intro') || {}).innerText ? q('.ow-intro').innerText.replace(/\s+/g, ' ') : 'none';
+      X('wildsEnd')(X('wildsDuel'), true); X('wildsRender')(); await W(100); { const st = d.owState(); o.won = `${X('townState')().coins - c0} ${st.rivals.join()} ${st.renown} ${st.rivalDay.pip === st.day}`; }
+      shut(); X('wildsDuel = null'); d.owView(); await W(60); X('owRivalChallenge')(P); await W(40); o.again = `${!!btn(/Rematch/)} ${/tomorrow/.test(q('.town-dlg').innerText)}`; shut();
+      // the hound
+      { const [sx, sy] = X('owStrayAt')(), s = d.owState(); s.x = sx + 1; s.y = sy; d.owSave(s); d.owView(); await W(60); X('owTry')('left'); await W(60); btn(/Whistle/).click(); await W(40); }
+      { let moved = 0; for (const dir of ['right', 'right', 'up', 'right', 'down']) { if (X('owTry')(dir)) moved++; await W(200); } const R = X('owRun'); o.hound = `${d.owState().dog} ${moved > 2} ${!!R.dog && Math.abs(R.dog.x - R.x) + Math.abs(R.dog.y - R.y) === 1}`; }
+      { const st = d.owState(), R = X('owRun'), reg = X('wwRegionAt')(R.x, R.y), [gx, gy] = X('owDigLeft')(st, reg.id)[0]; let from = null; for (const [a, b, dir] of [[-1, 0, 'right'], [1, 0, 'left'], [0, -1, 'down'], [0, 1, 'up']]) if (!X('owSolid')(R.G, st, gx + a, gy + b)) { from = [gx + a, gy + b, dir]; break; }
+        st.x = from[0]; st.y = from[1]; d.owSave(st); d.owView(); await W(60); X('owTry')(from[2]); await W(300); o.dig = `${d.owState().dug.spots.includes(gx + ',' + gy)} ${X('owDigLeft')(d.owState(), reg.id).length} ${/Your hound digs/.test(document.getElementById('wildsSay').textContent)}`; }
+      // a great beast
+      { const s = d.owState(); s.bosses = ['G']; s.seen = ['X', 'G', 'R', 'W', 'B']; let day = 1; for (; day < 60; day++) { s.day = day; if (X('owBeastToday')(s)) break; } d.owSave(s); }
+      { const b = X('owBeastToday')(d.owState()), st = d.owState(); o.beast = `${!!b} ${X('owSolid')(X('owGrid')(st), st, b.x, b.y)}`; X('owBeastDlg')(b); o.beastDlg = /two lives/.test(q('.town-dlg').innerText); const p0 = X('packState')().bank;
+        btn(/^Fight!$/).click(); await until(() => X('wildsDuel')); o.beast += ` ${X('wildsDuel').foes[0].lives}`; X('wildsEnd')(X('wildsDuel'), true); X('wildsRender')(); await W(80); shut(); X('wildsDuel = null');
+        o.beast += ` ${X('packState')().bank - p0} ${!X('owBeastToday')(d.owState())} ${d.owState().beasts.join()}`; }
+      // a companion
+      { const t = X('townState')(); t.coins = 500; X('townSave')(t); X('owAllyDlg')(); btn(/Elvish Archer/).click(); await W(40); o.ally = `${JSON.stringify(d.owState().ally)} ${X('townState')().coins}`;
+        X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G }); await until(() => X('wildsDuel')); const D = X('wildsDuel'), u = D.mine.find(c => c.ally);
+        o.allyFight = `${u && u.name} ${u && u.p}/${u && u.t} ${D.log.some(l => /^Elvish Archer: “Giant Spider has reach/.test(l))}`; X('wildsEnd')(D, true); X('wildsRender')(); await W(60); shut(); X('wildsDuel = null'); o.ally += ` ${d.owState().ally.wins}`;
+        X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G }); await until(() => X('wildsDuel')); const D2 = X('wildsDuel'); D2.mine = D2.mine.filter(c => !c.ally); X('wildsEnd')(D2, true); X('wildsRender')(); await W(60); shut(); X('wildsDuel = null');
+        o.ally += ` ${d.owState().ally} ${/fell in the fight/.test(D2.reward.extra)}`; }
+      // renown: a title, the menu card, a free inn
+      { const s = d.owState(); s.renown = 89; d.owSave(s); const s2 = d.owState(), msg = X('owRenownAdd')(s2, 5); d.owSave(s2); o.rank = `${X('owTitle')(d.owState())} ${/Hero/.test(msg)} ${X('owInnPrice')()}`; d.owView(); await W(40); X('owMenu')(); await W(40); o.card = /Level \d+ · Hero/.test(q('.ow-menu').innerText) && /Renown 94/.test(q('.ow-menu').innerText); shut(); }
+      d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    const want = { placed: '15 15', seen: 'true true false', challenge: 'Pip the apprentice true false', banner: 'A DUELIST CHALLENGES YOU Pip the apprentice Grizzly Bears and Tundra Wolves', again: 'false true', hound: 'true true true', dig: 'true 1 true', beastDlg: true, allyFight: 'Elvish Archer 1/3 true', rank: 'Hero true 0', card: true };
+    const bad = Object.keys(want).filter(k => r[k] !== want[k]);
+    if (!/^50 pip (10|1[0-9]) true$/.test(r.won || '')) bad.push('won'); if (!/^true true 2 1 true \S+/.test(r.beast || '')) bad.push('beast'); if (!/^\{"id":"archer","wins":0\} 450 1 null true$/.test(r.ally || '')) bad.push('ally');
+    return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};

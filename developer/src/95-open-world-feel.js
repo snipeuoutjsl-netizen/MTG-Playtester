@@ -113,7 +113,7 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
   if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
     const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
     if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
-      const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+      const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState())); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
   if (!owChat) return;
   const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);

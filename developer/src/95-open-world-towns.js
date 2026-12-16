@@ -78,12 +78,12 @@ function owTalk(p, room, land) {
   wildsDialog(p.name, p.lines, [{ text: 'Thanks', primary: true }], null, true);
 }
 function owInnDlg(p, room) {
-  const st = owState(), e = owExp(st), coins = townState().coins, can = coins >= OW_INN_PRICE;
-  const rest = night => () => { if (townState().coins < OW_INN_PRICE) return; const t = townState(); t.coins -= OW_INN_PRICE; t.log.unshift({ at: Date.now(), text: `A night at ${owRoom(room).name} (-${OW_INN_PRICE} coins)` }); townSave(t);
+  const st = owState(), e = owExp(st), coins = townState().coins, price = owInnPrice(), can = coins >= price;   // v0.99.159 free from Hero up
+  const rest = night => () => { if (townState().coins < price) return; const t = townState(); t.coins -= price; t.log.unshift({ at: Date.now(), text: `A night at ${owRoom(room).name} (-${price} coins)` }); townSave(t);
     owStop(); owRest(night); owView(); owSay(`You sleep till ${night ? 'night' : 'morning'}. Life full, every card back, mana 1, and the springs flow again.`); };
-  wildsDialog(p.name, p.lines.concat([`A room costs ${OW_INN_PRICE} coins (you have ${coins}): like the camp, it brings your life to full, every card back, your mana to 1 and the springs back. Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}.`]),
-    [{ text: `Sleep till morning (${OW_INN_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${OW_INN_PRICE - coins} more coins`, fn: rest(false) }, { text: `Sleep till night (${OW_INN_PRICE})`, disabled: !can, fn: rest(true) },
-     { text: 'Change your deck', fn: () => wildsDeckDlg('') }], null, false);
+  wildsDialog(p.name, p.lines.concat([`${price ? `A room costs ${price} coins (you have ${coins})` : `For the ${owTitle(st)}, the room is free`}: like the camp, it brings your life to full, every card back, your mana to 1 and the springs back. Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}.`]),
+    [{ text: `Sleep till morning (${price})`, primary: true, disabled: !can, title: can ? '' : `You need ${price - coins} more coins`, fn: rest(false) }, { text: `Sleep till night (${price})`, disabled: !can, fn: rest(true) },
+     { text: 'Change your deck', fn: () => wildsDeckDlg('') }, { text: 'Hire a companion', fn: () => owAllyDlg() }], null, false);
 }
 function owShopDlg(p, land) {
   const st = owState(), coins = townState().coins, buy = (ok, said) => () => { if (ok()) { owHud(); owSay(said); } owShopDlg(p, land); };

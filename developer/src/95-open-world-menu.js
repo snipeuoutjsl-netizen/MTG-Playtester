@@ -25,12 +25,13 @@ function owMenu() {
   const bar = (label, a, b, cls) => h('div', { class: 'ow-mbar ' + cls }, h('b', { text: label }), h('i', null, h('em', { style: `width:${b ? Math.round(Math.min(1, a / b) * 100) : 100}%` })), h('span', { text: b ? `${a}/${b}` : 'max' }));
   const wear = OW_SLOTS.map(([s, n]) => `${n}: ${st.wear[s] ? OW_GEAR[st.wear[s]].name : '—'}`), wx = owWeatherHere(st);
   const card = h('div', { class: 'ow-menu-card' },
-    h('div', { class: 'ow-mc-top' }, hero, h('div', null, h('b', { text: 'Planeswalker' }), h('span', { text: `Level ${e.L}` }))),
+    h('div', { class: 'ow-mc-top' }, hero, h('div', null, h('b', { text: 'Planeswalker' }), h('span', { text: `Level ${e.L} · ${owTitle(st)}` }))),
     bar('HP', e.life, e.max, 'hp'), bar('EXP', x.hi ? st.xp - x.lo : 0, x.hi ? x.hi - x.lo : 0, 'xp'),
     h('p', { text: `Cards ${e.avail}/${e.deckN} · Mana ${e.mana}` }), h('p', { class: 'ow-mc-coins', text: `● ${coins} coins` }),
     h('div', { class: 'ow-gems', title: 'The five emblems' }, h('span', { text: 'Emblems' }), ...OW_MAIN.map(id => h('i', { class: 'ow-gem g-' + id + (st.bosses.includes(id) ? ' got' : ''), title: wwLand(id).name + (st.bosses.includes(id) ? ': yours' : ': not yet') }))),
     h('p', { class: 'ow-mc-where', text: owPlaceName(st) }), h('p', { text: `${owTimeText(st)}${wx ? ` · ${OW_WX[wx][1]} ${OW_WX[wx][0]}` : ''}` }),
-    h('p', { class: 'ow-mc-gear', text: wear.join(' · ') }));
+    h('p', { class: 'ow-mc-gear', text: wear.join(' · ') }),
+    h('p', { class: 'ow-mc-gear', text: owMenuFellows(st) }));
   const dlg = h('div', { class: 'town-dlg ow-menu', role: 'dialog', 'aria-label': 'Menu' }, h('div', { class: 'ow-menu-wrap' }, card, cmds));
   root.append(dlg); sfx('pick', true); setTimeout(() => { const f = cmds.querySelector('.ow-mi:not([disabled])'); if (f) f.focus(); }, 30);
 }
@@ -44,4 +45,9 @@ function owMenuWatch() {
     owMenuBack = false; owMenu();
   };
   setTimeout(tick, 200);
+}
+// v0.99.159 your renown, your companion and your hound (src/95-open-world-heroes.js)
+function owMenuFellows(st) {
+  const k = owRank(st), next = OW_RANKS[k + 1], A = owAlly(st);
+  return [`Renown ${st.renown}${next ? ` (${next[1]} at ${next[0]})` : ''}`, A ? `Companion: ${owAllyName(A, st.ally.wins)}` : '', st.dog ? 'Your hound is at your heels' : ''].filter(Boolean).join(' · ');
 }
