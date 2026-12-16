@@ -80,7 +80,7 @@ function owBook(land) {
   const show = n => {
     const st = owState(), e = owBeasts().find(x => x.n === n); if (!e) return; pick = n; for (const b of grid.children) b.classList.toggle('on', b.dataset.n === n);
     const met = st.book[n] != null, won = st.book[n] || 0, f = WILDS_FOES[n], row = (k, v) => h('p', null, h('b', { text: k + ' ' }), v);
-    card.replaceChildren(h('div', { class: 'bk-pic' }, owBeastPic(e, met)), h('div', { class: 'bk-facts' }, h('b', { class: 'bk-name', text: met ? n : 'Not met yet' }),
+    card.replaceChildren(h('div', { class: 'bk-pic' }, owBeastPic(e, met)), h('div', { class: 'bk-facts' }, h('b', { class: 'bk-name', text: met ? n + (st0.foils.includes(n) ? ' ✦' : '') : 'Not met yet' }),
       ...(won ? [h('p', { class: 'bk-pt', text: `${f.p}/${f.t}${f.kw.length ? ' · ' + f.kw.join(', ') : ''}` }), h('p', { class: 'bk-ty', text: f.ty }), row('Home:', wwLand(e.land).name), row('Found:', owBeastWhere(e).join('; ') + '.'), row('Drops:', owBeastDrops(e).join(' ')), h('p', { class: 'bk-ty', text: `Fights won against it: ${won}.` })]
         : [h('p', { text: met ? 'You have met it. Beat it to learn its power, its abilities and what it drops.' : `Found: ${OW_ROLE[e.at[0][0]]}.` })])));
   };
@@ -93,7 +93,7 @@ function owBook(land) {
     line.textContent = P.paid ? `This page is complete, and paid ${pay}.` : P.full ? 'This page is complete!' : `${P.n} of ${P.of} beaten. Beat them all for ${pay}.`;
     claim.hidden = !P.due; claim.textContent = `Claim ${pay}`;
     grid.replaceChildren(...P.L.map(e => { const met = st.book[e.n] != null, won = st.book[e.n] > 0;
-      return h('button', { class: 'bk-cell' + (won ? ' won' : met ? ' met' : ''), 'data-n': e.n, 'aria-label': met ? `${e.n}${won ? ', beaten' : ', met'}` : `Not met yet: ${OW_ROLE[e.at[0][0]]}`, onclick: () => show(e.n), onfocus: () => show(e.n) }, owBeastPic(e, met), h('span', { text: met ? e.n : '???' })); }));
+      return h('button', { class: 'bk-cell' + (won ? ' won' : met ? ' met' : '') + (st0.foils.includes(e.n) ? ' foil' : ''), 'data-n': e.n, 'aria-label': met ? `${e.n}${won ? ', beaten' : ', met'}` : `Not met yet: ${OW_ROLE[e.at[0][0]]}`, onclick: () => show(e.n), onfocus: () => show(e.n) }, owBeastPic(e, met), h('span', { text: met ? e.n : '???' })); }));
     show(pick || P.L[0].n);
   };
   const dlg = h('div', { class: 'town-dlg bk-dlg', role: 'dialog', 'aria-label': 'Bestiary' }, h('div', { class: 'town-box bk-box' },
@@ -103,5 +103,3 @@ function owBook(land) {
   return dlg;
 }
 // the button on the Open World's bar, marked when a page's reward is waiting
-function owBookTab() { return h('button', { class: 'town-btn bk-tab', id: 'owBookTab', text: 'Bestiary', title: 'The creatures you have met and beaten (B)', onclick: () => owBook() }); }
-function owBookBadge(st) { const b = document.getElementById('owBookTab'); if (!b) return; const due = owPagesDue(st).length > 0; b.classList.toggle('due', due); b.setAttribute('aria-label', due ? 'Bestiary: a reward is waiting' : 'Bestiary'); }

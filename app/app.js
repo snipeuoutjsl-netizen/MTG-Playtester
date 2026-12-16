@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.157';
+const APP_VERSION = '0.99.158';
 const CHANGELOG = [
+  { v: '0.99.158', title: 'The Open World full screen with a Start menu, weather and foil creatures', notes: ["FULL SCREEN: the Open World map now fills the whole screen at any shape (wide on a handheld or a laptop, tall on a phone), with no bar of buttons over it. Only your level and life, the time of day and a Menu button sit in the corners, and a land's or a building's name shows for a moment as you come into it.", "THE MENU, as in the old console RPGs: Start on a controller, Esc on a keyboard, or the Menu button. On the left is your card: your hero, level, HP and EXP bars, cards and mana, coins, the five emblems, where and when you are, the weather, and your gear. On the right are the commands: Journal, Items, Gear, Deck, Map, Bestiary, Curios, Ride (with a mount), Save, To town and Close. Close a window you opened from it and the menu comes back. Start, B or Esc closes it. The Menu button lights up when a quest is ready to hand in or a Bestiary page is paid.", "WEATHER: each land has its own weather for the day: falling leaves in the Deepwood, fog in the Gloomfen and on the Moorland at night, rain on the Tidewater Isles and the coasts, snow on the Frostfang Heights most days, ash over the Ember Peaks and the Iron Barrens, sandstorms in the desert and the Hedron Fields, and petals on the wind in the Goldmeadow. It shows by the time of day. Fog, snow and sand make wild fights rarer.", "FOIL CREATURES: now and then a wild creature is a shimmering foil (more often at night). It is +1/+1, and beating it pays three times the coins, double experience, an Elixir and the creature's card. The Bestiary marks the foils you have beaten with a star.", "Boss fights, the legends and the final trial open with the foe's name across the screen and a fanfare.", "Fixed: since v0.99.155 your hero no longer glided from tile to tile or swung their legs when walking in the Open World. Both are back."] },
   { v: '0.99.157', title: 'Victory fanfares, music for the side games, and livelier towns', notes: ["VICTORY SCREEN: after an Open World fight, what you won pops up as coins, experience and items, then your experience bar fills. If you go up a level the bar fills to the end, a LEVEL UP banner shows your new life and deck capacity, and a jingle plays. It also says how far the fight took your quests (for example 'Too many spiders: 1 of 3').", "A victory fanfare plays when you win a fight, in the Wilds and the Open World, and a sad little tune when you lose. Finishing a quest has its own chime.", "MUSIC FOR THE SIDE GAMES: with music on, the town, the Wilds and the Open World now play their own tunes in the style of old console RPGs, made in the app like its other music: one for the fields by day, a quiet one at night, a waltz for towns and buildings, a low one in dungeons, a fast battle theme and a harder boss theme. The app's own music comes back when you leave. Turn it off in Settings, Sound: Side-game music.", "LIVELIER TOWNS: hens, cats, dogs, goats, gulls, crows, crabs and an ibis wander about the towns' lands (each town has its own), and scatter when you walk up to them.", "Townsfolk near you now say things now and then in a speech bubble ('Polish your armour!', 'Fair winds!'), and snore at night.", "Fixed: in a battle, the creatures' boxes could show on top of the victory window."] },
   { v: '0.99.156', title: 'Quests, a Journal, and gear to wear', notes: ["QUESTS: eighteen people across the lands have work for you. Someone with a quest has a yellow ! over their head; talk to them to hear it, and agree or say not now. When you have done what they asked, their mark turns to a blue ? and the Journal button lights up: go back and hand it in for coins, Potions, Elixirs, Lotus Petals, Repels, bait or gear.", "Quests ask you to beat creatures (counted from when you agree, so earlier wins do not count), catch a fish, beat a land's legend, find a curio, walk to a land, or bring Potions. Some of the creatures only come out at night, and the quest says so.", "THE JOURNAL (the Journal button, J on a keyboard, L1 on a controller): what to do next on the main road (which dungeon, the Shrine, then the legends), the quests you have and where to take them, and how much of the world you have done, from lands walked to fish caught, with an overall percentage. It also opens your gear, curios and the Bestiary.", "GEAR: a weapon, an armour and a charm, worn together. They work in every Open World fight. Ten pieces: the Short Sword (+1/+0 for your creatures), the Benalish Longsword (+1/+0 and 2 more life), Bonesplitter (+2/+0), the Leather Jerkin (+2 life), the Fur Cloak (+3 life), Benalish Plate (+5 life), the Mind Stone (+1 mana on your first turn), the Blessed Silver Charm (1 life at the start of each of your turns), the Kraken-Tooth Charm (+0/+1) and the Lightning Greaves (haste). Most are quest rewards; Benalia sells the Short Sword and the Plate. Change what you wear in Items, Gear (or the Journal).", "The Open World's bar has a Journal button; 'Back to town' is now just 'Town', so the bar still fits on two rows on a handheld."] },
   { v: '0.99.155', title: 'Fishing spots, curios to collect, secret characters and mounts', notes: ["FISHING IN THE OPEN WORLD: look for rings on the water where fish are rising, in ten lands (the Crossroads lake, the Deepwood, the Gloomfen, the isles, a hole in the ice, under the iron bridge, Benalia's garden pond, the river by Kinsbaile, Sea Gate's harbour and the Luxa). Walk into one to fish. Each land has two fish of its own, from the Mossback Gar to the Tazeem Swordfish; the Trader in town buys them all. Bait is sold at every shop and market stall.", "PLANAR CURIOS: 24 things to find. 15 glint on the ground in far corners of the lands, 3 are fished up and 6 are gifts. Find them in Items, Curios (L1 on a controller). The expedition master at Sea Gate's Expeditionary House pays for every 6.", "SECRET CHARACTERS: seven famous travellers of the planes appear only sometimes: one by day, two at night, one only once a legend is beaten, one only with three emblems, and one always there if you can find him. Rumours in the towns point the way. Meet them all, and the last one gives you something special.", "MOUNTS: buy a Benalish warhorse at Benalia's stables (once you hold an emblem) or a springjack from a Kinsbaile farmer. Press R (R1 on a controller) to ride or get down. Riding is faster and wild creatures find you half as often. You get down at doors.", "NEW ITEMS: Lotus Petals (+1 mana for a turn in a fight, from the Bag), sold in Naktamun and Sea Gate, and a Lantern that lights up the night, sold in Thraben."] },
@@ -21848,7 +21849,7 @@ const wildsPops = L => L.map((x, k) => h('span', { class: 'wd-pop' + (x.heal ? '
 function wildsUnitEl(D, c, at, ghost) {
   const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg), blk = !c.foe ? wildsBlockOf(D, c.id) : null, blockers = c.foe ? (D.blocks[c.id] || []) : [];
   const hits = D.hits.filter(x => x.id === c.id), sick = !c.foe && c.sick && !wHas(c, 'haste'), cls = [ghost ? 'wd-ghost' : 'wd-unit', c.foe ? 'foe' : 'mine'];
-  if (c.boss) cls.push('boss');
+  if (c.boss) cls.push('boss'); if (c.foil) cls.push('foil');   // v0.99.158 a foil creature shimmers
   if (!ghost) {
     if (c.tapped) cls.push('tapped'); if (D.sel === c.id) cls.push('sel');
     if (D.pend && wildsLegal(D, D.pend.fx[D.pend.got.length]).includes(c)) cls.push('tgt');
@@ -22074,7 +22075,7 @@ document.addEventListener('keydown', e => {
   const D = wildsDuel; if (D) { const back = !D.pend && !D.sel && e.target && e.target.closest && e.target.closest('#wdBox .wd-list') && root.querySelector('#wdBox .wd-cmdb[aria-pressed="true"]');
     if (back) { back.focus(); return; }   // v0.99.151 from a list back to the commands
     if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
-  if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
+  if (root.dataset.ow) { owMenu(); return; }   // v0.99.136 the Open World; v0.99.158 Esc opens its menu (src/95-open-world-menu.js)
   closeWilds(true);
 }, true);
 // ---- v0.99.89 Game recap: each game is written down as it is played (state.recap, so Undo takes it back too), and when the game
@@ -22207,7 +22208,7 @@ function owBook(land) {
   const show = n => {
     const st = owState(), e = owBeasts().find(x => x.n === n); if (!e) return; pick = n; for (const b of grid.children) b.classList.toggle('on', b.dataset.n === n);
     const met = st.book[n] != null, won = st.book[n] || 0, f = WILDS_FOES[n], row = (k, v) => h('p', null, h('b', { text: k + ' ' }), v);
-    card.replaceChildren(h('div', { class: 'bk-pic' }, owBeastPic(e, met)), h('div', { class: 'bk-facts' }, h('b', { class: 'bk-name', text: met ? n : 'Not met yet' }),
+    card.replaceChildren(h('div', { class: 'bk-pic' }, owBeastPic(e, met)), h('div', { class: 'bk-facts' }, h('b', { class: 'bk-name', text: met ? n + (st0.foils.includes(n) ? ' ✦' : '') : 'Not met yet' }),
       ...(won ? [h('p', { class: 'bk-pt', text: `${f.p}/${f.t}${f.kw.length ? ' · ' + f.kw.join(', ') : ''}` }), h('p', { class: 'bk-ty', text: f.ty }), row('Home:', wwLand(e.land).name), row('Found:', owBeastWhere(e).join('; ') + '.'), row('Drops:', owBeastDrops(e).join(' ')), h('p', { class: 'bk-ty', text: `Fights won against it: ${won}.` })]
         : [h('p', { text: met ? 'You have met it. Beat it to learn its power, its abilities and what it drops.' : `Found: ${OW_ROLE[e.at[0][0]]}.` })])));
   };
@@ -22220,7 +22221,7 @@ function owBook(land) {
     line.textContent = P.paid ? `This page is complete, and paid ${pay}.` : P.full ? 'This page is complete!' : `${P.n} of ${P.of} beaten. Beat them all for ${pay}.`;
     claim.hidden = !P.due; claim.textContent = `Claim ${pay}`;
     grid.replaceChildren(...P.L.map(e => { const met = st.book[e.n] != null, won = st.book[e.n] > 0;
-      return h('button', { class: 'bk-cell' + (won ? ' won' : met ? ' met' : ''), 'data-n': e.n, 'aria-label': met ? `${e.n}${won ? ', beaten' : ', met'}` : `Not met yet: ${OW_ROLE[e.at[0][0]]}`, onclick: () => show(e.n), onfocus: () => show(e.n) }, owBeastPic(e, met), h('span', { text: met ? e.n : '???' })); }));
+      return h('button', { class: 'bk-cell' + (won ? ' won' : met ? ' met' : '') + (st0.foils.includes(e.n) ? ' foil' : ''), 'data-n': e.n, 'aria-label': met ? `${e.n}${won ? ', beaten' : ', met'}` : `Not met yet: ${OW_ROLE[e.at[0][0]]}`, onclick: () => show(e.n), onfocus: () => show(e.n) }, owBeastPic(e, met), h('span', { text: met ? e.n : '???' })); }));
     show(pick || P.L[0].n);
   };
   const dlg = h('div', { class: 'town-dlg bk-dlg', role: 'dialog', 'aria-label': 'Bestiary' }, h('div', { class: 'town-box bk-box' },
@@ -22230,8 +22231,6 @@ function owBook(land) {
   return dlg;
 }
 // the button on the Open World's bar, marked when a page's reward is waiting
-function owBookTab() { return h('button', { class: 'town-btn bk-tab', id: 'owBookTab', text: 'Bestiary', title: 'The creatures you have met and beaten (B)', onclick: () => owBook() }); }
-function owBookBadge(st) { const b = document.getElementById('owBookTab'); if (!b) return; const due = owPagesDue(st).length > 0; b.classList.toggle('due', due); b.setAttribute('aria-label', due ? 'Bestiary: a reward is waiting' : 'Bestiary'); }
 // ---- Bounties: hunts for one strong creature of the Open World, posted on the quest board in town (townBoard, src/93-town.js) once the north gate is open.
 //  - Who is hunted: hunts in WW_LANDS (src/95-open-world-lands.js), two real creatures a land, with lives and company. Only lands you have walked in are
 //    posted (the Deepwood from the start: it is the first land to go to).
@@ -23086,6 +23085,53 @@ function owMapDlg(travel) {
   const dlg = wildsDialog(travel ? 'Travel by waystone' : 'Map', [travel ? (ways.length > 1 ? 'Choose a waystone you have touched.' : 'Touch the waystone in another land, and you can travel there from here.') : 'To travel, open the map at a waystone or at the camp.', `${owTimeText(st)}. ${owTimeNext(st)}`, gifts.length ? `Your emblems: ${gifts.join('; ')}.` : ''].filter(Boolean), [], h('div', { class: 'ow-mapbox' }, h('div', { class: 'ow-mapwrap' }, owMapCanvas(st), key), h('div', { class: 'ow-lands' }, ...rows)));
   if (dlg) dlg.classList.add('ow-mapdlg'); return dlg;
 }
+// ---- v0.99.158 The Open World full screen, with a Start menu (the owner: "Let's make it full screen and add the start button, when pressed it
+// brings up something similar to pokemon or final fantasy. Instead of the ui floating above the screen").
+// - The map fills the screen (owView, owViewSize); over it only a small status chip, the time and weather, a Menu button, a place name that
+//   shows for a moment as you come into a land or a building, and the message box at the bottom.
+// - The menu (Start on a controller, Esc on a keyboard, the Menu button): your card on the left (level, HP and EXP bars, cards and mana, coins,
+//   the five emblems, where and when you are, your gear) and the commands on the right: Journal, Items, Gear, Deck, Map, Bestiary, Curios,
+//   Ride, Save, To town, Close. A window opened from it comes back to it when it closes, as in those games.
+let owMenuBack = false;
+function owMenu() {
+  const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || wildsDuel || !owRun) return;
+  const open = root.querySelector('.ow-menu'); if (open) { open.remove(); owMenuBack = false; return; }
+  if (root.querySelector('.town-dlg')) return;   // another window is up
+  const st = owState(), e = owExp(st), x = owXpSpan(st.xp), due = owQuestsDue(st).length, pages = owPagesDue(st).length, coins = townState().coins;
+  const close = () => { dlg.remove(); owMenuBack = false; };
+  // a command: its window, and back to the menu when that window closes
+  const item = (label, fn, o = {}) => h('button', { class: 'ow-mi' + (o.badge ? ' due' : ''), role: 'menuitem', text: label, title: o.title || '', disabled: !!o.disabled,
+    onclick: () => { dlg.remove(); owMenuBack = !o.stay; fn(); if (owMenuBack) owMenuWatch(); } });
+  const cmds = h('div', { class: 'ow-menu-cmds', role: 'menu', 'aria-label': 'Commands' },
+    item('Journal', owJournal, { badge: due, title: 'What to do next, your quests and your progress' }), item('Items', owItems), item('Gear', owGearDlg), item('Deck', () => wildsDeckDlg(owDeckLock())),
+    item('Map', owMapDlg), item('Bestiary', () => owBook(), { badge: pages }), item('Curios', owCurios),
+    ...(st.mounts.length ? [item(owRiding(st) ? 'Get down' : 'Ride', () => owRide(), { stay: true, disabled: !owRiding(st) && !!(st.dg || st.room), title: !owRiding(st) && (st.dg || st.room) ? 'Only outdoors' : '' })] : []),
+    item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
+    item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
+  const hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { townSprite(hero.getContext('2d'), TOWN_HERO.down[0], (owRun && owRun.pal) || TOWN_HERO_PAL, 4, 4, 1, false); } catch (err) { /* no sprite */ }
+  const bar = (label, a, b, cls) => h('div', { class: 'ow-mbar ' + cls }, h('b', { text: label }), h('i', null, h('em', { style: `width:${b ? Math.round(Math.min(1, a / b) * 100) : 100}%` })), h('span', { text: b ? `${a}/${b}` : 'max' }));
+  const wear = OW_SLOTS.map(([s, n]) => `${n}: ${st.wear[s] ? OW_GEAR[st.wear[s]].name : '—'}`), wx = owWeatherHere(st);
+  const card = h('div', { class: 'ow-menu-card' },
+    h('div', { class: 'ow-mc-top' }, hero, h('div', null, h('b', { text: 'Planeswalker' }), h('span', { text: `Level ${e.L}` }))),
+    bar('HP', e.life, e.max, 'hp'), bar('EXP', x.hi ? st.xp - x.lo : 0, x.hi ? x.hi - x.lo : 0, 'xp'),
+    h('p', { text: `Cards ${e.avail}/${e.deckN} · Mana ${e.mana}` }), h('p', { class: 'ow-mc-coins', text: `● ${coins} coins` }),
+    h('div', { class: 'ow-gems', title: 'The five emblems' }, h('span', { text: 'Emblems' }), ...OW_MAIN.map(id => h('i', { class: 'ow-gem g-' + id + (st.bosses.includes(id) ? ' got' : ''), title: wwLand(id).name + (st.bosses.includes(id) ? ': yours' : ': not yet') }))),
+    h('p', { class: 'ow-mc-where', text: owPlaceName(st) }), h('p', { text: `${owTimeText(st)}${wx ? ` · ${OW_WX[wx][1]} ${OW_WX[wx][0]}` : ''}` }),
+    h('p', { class: 'ow-mc-gear', text: wear.join(' · ') }));
+  const dlg = h('div', { class: 'town-dlg ow-menu', role: 'dialog', 'aria-label': 'Menu' }, h('div', { class: 'ow-menu-wrap' }, card, cmds));
+  root.append(dlg); sfx('pick', true); setTimeout(() => { const f = cmds.querySelector('.ow-mi:not([disabled])'); if (f) f.focus(); }, 30);
+}
+// back to the menu once the window a command opened is closed (and nothing else, such as a fight or a new place, has taken over)
+function owMenuWatch() {
+  const root = document.getElementById('wildsRoot'); if (!root) return; const run = owRun;
+  const tick = () => {
+    if (!owMenuBack) return; const r = document.getElementById('wildsRoot');
+    if (!r || wildsDuel || owRun !== run) { owMenuBack = false; return; }
+    if (r.querySelector('.town-dlg')) { setTimeout(tick, 150); return; }
+    owMenuBack = false; owMenu();
+  };
+  setTimeout(tick, 200);
+}
 // ---- Nights in the Open World: time passes as you walk there (not in town, and not in the Wilds trail).
 //  - A day is OW_DAY steps long: morning, afternoon, dusk, then night from OW_NIGHT on. The clock and the day are in the world's save (clock, day);
 //    a save from before nights starts in the morning of day 1. Steps inside a dungeon count too, though you only see the dark outside.
@@ -23309,11 +23355,9 @@ function owJournal() {
     h('div', { class: 'ow-jnext' }, h('b', { text: 'Next' }), h('span', { text: owNextGoal(st) })),
     h('div', { class: 'ow-jsec' }, h('b', { text: `Quests (${mine.length})` }), ...(mine.length ? mine.map(qrow) : [h('span', { class: 'ow-jnone', text: 'None yet.' })]),
       h('span', { class: 'ow-jnone', text: open ? `People marked ! in the lands have work for you (${open} more quest${open === 1 ? '' : 's'} to find).` : 'You have found every quest.' })),
-    h('div', { class: 'ow-jsec' }, h('b', { text: `Your adventure: ${P.pct}%` }), h('div', { class: 'ow-jbars' }, ...P.rows.map(([n, a, b]) => h('div', { class: 'ow-jbar' + (a >= b ? ' full' : '') }, h('span', { text: n }), h('i', null, h('em', { style: `width:${Math.round(Math.min(1, a / b) * 100)}%` })), h('span', { class: 'ow-jn', text: `${a}/${b}` }))))));
+    h('div', { class: 'ow-jsec' }, h('b', { text: `Your adventure: ${P.pct}%` }), h('div', { class: 'ow-jbars' }, ...P.rows.map(([n, a, b]) => h('div', { class: 'ow-jbar' + (a >= b ? ' full' : '') }, h('span', { text: n }), h('i', null, h('em', { style: `width:${Math.round(Math.min(1, a / b) * 100)}%` })), h('span', { class: 'ow-jn', text: `${a}/${b}` })))), st.foils.length ? h('span', { class: 'ow-jnone', text: `✦ Foil creatures beaten: ${st.foils.length} (${wildsList(st.foils)}).` }) : null));
   wildsDialog('Journal', [], [{ text: 'Gear…', close: false, fn: owGearDlg }, { text: 'Curios…', close: false, fn: owCurios }, { text: 'Bestiary…', fn: () => owBook() }], body);
 }
-function owJournalTab() { return h('button', { class: 'town-btn bk-tab', id: 'owJournalTab', text: 'Journal', title: 'What to do next, your quests and your progress (J)', onclick: () => owJournal() }); }
-function owJournalBadge(st) { owQuestNotice(st); const b = document.getElementById('owJournalTab'); if (!b) return; const due = owQuestsDue(st).length > 0; b.classList.toggle('due', due); b.setAttribute('aria-label', due ? 'Journal: a quest is ready to hand in' : 'Journal'); }
 // ---- v0.99.153 The sky over the Open World: the shadows of clouds drifting over the ground, and birds crossing overhead (bats by night).
 // Drawn on the map after you and before the dark of the night (owDraw), never in a dungeon or indoors. Calm motion (Settings, Accessibility) or a
 // system's reduced motion leaves the birds out and holds the clouds still.
@@ -23583,6 +23627,68 @@ function owFolk(name, land) {
   else if (/kithkin/i.test(name)) Object.assign(pal, { h: '#c8a060', r: '#6a8a3a' });
   const ghost = /geist|voice/i.test(name); if (ghost) Object.assign(pal, { h: '#c8d8f0', f: '#e8f0ff', r: '#a8c0e8', R: '#e8f0ff', b: '#a8c0e8', m: '#8aa0c8' });
   if (ghost) ctx.globalAlpha = 0.72; townSprite(ctx, TOWN_HERO.down[0], pal, 2, 3, 1, false); ctx.globalAlpha = 1; OW_FOLK_CV.set(key, cv); return cv;
+}
+// ---- v0.99.158 Weather, foil creatures and boss banners (the owner: "make it better").
+// - Weather: each land has its own (rain, snow, a sandstorm, fog, falling leaves, petals on the wind, ash), chosen afresh each day, so the
+//   same land can be clear one day and wet the next; Thraben is always foggy at night. It is drawn over the map (a tint and falling pieces),
+//   its sign is beside the time in the bar, and fog and snow hide you a little: wild creatures find you less often in them.
+// - Foil creatures: now and then the strongest creature of a wild fight is a foil, shimmering like a foil card. It is +1/+1, and beating it
+//   pays three times the coins, twice the experience, an Elixir, and its card when it is one the Wilds can use. The Bestiary marks the ones you
+//   have beaten (in the save: foils, their names).
+// - Banners: a boss, a legend or the Spirit Dragon is announced with its name across the screen, and a sting.
+const OW_WEATHER = { X: [['rain', 0.2]], G: [['leaves', 0.45], ['rain', 0.25]], B: [['fog', 0.55], ['rain', 0.3]], U: [['rain', 0.35]], W: [['snow', 0.5]], F: [['snow', 0.85]],
+  R: [['ash', 0.5]], A: [['ash', 0.4]], K: [['sand', 0.4]], P: [['sand', 0.2]], M: [['rain', 0.4], ['fog', 0.25]], Q: [['rain', 0.25]], O: [['petals', 0.45]], J: [['rain', 0.2]] };
+const OW_WX = { rain: ['Rain', '☂'], snow: ['Snow', '❄'], sand: ['A sandstorm', '≋'], fog: ['Fog', '▒'], leaves: ['Falling leaves', '❦'], petals: ['Petals on the wind', '✿'], ash: ['Ash on the wind', '∴'] };
+function owWeather(st, id) {
+  if (id === 'M' && owIsNight(st)) return 'fog';
+  const T = OW_WEATHER[id] || [], r = wwHash(st.day, id.charCodeAt(0), 61); let acc = 0; for (const [k, p] of T) { acc += p; if (r < acc) return k; } return '';
+}
+const owWeatherHere = st => (st.dg || st.room) ? '' : owWeather(st, wwRegionAt(st.x, st.y).id);
+const owWeatherOdds = st => ({ fog: 0.7, snow: 0.8, sand: 0.85 })[owWeatherHere(st)] || 1;
+function owWeatherTag(st) { const k = owWeatherHere(st); return k ? ` ${OW_WX[k][1]}` : ''; }
+function owDrawWeather(ctx, r, st, ox, oy, ts) {
+  if (r.G.dg || r.G.inside) return;
+  const kind = owWeather(st, wwRegionAt(r.x, r.y).id); if (r.wx !== kind) { r.wx = kind; r.wxT = ts; } if (!kind) return;
+  const fade = Math.min(1, (ts - (r.wxT || 0)) / 1500), W = r.vw * TS, H = r.vh * TS, still = owStill(), t = still ? 0 : ts, wrap = (v, m) => ((v % m) + m) % m;
+  ctx.save();
+  const tint = { rain: ['#1a2440', 0.16], snow: ['#e8f0ff', 0.1], sand: ['#c8a060', 0.2], fog: ['#c8ccd8', 0.2], ash: ['#3a2a2a', 0.12] }[kind];
+  if (tint) { ctx.globalAlpha = tint[1] * fade; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); }
+  if (kind === 'fog') { ctx.fillStyle = '#e4e8f2'; for (let k = 0; k < 6; k++) { const y = wrap(k * H / 6 + t * 0.004 - oy * 0.5, H + 30) - 15, a = 0.07 + 0.05 * Math.sin(t / 2400 + k * 1.7);
+    ctx.globalAlpha = Math.max(0, a) * fade; ctx.fillRect(0, Math.round(y), W, 10 + (k % 3) * 4); } }
+  if (still) { ctx.restore(); return; }
+  const N = { rain: 80, snow: 60, sand: 70, leaves: 14, petals: 18, ash: 34 }[kind] || 0, leafCol = ['#c86a28', '#8aa040', '#d8a038'], petalCol = ['#ffb0d0', '#fff0f6', '#ffc8e0'];
+  for (let i = 0; i < N; i++) {
+    const a = wwHash(i, 3, 71), b = wwHash(i, 5, 72), c = wwHash(i, 7, 73); let x, y;
+    if (kind === 'rain') { x = wrap(a * W - t * 0.09 - ox, W); y = wrap(b * H + t * (0.32 + c * 0.12) - oy, H); ctx.globalAlpha = (0.35 + c * 0.3) * fade; ctx.fillStyle = '#b8ccff'; ctx.fillRect(x, y, 1, 2); ctx.fillRect(x - 1, y + 2, 1, 2); ctx.fillRect(x - 2, y + 4, 1, 2); continue; }
+    if (kind === 'snow') { x = wrap(a * W + Math.sin(t / 700 + i) * 4 - t * 0.008 - ox, W); y = wrap(b * H + t * (0.02 + c * 0.025) - oy, H); ctx.globalAlpha = (0.6 + c * 0.4) * fade; ctx.fillStyle = '#ffffff'; const s = c < 0.3 ? 2 : 1; ctx.fillRect(x, y, s, s); continue; }
+    if (kind === 'sand') { x = wrap(a * W + t * (0.22 + c * 0.16) - ox, W); y = wrap(b * H + t * 0.02 - oy, H); ctx.globalAlpha = (0.35 + c * 0.35) * fade; ctx.fillStyle = c < 0.5 ? '#e8c890' : '#c8a060'; ctx.fillRect(x, y, 3, 1); continue; }
+    if (kind === 'ash') { x = wrap(a * W + Math.sin(t / 900 + i) * 5 - ox, W); y = wrap(b * H - t * (0.012 + c * 0.012) - oy, H); ctx.globalAlpha = (0.4 + c * 0.4) * fade; ctx.fillStyle = c < 0.25 ? '#ff8a3a' : '#8a8080'; ctx.fillRect(x, y, 1, 1); continue; }
+    // leaves and petals: slow, swaying, turning over
+    x = wrap(a * W + Math.sin(t / 800 + i * 2) * 9 + t * 0.012 - ox, W); y = wrap(b * H + t * (0.018 + c * 0.014) - oy, H);
+    const col = kind === 'leaves' ? leafCol[i % 3] : petalCol[i % 3], flip = Math.floor(t / 300 + i) % 2;
+    ctx.globalAlpha = 0.85 * fade; ctx.fillStyle = col; if (flip) ctx.fillRect(x, y, 2, 1); else ctx.fillRect(x, y, 1, 2);
+  }
+  ctx.restore();
+}
+// ---- foils
+const OW_FOIL_ODDS = 1 / 40, OW_FOIL_NIGHT = 1 / 24;
+function owFoilStart(D, S) {
+  const f = D.foes[0]; if (!S.foil || !f) return;
+  f.foil = true; f.pp = (f.pp || 0) + 1; f.pt = (f.pt || 0) + 1;
+  wildsLog(D, `✦ A foil ${f.name}! It shimmers, and it is stronger (+1/+1). Beat it for treasure.`); sgJingle('foil');
+}
+// the treasure: its card (when the Wilds use it) and an Elixir. Returns what to say
+function owFoilWon(st, S) {
+  const n = S.foes[0]; if (!st.foils.includes(n)) st.foils.push(n); st.bag.elixir = (st.bag.elixir || 0) + 1;
+  return `✦ The foil ${n} leaves treasure: an Elixir${WILDS_CARDS[n] ? `, and its card: ${owGainCard(n, 'a foil card you already have')}` : '.'}`;
+}
+// ---- boss banners
+function owBossIntro(S) {
+  const root = document.getElementById('wildsRoot'); if (!root) return;
+  const kind = S.world === 'shrine' ? 'THE FINAL TRIAL' : S.world === 'legend' ? 'LEGEND' : 'BOSS';
+  const el = h('div', { class: 'ow-intro' + (S.world === 'shrine' ? ' gold' : S.world === 'legend' ? ' legend' : ''), role: 'status', 'aria-live': 'polite' },
+    h('span', { class: 'ow-intro-k', text: kind }), h('b', { text: S.foes[0] }), h('span', { class: 'ow-intro-w', text: S.name }));
+  root.append(el); sgJingle('boss'); setTimeout(() => el.classList.add('out'), owStill() ? 1200 : 2000); setTimeout(() => el.remove(), owStill() ? 1300 : 2600);
 }
 // ---- v0.99.155 Wonders of the Open World (the owner, 16 December 2026: "places to fish. Things to collect ... Secret characters. Mounts to
 // travel on ... more items. Try and keep things parallel to the mtg universe").
@@ -23958,7 +24064,7 @@ function owState() {
     rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)),   // v0.99.154 the rooms' chests you opened
     // v0.99.155 (src/95-open-world-wonders.js) curios found and the curio rewards paid, secret characters met, mounts owned and ridden, the lantern
     curios: list(v.curios, id => !!owCurio(id)), cpaid: list(v.cpaid, k => OW_CURIO_PAY.some(p => p[0] === k)), secrets: list(v.secrets, id => OW_SECRETS.some(x => x.id === id)),
-    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern,
+    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern, foils: list(v.foils, n => !!WILDS_FOES[n]),   // v0.99.158 the foil creatures beaten (src/95-open-world-weather.js)
     // v0.99.156 (src/95-open-world-quests.js) the quests taken and done, the gear owned and worn
     quests: owQuestClean(v.quests), gear: list(v.gear, id => !!OW_GEAR[id]), wear: owWearClean(v.wear, list(v.gear, id => !!OW_GEAR[id])) };
 }
@@ -24010,20 +24116,30 @@ function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (
 function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
-  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st); owJournalBadge(st);
-  if (t) t.textContent = owPlaceName(st); if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
+  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st);
+  if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } }   // v0.99.158 the place's name shows for a moment
+  const mb = document.getElementById('owMenuBtn'); if (mb) { const due = [owQuestsDue(st).length ? 'quests' : '', owPagesDue(st).length ? 'pages' : ''].filter(Boolean); mb.classList.toggle('due', due.length > 0); mb.dataset.due = due.join(' '); mb.setAttribute('aria-label', 'Menu' + (due.length ? ': ' + due.map(d => d === 'quests' ? 'a quest is ready to hand in' : 'a Bestiary reward is waiting').join(', ') : '')); }
+  if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
   const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
+}
+// v0.99.158 the view takes the screen's shape (the owner: "Why isn't the game wide screen?"); v0.99.158 it fills the whole screen (src/95-open-world-menu.js):
+// about 12 tiles tall (11 across when upright), each tile drawn at most 64 pixels, and as many tiles the other way as cover the screen
+const owUp = () => (innerHeight > innerWidth * 1.15 || document.documentElement.classList.contains('portrait-ui')) && innerWidth < 760;
+function owViewSize(up) {
+  const W = Math.max(200, innerWidth), H = Math.max(160, innerHeight), t = Math.max(24, Math.min(64, Math.min(W, H) / (up ? 11 : 12)));
+  return [Math.max(9, Math.min(34, Math.ceil(W / t))), Math.max(9, Math.min(30, Math.ceil(H / t)))];
 }
 function owView() {
   const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
-  const up = (innerHeight > innerWidth * 1.15 || document.documentElement.classList.contains('portrait-ui')) && innerWidth < 760, vw = up ? OW_VH : OW_VW, vh = up ? OW_VW : OW_VH;
-  const st = owState(), cv = h('canvas', { class: 'ow-cv', width: vw * TS, height: vh * TS, 'aria-label': 'The Open World: walk with the arrow keys' });
+  const up = owUp(), [vw, vh] = owViewSize(up);
+  const st = owState(), k = Math.max(innerWidth / (vw * TS), innerHeight / (vh * TS));   // v0.99.158 the canvas covers the screen (a sliver of a tile may fall off an edge)
+  const cv = h('canvas', { class: 'ow-cv', width: vw * TS, height: vh * TS, style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys; Start or Esc for the menu' });
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
-  root.replaceChildren(
-    h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }), h('span', { class: 'town-day ow-time', id: 'owTime' }), h('span', { class: 'town-day ow-stat', id: 'owStat' }),
-      owJournalTab(), h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Town', title: 'Back to town', onclick: () => owClose(true) })),
-    h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
+  root.replaceChildren(h('div', { class: 'ow-full' + (up ? ' up' : '') }, cv,
+    h('div', { class: 'ow-hudl' }, h('span', { class: 'ow-hchip ow-stat', id: 'owStat' })),
+    h('div', { class: 'ow-hudr' }, h('span', { class: 'ow-hchip ow-time', id: 'owTime' }), h('button', { class: 'ow-menu-btn', id: 'owMenuBtn', text: '☰ Menu', title: 'The menu (Start on a controller, Esc on a keyboard)', 'aria-label': 'Menu', onclick: () => owMenu() })),
+    h('div', { class: 'ow-place', id: 'owTitle', role: 'status' }), pad, h('div', { class: 'town-say ow-say', id: 'wildsSay', 'aria-live': 'polite' })));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   owRun.ms = owStepMs(st, owRun.G);
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
@@ -24041,7 +24157,7 @@ function owTry(dir) {
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.ms || 150));   // v0.99.155 faster on a mount r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
     if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
   if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; owBump(ax, ay); } else if (r.held) owTry(r.held); }
 }
@@ -24101,7 +24217,7 @@ function owArrive(x, y) {
     { const cu = owCurioAt(st, x, y); if (cu) { owSave(st); owFoundCurio(cu.id); return false; } }   // v0.99.155 a curio on the ground
     if (t === ',' && reg.tier > 0) {
       if (st.repel > 0) { st.repel--; if (!st.repel) owSay('The Repel wears off: wild creatures can find you again.'); owSave(st); owHud(); return false; }
-      st.safe++; if (st.safe > OW_SAFE && Math.random() < owRideOdds(st) / OW_ODDS) {   // v0.99.155 on a mount: half as often (none on the pegasus)
+      st.safe++; if (st.safe > OW_SAFE && Math.random() < owRideOdds(st) * owWeatherOdds(st) / OW_ODDS) {   // v0.99.155 on a mount: half as often (none on the pegasus)
       st.safe = 0; owSave(st); owEncounter(reg); return true; }
     }
     owSave(st); return false;
@@ -24116,7 +24232,7 @@ function owEncounter(reg) {
   const night = owIsNight(owState()) && !!reg.night, { group, pool } = night ? reg.night : reg, n = group[0] + Math.floor(Math.random() * (group[1] - group[0] + 1)), foes = [];
   for (let i = 0; i < n; i++) foes.push(owPick(pool));
   foes.sort((a, b) => (WILDS_FOES[b].p + WILDS_FOES[b].t) - (WILDS_FOES[a].p + WILDS_FOES[a].t));
-  owFight({ id: 'wild-' + reg.id, name: reg.name + (night ? ', at night' : ''), foes, world: 'wild', land: reg.id, tier: reg.tier, scene: OW_SCENE[reg.id], night });
+  owFight({ id: 'wild-' + reg.id, name: reg.name + (night ? ', at night' : ''), foes, world: 'wild', land: reg.id, tier: reg.tier, scene: OW_SCENE[reg.id], night, foil: Math.random() < (night ? OW_FOIL_NIGHT : OW_FOIL_ODDS) });
 }
 function owFight(S) {
   const why = owDeckWhy(); if (why) { owSay(why.charAt(0).toUpperCase() + why.slice(1) + '. Change it at the camp (or in town).'); return; }
@@ -24124,7 +24240,7 @@ function owFight(S) {
   owMeet(st, S.foes); owSave(st);   // the Bestiary: these creatures are met now
    const root = document.getElementById('wildsRoot'); if (!root) return;
   const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } owFoilStart(D, S); } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); if (['boss', 'legend', 'shrine'].includes(S.world)) owBossIntro(S); }, 520);   // v0.99.158 its name across the screen
 }
 function owMetNow(foes) { const st = owState(); owMeet(st, foes); owSave(st); }   // you walked up to them: they are in the Bestiary
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
@@ -24199,10 +24315,11 @@ function owDuelEnd(D, won, why) {
   else if (S.world === 'boss') { const first = !st.bosses.includes(S.land); if (first) { st.bosses.push(S.land); coins = 60 + 20 * S.tier; pack = 1; extra = owPrize(S.land, st); } else coins = 20; }
   else if (S.world === 'legend') { coins = 40 + 15 * S.tier; if (!st.legends.includes(S.land)) { st.legends.push(S.land); pack = 1; extra = `${S.foes[0]} bows, and joins you: ${owGainCard(S.foes[0], 'beat a legend')}`; } }
   else if (S.world === 'shrine') { const first = !st.bosses.includes('S'); if (first) { st.bosses.push('S'); coins = 300; pack = 2; extra = 'The Spirit Dragon is beaten: you are the Champion of the Open World! Far to the north, past the Tidewater Isles, something has come unsealed.'; } else coins = 50; }
+  if (S.foil) { coins *= 3; extra = owFoilWon(st, S); }   // v0.99.158 a foil: treasure
   // v0.99.138 the expedition: life and mana level carry on, the cards cast are used (creatures still standing come back), experience, drops
   owSpend(D, st); if (Number.isFinite(D.life)) st.life = Math.max(1, Math.min(before.max, D.life)); if (Number.isFinite(D.max)) st.mana = Math.max(1, Math.min(10, D.max));
   const pages = owPagesDue(st), found = owBeat(st, S.foes), page = owPagesDue(st).filter(id => !pages.includes(id)).map(id => owLow(wwLand(id).name));
-  const xp = Math.round((OW_XP[S.world] || OW_XP.wild)(S.tier || 1) * (S.world === 'wild' && S.night ? 1.5 : 1)), L0 = before.L; st.xp += xp; const L1 = owLevel(st.xp), drops = owDrops(S, st);
+  const xp = Math.round((OW_XP[S.world] || OW_XP.wild)(S.tier || 1) * (S.world === 'wild' && S.night ? 1.5 : 1) * (S.foil ? 2 : 1)), L0 = before.L; st.xp += xp; const L1 = owLevel(st.xp), drops = owDrops(S, st);
   if (L1 > L0) st.life = Math.min(owMaxLife(L1) + owLifeBonus(st), (st.life == null ? before.max : st.life) + owMaxLife(L1) - owMaxLife(L0));
   owSave(st); D.reward = { coins, pack, extra, xp, drops, up: L1 > L0 ? L1 : 0, found, page };
   try { townEarn(coins, `won a fight in ${S.name} (the Open World)`); } catch (e) { /* no town */ }
@@ -24241,6 +24358,7 @@ function owDraw(ts) {
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
+  owDrawWeather(ctx, r, st, ox, oy, ts);   // v0.99.158 rain, snow and the rest (src/95-open-world-weather.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }
 // owDrawTile, which draws a tile of the map, is in src/95-open-world-map.js (v0.99.140)
@@ -24255,7 +24373,7 @@ function owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
   if (/[123]/.test(t)) { if (!owGuardDown(st, G.dg, +t)) { const foes = WILDS_DUNGEONS[G.dg].guards[+t - 1] || []; if (foes[0]) ctx.drawImage(owSprite(foes[0]), px, py - Math.floor(Math.abs(Math.sin(ts / 300)) * 2), 16, 16); } return; }
   if (t === 'B') { const D = WILDS_DUNGEONS[G.dg], beaten = st.bosses.includes(G.dg); ctx.globalAlpha = beaten ? 0.55 : 1; ctx.drawImage(owSprite(D.boss), px - 4, py - 8 - (beaten ? 0 : Math.floor(Math.abs(Math.sin(ts / 400)) * 2)), 24, 24); ctx.globalAlpha = 1; return; }
 }
-window.addEventListener('resize', () => { const r = owRun; if (!r || wildsDuel) return; clearTimeout(owRun._rt); r._rt = setTimeout(() => { if (!owRun) return; const up = (innerHeight > innerWidth * 1.15 || document.documentElement.classList.contains('portrait-ui')) && innerWidth < 760; if (up !== owRun.up && !owRun.moving) { const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); owView(); } }, 250); });
+window.addEventListener('resize', () => { const r = owRun; if (!r || wildsDuel) return; clearTimeout(owRun._rt); r._rt = setTimeout(() => { if (!owRun) return; const up = owUp(), [vw, vh] = owViewSize(up); if ((up !== owRun.up || vw !== owRun.vw || vh !== owRun.vh) && !owRun.moving) { const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); owView(); } }, 250); });
 // ---- keys: while the Open World map is up, the arrow keys / WASD walk and Enter or Space looks at or uses what is in front of you
 document.addEventListener('keydown', e => {
   const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || !owRun || wildsDuel) return;
@@ -24632,14 +24750,16 @@ const SG_JINGLES = {
   win: [[72, 0, 0.12], [72, 0.13, 0.12], [72, 0.26, 0.12], [72, 0.39, 0.5], [68, 0.95, 0.4], [70, 1.4, 0.4], [72, 1.85, 0.22], [70, 2.1, 0.12], [72, 2.25, 1.1]],
   level: [[67, 0, 0.1], [72, 0.1, 0.1], [76, 0.2, 0.1], [79, 0.3, 0.1], [84, 0.4, 0.6], [88, 0.55, 0.6]],
   quest: [[76, 0, 0.14], [79, 0.15, 0.14], [84, 0.3, 0.5]],
-  lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]]
+  lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]],
+  foil: [[84, 0, 0.08], [88, 0.07, 0.08], [91, 0.14, 0.08], [96, 0.21, 0.3], [91, 0.4, 0.08], [96, 0.47, 0.5]],   // v0.99.158
+  boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]]
 };
 function sgJingle(kind) {
   try {
     const so = settings.sound; if (!so || !so.on) return; const ac = audio(), J = SG_JINGLES[kind]; if (!ac || !J) return;
     const bus = ac.createGain(), t0 = ac.currentTime + 0.05; bus.gain.value = Math.max(0.0001, (so.vol === undefined ? 0.5 : so.vol) * 0.3); bus.connect(ac.destination);
     const M = { ac, bus };
-    for (const [m, at, len] of J) { sgVoice(M, 'pulse25', midiHz(m), t0 + at, len, 0.22); if (kind === 'win') sgVoice(M, 'tri', midiHz(m - 24), t0 + at, len, 0.3); }
+    for (const [m, at, len] of J) { sgVoice(M, 'pulse25', midiHz(m), t0 + at, len, 0.22); if (kind === 'win' || kind === 'boss') sgVoice(M, 'tri', midiHz(m - (kind === 'boss' ? 12 : 24)), t0 + at, len, 0.3); }
     if (kind === 'win') for (const [m, at] of [[56, 0.95], [58, 1.4], [60, 1.85]]) sgVoice(M, 'tri', midiHz(m - 12), t0 + at, 0.42, 0.25);
     setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 4500);
   } catch (e) { /* no sound */ }
@@ -24841,7 +24961,7 @@ function padDo(name, walker) {
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
-  else if (name === 'Start') { if (walker) walker.start(); else padTable(' '); }
+  else if (name === 'Start') { if (walker) walker.start(); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.158 Start closes the Open World's menu too
   else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
   else if (name === 'L1') { if (walker) walker.l1(); else if (battle) padBattleList(-1); else padTable('z', true); }
   else if (name === 'R1') { if (walker) walker.r1(); else if (battle) padBattleList(1); else padTable('u'); }
@@ -24866,7 +24986,7 @@ const PAD_ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
 const PAD_WALK = { walk(d, was) { if (was) padSend(PAD_ARROW[was], 'keyup'); if (d) padSend(PAD_ARROW[d]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
-const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owBook(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
+const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
   if (document.querySelector('#modalRoot > *')) return null;
   try {
@@ -25052,7 +25172,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · ${B}: leave · ${X}: items · ${Y}: deck · Select: map · Start: Bestiary · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
