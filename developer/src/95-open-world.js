@@ -1,9 +1,11 @@
 // ---- v0.99.136 The Open World, past the north gate of Alexandria Town, which opens once the Wilds (the training grounds, src/94-wilds.js) are cleared.
 // Built on the draft of 3 December (branch claude/blissful-hamilton-bp8gl8). The duel, the cards and the deck stay in src/94-wilds.js. The world:
-//  - Nine lands in a 3 x 3 grid (v0.99.140; their maps, people, chests and legends are in src/95-open-world-lands.js), 30 x 20 tiles each:
-//        The Frostfang Heights       The Elder Rift              The Iron Barrens
-//        The Sunlit Plains (white)   The Tidewater Isles (blue)  The Gloomfen (black)
-//        The Deepwood (green)        The Crossroads              The Ember Peaks (red)
+//  - Fifteen lands in a 4 x 4 grid (v0.99.140, v0.99.154; their maps, people, chests and legends are in src/95-open-world-lands.js), 30 x 20 tiles each:
+//        The Frostfang Heights       The Elder Rift              The Iron Barrens            The Sunscorched Desert (Naktamun)
+//        The Sunlit Plains (white)   The Tidewater Isles (blue)  The Gloomfen (black)        The Moorland (Thraben)
+//        The Deepwood (green)        The Crossroads              The Ember Peaks (red)       The Saltwind Coast (Sea Gate)
+//        Benalia                     (forest: Alexandria)        The Goldmeadow (Kinsbaile)  The Hedron Fields
+//    The towns of the last six have buildings you can walk into (src/95-open-world-towns.js).
 //    You come in from town at the south of the Crossroads. The top row opens later: the heights with the red emblem, the barrens with four emblems,
 //    the rift once the Spirit Dragon is beaten.
 //  - Roads are safe. A step on wild ground can start a fight with the land's creatures (after 3 safe steps, 1 in 8), harder the further you go:
@@ -17,7 +19,7 @@
 //  - Time passes as you walk: nights (src/95-open-world-night.js). The creatures you meet go in the Bestiary (src/95-open-world-bestiary.js), and the
 //    quest board in town posts bounties for some (src/95-open-world-bounties.js).
 //  - Walk with the arrow keys or WASD, the touch pad, a tap (you walk there along the shortest way) or a game controller (src/95-wilds-controls.js).
-const WW_W = WW_RW * 3, WW_H = WW_RH * 3;
+const WW_W = WW_RW * 4, WW_H = WW_RH * 4;   // v0.99.154 four lands by four (the south-west corner, by Alexandria, is forest)
 const wwLand = id => WILDS_REGIONS.find(r => r.id === id);
 const WW_COLOUR = { G: 'G', R: 'R', W: 'W', B: 'B', U: 'U' };
 const WW_FIVE = WILDS_REGIONS.filter(r => r.colour).map(r => r.id);   // the lands whose bosses hold the five emblems
@@ -70,15 +72,15 @@ const wwHash = (x, y, k) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y 
 let wwWorldCache = null;
 function wwWorld() { return wwWorldCache || (wwWorldCache = wwBuild()); }
 function wwBuild() {
-  const g = Array.from({ length: WW_H }, () => Array(WW_W).fill('T')), W = { g, signs: {}, npcs: {}, caches: {}, legends: {}, springs: {}, doors: {}, ways: {} };
-  for (const reg of WILDS_REGIONS) { const L = WW_LANDS[reg.id], x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH; let s = 0, n = 0;
+  const g = Array.from({ length: WW_H }, () => Array(WW_W).fill('T')), W = { g, signs: {}, npcs: {}, caches: {}, legends: {}, springs: {}, doors: {}, ways: {}, rdoors: {}, doorAt: {} };
+  for (const reg of WILDS_REGIONS) { const L = WW_LANDS[reg.id], x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH; let s = 0, n = 0, d = 0;
     L.map.forEach((row, yy) => [...row].forEach((c, xx) => { const x = x0 + xx, y = y0 + yy, k = x + ',' + y; g[y][x] = c;
-      if (c === 'S') W.signs[k] = L.signs[s++]; else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
+      if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
-const wwDoorAt = id => wwWorld().doors[id].slice();
+const wwDoorAt = id => { const at = wwWorld().doors[id]; return at ? at.slice() : null; };   // v0.99.154 a land with no dungeon (a town land) has no door
 // ---- v0.99.140 the ways that open as you go: is this tile open to you yet?
 const wwGift = t => WW_FIVE.find(id => WW_GIFTS[id].tiles.includes(t));
 function wwOpen(st, t) { if (t === 'I') return owEmblems(st) >= 4; if (t === 'r') return st.bosses.includes('S'); const id = wwGift(t); return !!id && st.bosses.includes(id); }
@@ -93,7 +95,7 @@ function wwShut(st, t) {
 // Saved in 'mtgpt.world': where you are (x, y, dir; dg = inside a dungeon), safe (wild steps since the last fight), repel (steps left), bag.repel
 // (Repels to use), bosses (lands whose boss you beat: their emblems; 'S' = the Shrine), chests (opened), guards (per land, how many guards beaten).
 const OW_KEY = 'mtgpt.world', OW_SAFE = 3, OW_ODDS = 8, OW_REPEL_STEPS = 60, OW_REPEL_PACK = 3, OW_REPEL_PRICE = 30, OW_VW = 15, OW_VH = 11;
-const OW_SCENE = { X: 0, G: 0, R: 4, W: 3, B: 2, U: 4, F: 6, A: 4, Z: 6, dungeon: 5, shrine: 6 };   // the battle backdrop for each land (WILDS_SCENES, src/94-wilds.js)
+const OW_SCENE = { X: 0, G: 0, R: 4, W: 3, B: 2, U: 4, F: 6, A: 4, Z: 6, J: 3, O: 11, Q: 7, P: 10, M: 9, K: 8, dungeon: 5, shrine: 6 };   // the battle backdrop for each land (WILDS_SCENES, src/94-wilds.js)
 const OW_PAL = {
   X: { g: '#6aa84f', w: '#5a9a42', tr: '#2f6b2a', tr2: '#3f8a35', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#c9a86a', tuft: '#ffd447' },
   G: { g: '#4f9a3a', w: '#3a7f2c', tr: '#1f5020', tr2: '#2f6b2a', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#b8955a', tuft: '#8fd06a' },
@@ -104,16 +106,24 @@ const OW_PAL = {
   F: { g: '#dfe8f2', w: '#c2d2e6', tr: '#3a5f5a', tr2: '#5a8a80', wa: '#7fb4d8', wa2: '#e8f6ff', road: '#a8a29a', tuft: '#ffffff' },
   A: { g: '#a08a70', w: '#8a6a4e', tr: '#5a5048', tr2: '#8a7a6c', wa: '#1c1a22', wa2: '#4a3f5e', road: '#b8b4ac', tuft: '#c87a4a' },
   Z: { g: '#8a84a8', w: '#6a5f94', tr: '#3a3458', tr2: '#5a5284', wa: '#0c0a1c', wa2: '#4a3f8a', road: '#d8d0f0', tuft: '#b48aff' },
+  // v0.99.154 the six new lands
+  J: { g: '#7ab04f', w: '#8ab85a', tr: '#2f6b2a', tr2: '#4f8a3a', wa: '#3f7fc5', wa2: '#7ab0e8', road: '#d0c8b4', tuft: '#f4e3a0' },
+  O: { g: '#b8b450', w: '#d8c060', tr: '#4f7a2a', tr2: '#7aa83a', wa: '#3f8fd0', wa2: '#8ac8f0', road: '#d8b878', tuft: '#fff0a0' },
+  Q: { g: '#e0d0a0', w: '#c8c080', tr: '#4f8a4a', tr2: '#7aa860', wa: '#2a7ac0', wa2: '#8ad0f4', road: '#c8b89a', tuft: '#8aa860' },
+  P: { g: '#b09878', w: '#9a8a5a', tr: '#6a5a4a', tr2: '#8a7a68', wa: '#1c1a22', wa2: '#4a3f5e', road: '#c8b8a0', tuft: '#6a8a4a' },
+  M: { g: '#6a7a5a', w: '#6a5a70', tr: '#2a3428', tr2: '#3a4636', wa: '#35524f', wa2: '#6a8a7a', road: '#8a8278', tuft: '#b88ac8' },
+  K: { g: '#e8c890', w: '#dcb878', tr: '#4a8a3a', tr2: '#6aa84a', wa: '#2a7ac0', wa2: '#7ac0f0', road: '#d0b080', tuft: '#f4dca0' },
 };
 const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: '#5a9ae0', p: '#6a4a24' }, R: { wall: '#3a2420', floor: '#5a3a2a', wa: '#d8502a', wa2: '#ffb347', p: '#ffb347' },
   W: { wall: '#8a8478', floor: '#c8bca0', wa: '#3f7fc5', wa2: '#7ab0e8', p: '#e8e0d0' }, B: { wall: '#2a2430', floor: '#3e3646', wa: '#35524f', wa2: '#6a8a7a', p: '#8a8a9a' }, U: { wall: '#2a4a5a', floor: '#4a7a7a', wa: '#2f6fb5', wa2: '#7ab8f0', p: '#9fe8ff' },
-  F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' } };
+  F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' },
+  J: { wall: '#8a8478', floor: '#c8bca0', p: '#e8e0d0' }, O: { wall: '#6a4a2a', floor: '#b89a5a', p: '#a0703c' }, Q: { wall: '#8a8478', floor: '#c8bca0', p: '#e8e4dc' }, P: { wall: '#6a5a48', floor: '#a89878', p: '#a89878' }, M: { wall: '#3a3440', floor: '#5a5262', p: '#8a8a9a' }, K: { wall: '#a8885a', floor: '#e0c088', p: '#e8c890' } };
 const owNum = (v, d) => Number.isFinite(+v) ? +v : d;
 function owState() {
   const v = lsGet(OW_KEY, null) || {}, lands = Object.keys(WILDS_DUNGEONS), list = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(ok))] : [];
-  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
+  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, room = !dg && typeof v.room === 'string' && owRoom(v.room) ? v.room : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
   const used = {}; if (v.used && typeof v.used === 'object') for (const [n, k] of Object.entries(v.used)) if (WILDS_CARDS[n] && Math.floor(+k) > 0) used[n] = Math.floor(+k);
-  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
+  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, room, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
     bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), guards: Object.fromEntries(lands.map(id => [id, Math.max(0, owNum(v.guards && v.guards[id], 0))])),
     wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)),
     // v0.99.138 the expedition: life (null = full), mana level, used cards, springs used since the last rest, experience, the intro seen
@@ -124,7 +134,8 @@ function owState() {
     // nights: the clock (steps since the morning), the day, whether the first night was explained; bounties: the board's and whether new ones are due;
     // the Bestiary: the creatures met (0) and beaten (how often), and the pages that paid their reward
     clock: Math.max(0, Math.min(OW_DAY - 1, Math.floor(owNum(v.clock, 0)))), day: Math.max(1, Math.floor(owNum(v.day, 1))), nights: !!v.nights, hunts: owHuntClean(v.hunts), fresh: v.fresh !== false,
-    book: v.book == null ? owBookSeed(v) : owBookClean(v.book), pages: list(v.pages, id => WILDS_REGIONS.some(r => r.id === id)) };
+    book: v.book == null ? owBookSeed(v) : owBookClean(v.book), pages: list(v.pages, id => WILDS_REGIONS.some(r => r.id === id)),
+    rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)) };   // v0.99.154 the rooms' chests you opened
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -132,18 +143,20 @@ function owUnlocked() { try { const st = wildsState(); return WILDS_TRAIL.every(
 const owEmblems = st => WW_FIVE.filter(id => st.bosses.includes(id)).length;
 // ---- the grid you are on: the world, or a dungeon
 function owGrid(st) {
+  if (st.room && !st.dg) return owRoomGrid(st.room);   // v0.99.154 inside a building (src/95-open-world-towns.js)
   if (!st.dg) { const W = wwWorld(); return { g: W.g, w: WW_W, h: WW_H, dg: null, signs: W.signs, W }; }
   const D = WILDS_DUNGEONS[st.dg.id], g = D.map.map(r => r.split('')); return { g, w: g[0].length, h: g.length, dg: st.dg.id, D };
 }
-const owTile = (G, x, y) => x < 0 || y < 0 || x >= G.w || y >= G.h ? (G.dg ? '#' : 'T') : G.g[y][x];
+const owTile = (G, x, y) => x < 0 || y < 0 || x >= G.w || y >= G.h ? (G.dg || G.inside ? '#' : 'T') : G.g[y][x];
 const owGuardDown = (st, id, k) => (st.guards[id] || 0) >= k;
 function owSolid(G, st, x, y) {
   const t = owTile(G, x, y);
   if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
+  if (G.inside) return OW_ROOM_SOLID.includes(t);
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
-  return 'T~KSCHFVYNfpn$'.includes(t);
+  return 'T~KSCHFVYNfpn$Rwlmqcj'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -154,7 +167,7 @@ function openWorld() {
   try { closeTown(); } catch (e) { /* no town */ }
   try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
   document.body.append(h('div', { id: 'wildsRoot', class: 'town wilds ow', 'data-ow': '1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Open World' })); document.body.classList.add('wilds-on');
-  { const s = owState(); s.dg = null; [s.x, s.y] = WW_ARRIVE; s.dir = 'up'; s.safe = 0; owSave(s); }   // v0.99.139 you always come in by the gate, not where you last stood
+  { const s = owState(); s.dg = null; s.room = null; [s.x, s.y] = WW_ARRIVE; s.dir = 'up'; s.safe = 0; owSave(s); }   // v0.99.139 you always come in by the gate, not where you last stood
   owView();
   const st = owState(); if (!st.seen.length) { st.seen.push('X'); owSave(st); wildsDialog('The Open World', ['Five lands lie round the Crossroads, one for each colour of Magic, and more lie past those. Roads are safe; in the tall grass wild creatures can attack.', 'Each land has a dungeon with guards, a chest and a boss. A boss you beat gives its land’s emblem, and each emblem opens ways that were closed. With all five, the Shrine at the Crossroads calls the Spirit Dragon.', 'Losing a fight is no disaster: you wake at the camp (or outside the dungeon), with nothing lost. A Repel from the Card Shop (Supplies) keeps wild creatures away for a while.'], [{ text: 'Let’s go', primary: true, fn: owExpIntro }]); return; }
   owExpIntro();
@@ -166,7 +179,9 @@ function owClose(toTown) {
 }
 function owStop() { if (owRun) { cancelAnimationFrame(owRun.raf); const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); } owRun = null; }
 function owSay(text) { wildsSay(text); }
-function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; return wwRegionAt(st.x, st.y).name; }
+function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (st.room) return owRoom(st.room).name; const reg = wwRegionAt(st.x, st.y); return reg.town && reg.town !== reg.name && owInTown(st.x, st.y) ? `${reg.town}, ${owLow(reg.name)}` : reg.name; }
+// near a town's buildings (for the place's name)
+function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
   const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st);
@@ -184,7 +199,7 @@ function owView() {
       h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
-  if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
+  if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
   cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
   owHud();
   const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); owRun.raf = requestAnimationFrame(loop); };
@@ -216,16 +231,18 @@ function owWalkTo(tx, ty) {
   const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]]; let found = null, n = 0;
   while (q.length && n++ < 4000) { const [x, y] = q.shift();
     if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
-    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
-  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : 'SHCFVYNL$vioxgsbIr').includes(owTile(G, use[0], use[1])) || (!G.dg && owHuntAt(st, use[0], use[1]))) ? use : null;
+  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwj').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && owHuntAt(st, use[0], use[1]))) ? use : null;
 }
 function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, a person, a chest, a waystone, a spring or the camp to use it.'); }
 // the tile in front of you: signs, the shrine, the camp, the broken bridge; in a dungeon its guards and boss
 function owBump(x, y) {
   const st = owState(), G = owRun ? owRun.G : owGrid(st), t = owTile(G, x, y);
   if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
+  if (G.inside) return owRoomBump(G, st, x, y, t);
+  if ('qmwjR'.includes(t)) return owTownBump(G, st, x, y, t);
   if (t === ',') { const b = owHuntAt(st, x, y); if (b) owHuntDlg(b); return !!b; }
   if (t === 'S') { owSay(G.signs[x + ',' + y] || 'A weathered signpost.'); return true; }
   if (t === 'H') { owShrineDlg(); return true; }
@@ -243,9 +260,11 @@ function owArrive(x, y) {
   const r = owRun, st = owState(), G = r.G, t = owTile(G, x, y);
   st.x = x; st.y = y; st.dir = r.dir;
   const hour = owHour(st.clock), turned = owTick(st); if (turned || hour !== owHour(st.clock)) { owSave(st); owHud(); }   // time passes as you walk
-  if (turned && owTurned(st, 'EDc'.includes(t))) return false;   // the first night is explained: nothing else happens on this step (a door or a chest goes first: the next night explains it)
+  if (turned && owTurned(st, 'EDcd'.includes(t))) return false;   // the first night is explained: nothing else happens on this step (a door or a chest goes first: the next night explains it)
+  if (G.inside) { if (t === 'E') { owLeaveRoom(st); return true; } owSave(st); return false; }   // v0.99.154 inside a building: the door out
   if (!G.dg) {
     if (t === 'E') { owSave(st); owClose(true); return true; }
+    if (t === 'd') return owEnterRoom(st, x, y);
     if (t === 'D') { const reg = wwRegionAt(x, y); st.dg = { id: reg.id }; [st.x, st.y] = owDgStart(reg.id); st.dir = 'up'; owSave(st); owView(); owSay(`${WILDS_DUNGEONS[reg.id].name}: guards block the halls, and its boss waits at the back.`); return true; }
     const reg = wwRegionAt(x, y);
     if (!st.seen.includes(reg.id)) { st.seen.push(reg.id); owSay(reg.tier ? `${reg.name}${reg.colour ? `, the ${reg.colour} land` : ''}. Danger ${WW_STARS(reg.tier)}.` : reg.name); }
@@ -340,7 +359,7 @@ function owDuelEnd(D, won, why) {
   if (!won) {   // v0.99.138 you wake at the camp, rested (dungeon progress stays)
     st.losses++; D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy);
     D.owWake = st.dg ? `You come to by the campfire at the Crossroads, far from ${WILDS_DUNGEONS[st.dg.id].name}. Its guards stay beaten.` : 'You wake up by the campfire at the Crossroads.';
-    st.dg = null; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; st.safe = 0; owSave(st); owRest(); return;
+    st.dg = null; st.room = null; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; st.safe = 0; owSave(st); owRest(); return;
   }
   st.wins++; const before = owExp(st); let coins = 0, pack = 0, extra = '';
   if (S.world === 'wild') coins = Math.round((6 + 4 * S.tier) * (S.night ? 1.5 : 1));
@@ -377,7 +396,7 @@ function townWorldGate() {
   const w = owState(); townDialog('The Open World', null, ['Past the north gate lie five lands, one for each colour of Magic, round the Crossroads, and more lie past those. Roads are safe; tall grass is where wild creatures attack.', `Emblems: ${owEmblems(w)} of 5.${owWays(w).length > 1 ? ' Waystones take you back to the lands you have touched one in.' : ''}`], [{ text: 'Go through', primary: true, fn: openWorld }]);
 }
 // ---- drawing: the camera follows you; every tile is drawn in code (wwHash gives each tile its own details, the same every visit)
-function owCam(r) { const G = r.G; return [Math.max(0, Math.min(G.w - r.vw, r.fx - (r.vw - 1) / 2)), Math.max(0, Math.min(G.h - r.vh, r.fy - (r.vh - 1) / 2))]; }
+function owCam(r) { const G = r.G, c = (n, v, f) => n <= v ? (n - v) / 2 : Math.max(0, Math.min(n - v, f - (v - 1) / 2)); return [c(G.w, r.vw, r.fx), c(G.h, r.vh, r.fy)]; }   // v0.99.154 a room smaller than the view sits in its middle
 const OW_SPR = new Map();
 function owSprite(name) { if (!OW_SPR.has(name)) { const f = WILDS_FOES[name] || { col: [], ty: 'Creature' }; OW_SPR.set(name, wildsSpriteCv({ name, foe: true, col: f.col, ty: f.ty })); } return OW_SPR.get(name); }
 function owDraw(ts) {
@@ -388,7 +407,7 @@ function owDraw(ts) {
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
   ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
   townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left');
-  if (!G.dg && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+  if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }

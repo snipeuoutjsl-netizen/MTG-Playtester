@@ -43,7 +43,7 @@ function owCampDlg() {
   const st = owState(), e = owExp(st), ws = wildsState();
   const usedList = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]).map(([n, k]) => `${n} ×${Math.min(k, ws.deck[n])}`);
   const rest = night => () => { owStop(); owRest(night); owView(); owSay(`You rest by the fire till ${night ? 'night' : 'morning'}. Life full, every card back, mana 1, and the springs flow again.`); };
-  wildsDialog('The camp', ['A campfire at the Crossroads. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.', 'You choose when to wake. By night stronger creatures are out, and they carry more.', `Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
+  wildsDialog('The camp', [`A campfire${wwRegionAt(st.x, st.y).id === 'X' ? ' at the Crossroads' : `, in ${owLow(wwRegionAt(st.x, st.y).name)}`}. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.`, 'You choose when to wake. By night stronger creatures are out, and they carry more.', `Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
     [{ text: 'Rest by the fire till morning', primary: true, fn: rest(false) }, { text: 'Rest by the fire till night', fn: rest(true) },
      { text: 'Change your deck', fn: () => wildsDeckDlg('') }, { text: 'Travel', title: 'Go to a waystone you have touched', fn: () => owMapDlg(true) }]);
 }

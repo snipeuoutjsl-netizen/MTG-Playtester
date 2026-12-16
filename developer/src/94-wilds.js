@@ -136,6 +136,42 @@ const WILDS_FOES = {
   'Hexplate Golem': { p: 5, t: 7, kw: [], ty: 'Artifact Creature — Golem', col: [] },
   'Quakestrider Ceratops': { p: 12, t: 8, kw: [], ty: 'Creature — Dinosaur', col: ['G'] },
   'Risen Sanctuary': { p: 8, t: 8, kw: ['vigilance'], ty: 'Creature — Elemental', col: ['W', 'G'] },
+  // v0.99.154 the six lands past the five (src/95-open-world-lands.js): Benalia, Kinsbaile, Sea Gate, the Hedron Fields, Thraben and Naktamun
+  'Suntail Hawk': { p: 1, t: 1, kw: ['flying'], ty: 'Creature — Bird', col: ['W'] },
+  'Benalish Knight': { p: 2, t: 2, kw: ['flash', 'first strike'], ty: 'Creature — Human Knight', col: ['W'] },
+  'Llanowar Elves': { p: 1, t: 1, kw: [], ty: 'Creature — Elf Druid', col: ['G'] },
+  'Mammoth Spider': { p: 3, t: 5, kw: ['reach'], ty: 'Creature — Spider', col: ['G'] },
+  'Elvish Warrior': { p: 2, t: 3, kw: [], ty: 'Creature — Elf Warrior', col: ['G'] },
+  'Leaf Gilder': { p: 2, t: 1, kw: [], ty: 'Creature — Elf Druid', col: ['G'] },
+  'Plover Knights': { p: 3, t: 3, kw: ['flying', 'first strike'], ty: 'Creature — Kithkin Knight', col: ['W'] },
+  'Moonglove Winnower': { p: 2, t: 3, kw: ['deathtouch'], ty: 'Creature — Elf Rogue', col: ['B'] },
+  'Ironroot Treefolk': { p: 3, t: 5, kw: [], ty: 'Creature — Treefolk', col: ['G'] },
+  'Merfolk of the Pearl Trident': { p: 1, t: 1, kw: [], ty: 'Creature — Merfolk', col: ['U'] },
+  'Coral Eel': { p: 2, t: 1, kw: [], ty: 'Creature — Fish', col: ['U'] },
+  'Horned Turtle': { p: 1, t: 4, kw: [], ty: 'Creature — Turtle', col: ['U'] },
+  'Kraken Hatchling': { p: 0, t: 4, kw: [], ty: 'Creature — Kraken', col: ['U'] },
+  'Snapping Drake': { p: 3, t: 2, kw: ['flying'], ty: 'Creature — Drake', col: ['U'] },
+  'Giant Octopus': { p: 3, t: 3, kw: [], ty: 'Creature — Octopus', col: ['U'] },
+  'Fortress Crab': { p: 1, t: 6, kw: [], ty: 'Creature — Crab', col: ['U'] },
+  'Sky Ruin Drake': { p: 2, t: 5, kw: ['flying'], ty: 'Creature — Drake', col: ['U'] },
+  'Giant Scorpion': { p: 1, t: 3, kw: ['deathtouch'], ty: 'Creature — Scorpion', col: ['B'] },
+  'Shatterskull Giant': { p: 4, t: 3, kw: [], ty: 'Creature — Giant Warrior', col: ['R'] },
+  'Leatherback Baloth': { p: 4, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Chapel Geist': { p: 2, t: 3, kw: ['flying'], ty: 'Creature — Spirit', col: ['W'] },
+  'Markov Patrician': { p: 0, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Abbey Griffin': { p: 2, t: 2, kw: ['flying', 'vigilance'], ty: 'Creature — Griffin', col: ['W'] },
+  'Thraben Purebloods': { p: 3, t: 5, kw: [], ty: 'Creature — Dog', col: ['W'] },
+  'Kindercatch': { p: 6, t: 6, kw: [], ty: 'Creature — Spirit', col: ['G'] },
+  'Hollowhenge Beast': { p: 5, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Dune Beetle': { p: 1, t: 4, kw: [], ty: 'Creature — Insect', col: ['B'] },
+  'Cursed Minotaur': { p: 3, t: 2, kw: ['menace'], ty: 'Creature — Zombie Minotaur', col: ['B'] },
+  'Pouncing Cheetah': { p: 3, t: 2, kw: ['flash'], ty: 'Creature — Cat', col: ['G'] },
+  'Colossapede': { p: 5, t: 5, kw: [], ty: 'Creature — Insect', col: ['G'] },
+  'Sir Shandlar of Eberyn': { p: 4, t: 7, kw: [], ty: 'Legendary Creature — Human Knight', col: ['W', 'G'] },
+  'Torsten Von Ursus': { p: 5, t: 5, kw: [], ty: 'Legendary Creature — Human Soldier', col: ['W', 'G'] },
+  'Lady Orca': { p: 7, t: 4, kw: [], ty: 'Legendary Creature — Demon', col: ['B', 'R'] },
+  'Jerrard of the Closed Fist': { p: 6, t: 5, kw: [], ty: 'Legendary Creature — Human Knight', col: ['R', 'G'] },
+  'Palladia-Mors': { p: 7, t: 7, kw: ['flying', 'trample'], ty: 'Legendary Creature — Elder Dragon', col: ['W', 'R', 'G'] },
 };
 // The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
 // at: where the stop sits on the 20 x 12 trail map.
@@ -281,6 +317,22 @@ const WILDS_CARDS = {
   'Hexplate Golem': { t: 'Artifact Creature — Golem', mc: '{7}', cmc: 7, pt: '5/7', tx: '', col: [] },
   'Quakestrider Ceratops': { t: 'Creature — Dinosaur', mc: '{3}{G}{G}{G}', cmc: 6, pt: '12/8', tx: '', col: ['G'] },
   'Risen Sanctuary': { t: 'Creature — Elemental', mc: '{5}{G}{W}', cmc: 7, pt: '8/8', tx: 'Vigilance', col: ['W', 'G'] },
+  // v0.99.154 the six new lands: their creatures of the night (each can drop its own card) and their legends (beaten, they join you)
+  'Elvish Warrior': { t: 'Creature — Elf Warrior', mc: '{G}{G}', cmc: 2, pt: '2/3', tx: '', col: ['G'] },
+  'Ironroot Treefolk': { t: 'Creature — Treefolk', mc: '{4}{G}', cmc: 5, pt: '3/5', tx: '', col: ['G'] },
+  'Merfolk of the Pearl Trident': { t: 'Creature — Merfolk', mc: '{U}', cmc: 1, pt: '1/1', tx: '', col: ['U'] },
+  'Giant Octopus': { t: 'Creature — Octopus', mc: '{3}{U}', cmc: 4, pt: '3/3', tx: '', col: ['U'] },
+  'Fortress Crab': { t: 'Creature — Crab', mc: '{3}{U}', cmc: 4, pt: '1/6', tx: '', col: ['U'] },
+  'Shatterskull Giant': { t: 'Creature — Giant Warrior', mc: '{2}{R}{R}', cmc: 4, pt: '4/3', tx: '', col: ['R'] },
+  'Kindercatch': { t: 'Creature — Spirit', mc: '{3}{G}{G}{G}', cmc: 6, pt: '6/6', tx: '', col: ['G'] },
+  'Hollowhenge Beast': { t: 'Creature — Beast', mc: '{3}{G}{G}', cmc: 5, pt: '5/5', tx: '', col: ['G'] },
+  'Colossapede': { t: 'Creature — Insect', mc: '{4}{G}', cmc: 5, pt: '5/5', tx: '', col: ['G'] },
+  'Dune Beetle': { t: 'Creature — Insect', mc: '{1}{B}', cmc: 2, pt: '1/4', tx: '', col: ['B'] },
+  'Sir Shandlar of Eberyn': { t: 'Legendary Creature — Human Knight', mc: '{4}{G}{W}', cmc: 6, pt: '4/7', tx: '', col: ['W', 'G'] },
+  'Torsten Von Ursus': { t: 'Legendary Creature — Human Soldier', mc: '{3}{G}{G}{W}', cmc: 6, pt: '5/5', tx: '', col: ['W', 'G'] },
+  'Lady Orca': { t: 'Legendary Creature — Demon', mc: '{5}{B}{R}', cmc: 7, pt: '7/4', tx: '', col: ['B', 'R'] },
+  'Jerrard of the Closed Fist': { t: 'Legendary Creature — Human Knight', mc: '{3}{R}{G}{G}', cmc: 6, pt: '6/5', tx: '', col: ['R', 'G'] },
+  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample', col: ['W', 'R', 'G'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -666,9 +718,9 @@ const WILDS_SPRITES = {
   ghost: ['................', '.....oooooo.....', '....obbbbbbo....', '...obblbbbbbo...', '...obkbbbbkbo...', '...obbbbbbbbo...', '...obbboobbbo...', '..oobbbbbbbboo..', '.obbbbbbbbbbbbo.', '.oboobbbbbboobo.', '..o.obbbbbbo.o..', '....obbbbbbo....', '....obbdbbbo....', '....obo.obbo....', '.....o...oo.....', '................'],
   blob: ['................', '................', '................', '................', '................', '................', '.....oooooo.....', '....obbbbbbo....', '...obbbbbbbbo...', '..obbkbbbbkbbo..', '..obbbbbbbbbbo..', '.obbbbllllbbbbo.', '.obbbbbbbbbbbbo.', 'oobbbbbbbbbbbboo', 'oooooooooooooooo', '................'],
 };
-const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice|Sphinx|Gargoyle)\b/, 'wing'], [/\b(?:Crocodile|Basilisk|Frog)\b/, 'lizard'], [/\b(?:Octopus|Eldrazi)\b/, 'squid'], [/\b(?:Spirit|Illusion)\b/, 'ghost'], [/\b(?:Spider|Insect)\b/, 'spider'],
+const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice|Sphinx|Gargoyle)\b/, 'wing'], [/\b(?:Crocodile|Basilisk|Frog|Fish|Turtle|Crab)\b/, 'lizard'], [/\b(?:Octopus|Kraken|Eldrazi)\b/, 'squid'], [/\b(?:Spirit|Illusion)\b/, 'ghost'], [/\b(?:Spider|Insect|Scorpion)\b/, 'spider'],
   [/\b(?:Wurm|Serpent|Snake|Leviathan)\b/, 'wurm'], [/\b(?:Rat|Mouse|Squirrel)\b/, 'rat'], [/\b(?:Goblin|Kobold)\b/, 'goblin'],
-  [/\b(?:Bear|Wolf|Cat|Dog|Hound|Beast|Dinosaur|Boar|Elk|Ox|Fox|Hyena|Lizard|Lion|Ape|Unicorn|Centaur|Kavu)\b/, 'beast'], [/\b(?:Ooze|Elemental|Horror|Slug|Wall)\b/, 'blob']];
+  [/\b(?:Bear|Wolf|Cat|Dog|Hound|Beast|Dinosaur|Boar|Elk|Ox|Fox|Hyena|Lizard|Lion|Ape|Unicorn|Centaur|Kavu|Horse)\b/, 'beast'], [/\b(?:Ooze|Elemental|Horror|Slug|Wall|Treefolk)\b/, 'blob']];
 const WILDS_COL = { W: '#e8dcb8', U: '#4a88d0', B: '#6a5a8a', R: '#c8553a', G: '#4f9a3a', '': '#a8a8b8' };
 function wildsKind(ty) { const sub = String(ty || '').split('—')[1] || ''; for (const [re, k] of WILDS_KINDS) if (re.test(sub)) return k; return 'humanoid'; }
 function wildsSpriteCv(c) {
@@ -841,6 +893,12 @@ const WILDS_SCENES = [
   { sky: ['#6aa8e0', '#9ccaf0', '#d8ecf8'], ground: '#8a8a96', far: 'cliffs', farC: '#5a5a66' },  // The cliffs
   { sky: ['#0c0806', '#17110c', '#241a12'], ground: '#4a3a2c', far: 'cave', farC: '#3a2e24' },    // The wurm's den
   { sky: ['#0a0e2a', '#161c48', '#28325e'], ground: '#dfe8f2', far: 'peak', farC: '#7a84a8' },    // Dragon peak, by night
+  // v0.99.154 the six new lands
+  { sky: ['#3f8fd8', '#7ab8ec', '#c4e4f8'], ground: '#d8c48a', far: 'sea', farC: '#2f6fb5' },      // The coast (Sea Gate)
+  { sky: ['#e0904a', '#f0b86a', '#f8e0a8'], ground: '#e0b870', far: 'dunes', farC: '#c8904c' },   // The desert (Naktamun)
+  { sky: ['#4a4458', '#6a6478', '#8a8496'], ground: '#5a4a5e', far: 'moor', farC: '#2a2434' },    // The moor (Thraben)
+  { sky: ['#5a9ad8', '#8ac0ea', '#d0e8f4'], ground: '#a8906a', far: 'spires', farC: '#7a6a5a' },  // The Hedron Fields
+  { sky: ['#6ab0e8', '#a8d4f0', '#f4ecc0'], ground: '#c8b450', far: 'meadow', farC: '#4f8a3a' },  // The Goldmeadow (Kinsbaile)
 ];
 function wildsDrawScene(cv, stop) {
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = WILDS_SCENES[stop] || WILDS_SCENES[0], hz = Math.round(H * 0.42), R = townR;
@@ -862,13 +920,30 @@ function wildsDrawScene(cv, stop) {
   else if (S.far === 'cave') { ridge(f, hz - 6, 5, 4, 0); rect(fd, 0, 0, W, Math.round(H * 0.08)); for (let x = 1; x < W; x += 4 + Math.floor(R() * 6)) tri(x, Math.round(H * 0.08), 4 + Math.floor(R() * 8), fd, f, true);
     for (let k = 0; k < 3; k++) rect('#9fd3ff', W * (0.2 + 0.3 * k) + R() * 6, hz - 4 - R() * 6, 1, 2); }
   else if (S.far === 'peak') { for (const [px, ph] of [[0.25, 0.75], [0.55, 1], [0.85, 0.7]]) { const th = Math.round(hz * 0.6 * ph), cx = W * px; for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 1.1); rect(j < th * 0.3 ? '#f4f8ff' : j % 5 === 2 ? fl : f, cx - Math.floor(w / 2), hz - th + j, w, 1); } } }
+  else if (S.far === 'sea') { rect(f, 0, hz - 10, W, 11); for (let y = hz - 9; y < hz; y += 3) for (let x = (y * 7) % 11; x < W; x += 11 + Math.floor(R() * 8)) rect('#9fd3ff', x, y, 4, 1);
+    const lx = W * 0.82; rect('#e8e0d0', lx - 2, hz - 26, 5, 18); rect('#c84a3a', lx - 2, hz - 20, 5, 3); rect('#3a3a44', lx - 3, hz - 29, 7, 3); rect('#ffd447', lx - 1, hz - 28, 3, 2); rect('#8a8478', lx - 5, hz - 9, 11, 3);
+    for (const sx of [0.22, 0.5]) { const cx = W * sx; rect('#6a4220', cx - 6, hz - 6, 12, 2); rect('#f4ecd8', cx - 1, hz - 15, 1, 9); tri(cx + 3, hz - 7, 8, '#f4ecd8', '#ffffff'); } }
+  else if (S.far === 'dunes') { ridge(townShade(f, 0.12), hz - 6, 5, 16, 0.7); const px = W * 0.7, ph = Math.round(hz * 0.45); for (let j = 0; j < ph; j++) { const w = 1 + 2 * j; rect(j % 6 === 3 ? '#c8a060' : '#e8c890', px - j, hz - ph + j, w, 1); rect('#b88a50', px, hz - ph + j, j + 1, 1); }
+    rect('#fff4c0', px - 1, hz - ph, 3, 2); for (const ox of [0.15, 0.36]) { const cx = W * ox; rect('#d8b070', cx - 2, hz - 22, 4, 22); rect('#f4d890', cx - 1, hz - 25, 2, 3); rect('#4a8ad0', cx - 1, hz - 18, 2, 2); } ridge(f, hz - 1, 3, 9, 2.4); }
+  else if (S.far === 'moor') { ridge(fd, hz - 4, 3, 12, 0.3); const cx = W * 0.62; rect(f, cx - 12, hz - 14, 24, 14); tri(cx, hz - 13, 9, f, fl); rect(f, cx + 8, hz - 34, 5, 22); tri(cx + 10, hz - 33, 12, f, fl); rect('#ffd447', cx - 6, hz - 9, 2, 3); rect('#ffd447', cx + 2, hz - 9, 2, 3); rect('#ffd447', cx + 10, hz - 26, 1, 2);
+    for (let x = 4; x < W; x += 17 + Math.floor(R() * 20)) { if (Math.abs(x - cx) < 20) continue; const th = 10 + Math.floor(R() * 8); rect(f, x, hz - th, 2, th); rect(f, x - 4, hz - th + 2, 4, 1); rect(f, x + 2, hz - th + 4, 4, 1); rect(f, x - 2, hz - th - 2, 1, 3); }
+    rect('#c8c0d880', 0, hz - 3, W, 2); }
+  else if (S.far === 'spires') { ridge(fd, hz - 3, 4, 10, 1.1); for (const [sx, sh2, fy] of [[0.12, 30, 0.15], [0.33, 22, 0.32], [0.55, 36, 0.1], [0.78, 18, 0.4], [0.92, 26, 0.22]]) { const cx = W * sx, cy = hz * fy;
+      for (let j = 0; j < sh2; j++) { const w = Math.max(1, Math.round(5 - Math.abs(j - sh2 / 2) * 8 / sh2)); rect(j % 7 === 3 ? '#e8d8a8' : j < sh2 / 2 ? fl : f, cx - w, cy + j, w * 2, 1); } rect('#8ff0ff', cx - 1, cy + sh2 / 2 - 1, 2, 2); }
+    for (let x = 0; x < W; x += 9 + Math.floor(R() * 10)) { const th = 6 + Math.floor(R() * 9); rect(fd, x, hz - th, 3, th + 1); } }
+  else if (S.far === 'meadow') { ridge(townShade(f, 0.1), hz - 6, 4, 13, 0.4); for (const [tx2, th] of [[0.1, 0.8], [0.85, 0.95]]) { const cx = W * tx2, hh = Math.round(hz * th); rect('#6a4a2a', cx - 3, hz - hh * 0.55, 7, hh * 0.55 + 1); for (let k = 0; k < 3; k++) rect(k === 1 ? fl : f, cx - 14 + k * 4, hz - hh + k * 6, 28 - k * 8, 12); }
+    for (const hx of [0.38, 0.55]) { const cx = W * hx; rect('#e8dcb8', cx - 5, hz - 8, 10, 8); tri(cx, hz - 8, 7, '#c8904c', '#e0a860'); rect('#5a3a24', cx - 1, hz - 4, 3, 4); } }
   // the ground: darker toward the horizon, with specks
   for (let k = 0; k < 4; k++) rect(townShade(g, [-0.18, -0.1, -0.03, 0.04][k]), 0, hz + Math.floor((H - hz) * k / 4), W, Math.ceil((H - hz) / 4) + 1);
   for (let k = 0; k < W * (H - hz) / 30; k++) rect(townShade(g, R() < 0.5 ? -0.14 : 0.12), R() * W, hz + 1 + R() * (H - hz), R() < 0.5 ? 1 : 2, 1);
   if (S.far === 'bog') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8), w = 12 + R() * 16; rect('#35524f', px, py, w, 3); rect('#35524f', px + 2, py - 1, w - 4, 5); rect('#6a8a8a', px + 3, py, 4, 1); }
   if (S.far === 'cave' || S.far === 'camp') for (let k = 0; k < 5; k++) rect(S.far === 'cave' ? '#e8dcb8' : '#7a6040', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
   if (S.far === 'peak') for (let k = 0; k < 6; k++) rect('#b8c8dc', R() * W, hz + 2 + R() * (H - hz - 3), 6 + R() * 8, 1);
-  if (S.far === 'trees' || S.far === 'hills') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
+  if (S.far === 'sea') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#f4ecd8', px, py, 2, 1); rect('#c8a070', px + 3, py + 1, 1, 1); }
+  if (S.far === 'dunes') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 6); rect(townShade(g, 0.12), px, py, 18 + R() * 14, 1); rect(townShade(g, -0.1), px + 4, py + 1, 12, 1); }
+  if (S.far === 'moor') for (let k = 0; k < 8; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#9a6aa8', px, py, 2, 1); rect('#3a2a3e', px, py + 1, 2, 1); }
+  if (S.far === 'spires') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8); rect('#8a7860', px, py, 7, 3); rect('#c8b890', px + 1, py, 5, 1); }
+  if (S.far === 'trees' || S.far === 'hills' || S.far === 'meadow') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
 }
 // anchor points (the bottom centre of each unit) for n units in a zone of the ground: columns of up to 2 (3 or 4 when crowded), every other column
 // half a row lower; the first column is at the back for the enemies (left) and nearest you for your creatures (right). s: the sprite's size, a

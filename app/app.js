@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.153';
+const APP_VERSION = '0.99.154';
 const CHANGELOG = [
+  { v: '0.99.154', title: 'A bigger world: six new lands, four towns and buildings to walk into', notes: ["THE OPEN WORLD IS TWICE AS BIG: it is now four lands by four, with six new lands to the east and south.", "Benalia (Dominaria): a walled knights' city with an inn, an outfitter, the Hall of the Seven Families, the chapel of Serra and the Benalish stables.", "The Goldmeadow (Lorwyn): Kinsbaile, a kithkin village of round thatched cottages among the wheat.", "The Saltwind Coast (Zendikar): Sea Gate on the shore, with a lighthouse, the Salt and Anchor and the Expeditionary House.", "The Hedron Fields (Zendikar): wild ground under floating hedrons.", "The Moorland (Innistrad): Thraben, with its cathedral, an apothecary and shuttered houses. Lady Orca waits behind the grave gate.", "The Sunscorched Desert (Amonkhet): Naktamun, with the Temple of the Gods and a bazaar.", "WALK INTO BUILDINGS: step onto a door to go inside. Inns let you sleep till morning or till night for 10 coins (life to full, used cards back); shops sell Potions, Elixirs and Repels; priests heal you; bookshelves have books to read, and some rooms have a chest.", "Towns have people to talk to, signs, statues, market stalls, wells and lamps that light up at night.", "35 new creatures to meet, among them five legends (Sir Shandlar of Eberyn, Torsten Von Ursus, Jerrard of the Closed Fist, Lady Orca and the Elder Dragon Palladia-Mors), and 15 new cards to win.", "The signs at the edges of the old lands now point the way, and the map shows all 16 lands."] },
   { v: '0.99.153', title: 'A living world: spell effects, moving creatures, birds and cloud shadows', notes: ["BATTLES MOVE. At the start of a fight everyone walks in: the enemies from the left, you and your creatures from the right.", "Creatures shuffle from foot to foot while they wait, one pixel at a time.", "An attacker runs at its enemy and back, and when the enemies attack each one runs at its blocker, or at you.", "SPELLS HAVE EFFECTS in their colour: you raise your hands, a bolt flies from you to the target and bursts there, and its damage shows as it lands.", "A spell that hits every creature sweeps a wave across the field; a boost, a gain of life or a draw rises in sparkles.", "A creature you cast arrives from a flash of light in a ring on the ground, and so do tokens. A creature's own enters ability flies from that creature.", "When you win, you and your creatures jump for joy.", "THE OPEN WORLD has a sky: the shadows of clouds drift over the ground, and flocks of birds cross overhead with their shadows below them (gulls over the isles and the heights, crows in the barrens, bats by night).", "Calm motion (Settings, Accessibility) or your system's reduced motion turns all of it off."] },
   { v: '0.99.152', title: 'Bigger battle text on handhelds, a pointing cursor, and battle sounds', notes: ["BATTLES ON A HANDHELD (such as the Retroid Pocket) are drawn larger, up to one and a half times, so their words are readable on a small screen. The scene and the windows still share the screen and nothing scrolls. Upright phones keep their own layout.", "In a short scene the creatures stand side by side instead of on top of each other.", "WITH A GAME CONTROLLER a bouncing pointer sits beside the card or creature you are on, the way old console RPGs show it, and the top bar lists what the buttons do (A choose, B back, X end turn, Y Potion in the Open World, L1 and R1 lists).", "L1 and R1 switch between the lists in a battle (Spells, Fight and Bag; or Block, Spells and Bag when the enemies attack).", "The first press of a controller in a battle lands on a card or a choice, never on End turn.", "A list with nothing in it keeps the highlight on its command.", "BATTLE SOUNDS: hits, spells, boosts, winning and losing now make sounds in the Wilds and the Open World, and the controller's cursor blips softly as it moves and chooses in the town and the Wilds. Settings, Sound: the new Game menus switch turns the blips off.", "The controller tip now names the buttons as they are printed on the pad."] },
   { v: '0.99.151', title: 'Battles in a command window, and full game-controller play', notes: ["WILDS AND OPEN WORLD BATTLES have a new screen in the way of old console RPGs. A message window at the top says what just happened, the battle scene fills the middle, and at the bottom a small command window holds Spells, Fight (Block when the enemies attack), Bag, Run and End turn.", "Beside the commands, a list shows what you chose: the cards in your hand, your creatures, the enemies to fight, the targets of a spell, the blockers, or your Bag (Potions in the Open World, and your relics). Tapping creatures in the scene still works too.", "The battle now fits any screen without scrolling. The scene takes whatever room is left, and a long list scrolls inside its own window, so the commands always stay in view (on a handheld such as the Retroid Pocket Flip 2, the blockers used to push the screen down).", "GAME CONTROLLERS now work across the whole app: the Library, every menu and window, Settings, the card table, the life tracker, town, the Wilds and the Open World. A handheld's built-in controls (a Retroid, an Ayn, a Steam Deck's browser) or an Xbox, PlayStation or other pad: press any button and it works.", "The D-pad or left stick moves a yellow highlight; A presses; B goes back. On the table: twice A on a card plays or taps it, X opens its menu, Y draws, Start goes to the next phase, Select opens the gear menu, L1 undoes, R1 untaps everything. In a battle: X ends your turn and Y drinks a Potion. In town and on the Open World map the D-pad walks.", "Confirm button on the right (Nintendo-style)? Settings → Accessibility → Nintendo-style buttons swaps A with B and X with Y."] },
@@ -21009,6 +21010,42 @@ const WILDS_FOES = {
   'Hexplate Golem': { p: 5, t: 7, kw: [], ty: 'Artifact Creature — Golem', col: [] },
   'Quakestrider Ceratops': { p: 12, t: 8, kw: [], ty: 'Creature — Dinosaur', col: ['G'] },
   'Risen Sanctuary': { p: 8, t: 8, kw: ['vigilance'], ty: 'Creature — Elemental', col: ['W', 'G'] },
+  // v0.99.154 the six lands past the five (src/95-open-world-lands.js): Benalia, Kinsbaile, Sea Gate, the Hedron Fields, Thraben and Naktamun
+  'Suntail Hawk': { p: 1, t: 1, kw: ['flying'], ty: 'Creature — Bird', col: ['W'] },
+  'Benalish Knight': { p: 2, t: 2, kw: ['flash', 'first strike'], ty: 'Creature — Human Knight', col: ['W'] },
+  'Llanowar Elves': { p: 1, t: 1, kw: [], ty: 'Creature — Elf Druid', col: ['G'] },
+  'Mammoth Spider': { p: 3, t: 5, kw: ['reach'], ty: 'Creature — Spider', col: ['G'] },
+  'Elvish Warrior': { p: 2, t: 3, kw: [], ty: 'Creature — Elf Warrior', col: ['G'] },
+  'Leaf Gilder': { p: 2, t: 1, kw: [], ty: 'Creature — Elf Druid', col: ['G'] },
+  'Plover Knights': { p: 3, t: 3, kw: ['flying', 'first strike'], ty: 'Creature — Kithkin Knight', col: ['W'] },
+  'Moonglove Winnower': { p: 2, t: 3, kw: ['deathtouch'], ty: 'Creature — Elf Rogue', col: ['B'] },
+  'Ironroot Treefolk': { p: 3, t: 5, kw: [], ty: 'Creature — Treefolk', col: ['G'] },
+  'Merfolk of the Pearl Trident': { p: 1, t: 1, kw: [], ty: 'Creature — Merfolk', col: ['U'] },
+  'Coral Eel': { p: 2, t: 1, kw: [], ty: 'Creature — Fish', col: ['U'] },
+  'Horned Turtle': { p: 1, t: 4, kw: [], ty: 'Creature — Turtle', col: ['U'] },
+  'Kraken Hatchling': { p: 0, t: 4, kw: [], ty: 'Creature — Kraken', col: ['U'] },
+  'Snapping Drake': { p: 3, t: 2, kw: ['flying'], ty: 'Creature — Drake', col: ['U'] },
+  'Giant Octopus': { p: 3, t: 3, kw: [], ty: 'Creature — Octopus', col: ['U'] },
+  'Fortress Crab': { p: 1, t: 6, kw: [], ty: 'Creature — Crab', col: ['U'] },
+  'Sky Ruin Drake': { p: 2, t: 5, kw: ['flying'], ty: 'Creature — Drake', col: ['U'] },
+  'Giant Scorpion': { p: 1, t: 3, kw: ['deathtouch'], ty: 'Creature — Scorpion', col: ['B'] },
+  'Shatterskull Giant': { p: 4, t: 3, kw: [], ty: 'Creature — Giant Warrior', col: ['R'] },
+  'Leatherback Baloth': { p: 4, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Chapel Geist': { p: 2, t: 3, kw: ['flying'], ty: 'Creature — Spirit', col: ['W'] },
+  'Markov Patrician': { p: 0, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Abbey Griffin': { p: 2, t: 2, kw: ['flying', 'vigilance'], ty: 'Creature — Griffin', col: ['W'] },
+  'Thraben Purebloods': { p: 3, t: 5, kw: [], ty: 'Creature — Dog', col: ['W'] },
+  'Kindercatch': { p: 6, t: 6, kw: [], ty: 'Creature — Spirit', col: ['G'] },
+  'Hollowhenge Beast': { p: 5, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
+  'Dune Beetle': { p: 1, t: 4, kw: [], ty: 'Creature — Insect', col: ['B'] },
+  'Cursed Minotaur': { p: 3, t: 2, kw: ['menace'], ty: 'Creature — Zombie Minotaur', col: ['B'] },
+  'Pouncing Cheetah': { p: 3, t: 2, kw: ['flash'], ty: 'Creature — Cat', col: ['G'] },
+  'Colossapede': { p: 5, t: 5, kw: [], ty: 'Creature — Insect', col: ['G'] },
+  'Sir Shandlar of Eberyn': { p: 4, t: 7, kw: [], ty: 'Legendary Creature — Human Knight', col: ['W', 'G'] },
+  'Torsten Von Ursus': { p: 5, t: 5, kw: [], ty: 'Legendary Creature — Human Soldier', col: ['W', 'G'] },
+  'Lady Orca': { p: 7, t: 4, kw: [], ty: 'Legendary Creature — Demon', col: ['B', 'R'] },
+  'Jerrard of the Closed Fist': { p: 6, t: 5, kw: [], ty: 'Legendary Creature — Human Knight', col: ['R', 'G'] },
+  'Palladia-Mors': { p: 7, t: 7, kw: ['flying', 'trample'], ty: 'Legendary Creature — Elder Dragon', col: ['W', 'R', 'G'] },
 };
 // The stops, in order. lives: the boss (the first creature) rises again with no damage each time it falls, until it has fallen that many times.
 // at: where the stop sits on the 20 x 12 trail map.
@@ -21154,6 +21191,22 @@ const WILDS_CARDS = {
   'Hexplate Golem': { t: 'Artifact Creature — Golem', mc: '{7}', cmc: 7, pt: '5/7', tx: '', col: [] },
   'Quakestrider Ceratops': { t: 'Creature — Dinosaur', mc: '{3}{G}{G}{G}', cmc: 6, pt: '12/8', tx: '', col: ['G'] },
   'Risen Sanctuary': { t: 'Creature — Elemental', mc: '{5}{G}{W}', cmc: 7, pt: '8/8', tx: 'Vigilance', col: ['W', 'G'] },
+  // v0.99.154 the six new lands: their creatures of the night (each can drop its own card) and their legends (beaten, they join you)
+  'Elvish Warrior': { t: 'Creature — Elf Warrior', mc: '{G}{G}', cmc: 2, pt: '2/3', tx: '', col: ['G'] },
+  'Ironroot Treefolk': { t: 'Creature — Treefolk', mc: '{4}{G}', cmc: 5, pt: '3/5', tx: '', col: ['G'] },
+  'Merfolk of the Pearl Trident': { t: 'Creature — Merfolk', mc: '{U}', cmc: 1, pt: '1/1', tx: '', col: ['U'] },
+  'Giant Octopus': { t: 'Creature — Octopus', mc: '{3}{U}', cmc: 4, pt: '3/3', tx: '', col: ['U'] },
+  'Fortress Crab': { t: 'Creature — Crab', mc: '{3}{U}', cmc: 4, pt: '1/6', tx: '', col: ['U'] },
+  'Shatterskull Giant': { t: 'Creature — Giant Warrior', mc: '{2}{R}{R}', cmc: 4, pt: '4/3', tx: '', col: ['R'] },
+  'Kindercatch': { t: 'Creature — Spirit', mc: '{3}{G}{G}{G}', cmc: 6, pt: '6/6', tx: '', col: ['G'] },
+  'Hollowhenge Beast': { t: 'Creature — Beast', mc: '{3}{G}{G}', cmc: 5, pt: '5/5', tx: '', col: ['G'] },
+  'Colossapede': { t: 'Creature — Insect', mc: '{4}{G}', cmc: 5, pt: '5/5', tx: '', col: ['G'] },
+  'Dune Beetle': { t: 'Creature — Insect', mc: '{1}{B}', cmc: 2, pt: '1/4', tx: '', col: ['B'] },
+  'Sir Shandlar of Eberyn': { t: 'Legendary Creature — Human Knight', mc: '{4}{G}{W}', cmc: 6, pt: '4/7', tx: '', col: ['W', 'G'] },
+  'Torsten Von Ursus': { t: 'Legendary Creature — Human Soldier', mc: '{3}{G}{G}{W}', cmc: 6, pt: '5/5', tx: '', col: ['W', 'G'] },
+  'Lady Orca': { t: 'Legendary Creature — Demon', mc: '{5}{B}{R}', cmc: 7, pt: '7/4', tx: '', col: ['B', 'R'] },
+  'Jerrard of the Closed Fist': { t: 'Legendary Creature — Human Knight', mc: '{3}{R}{G}{G}', cmc: 6, pt: '6/5', tx: '', col: ['R', 'G'] },
+  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample', col: ['W', 'R', 'G'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -21539,9 +21592,9 @@ const WILDS_SPRITES = {
   ghost: ['................', '.....oooooo.....', '....obbbbbbo....', '...obblbbbbbo...', '...obkbbbbkbo...', '...obbbbbbbbo...', '...obbboobbbo...', '..oobbbbbbbboo..', '.obbbbbbbbbbbbo.', '.oboobbbbbboobo.', '..o.obbbbbbo.o..', '....obbbbbbo....', '....obbdbbbo....', '....obo.obbo....', '.....o...oo.....', '................'],
   blob: ['................', '................', '................', '................', '................', '................', '.....oooooo.....', '....obbbbbbo....', '...obbbbbbbbo...', '..obbkbbbbkbbo..', '..obbbbbbbbbbo..', '.obbbbllllbbbbo.', '.obbbbbbbbbbbbo.', 'oobbbbbbbbbbbboo', 'oooooooooooooooo', '................'],
 };
-const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice|Sphinx|Gargoyle)\b/, 'wing'], [/\b(?:Crocodile|Basilisk|Frog)\b/, 'lizard'], [/\b(?:Octopus|Eldrazi)\b/, 'squid'], [/\b(?:Spirit|Illusion)\b/, 'ghost'], [/\b(?:Spider|Insect)\b/, 'spider'],
+const WILDS_KINDS = [[/\b(?:Angel|Archon)\b/, 'angel'], [/\b(?:Drake|Dragon|Bird|Bat|Wyvern|Griffin|Pegasus|Phoenix|Faerie|Thopter|Imp|Cockatrice|Sphinx|Gargoyle)\b/, 'wing'], [/\b(?:Crocodile|Basilisk|Frog|Fish|Turtle|Crab)\b/, 'lizard'], [/\b(?:Octopus|Kraken|Eldrazi)\b/, 'squid'], [/\b(?:Spirit|Illusion)\b/, 'ghost'], [/\b(?:Spider|Insect|Scorpion)\b/, 'spider'],
   [/\b(?:Wurm|Serpent|Snake|Leviathan)\b/, 'wurm'], [/\b(?:Rat|Mouse|Squirrel)\b/, 'rat'], [/\b(?:Goblin|Kobold)\b/, 'goblin'],
-  [/\b(?:Bear|Wolf|Cat|Dog|Hound|Beast|Dinosaur|Boar|Elk|Ox|Fox|Hyena|Lizard|Lion|Ape|Unicorn|Centaur|Kavu)\b/, 'beast'], [/\b(?:Ooze|Elemental|Horror|Slug|Wall)\b/, 'blob']];
+  [/\b(?:Bear|Wolf|Cat|Dog|Hound|Beast|Dinosaur|Boar|Elk|Ox|Fox|Hyena|Lizard|Lion|Ape|Unicorn|Centaur|Kavu|Horse)\b/, 'beast'], [/\b(?:Ooze|Elemental|Horror|Slug|Wall|Treefolk)\b/, 'blob']];
 const WILDS_COL = { W: '#e8dcb8', U: '#4a88d0', B: '#6a5a8a', R: '#c8553a', G: '#4f9a3a', '': '#a8a8b8' };
 function wildsKind(ty) { const sub = String(ty || '').split('—')[1] || ''; for (const [re, k] of WILDS_KINDS) if (re.test(sub)) return k; return 'humanoid'; }
 function wildsSpriteCv(c) {
@@ -21714,6 +21767,12 @@ const WILDS_SCENES = [
   { sky: ['#6aa8e0', '#9ccaf0', '#d8ecf8'], ground: '#8a8a96', far: 'cliffs', farC: '#5a5a66' },  // The cliffs
   { sky: ['#0c0806', '#17110c', '#241a12'], ground: '#4a3a2c', far: 'cave', farC: '#3a2e24' },    // The wurm's den
   { sky: ['#0a0e2a', '#161c48', '#28325e'], ground: '#dfe8f2', far: 'peak', farC: '#7a84a8' },    // Dragon peak, by night
+  // v0.99.154 the six new lands
+  { sky: ['#3f8fd8', '#7ab8ec', '#c4e4f8'], ground: '#d8c48a', far: 'sea', farC: '#2f6fb5' },      // The coast (Sea Gate)
+  { sky: ['#e0904a', '#f0b86a', '#f8e0a8'], ground: '#e0b870', far: 'dunes', farC: '#c8904c' },   // The desert (Naktamun)
+  { sky: ['#4a4458', '#6a6478', '#8a8496'], ground: '#5a4a5e', far: 'moor', farC: '#2a2434' },    // The moor (Thraben)
+  { sky: ['#5a9ad8', '#8ac0ea', '#d0e8f4'], ground: '#a8906a', far: 'spires', farC: '#7a6a5a' },  // The Hedron Fields
+  { sky: ['#6ab0e8', '#a8d4f0', '#f4ecc0'], ground: '#c8b450', far: 'meadow', farC: '#4f8a3a' },  // The Goldmeadow (Kinsbaile)
 ];
 function wildsDrawScene(cv, stop) {
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = WILDS_SCENES[stop] || WILDS_SCENES[0], hz = Math.round(H * 0.42), R = townR;
@@ -21735,13 +21794,30 @@ function wildsDrawScene(cv, stop) {
   else if (S.far === 'cave') { ridge(f, hz - 6, 5, 4, 0); rect(fd, 0, 0, W, Math.round(H * 0.08)); for (let x = 1; x < W; x += 4 + Math.floor(R() * 6)) tri(x, Math.round(H * 0.08), 4 + Math.floor(R() * 8), fd, f, true);
     for (let k = 0; k < 3; k++) rect('#9fd3ff', W * (0.2 + 0.3 * k) + R() * 6, hz - 4 - R() * 6, 1, 2); }
   else if (S.far === 'peak') { for (const [px, ph] of [[0.25, 0.75], [0.55, 1], [0.85, 0.7]]) { const th = Math.round(hz * 0.6 * ph), cx = W * px; for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 1.1); rect(j < th * 0.3 ? '#f4f8ff' : j % 5 === 2 ? fl : f, cx - Math.floor(w / 2), hz - th + j, w, 1); } } }
+  else if (S.far === 'sea') { rect(f, 0, hz - 10, W, 11); for (let y = hz - 9; y < hz; y += 3) for (let x = (y * 7) % 11; x < W; x += 11 + Math.floor(R() * 8)) rect('#9fd3ff', x, y, 4, 1);
+    const lx = W * 0.82; rect('#e8e0d0', lx - 2, hz - 26, 5, 18); rect('#c84a3a', lx - 2, hz - 20, 5, 3); rect('#3a3a44', lx - 3, hz - 29, 7, 3); rect('#ffd447', lx - 1, hz - 28, 3, 2); rect('#8a8478', lx - 5, hz - 9, 11, 3);
+    for (const sx of [0.22, 0.5]) { const cx = W * sx; rect('#6a4220', cx - 6, hz - 6, 12, 2); rect('#f4ecd8', cx - 1, hz - 15, 1, 9); tri(cx + 3, hz - 7, 8, '#f4ecd8', '#ffffff'); } }
+  else if (S.far === 'dunes') { ridge(townShade(f, 0.12), hz - 6, 5, 16, 0.7); const px = W * 0.7, ph = Math.round(hz * 0.45); for (let j = 0; j < ph; j++) { const w = 1 + 2 * j; rect(j % 6 === 3 ? '#c8a060' : '#e8c890', px - j, hz - ph + j, w, 1); rect('#b88a50', px, hz - ph + j, j + 1, 1); }
+    rect('#fff4c0', px - 1, hz - ph, 3, 2); for (const ox of [0.15, 0.36]) { const cx = W * ox; rect('#d8b070', cx - 2, hz - 22, 4, 22); rect('#f4d890', cx - 1, hz - 25, 2, 3); rect('#4a8ad0', cx - 1, hz - 18, 2, 2); } ridge(f, hz - 1, 3, 9, 2.4); }
+  else if (S.far === 'moor') { ridge(fd, hz - 4, 3, 12, 0.3); const cx = W * 0.62; rect(f, cx - 12, hz - 14, 24, 14); tri(cx, hz - 13, 9, f, fl); rect(f, cx + 8, hz - 34, 5, 22); tri(cx + 10, hz - 33, 12, f, fl); rect('#ffd447', cx - 6, hz - 9, 2, 3); rect('#ffd447', cx + 2, hz - 9, 2, 3); rect('#ffd447', cx + 10, hz - 26, 1, 2);
+    for (let x = 4; x < W; x += 17 + Math.floor(R() * 20)) { if (Math.abs(x - cx) < 20) continue; const th = 10 + Math.floor(R() * 8); rect(f, x, hz - th, 2, th); rect(f, x - 4, hz - th + 2, 4, 1); rect(f, x + 2, hz - th + 4, 4, 1); rect(f, x - 2, hz - th - 2, 1, 3); }
+    rect('#c8c0d880', 0, hz - 3, W, 2); }
+  else if (S.far === 'spires') { ridge(fd, hz - 3, 4, 10, 1.1); for (const [sx, sh2, fy] of [[0.12, 30, 0.15], [0.33, 22, 0.32], [0.55, 36, 0.1], [0.78, 18, 0.4], [0.92, 26, 0.22]]) { const cx = W * sx, cy = hz * fy;
+      for (let j = 0; j < sh2; j++) { const w = Math.max(1, Math.round(5 - Math.abs(j - sh2 / 2) * 8 / sh2)); rect(j % 7 === 3 ? '#e8d8a8' : j < sh2 / 2 ? fl : f, cx - w, cy + j, w * 2, 1); } rect('#8ff0ff', cx - 1, cy + sh2 / 2 - 1, 2, 2); }
+    for (let x = 0; x < W; x += 9 + Math.floor(R() * 10)) { const th = 6 + Math.floor(R() * 9); rect(fd, x, hz - th, 3, th + 1); } }
+  else if (S.far === 'meadow') { ridge(townShade(f, 0.1), hz - 6, 4, 13, 0.4); for (const [tx2, th] of [[0.1, 0.8], [0.85, 0.95]]) { const cx = W * tx2, hh = Math.round(hz * th); rect('#6a4a2a', cx - 3, hz - hh * 0.55, 7, hh * 0.55 + 1); for (let k = 0; k < 3; k++) rect(k === 1 ? fl : f, cx - 14 + k * 4, hz - hh + k * 6, 28 - k * 8, 12); }
+    for (const hx of [0.38, 0.55]) { const cx = W * hx; rect('#e8dcb8', cx - 5, hz - 8, 10, 8); tri(cx, hz - 8, 7, '#c8904c', '#e0a860'); rect('#5a3a24', cx - 1, hz - 4, 3, 4); } }
   // the ground: darker toward the horizon, with specks
   for (let k = 0; k < 4; k++) rect(townShade(g, [-0.18, -0.1, -0.03, 0.04][k]), 0, hz + Math.floor((H - hz) * k / 4), W, Math.ceil((H - hz) / 4) + 1);
   for (let k = 0; k < W * (H - hz) / 30; k++) rect(townShade(g, R() < 0.5 ? -0.14 : 0.12), R() * W, hz + 1 + R() * (H - hz), R() < 0.5 ? 1 : 2, 1);
   if (S.far === 'bog') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8), w = 12 + R() * 16; rect('#35524f', px, py, w, 3); rect('#35524f', px + 2, py - 1, w - 4, 5); rect('#6a8a8a', px + 3, py, 4, 1); }
   if (S.far === 'cave' || S.far === 'camp') for (let k = 0; k < 5; k++) rect(S.far === 'cave' ? '#e8dcb8' : '#7a6040', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
   if (S.far === 'peak') for (let k = 0; k < 6; k++) rect('#b8c8dc', R() * W, hz + 2 + R() * (H - hz - 3), 6 + R() * 8, 1);
-  if (S.far === 'trees' || S.far === 'hills') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
+  if (S.far === 'sea') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#f4ecd8', px, py, 2, 1); rect('#c8a070', px + 3, py + 1, 1, 1); }
+  if (S.far === 'dunes') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 6); rect(townShade(g, 0.12), px, py, 18 + R() * 14, 1); rect(townShade(g, -0.1), px + 4, py + 1, 12, 1); }
+  if (S.far === 'moor') for (let k = 0; k < 8; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#9a6aa8', px, py, 2, 1); rect('#3a2a3e', px, py + 1, 2, 1); }
+  if (S.far === 'spires') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8); rect('#8a7860', px, py, 7, 3); rect('#c8b890', px + 1, py, 5, 1); }
+  if (S.far === 'trees' || S.far === 'hills' || S.far === 'meadow') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
 }
 // anchor points (the bottom centre of each unit) for n units in a zone of the ground: columns of up to 2 (3 or 4 when crowded), every other column
 // half a row lower; the first column is at the back for the enemies (left) and nearest you for your creatures (right). s: the sprite's size, a
@@ -22109,7 +22185,7 @@ function owBeastPic(e, known) { const f = WILDS_FOES[e.n], cv = wildsSpriteCv({ 
 let owBookLand = '';   // the page it was left on
 function owBook(land) {
   const root = sgRoot(); if (!root) return null; const old = root.querySelector('.town-dlg'); if (old) old.remove();
-  const st0 = owState(), knownLand = (st, r) => st.seen.includes(r.id) || r.colour || r.id === 'X', order = WILDS_REGIONS.slice().sort((a, b) => a.tier - b.tier), here = st0.dg ? st0.dg.id : wwRegionAt(owRun ? owRun.x : st0.x, owRun ? owRun.y : st0.y).id;
+  const st0 = owState(), knownLand = (st, r) => st.seen.includes(r.id) || r.colour || r.id === 'X', order = WILDS_REGIONS.slice().sort((a, b) => a.tier - b.tier), here = st0.dg ? st0.dg.id : st0.room ? st0.room[0] : wwRegionAt(owRun ? owRun.x : st0.x, owRun ? owRun.y : st0.y).id;
   owBookLand = land || (root.dataset.ow && here !== 'X' ? here : owBookLand || 'G'); let pick = '';   // out in the world it opens at the land you are in
   const total = h('span', { class: 'bk-total', 'aria-live': 'polite' }), chips = h('div', { class: 'ws-chips bk-chips', role: 'group', 'aria-label': 'Lands' }), bar = h('i'), line = h('span', { class: 'bk-line' }), claim = h('button', { class: 'town-btn primary bk-claim', onclick: () => { const c = owPagePay(owBookLand); draw(); if (c) { note.textContent = `+${c} coins and a pack: open it at the Card Shop in town.`; if (owRun) owHud(); } const f = chips.querySelector('.on'); if (f) f.focus(); } });
   const note = h('p', { class: 'bk-note', 'aria-live': 'polite' }), grid = h('div', { class: 'bk-grid', role: 'group', 'aria-label': 'Creatures' }), card = h('div', { class: 'bk-card', 'aria-live': 'polite' });
@@ -22231,7 +22307,7 @@ function owHuntWon(st, n) {
 }
 // the hunted creatures in view: the creature itself (before the dark is drawn), then a mark over it that shows in the dark
 function owDrawHunts(ctx, r, st, ox, oy, ts, mark) {
-  if (r.G.dg) return; for (const b of st.hunts) { if (!owHuntAt(st, b.x, b.y)) continue; const px = b.x * TS - ox, py = b.y * TS - oy, bob = Math.floor(Math.abs(Math.sin(ts / 400 + b.x)) * 2); if (px < -24 || py < -24 || px > r.vw * TS + 8 || py > r.vh * TS + 16) continue;
+  if (r.G.dg || r.G.inside) return; for (const b of st.hunts) { if (!owHuntAt(st, b.x, b.y)) continue; const px = b.x * TS - ox, py = b.y * TS - oy, bob = Math.floor(Math.abs(Math.sin(ts / 400 + b.x)) * 2); if (px < -24 || py < -24 || px > r.vw * TS + 8 || py > r.vh * TS + 16) continue;
     if (!mark) { ctx.fillStyle = '#00000040'; ctx.fillRect(px + 1, py + 13, 14, 3); ctx.drawImage(owSprite(b.n), px - 4, py - 8 - bob, 24, 24); }
     else { ctx.fillStyle = '#000'; ctx.fillRect(px + 5, py - 17 - bob, 6, 10); ctx.fillStyle = '#ff9af0'; ctx.fillRect(px + 7, py - 16 - bob, 2, 5); ctx.fillRect(px + 7, py - 10 - bob, 2, 2); } }
 }
@@ -22281,6 +22357,27 @@ const WILDS_REGIONS = [
   { id: 'Z', name: 'The Elder Rift', cell: [1, 0], tier: 7, group: [1, 2], opens: 'past the Tidewater Isles, once the Spirit Dragon at the Shrine is beaten', prize: { card: 'Fusion Elemental', text: 'The Rift is still. You have gone further than anyone in Alexandria.' },
     pool: [['Nether Horror', 3], ['Kederekt Creeper', 3], ['Djinn of the Lamp', 2], ['Angel of Retribution', 1], ['Brimstone Dragon', 1], ['Duskdale Wurm', 1], ['Vorstclaw', 1]],
     ground: 'shards', night: { group: [1, 2], pool: [['Brimstone Dragon', 2], ['Angel of Retribution', 2], ['Duskdale Wurm', 2], ['Vorstclaw', 2], ['Feral Abomination', 3], ['Eldrazi Devastator', 3]] } },
+  // v0.99.154 six lands to the south and the east, each after a plane of Magic, with a town you can walk into (src/95-open-world-towns.js). They
+  // have no dungeon: their towns, legends, chests and creatures are the reason to go. A creature of one of them is new there, or lives in an easier
+  // land too (so every Bestiary page keeps its creatures).
+  { id: 'J', name: 'Benalia', town: 'Benalia', plane: 'Dominaria', cell: [0, 3], tier: 2, group: [1, 2],
+    pool: [['Suntail Hawk', 3], ['Llanowar Elves', 3], ['Benalish Knight', 2], ['Grizzly Bears', 2], ['Centaur Courser', 1], ['Mammoth Spider', 1]],
+    ground: 'meadow grass', night: { group: [2, 2], pool: [['Benalish Knight', 3], ['Mammoth Spider', 3], ['Centaur Courser', 2], ['Elvish Warrior', 3], ['Craw Wurm', 2]] } },
+  { id: 'O', name: 'The Goldmeadow', town: 'Kinsbaile', plane: 'Lorwyn', cell: [2, 3], tier: 2, group: [1, 2],
+    pool: [['Leaf Gilder', 3], ['Grizzly Bears', 2], ['Raging Goblin', 2], ['Boggart Brute', 2], ['Moonglove Winnower', 2], ['Plover Knights', 1]],
+    ground: 'goldgrass', night: { group: [2, 2], pool: [['Moonglove Winnower', 3], ['Plover Knights', 2], ['Boggart Brute', 2], ['Ironroot Treefolk', 3], ['Merfolk of the Pearl Trident', 2]] } },
+  { id: 'Q', name: 'The Saltwind Coast', town: 'Sea Gate', plane: 'Zendikar', cell: [3, 2], tier: 3, group: [2, 3],
+    pool: [['Coral Eel', 3], ['Horned Turtle', 2], ['Kraken Hatchling', 2], ['Snapping Drake', 2], ['Suntail Hawk', 2], ['Sky Ruin Drake', 1]],
+    ground: 'dune grass', night: { group: [2, 3], pool: [['Snapping Drake', 3], ['Sky Ruin Drake', 2], ['Horned Turtle', 2], ['Giant Octopus', 3], ['Fortress Crab', 2]] } },
+  { id: 'P', name: 'The Hedron Fields', plane: 'Zendikar', cell: [3, 3], tier: 4, group: [2, 3],
+    pool: [['Giant Scorpion', 3], ['Sky Ruin Drake', 2], ['Kalonian Tusker', 2], ['Mammoth Spider', 2], ['Hill Giant', 2], ['Moonglove Winnower', 1]],
+    ground: 'scrub', night: { group: [2, 3], pool: [['Mammoth Spider', 2], ['Giant Scorpion', 2], ['Hill Giant', 2], ['Shatterskull Giant', 3], ['Leatherback Baloth', 3]] } },
+  { id: 'M', name: 'The Moorland', town: 'Thraben', plane: 'Innistrad', cell: [3, 1], tier: 5, group: [2, 3],
+    pool: [['Chapel Geist', 3], ['Walking Corpse', 3], ['Markov Patrician', 2], ['Abbey Griffin', 2], ['Thraben Purebloods', 2], ['Typhoid Rats', 2]],
+    ground: 'heather', night: { group: [2, 3], pool: [['Chapel Geist', 2], ['Thraben Purebloods', 2], ['Walking Corpse', 2], ['Kindercatch', 3], ['Hollowhenge Beast', 3]] } },
+  { id: 'K', name: 'The Sunscorched Desert', town: 'Naktamun', plane: 'Amonkhet', cell: [3, 0], tier: 6, group: [2, 3],
+    pool: [['Cursed Minotaur', 3], ['Giant Scorpion', 3], ['Pouncing Cheetah', 2], ['Shatterskull Giant', 2], ['Hill Giant', 2]],
+    ground: 'dunes', night: { group: [2, 3], pool: [['Cursed Minotaur', 3], ['Shatterskull Giant', 3], ['Pouncing Cheetah', 2], ['Colossapede', 3], ['Dune Beetle', 2]] } },
 ];
 // What each emblem does out on the map: a gift, like the ways a hero of an old role-playing game learns to cross the world
 const WW_GIFTS = {
@@ -22333,11 +22430,11 @@ const WW_LANDS = {
     'TTTTTT~~~..,,,,,,,,,,,,..TTTTT',
     'TTTTTT~~~..,,,,,,,,,,,,...TTTT',
     'TTTTT~~~~~..,,,,,,,,,,..N.TTTT',
-    'TTTTT~~~~~sTTTTTTTTTTTvTTTTTTT',
-    'TTTT~~2.sssTTTTTTTT.......TTTT',
-    'TTTT~~~~~~~TTTTTTTT.*.L.*.TTTT',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'],
-    signs: ['North: the Sunlit Plains, the white land. Danger ★★★☆☆.', 'The Deepwood, the green land. Danger ★☆☆☆☆. The Hollow Oak stands in the west, over the stream.'],
+    'TTTTT~~~~~sTTT==TTTTTTvTTTTTTT',
+    'TTTT~~2.sssTTT==TTT.......TTTT',
+    'TTTT~~~~~~~TTT==TTT.*.L.*.TTTT',
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
+    signs: ['North: the Sunlit Plains, the white land. Danger ★★★☆☆.', 'The Deepwood, the green land. Danger ★☆☆☆☆. The Hollow Oak stands in the west, over the stream. South, through the ferns: Benalia, the knights’ city.'],
     npcs: [{ name: 'A forester', lines: ['"Those thorns grew in one night. There is a glade behind them, and Jasmine Boreal waits in it for someone who can get through."', '"And mind the trees in the north-east. Not all of them are trees."'] }],
     caches: { 1: { potion: 2 }, 2: { card: 'Duskdale Wurm' } }, legend: { name: 'Jasmine Boreal', lives: 2, escort: ['Grizzly Bears', 'Centaur Courser'] },
     hunts: [{ name: 'Greater Basilisk', lives: 2, escort: [] }, { name: 'Terrian, World Tyrant', lives: 1, escort: [] }] },
@@ -22351,18 +22448,18 @@ const WW_LANDS = {
     'TT,,,,,,,TTT..==..TT~~,,,,~~TT',
     'TTTT,,TTTT....==....~~,,,,~~TT',
     'TS.....T...Y..==....~~BB~~~~TT',
-    '========================...TTT',
-    '========================...TTT',
+    '==============================',
+    '==============================',
     'T....V.................,,,.TTT',
     'TT,,,,,,,,,,,..,,,,,,,,,,,.TTT',
     'TT,,,,,,,,,,,..,,,,,,,,,,,..TT',
     'TTT,,,,,TTTTT..TTTT,,,,,,,..TT',
     'TTTTTTTTTTTT.N..TTTTToTTTTTTTT',
     'TTTTTTTTTTT....TTTT.......TTTT',
-    'TTTTTTTTTTT.2..TTTT.p.L.p.TTTT',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'],
-    signs: ['North: the Gloomfen, the black land. Danger ★★★★☆.', 'The Ember Peaks, the red land. Danger ★★☆☆☆. The Cinder Forge burns at the end of the road, over the lava.'],
+    'TTTTTTTTTTT.2...TTT.p.L.p.TTTT',
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
+    signs: ['North: the Gloomfen, the black land. Danger ★★★★☆.', 'The Ember Peaks, the red land. Danger ★★☆☆☆. The Cinder Forge burns at the end of the road, over the lava. East: the Saltwind Coast and Sea Gate. South, past the miner: the Goldmeadow.'],
     npcs: [{ name: 'A miner', lines: ['"The rock east of here is cracked right through. A bit of heat and it would come down, if you had the red emblem."', '"Barktooth Warbeard went in there. He did not come out, and nobody has gone to ask him why."'] }],
     caches: { 1: { potion: 1, repel: 1 }, 2: { coins: 50 } }, legend: { name: 'Barktooth Warbeard', lives: 2, escort: ['Boggart Brute', 'Spike Jester'] },
     hunts: [{ name: 'Tyrox, Saurid Tyrant', lives: 3, escort: ['Gray Ogre', 'Hill Giant'] }, { name: 'Ripscale Predator', lives: 2, escort: [], night: true }] },
@@ -22401,8 +22498,8 @@ const WW_LANDS = {
     'T~~,,,,,,~~~..==..ff.n.,.n.fTT',
     'TT~~,,,~~~~~..==......,,,...~T',
     'TS~~~B~~~~~~.Y==V.,,,,,,,..~~T',
-    '================,,,,,,,,...~~T',
-    '================..,,,,,,..~~~T',
+    '================,,,,,,,,...BB=',
+    '================..,,,,,,..BBB=',
     'T~~~~~~B~~~~..==..~~~,,~~~~~~T',
     'T~~~,,,,,~~~..==..~~~,,,~~~~~T',
     'T~~,,,,,,,~~..==..~~,,,,,,,~~T',
@@ -22412,7 +22509,7 @@ const WW_LANDS = {
     'T..n..2..n.T..==..T.p..L..p..T',
     'TTTTTTTTTTTT.S==..TTTTTTTTTTTT',
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
-    signs: ['North: the iron gate, and the Iron Barrens past it. It opens for anyone with four emblems.', 'West: the Tidewater Isles, the blue land. Danger ★★★★★.', 'The Gloomfen, the black land. Danger ★★★★☆. Keep to the causeways. The Gloom Crypt lies among the graves in the north-east.'],
+    signs: ['North: the iron gate, and the Iron Barrens past it. It opens for anyone with four emblems.', 'West: the Tidewater Isles, the blue land. Danger ★★★★★.', 'The Gloomfen, the black land. Danger ★★★★☆. Keep to the causeways. The Gloom Crypt lies among the graves in the north-east. East, over the bridge: the Moorland and Thraben.'],
     npcs: [{ name: 'A ferryman', lines: ['"There is a shadow over the hollow in the south-east that no lamp gets through. Only daylight would shift it, and we get none."', '"Sivitri Scarzam likes it that way. She keeps to it." He looks at the water. "I do not row over there."'] }],
     caches: { 1: { potion: 2 }, 2: { elixir: 2 } }, legend: { name: 'Sivitri Scarzam', lives: 3, escort: ['Deathgaze Cockatrice', 'Child of Night'] },
     hunts: [{ name: 'Kalakscion, Hunger Tyrant', lives: 3, escort: ['Gutter Skulk'], night: true }, { name: 'Yargle, Glutton of Urborg', lives: 2, escort: ['Typhoid Rats'] }] },
@@ -22478,7 +22575,7 @@ const WW_LANDS = {
     '~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~',
     'TT,,,,,,,,.Y..==....,,,,,,,,TT',
     'TT,,,,,,,,....==....,,,,1,,,TT',
-    'TT......=============.......TT',
+    'TT......=====================I',
     'TT,,,,,,,,....==....,,,,,,,,TT',
     'TT,,,,,,,,.V..==....,,,,,,,,TT',
     'TTTTTTTTTT....==....TTTTTTTTTT',
@@ -22487,7 +22584,7 @@ const WW_LANDS = {
     'T.~~..L.T.....==.N...T..2..p.T',
     'TTTTTTTTTTTT.S==..TTTTTTTTTTTT',
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
-    signs: ['The Iron Barrens. Danger beyond the five stars. The Silent Foundry is straight on, over the oil.'],
+    signs: ['The Iron Barrens. Danger beyond the five stars. The Silent Foundry is straight on, over the oil. East, through a second iron gate: the Sunscorched Desert.'],
     npcs: [{ name: 'A tinker', lines: ['"Everything in this yard was made, and most of it still works. That is the trouble."', '"There is a spring behind the cracked wall to the west. A cat-man from the desert found it first: Jedit Ojanen. He is polite, but he will not move."'] }],
     caches: { 1: { elixir: 1, potion: 1 }, 2: { card: 'Memnite', coins: 60 } }, legend: { name: 'Jedit Ojanen', lives: 4, escort: ['Savannah Lions', 'Savannah Lions'] },
     hunts: [{ name: 'Razorfield Thresher', lives: 3, escort: ['Coiled Tinviper', 'Bronze Sable'] }, { name: 'Hexplate Golem', lives: 2, escort: ['Snare Thopter'], night: true }] },
@@ -22516,6 +22613,193 @@ const WW_LANDS = {
     npcs: [{ name: 'A voice', lines: ['"You beat the dragon, so the door let you in. What is at the top of these stairs is older than the dragon."', '"If you only want to see something very large, the stones to the east lead to it. It is a frog. Do not laugh."'] }],
     caches: { 1: { card: 'Archangel' }, 2: { card: 'Rorix Bladewing' } }, legend: { name: 'Yargle and Multani', lives: 3, escort: [] },
     hunts: [{ name: 'Quakestrider Ceratops', lives: 2, escort: [] }, { name: 'Risen Sanctuary', lives: 3, escort: ['Nether Horror'] }] },
+  // v0.99.154 Benalia (Dominaria): the knights' city of the Seven Families, walled, with its stables
+  J: { map: [
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
+    'TT,,,,,,,,,,..==..,,,,,,,,,,TT',
+    'T,,,1,,,,,,,..==..,,,,,,,,,,,T',
+    'T,,,,,,,,,,,..==..,,,,,,,,,,,T',
+    'TT,,,,,,,,,,..==..,,,,,,,,,,TT',
+    'TTT........................TTT',
+    'TTffffffffffff==ffffffffffffTT',
+    'TT.RRRRR.RRRR.==.RRRRRR.RRR.TT',
+    'TT.RRRRR.RRRR.==.RRRRRR.RRR.TT',
+    'TT.RRdRR.RdRR.==.RRRdRR.RdR.TT',
+    'TT......l____________l......TT',
+    'TT......___q_Y____w___......TT',
+    'TT......__m________m__N.....TT',
+    'TT......l____________l...V..TT',
+    'TT.RRRRRR.RRR.==.RRR...p***pTT',
+    'TT.RRRRRR.RRR.==.RRR...*~~~*TT',
+    'TT.RRdRRR.RdR.==.RdR...*~~~*TT',
+    'TT..c.........==.........S..TT',
+    'TTffffffffffff==ffffffffffffTT',
+    'TTTTTTTT.2.........L..TTTTTTTT'],
+    signs: ['A statue of the first Capashen knight, sword raised. Under it are carved the names of the Seven Families of Benalia.', 'Benalia. North: the Deepwood. The south gate opens onto the road where Sir Shandlar keeps watch.'],
+    npcs: [{ name: 'A Benalish knight', lines: ['"Welcome to Benalia. Rest at the inn, buy what you need from the outfitter, and mind your manners in the Hall."', '"Sir Shandlar of Eberyn rides the south road. He will cross swords with anyone who asks, and he has not lost in years."', '"Those meadows north of the wall: walk them at night and you will meet things that keep to the dark."'] }],
+    caches: { 1: { potion: 2, repel: 1 }, 2: { card: 'Benalish Knight' } }, legend: { name: 'Sir Shandlar of Eberyn', lives: 2, escort: ['Benalish Knight', 'Suntail Hawk'] },
+    rooms: [
+      { kind: 'inn', name: 'The Seven Families Inn', npcs: [{ name: 'The innkeeper', role: 'inn', lines: ['"A bed, a hot meal and a bath, and you wake whenever you like."'] }, { name: 'A Benalish squire', lines: ['"I polish other people’s armour all day. One day it will be my armour, and some other squire’s problem."', '"Sir Shandlar beat my master three times. My master says it was twice."'] }] },
+      { kind: 'shop', name: 'The Benalish Outfitter', npcs: [{ name: 'The outfitter', role: 'shop', lines: ['"Potions, Elixirs and Repels, at Alexandria’s prices. Benalia does not haggle."'] }] },
+      { kind: 'hall', name: 'The Hall of the Seven Families', npcs: [{ name: 'A Capashen knight', role: 'heal', lines: ['"Sit a moment. You look as if you have fought every bear between here and the Deepwood."'] }, { name: 'A clerk of the Families', lines: ['"Every family in Benalia has its place and its duty. Mine is to write down everyone else’s."', '"Danitha Capashen? She rides out alone, they say, looking for old Phyrexian ruins to break. Nobody knows where she is now."'] }],
+        books: ['A history of Benalia, as thick as a door. Most of it is about who married whom.', 'The Code of the Knights: "A knight of Benalia does not turn from a fight she has accepted, nor accept one she cannot finish."'] },
+      { kind: 'house', name: 'A stone house', npcs: [{ name: 'A weaver', lines: ['"The banners in the Hall? I made half of them. The other half are older than the walls."'] }], chest: { potion: 1, elixir: 1 } },
+      { kind: 'stable', name: 'The Benalish stables', npcs: [{ name: 'The stablemaster', lines: ['"Benalish horses are bred for knights. Prove yourself out there, and we will talk."', '"That grey one bites. That one bites harder. Do not stand behind either of them."'] }] },
+      { kind: 'house', name: 'An old soldier’s house', npcs: [{ name: 'An old soldier', lines: ['"I fought in the Phyrexian invasion. Do not ask me about it."', '"If you want to grow strong, the Ember Peaks are good for it. If you want to stay alive, Benalia is."'] }] },
+      { kind: 'house', name: 'The chapel of Serra', npcs: [{ name: 'A priest of Serra', lines: ['"Serra’s angels watched over Benalia once. Some say they still do, from very high up."'] }], chest: { coins: 40 } }] },
+  // v0.99.154 the Goldmeadow (Lorwyn): Kinsbaile, a village of round kithkin cottages by the river, in an endless golden afternoon
+  O: { map: [
+    'TTTTTTTTTTTTTT==TTTTT~~TTTTTTT',
+    'TT,,,,,,,,,,..==,,,,T~~,,,,,TT',
+    'T,,,,,,,,,,,..==,,,,,~~,,,,,,T',
+    'TT,,,,,,,,,,..==,,,,,~~,,,1,,T',
+    'TT............==,,,,,~~,,,,,,T',
+    'TTRRRRR.RRRR..==,,,,,~~,,,,,,T',
+    'TTRRRRR.RRRR..==,,,,,~~,,,,,,T',
+    'TTRRdRR.RdRR..==.....~~,,,,,,T',
+    'TT.....w....mS==.Y...~~......T',
+    'TT===================BB=======',
+    'TT===================BB=======',
+    'TTl..........l.......~~......T',
+    'TTRRR.RRR.RRRR..,,,,,~~,,,,,,T',
+    'TTRRR.RRR.RRRR..,,,,,~~,,,,,,T',
+    'TTRdR.RdR.RRdR..,,,,,~~,,,,,,T',
+    'TT.............N,,,,,~~,*****T',
+    'TT....c.........,,,,,~~,p***pT',
+    'TT,,,,,,,,,,,,TT,***,~~,**L**T',
+    'TTT2,,,,,,,,,,TT,***,~~,T***TT',
+    'TTTTTTTTTTTTTTTTTTTTT~~TTTTTTT'],
+    signs: ['Kinsbaile, a kithkin village. North: the Ember Peaks. East, over the river: the Hedron Fields.'],
+    npcs: [{ name: 'A kithkin borderguard', lines: ['"Torsten von Ursus camps in the flowers east of the river. He was a great general once. Now he only wants a good fight."', '"The meadow is gentle by day. At night the treefolk walk, and they do not look where they step."'] }],
+    caches: { 1: { elixir: 1, potion: 1 }, 2: { coins: 60 } }, legend: { name: 'Torsten Von Ursus', lives: 2, escort: ['Plover Knights', 'Leaf Gilder'] },
+    rooms: [
+      { kind: 'inn', name: 'The Thoughtweft Inn', npcs: [{ name: 'The innkeeper', role: 'inn', lines: ['"Rest here, friend. Kinsbaile looks after its guests: the softest straw in the meadow."'] }, { name: 'A kithkin traveller', lines: ['"The thoughtweft? We kithkin feel each other’s hearts, a little. Right now the whole village can feel that you are hungry."'] }] },
+      { kind: 'shop', name: 'The Gilder’s Stall', npcs: [{ name: 'A kithkin trader', role: 'shop', lines: ['"Potions and Elixirs, bottled in the meadow. Repels too: boggarts hate the smell."'] }] },
+      { kind: 'house', name: 'A round cottage', npcs: [{ name: 'A kithkin farmer', lines: ['"Giants walk past sometimes. We hide the sheep and hope for the best."'] }], chest: { potion: 2 } },
+      { kind: 'house', name: 'A round cottage', npcs: [{ name: 'A boggart', lines: ['"I’m not stealing. I’m tasting. There’s a difference. They just won’t tell me what it is."'] }] },
+      { kind: 'house', name: 'The cenn’s house', npcs: [{ name: 'The cenn of Kinsbaile', role: 'heal', lines: ['"Sit, sit. A cup of clover tea, and the meadow will look kinder."'] }], chest: { repel: 2 } }] },
+  // v0.99.154 the Saltwind Coast (Zendikar): Sea Gate, the port with its lighthouse, pier and the Expeditionary House
+  Q: { map: [
+    'TTTTTTTTTTTTTT==TTT...~~~~~~~~',
+    'TT,,,,,,,,,,TT==,,,...~~~~~~~~',
+    'T,2,,,,,,,,,..==,,RRR.~~~~~~~~',
+    'T,,,,,,,,,,,..==,,RRR.~~~~~~~~',
+    'T.............==,,RRR.~~~~~~~~',
+    'T.RRRRR.RRRR..==,,RdR.~~~~~~~~',
+    'T.RRRRR.RRRR..==......~~~~~~~~',
+    'T.RRdRR.RdRR..==......~~~~~~~~',
+    'T......l.....S==Y....l~~~~j~~~',
+    '================______BBBBBBN~',
+    '================______BBBBBBB~',
+    'T......w.....l==_cc__l~~j~~~~~',
+    'T.RRRRRR.RRRR.==....m.~~~~~~~~',
+    'T.RRRRRR.RRRR.==T,,,,,~~~~~~~~',
+    'T.RRdRRR.RdRR.==,,,,,,~~~~~~~~',
+    'T.............==,,,,,,~~~~~~~~',
+    'T,,,,,,,,,,,,,==,,,,,,~~~~~~~~',
+    'T,,,,,,,,,,,,,==,,,,1,~~~~~~~~',
+    'TT,,,,,,,,,,,T==T,,...~~~~~~~~',
+    'TTTTTTTTTTTTTT==TTT...~~~~~~~~'],
+    signs: ['Sea Gate. West: the Ember Peaks. North: the Moorland. South: the Hedron Fields. The Expeditionary House pays for news.'],
+    npcs: [{ name: 'A fisher on the pier', lines: ['"Ships do not come as often as they did. Something in the deep water scares them."', '"Bring a rod one day. The fish here are as big as you, and some of them bite back."'] }],
+    caches: { 1: { potion: 2, elixir: 1 }, 2: { coins: 80 } },
+    rooms: [
+      { kind: 'tower', name: 'The lighthouse', npcs: [{ name: 'The lighthouse keeper', lines: ['"From up there you can see the Hedron Fields to the south, rocks floating in the air. Do not go there with an empty bag."', '"At night I count the lights at sea. Lately there are more of them than there are ships."'] }], chest: { repel: 2, potion: 1 } },
+      { kind: 'inn', name: 'The Salt and Anchor', npcs: [{ name: 'The innkeeper', role: 'inn', lines: ['"A room with a view of the sea, and a hammock if you prefer to sleep like a sailor."'] }, { name: 'A Kor sailor', lines: ['"We Kor tie ropes to anything that floats. On Zendikar that includes the rocks."'] }] },
+      { kind: 'shop', name: 'The Sea Gate Provisioner', npcs: [{ name: 'The provisioner', role: 'shop', lines: ['"Everything an expedition needs, at Alexandria’s prices. The ropes are free advice: buy more Potions than you think."'] }] },
+      { kind: 'archive', name: 'The Expeditionary House', npcs: [{ name: 'The expedition master', lines: ['"The House pays for maps, relics and news. The quest board in Alexandria pays better for bounties."', '"An expedition camps in the Hedron Fields, south of here. Their fire is open to anyone who reaches it."'] }, { name: 'A cartographer', lines: ['"Zendikar will not hold still to be mapped. The land shifts, the rocks float, and my maps are wrong by Tuesday."'] }],
+        books: ['A ledger of expeditions. Many end with the words "did not return".', 'Notes on hedrons: "They bind something. Whatever it is, it is very large, and it is not asleep."'] },
+      { kind: 'house', name: 'A fisher’s house', npcs: [{ name: 'A fisher’s child', lines: ['"My mum says the octopuses only come up at night. I stayed up once. She was right."'] }], chest: { coins: 40 } }] },
+  // v0.99.154 the Hedron Fields (Zendikar): no town, only an expedition's camp, floating hedrons and the ruin Jerrard guards
+  P: { map: [
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
+    'TT,,,,,,,,,,..==..,,,,,,,,,,TT',
+    'T,,,,,,,,,,,..==..,,,,,,,,,,,T',
+    'T,,,,q,,,,,,..==..,,,,q,,,,,,T',
+    'T,,,,,,,,,,,..==..,,,,,,,,,,,T',
+    'T,,,,,,,,q,,..==..,,,,,,,,,,TT',
+    'T,,1,,,,,,,,..==..C.C..S,,,,,T',
+    'TT,,,,,,,,,,..==........,,,,,T',
+    'T.............==...F..N.,,,,,T',
+    '================........,,,,,T',
+    '================.Y...c..,,,,,T',
+    'T.......................,,,,TT',
+    'T,,,,,,,,,~,,V..........,,,,,T',
+    'T,,,,,,,,~~~,,,,,,,,,,,,,,,,,T',
+    'T,,,,,,q,~~~,,,,,,,,p.....p,,T',
+    'T,,,,,,,,~~~,,,,,,,,.......,,T',
+    'T,,,,,,,,BBB,,,,,,,,...L...,,T',
+    'T,,2,,,,,~~~,,,,,,,,.......,,T',
+    'TT,,,,,,,~~~,,,,,,,,p.....p,TT',
+    'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'],
+    signs: ['A hedron, floating a hand’s breadth off the ground. Runes glow along its edges, and the air hums near it.', 'Another hedron. They say huge things were bound by rings of these long ago, and that the rings are failing.',
+      'A cracked hedron. Someone scratched three lines into it, and an arrow pointing south-east.', 'Expedition camp. Rest by the fire. The ruin to the south-east is Jerrard’s now: he went in for the treasure and stayed to guard it.', 'A hedron sunk in the scrub, warm to the touch.'],
+    npcs: [{ name: 'An explorer', lines: ['"Welcome to the fire. Sit, rest, and do not touch the hedrons: they hum when they are cross."', '"Jerrard of the Closed Fist came from far away for the treasure in that ruin. He found it, and now he will not let anyone else near it."'] }],
+    caches: { 1: { elixir: 2 }, 2: { card: 'Leatherback Baloth' } }, legend: { name: 'Jerrard of the Closed Fist', lives: 3, escort: ['Giant Scorpion', 'Sky Ruin Drake'] } },
+  // v0.99.154 the Moorland (Innistrad): Thraben and its cathedral, with a walled graveyard that the black emblem opens
+  M: { map: [
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
+    'Tffffffffffff.==..RRRRRRRRR..T',
+    'Tf....L...1.f.==..RRRRRRRRR..T',
+    'Tf.n.n.n.n..f.==..RRRRRRRRR..T',
+    'Tf..........f.==..RRRRdRRRR..T',
+    'Tf.n.n.n.n..f.==.............T',
+    'Tf..........f.==.l_________l.T',
+    'Tffffffgfffff.==._____q_____.T',
+    'TT............==Y___________.T',
+    '================.............T',
+    '================............NT',
+    'T.............==.RRRRR.RRRR..T',
+    'TT,,,,,,,,,,,.==SRRRRR.RRRR..T',
+    'TT,,,,,,,,,,,.==.RRdRRwRdRR..T',
+    'TT,,,,,,,,,,,.==.............T',
+    'TT,,,,n,,,,,,.==.RRRR..RRRR..T',
+    'TT,,,,,,,,,,,.==.RRRR..RRRR..T',
+    'TT,,,,,,,,2,,.==.RdRR..RRdR..T',
+    'TTT,,,,,,,,,,.==.............T',
+    'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
+    signs: ['A statue of the archangel Avacyn, spear raised. Candles burn at her feet, even by day.', 'Thraben. West: the Gloomfen. South: the coast. North, past the moor: the Sunscorched Desert.'],
+    npcs: [{ name: 'A cathar', lines: ['"The graveyard gate opens only for whoever carries the black emblem, which is worrying in itself."', '"Lady Orca is buried in there. She does not stay buried."'] }],
+    caches: { 1: { coins: 120, elixir: 1 }, 2: { potion: 2, repel: 2 } }, legend: { name: 'Lady Orca', lives: 3, escort: ['Markov Patrician', 'Walking Corpse'] },
+    rooms: [
+      { kind: 'hall', name: 'Thraben Cathedral', npcs: [{ name: 'A priest of Avacyn', role: 'heal', lines: ['"Kneel, and be blessed. Avacyn’s light keeps the dead in their graves. Mostly."'] }, { name: 'A cathar', lines: ['"We hunt what comes out of the moor at night: ghouls, geists, things with too many teeth."', '"Silver, holy water, a stout door. And never answer if your name is called from outside."'] }],
+        books: ['A hymn to Avacyn: "Flight of Herons, Blessed Light, keep us through the longest night."', 'A cathar’s notebook: drawings of wolves that walk on two legs, and a list of doors that did not hold.'] },
+      { kind: 'inn', name: 'The Blessed Candle', npcs: [{ name: 'The innkeeper', role: 'inn', lines: ['"Thick walls, a bolted door and a candle in every window. You will sleep sound here."'] }, { name: 'A nervous traveller', lines: ['"Do not walk the moor at night. Whatever you hear calling, it is not your mother."'] }] },
+      { kind: 'shop', name: 'The Thraben Apothecary', npcs: [{ name: 'The apothecary', role: 'shop', lines: ['"Potions for wounds, Elixirs for the weary. Garlic is free, and I insist."'] }] },
+      { kind: 'house', name: 'A shuttered house', npcs: [{ name: 'A widow', lines: ['"My husband went out on the moor to see what was howling. I have kept his supper warm for eleven years."'] }], chest: { elixir: 1 } },
+      { kind: 'house', name: 'A dusty house', npcs: [{ name: 'A friendly geist', lines: ['"I lived here for sixty years, and I see no reason to leave now just because I died."', '"Thraben’s ghosts are mostly polite. It is the ones on the moor you want to avoid."'] }], chest: { potion: 2 } }] },
+  // v0.99.154 the Sunscorched Desert (Amonkhet): Naktamun on the river Luxa, its temple of the gods, its bazaar, and dunes where something old sleeps
+  K: { map: [
+    'TTTTTTTTTTTTTTTTTTTTTTT~~TTTTT',
+    'TTT......RRRRRRRRR....T~~,,,TT',
+    'TT.......RRRRRRRRR.RRRT~~,,1,T',
+    'TTRRRRR..RRRRRRRRR.RRRT~~,,,,T',
+    'TTRRRRR.lRRRRdRRRRlRdR.BB.,,,T',
+    'TTRRdRR.___________....BB.,,,T',
+    'TT......___q____q__...T~~,,,,T',
+    'TT......___________...T~~,,,,T',
+    'TTRRRR........==..RRRRT~~,,,,T',
+    'TTRRRR..m..m.Y==..RRRRT~~,,,,T',
+    'TTRdRR.N......==.SRdRRT~~,,,,T',
+    '================.......~~,,,,T',
+    'T===============.......~~,,,,T',
+    'T.............==.......~~,,,,T',
+    'T,,,,,,,,,,,,.==,,,,,,,~~p..pT',
+    'T,,...,,,,,,,.==,,,,,,,~~....T',
+    'T,,...,,,,,,,.==,,,,,,,~~..L.T',
+    'T,,...,,,,,,,.==,,,2,,,~~....T',
+    'TT,,,,,,,,,,,.==,,,,,,T~~,,,,T',
+    'TTTTTTTTTTTTTT==TTTTTTT~~TTTTT'],
+    signs: ['A statue of Oketra, god of solidarity, her arms spread wide over the square.', 'A statue of Bontu, god of ambition. Someone has left a coin in her open hand.', 'Naktamun, on the river Luxa. South: the Moorland. West: the Iron Barrens. Across the river, the dunes, where something old sleeps.'],
+    npcs: [{ name: 'An initiate', lines: ['"I train for the Trials every day. Strength, Knowledge, Solidarity, Ambition, Zeal. My crop is the Trial of Patience."', '"The old dragon under the dunes? The priests say she was here before the city. They do not say she is friendly."'] }],
+    caches: { 1: { elixir: 2, potion: 2 }, 2: { coins: 150 } }, legend: { name: 'Palladia-Mors', lives: 3, escort: ['Giant Scorpion', 'Cursed Minotaur'] },
+    rooms: [
+      { kind: 'hall', name: 'The Temple of the Gods', npcs: [{ name: 'A vizier', role: 'heal', lines: ['"The gods ask the worthy to prove themselves. The rest of us ask you to rest a moment in the shade."'] }, { name: 'A temple guard', lines: ['"The Trials are for initiates of Naktamun. You may watch. Do not cheer for the crocodiles."'] }],
+        books: ['A scroll of the Five Trials: Solidarity, Knowledge, Strength, Ambition and Zeal.', 'A scroll, half burned: "…and the God-Pharaoh will return, and the gates will open, and…" The rest is ash.'] },
+      { kind: 'house', name: 'A vizier’s house', npcs: [{ name: 'A retired vizier', lines: ['"I counted grain for forty years. Now I count the days. The days are easier: there is only one of each."'] }], chest: { coins: 80 } },
+      { kind: 'inn', name: 'The House of Rest', npcs: [{ name: 'The innkeeper', role: 'inn', lines: ['"Cool stone, clean linen and water from the Luxa. Rest, traveller."'] }, { name: 'A desert trader', lines: ['"I crossed the dunes once by night. The sand moved. Not with the wind."'] }] },
+      { kind: 'shop', name: 'The Bazaar', npcs: [{ name: 'A merchant', role: 'shop', lines: ['"Potions, Elixirs, Repels. In the desert, only fools travel light."'] }] },
+      { kind: 'house', name: 'A mud-brick house', npcs: [{ name: 'A cat-keeper', lines: ['"Cats are sacred here. Mine know it, and they are not humble about it."'] }], chest: { potion: 1, repel: 1 } }] },
 };
 const WW_STARS = t => t > 5 ? 'beyond the five stars' : '★'.repeat(t) + '☆'.repeat(5 - t);
 // ---- cards that are found, not sold: what they are worth (for the deck's capacity cost and "Build it for me")
@@ -22525,15 +22809,20 @@ const WILDS_FOUND = { 'Jasmine Boreal': 110, 'Barktooth Warbeard': 120, 'Tobias 
   'Ambush Viper': 45, 'Bounding Wolf': 40, 'Lightning Hounds': 45, 'Raging Poltergeist': 50, 'Ghostly Sentinel': 70, 'Starlit Angel': 80, 'Arrogant Vampire': 90, 'Douser of Lights': 80, 'Phantom Monster': 60, 'Stormrider Spirit': 60,
   'Russet Wolves': 35, 'Bonebreaker Giant': 60, 'Lumengrid Gargoyle': 80, 'Pilgrim of the Fires': 110, 'Feral Abomination': 110, 'Eldrazi Devastator': 190,
   'Greater Basilisk': 90, 'Terrian, World Tyrant': 220, 'Tyrox, Saurid Tyrant': 60, 'Ripscale Predator': 120, 'Sundial, Dawn Tyrant': 60, 'Jhovall Queen': 110, 'Kalakscion, Hunger Tyrant': 130, 'Yargle, Glutton of Urborg': 130,
-  'Caelorna, Coral Tyrant': 50, 'Serra Sphinx': 120, 'Galewind Moose': 160, 'Trained Orgg': 110, 'Razorfield Thresher': 90, 'Hexplate Golem': 110, 'Quakestrider Ceratops': 240, 'Risen Sanctuary': 200 };
+  'Caelorna, Coral Tyrant': 50, 'Serra Sphinx': 120, 'Galewind Moose': 160, 'Trained Orgg': 110, 'Razorfield Thresher': 90, 'Hexplate Golem': 110, 'Quakestrider Ceratops': 240, 'Risen Sanctuary': 200,
+  // v0.99.154 the six new lands: their creatures of the night and their legends
+  'Elvish Warrior': 30, 'Ironroot Treefolk': 45, 'Merfolk of the Pearl Trident': 15, 'Giant Octopus': 40, 'Fortress Crab': 45, 'Shatterskull Giant': 55, 'Kindercatch': 100, 'Hollowhenge Beast': 90,
+  'Colossapede': 85, 'Dune Beetle': 30, 'Sir Shandlar of Eberyn': 130, 'Torsten Von Ursus': 140, 'Lady Orca': 150, 'Jerrard of the Closed Fist': 150, 'Palladia-Mors': 260 };
 // ---- v0.99.140 The Open World's look and its Map.
 // Drawing: every tile is drawn in code. A tile looks at its neighbours, so a field, a road, a lake or a building has one clean edge round it, and the
 // marks on the ground, the rows of wheat and the waves follow the same pattern everywhere (they were scattered at random before).
 // The Map (M, or the Map button): the lands you have seen, what is left in each, and, at a waystone or the camp, the way to any waystone you touched.
-const OW_WATERY = '~Bbs', OW_ROADY = '=BEIrb', OW_TREEY = 'Th';
+const OW_WATERY = '~Bbsj', OW_ROADY = '=BEIrbd', OW_TREEY = 'Th';
+const sh2 = (c, k) => townShade(c, k);
 function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
   if (G.dg) return owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect);
+  if (G.inside) return owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect);   // v0.99.154 inside a building (src/95-open-world-towns.js)
   const reg = wwRegionAt(x, y), id = reg.id, P = OW_PAL[id] || OW_PAL.X, nb = (a, b) => owTile(G, x + a, y + b), sh = townShade, odd = (x + y) % 2;
   const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
@@ -22554,7 +22843,8 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case '*': ground(); for (const [a, b, c] of [[3, 3, '#ffd447'], [11, 4, '#ff8ab8'], [6, 10, '#fff4d6'], [12, 12, '#b48aff']]) { rect(c, a - 1, b, 3, 1); rect(c, a, b - 1, 1, 3); rect('#3a7a2a', a, b + 2, 1, 2); } return;
     case ',': {
       rect(P.w, 0, 0, 16, 16);
-      if (id === 'W') for (let k = 0; k < 4; k++) { rect(sh(P.w, -0.25), 1 + k * 4, 4, 1, 12); rect(P.tuft, k * 4, 1 + (k % 2), 3, 4); rect(sh(P.tuft, -0.18), 1 + k * 4, 1 + (k % 2), 1, 4); }   // rows of wheat
+      if (id === 'K') { rect(sh(P.w, 0.12), odd ? 1 : 5, 4, 9, 1); rect(sh(P.w, -0.12), odd ? 2 : 6, 5, 8, 1); rect(sh(P.w, 0.12), odd ? 7 : 2, 11, 8, 1); rect(sh(P.w, -0.12), odd ? 8 : 3, 12, 7, 1); }   // v0.99.154 dunes
+      else if (id === 'W' || id === 'O') for (let k = 0; k < 4; k++) { rect(sh(P.w, -0.25), 1 + k * 4, 4, 1, 12); rect(P.tuft, k * 4, 1 + (k % 2), 3, 4); rect(sh(P.tuft, -0.18), 1 + k * 4, 1 + (k % 2), 1, 4); }   // rows of wheat
       else if (id === 'F') { rect(P.tuft, odd ? 1 : 7, 3, 7, 2); rect(sh(P.w, -0.14), odd ? 1 : 7, 5, 7, 1); rect(P.tuft, odd ? 8 : 2, 10, 6, 2); rect(sh(P.w, -0.14), odd ? 8 : 2, 12, 6, 1); }   // drifts of snow
       else if (id === 'A') { rect('#5a5048', 2, 3, 5, 3); rect(P.tuft, 3, 4, 2, 1); rect('#5a5048', 9, 9, 4, 4); rect(P.w, 10, 10, 2, 2); rect('#b8b4ac', odd ? 10 : 3, odd ? 3 : 11, 3, 1); }   // scrap
       else if (id === 'Z') { const gl = Math.floor(ts / 400 + x) % 3; for (const [a, b] of [[3, 4], [11, 3], [7, 10]]) { rect(P.tuft, a, b, 1, 4); rect(gl === a % 3 ? '#ffffff' : sh(P.tuft, 0.3), a, b, 1, 1); rect(sh(P.w, -0.25), a - 1, b + 4, 3, 1); } }   // shards
@@ -22571,10 +22861,11 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 's': water(); if (open) stone('#b8b0a0', 2, 3, 12, 10); else { rect(sh(P.wa, 0.16), 4, 5, 8, 6); rect(sh(P.wa, 0.26), 5, 6, 4, 1); } return;
     case 'T': case 'h': {
       const wood = OW_TREEY.includes(nb(0, 1)) && OW_TREEY.includes(nb(0, -1)); ground(id === 'U' || id === 'Z' ? P.g : sh(P.g, wood ? -0.3 : -0.14));
-      if (id === 'R') { rect(sh(P.tr, -0.25), 1, 13, 14, 2); rect(P.tr, 1, 5, 14, 9); rect(P.tr2, 3, 2, 10, 6); rect(sh(P.tr2, 0.2), 4, 3, 4, 2); rect(sh(P.tr, -0.2), 9, 7, 1, 6); }
+      if (id === 'K' || id === 'Q') { rect('#8a6a3a', 7, 6, 2, 10); rect(sh('#8a6a3a', 0.2), 7, 6, 1, 10); rect(P.tr, 2, 2, 12, 3); rect(P.tr2, 4, 1, 8, 2); rect(P.tr, 1, 4, 3, 3); rect(P.tr, 12, 4, 3, 3); rect('#6a4a2a', 6, 5, 4, 2); if (id === 'K') rect('#c8a050', 3, 14, 10, 2); }   // v0.99.154 palms
+      else if (id === 'R' || id === 'P') { rect(sh(P.tr, -0.25), 1, 13, 14, 2); rect(P.tr, 1, 5, 14, 9); rect(P.tr2, 3, 2, 10, 6); rect(sh(P.tr2, 0.2), 4, 3, 4, 2); rect(sh(P.tr, -0.2), 9, 7, 1, 6); }
       else if (id === 'A') { rect(P.tr, 1, 7, 14, 8); rect(P.tr2, 3, 3, 8, 6); rect('#c87a4a', 9, 8, 4, 3); rect('#b8b4ac', 4, 5, 3, 2); rect(sh(P.tr, -0.3), 1, 14, 14, 1); }
       else if (id === 'Z') { rect(P.tr, 3, 6, 10, 10); rect(P.tr2, 5, 1, 6, 12); rect(sh(P.tr2, 0.35), 6, 2, 2, 8); }
-      else if (id === 'B') { rect('#221c1a', 7, 4, 3, 12); rect('#221c1a', 3, 6, 4, 2); rect('#221c1a', 10, 8, 4, 1); rect('#221c1a', 3, 2, 1, 4); rect('#221c1a', 13, 5, 1, 3); rect(P.tr2, 1, 14, 14, 2); }
+      else if (id === 'B' || id === 'M') { rect('#221c1a', 7, 4, 3, 12); rect('#221c1a', 3, 6, 4, 2); rect('#221c1a', 10, 8, 4, 1); rect('#221c1a', 3, 2, 1, 4); rect('#221c1a', 13, 5, 1, 3); rect(P.tr2, 1, 14, 14, 2); }
       else if (id === 'U') { rect('#7a5228', 7, 6, 2, 10); rect(P.tr2, 2, 3, 12, 3); rect(P.tr, 4, 1, 8, 3); rect(P.tr, 1, 5, 3, 2); rect(P.tr, 12, 5, 3, 2); }
       else if (id === 'F') { rect('#4a3020', 7, 12, 2, 4); for (const [a, b, w] of [[6, 1, 4], [4, 4, 8], [2, 8, 12]]) { rect(P.tr, a, b, w, 4); rect('#f4faff', a, b, w, 1); } rect(P.tr2, 5, 6, 2, 1); }
       else { rect('#4a3020', 7, 12, 2, 4); rect(P.tr, 1, 3, 14, 9); rect(P.tr, 3, 1, 10, 12); rect(P.tr2, 3, 3, 6, 4); rect(sh(P.tr2, 0.18), 4, 3, 3, 2); rect(sh(P.tr, -0.25), 3, 11, 10, 2); }
@@ -22590,7 +22881,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'F': { ground(); rect('#5a3a24', 3, 12, 10, 2); const f = Math.floor(ts / 160) % 2; rect('#ff8a3a', 5, 7 + f, 6, 5 - f); rect('#ffd447', 7, 5 + f, 2, 5); return; }
     case 'V': { ground(); const dry = (st.revived || []).includes(id), f = Math.floor(ts / 300) % 3; rect('#7a7a86', 2, 6, 12, 9); rect('#9a9aa6', 3, 5, 10, 2); rect(dry ? '#4a4a56' : '#3f9fe0', 4, 7, 8, 5); if (!dry) { rect('#bfe8ff', 5 + f * 2, 8, 2, 1); rect('#e8fbff', 7, 2 + f, 2, 2); } return; }
     case 'Y': { ground(); const on = owWays(st).includes(id), p = Math.floor(ts / 250) % 4; rect('#5a5664', 2, 12, 12, 4); rect('#7a7686', 4, 1, 8, 12); rect('#9a96a6', 5, 1, 2, 11); rect(on ? (p < 2 ? '#8ff0ff' : '#4ac0e8') : '#4a4654', 7, 4, 2, 2); rect(on ? (p > 1 ? '#8ff0ff' : '#4ac0e8') : '#4a4654', 7, 8, 2, 2); return; }
-    case 'N': ground(); sprite(owPerson(id)); return;
+    case 'N': { ground(); const who = G.W.npcs[x + ',' + y]; sprite(who ? owFolk(who.name, id) : owPerson(id)); return; }   // v0.99.154 each person their own look (src/95-open-world-towns.js)
     case '$': { ground(); const got = (st.caches || []).includes(G.W.caches[x + ',' + y]); rect('#3a2410', 2, 6, 12, 9); rect(got ? '#2a1a0a' : '#a0703c', 3, 7, 10, 7); if (got) rect('#a0703c', 2, 3, 12, 3); else { rect('#c8904c', 3, 7, 10, 2); rect('#ffd447', 7, 9, 2, 3); } return; }
     case 'L': { ground(); const who = G.W.legends[x + ',' + y]; if (!(st.legends || []).includes(who)) sprite(owSprite(WW_LANDS[who].legend.name), true); return; }
     case 'H': { const c = '#a8a4b4'; rect(c, 0, 0, 16, 16); rect('#8a8a96', 2, 6, 12, 10); rect('#b8b8c4', 3, 4, 10, 3); WW_FIVE.forEach((k, i) => rect(st.bosses.includes(k) ? ({ W: '#fff4d6', U: '#5a9ae0', B: '#9a7ac0', R: '#ff6a3a', G: '#5ad04a' })[k] : '#3a3a44', 3 + i * 2, 9, 2, 2)); return; }
@@ -22602,11 +22893,11 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'g': ground(); rect('#5a5664', 0, 1, 3, 15); rect('#5a5664', 13, 1, 3, 15); rect('#7a7686', 0, 0, 16, 2); if (!open) { for (let k = 0; k < 4; k++) rect('#2a2632', 4 + k * 2, 2, 1, 14); rect('#2a2632', 3, 8, 10, 1); rect('#9a7ac0', 7, 7, 2, 3); } return;
     case 'I': road(); if (!open) { rect('#4a4650', 0, 0, 16, 16); for (let k = 0; k < 4; k++) rect('#7a7684', k * 4 + 1, 0, 2, 16); rect('#2a2630', 0, 7, 16, 2); WW_FIVE.slice(0, 2).forEach((k, i) => rect(owEmblems(st) > i + (nb(-1, 0) === 'I' ? 2 : 0) ? '#ffd447' : '#1c1830', 4 + i * 6, 6, 3, 4)); } else if (nb(-1, 0) !== 'I') rect('#4a4650', 0, 0, 2, 16); else rect('#4a4650', 14, 0, 2, 16); return;
     case 'r': road(); if (!open) { const f = Math.floor(ts / 180) % 4; rect('#1a1438', 0, 0, 16, 16); rect('#6a4ad0', (f * 4 + 2) % 16, 0, 2, 16); rect('#b48aff', (f * 4 + 8) % 16, 2, 1, 12); } else rect('#b48aff', 0, 7, 16, 1); return;
-    default: ground();
+    default: if (!owDrawTownTile(ctx, G, st, t, x, y, px, py, ts, { rect, ground, water, P, id, nb, sh })) ground();   // v0.99.154 the towns (src/95-open-world-towns.js)
   }
 }
 const OW_FOLK = new Map();
-function owPerson(id) { if (!OW_FOLK.has(id)) OW_FOLK.set(id, wildsSpriteCv({ name: 'person', ty: 'Creature — Human', col: [{ G: 'G', R: 'R', W: 'W', B: 'B', U: 'U', F: 'U', A: 'R', Z: 'B' }[id] || 'W'] })); return OW_FOLK.get(id); }
+function owPerson(id) { if (!OW_FOLK.has(id)) OW_FOLK.set(id, wildsSpriteCv({ name: 'person', ty: 'Creature — Human', col: [{ G: 'G', R: 'R', W: 'W', B: 'B', U: 'U', F: 'U', A: 'R', Z: 'B', J: 'W', O: 'G', Q: 'U', P: 'R', M: 'B', K: 'R' }[id] || 'W'] })); return OW_FOLK.get(id); }
 // ================================================================ waystones and the Map
 // the waystones you can travel to: the Crossroads' always, the others once touched
 const owWays = st => ['X'].concat((st.ways || []).filter(id => id !== 'X'));
@@ -22618,33 +22909,35 @@ function owWayDlg(id) {
 // next to a land's waystone, on a tile you can stand on
 function owWaySpot(id) { const [x, y] = wwWorld().ways[id], st = owState(), G = owGrid(Object.assign({}, st, { dg: null })); for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (!owSolid(G, st, x + a, y + b) && owTile(G, x + a, y + b) !== ',') return [x + a, y + b]; return [x, y + 1]; }
 function owTravel(id) {
-  const st = owState(); if (!owWays(st).includes(id) || st.dg || wildsDuel) return false;
+  const st = owState(); if (!owWays(st).includes(id) || st.dg || st.room || wildsDuel) return false;
   owStop(); const s = owState(); [s.x, s.y] = owWaySpot(id); s.dir = 'down'; s.safe = 0; if (!s.seen.includes(id)) s.seen.push(id); owSave(s); owView(); owSay(`You step out by the waystone in ${wwLand(id).name.replace(/^The /, 'the ')}.`); return true;
 }
 // what is left to do in a land, in a few words
 function owLandLine(st, reg) {
-  const L = WW_LANDS[reg.id], out = []; if (WILDS_DUNGEONS[reg.id]) out.push(`${WILDS_DUNGEONS[reg.id].name}: ${st.bosses.includes(reg.id) ? 'beaten' : 'not beaten yet'}`);
+  const L = WW_LANDS[reg.id], out = []; if (reg.town) out.push(`the town of ${reg.town} (${reg.plane})`); if (WILDS_DUNGEONS[reg.id]) out.push(`${WILDS_DUNGEONS[reg.id].name}: ${st.bosses.includes(reg.id) ? 'beaten' : 'not beaten yet'}`);
   if (reg.id === 'X') out.push(`Shrine: ${st.bosses.includes('S') ? 'the Spirit Dragon is beaten' : `${owEmblems(st)} of 5 emblems`}`);
   const keys = Object.keys(L.caches || {}); if (keys.length) out.push(`chests ${keys.filter(k => st.caches.includes(reg.id + k)).length} of ${keys.length}`);
   if (L.legend) out.push(st.legends.includes(reg.id) ? `${L.legend.name} joined you` : 'a legend still waits');
   for (const b of st.hunts) if (b.on && owHuntOf(b.n).land === reg.id) out.push(`bounty: ${b.n}${owHuntOf(b.n).night ? ' (comes out at night)' : ''}`); return out.join(' · ');
 }
 function owMapCanvas(st) {
-  const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg ? [owRun.x, owRun.y] : st.dg ? wwDoorAt(st.dg.id) : [st.x, st.y];
+  const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg && !st.room ? [owRun.x, owRun.y] : owOutside(st);
   for (let y = 0; y < WW_H; y++) for (let x = 0; x < WW_W; x++) { const reg = wwRegionAt(x, y), P = OW_PAL[reg.id], t = W.g[y][x]; let c = P.g;
     if (!st.seen.includes(reg.id)) c = (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? '#17132a' : '#1c1830';
-    else if ('~sb'.includes(t)) c = P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr;
+    else if ('~sb'.includes(t)) c = P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr; else if ('Rd'.includes(t)) c = (OW_TOWN[reg.id] || OW_TOWN.J).roof; else if ('qwlmc'.includes(t)) c = sh2(P.road, -0.1); else if (t === 'j') c = P.wa;
     ctx.fillStyle = c; ctx.fillRect(x * k, y * k, k, k); }
   const mark = (x, y, c, n) => { n = n || 8; ctx.fillStyle = '#000'; ctx.fillRect(x * k + 2 - n / 2 - 1, y * k + 2 - n / 2 - 1, n + 2, n + 2); ctx.fillStyle = c; ctx.fillRect(x * k + 2 - n / 2, y * k + 2 - n / 2, n, n); };
   for (const reg of WILDS_REGIONS) { if (!st.seen.includes(reg.id)) { ctx.fillStyle = '#6a5f94'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', (reg.cell[0] + 0.5) * WW_RW * k, (reg.cell[1] + 0.5) * WW_RH * k + 10); continue; }
     if (W.doors[reg.id]) mark(...W.doors[reg.id], st.bosses.includes(reg.id) ? '#5ad04a' : '#ffd447'); if (owWays(st).includes(reg.id)) mark(...W.ways[reg.id], '#8ff0ff'); }
   mark(WW_CAMP[0] - 1, WW_CAMP[1], '#ff8a3a');
+  { const cx = (WW_RW * 1.5) * k, cy = (WW_RH * 3.5) * k; ctx.fillStyle = '#e8e0d0'; ctx.fillRect(cx - 14, cy - 6, 28, 14); ctx.fillStyle = '#c84a3a'; for (const dx of [-14, -4, 6]) ctx.fillRect(cx + dx, cy - 12, 8, 6); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(cx - 3, cy + 1, 6, 7);   // v0.99.154 Alexandria, south of the Crossroads
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('Alexandria', cx, cy + 26); }
   for (const b of st.hunts) if (b.on) { mark(b.x, b.y, '#ff9af0', 12); ctx.fillStyle = '#000'; ctx.fillRect(b.x * k + 1, b.y * k - 2, 2, 5); ctx.fillRect(b.x * k + 1, b.y * k + 5, 2, 2); }   // a bounty you took: a pink mark with a !
   mark(at[0], at[1], '#ff3a5a', 10); return cv;
 }
 // travel: opened at a waystone or the camp, so each waystone you touched has a button
 function owMapDlg(travel) {
-  travel = travel === true; const st = owState(); if (owRun && !st.dg) { st.x = owRun.x; st.y = owRun.y; } const here = st.dg ? '' : wwRegionAt(st.x, st.y).id, ways = owWays(st);
+  travel = travel === true; const st = owState(); if (owRun && !st.dg && !st.room) { st.x = owRun.x; st.y = owRun.y; } const here = st.dg ? '' : owHereLand(st), ways = owWays(st);
   const key = h('div', { class: 'ow-mapkey' }, ...[['#ff3a5a', 'you'], ['#ff8a3a', 'the camp'], ['#8ff0ff', 'a waystone'], ['#ffd447', 'a dungeon'], ['#5ad04a', 'a beaten dungeon']].concat(st.hunts.some(b => b.on) ? [['#ff9af0', 'a bounty']] : []).map(([c, t]) => h('span', null, h('i', { style: `background:${c}` }), t)));
   const rows = WILDS_REGIONS.filter(r => st.seen.includes(r.id) || r.opens || r.tier).slice().sort((a, b) => a.tier - b.tier).map(r => { const seen = st.seen.includes(r.id);
     return h('div', { class: 'ow-land' + (seen ? '' : ' unseen') + (r.id === here ? ' here' : '') }, h('div', null, h('b', { text: seen || r.colour ? r.name : 'A land you have not seen' }), r.tier ? h('span', { class: 'ow-stars', text: seen || r.colour ? WW_STARS(r.tier) : '' }) : null, h('p', { text: seen ? owLandLine(st, r) : r.opens ? `Opens ${r.opens}.` : 'Not seen yet.' })),
@@ -22680,8 +22973,8 @@ function owTick(st) {
 // the night has just begun or ended: say so. The first night ever is explained in a window (true: the step stops there), unless the step
 // ended on a door or a chest (busy)
 function owTurned(st, busy) {
-  if (!owIsNight(st)) { owSay(st.dg ? 'Outside, the sun comes up.' : 'The sun comes up. There are new bounties on the quest board in town.'); return false; }
-  if (st.nights || busy) { owSay(st.dg ? 'Outside, night falls.' : 'Night falls. Stronger creatures come out, and they carry more.'); return false; }
+  if (!owIsNight(st)) { owSay(st.dg || st.room ? 'Outside, the sun comes up.' : 'The sun comes up. There are new bounties on the quest board in town.'); return false; }
+  if (st.nights || busy) { owSay(st.dg || st.room ? 'Outside, night falls.' : 'Night falls. Stronger creatures come out, and they carry more.'); return false; }
   st.nights = true; owSave(st);
   wildsDialog('Night falls', ['By night the wild ground has stronger creatures, and some that come out only then. They pay more and drop more, and a creature of the night sometimes drops its own card.', 'Roads stay safe. The night passes as you walk; at the camp you can rest till morning, or till night.'], [{ text: 'Go on', primary: true }], null, true);
   return true;
@@ -22689,7 +22982,7 @@ function owTurned(st, busy) {
 // resting moves the clock to the next morning or the next nightfall
 function owWake(st, night) { if (!night || owIsNight(st)) st.day++; st.clock = night ? OW_NIGHT : 0; st.fresh = true; return st; }
 // ---- drawing the dark: over the finished map, in blocks of 4 pixels with rings of light, so it stays pixel art
-const OW_LIGHT = { F: 66, V: 30, Y: 30, H: 34, D: 26 };
+const OW_LIGHT = { F: 66, V: 30, Y: 30, H: 34, D: 26, l: 44, d: 22, m: 18 };   // v0.99.154 the towns' lamps, doors and stalls
 function owLights(r, st, ox, oy) {
   const L = [[Math.round(r.fx * TS) - ox + 8, Math.round(r.fy * TS) - oy + 8, 50]], x0 = Math.floor(ox / TS) - 4, y0 = Math.floor(oy / TS) - 4;
   for (let y = y0; y <= y0 + r.vh + 9; y++) for (let x = x0; x <= x0 + r.vw + 9; x++) { const t = owTile(r.G, x, y), R = OW_LIGHT[t]; if (!R || x < 0 || y < 0) continue;
@@ -22697,7 +22990,7 @@ function owLights(r, st, ox, oy) {
   return L;
 }
 function owDrawDark(ctx, r, st, ox, oy, ts) {
-  const k = owDark(st.clock); if (k <= 0 || r.G.dg) return;
+  const k = owDark(st.clock); if (k <= 0 || r.G.dg || r.G.inside) return;
   const low = 1 - k, mix = (a, b) => Math.round(a * k + b * low), col = `${mix(8, 120)},${mix(12, 52)},${mix(52, 20)}`;   // a low sun is warm, the night is blue
   const W = r.vw * TS, H = r.vh * TS, q = 4, L = owLights(r, st, ox, oy), base = 0.66 * k, rings = [1, 0.74, 0.42, 0.1].map(a => `rgba(${col},${(base * a).toFixed(3)})`);
   for (let y = 0; y < H; y += q) { let from = 0, was = -1;
@@ -22762,12 +23055,233 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
     bird(Math.round(x), Math.round(y), f, col);
   }
 }
+// ---- v0.99.154 Towns, and buildings you can walk into (the owner, 16 December 2026: "Make the map significantly larger with more towns. Extra
+// characters and secrets ... Building interiors, more items ... Try and keep things parallel to the mtg universe").
+// Five of the six new lands (src/95-open-world-lands.js) have a town after a plane of Magic: Benalia, Kinsbaile, Sea Gate, Thraben and Naktamun.
+// On a land's map: R a building (its roof, and its front wall on the bottom row), d a door (walk in), w a well, l a lamp post (it lights up at
+// night), m a market stall (the town's shop), q a statue (read like a sign; in the Hedron Fields, a hedron), c crates, j a boat.
+// Each door opens the next of its land's rooms, left to right and top to bottom. A room's map comes from its kind (OW_ROOM_MAPS): # wall,
+// . floor, r rug, E the way out (you come in standing just above it), N its people in order, k a counter (you talk across it), b a bed, t a table,
+// h shelves (a room's books are read from them), f a fireplace, p a plant, c a barrel, C a chest (if the room has one, else a barrel), o an
+// altar, u a horse.
+// People can have a role: inn (rest for coins, like the camp), shop (Potions, Elixirs and Repels at Alexandria's prices), heal (your life back,
+// for nothing). In the save: room (the room you are in, as land + number, e.g. 'J0') and rchests (the rooms whose chest you opened).
+const OW_ROOM_MAPS = {
+  inn: ['#############', '#hh.f...#b.b#', '#...N...#...#', '#kkkkk..#.p.#', '#.......##.##', '#.t.t.......#', '#.t.t...N...#', '#p.........p#', '######E######'],
+  shop: ['#############', '#hhhh.f.hhhh#', '#...........#', '#....N......#', '#.kkkkkkkkk.#', '#...........#', '#c.p.....p.C#', '######E######'],
+  house: ['###########', '#hh.f..b.b#', '#.........#', '#..t...N..#', '#..t......#', '#p.......C#', '#####E#####'],
+  hall: ['###############', '#p...p.o.p...p#', '#......N......#', '#......r......#', '#.tt.ttrtt.tt.#', '#......r......#', '#.tt.ttrtt.tt.#', '#......r......#', '#hh...Nr.....p#', '#......r......#', '#######E#######'],
+  tower: ['#########', '#h..f..h#', '#.......#', '#...N...#', '#.t.....#', '#C.....p#', '####E####'],
+  stable: ['#############', '#u#u#u#u#..C#', '#.#.#.#.#...#', '#...........#', '#.....N.....#', '#p.........c#', '######E######'],
+  archive: ['#############', '#hhhh.f.hhhh#', '#...........#', '#.hh.hh.hh..#', '#..........N#', '#.t.t..N.t..#', '#...........#', '######E######'],
+};
+// how each town builds: walls, roofs, trim, doors (flat: flat roofs with a parapet; round: thatch with round corners; timber: framed walls)
+const OW_TOWN = {
+  J: { wall: '#e8e0d0', roof: '#4a6a9a', roof2: '#6a8ac0', trim: '#b8ac98', door: '#6a4a2a' },
+  O: { wall: '#d8c08a', roof: '#c89a3a', roof2: '#e8c060', trim: '#8a6a3a', door: '#6a4a2a', round: true },
+  Q: { wall: '#f0ece4', roof: '#2f8a9a', roof2: '#5ab8c8', trim: '#c0bcb4', door: '#3a5a7a' },
+  M: { wall: '#8a7a6e', roof: '#4a4658', roof2: '#6a6680', trim: '#3a2a22', door: '#3a2418', timber: true },
+  K: { wall: '#e8c890', roof: '#d8b070', roof2: '#f0d8a0', trim: '#3a6ab0', door: '#6a4a2a', flat: true },
+};
+// inside: walls, floor, rug and the wood of the counters and tables
+const OW_ROOM_STYLE = {
+  J: { wall: '#d8d0c0', floor: '#8a6a44', rug: '#3a5a9a', wood: '#6a4a2a' }, O: { wall: '#c8a870', floor: '#b89a5a', rug: '#8a4a2a', wood: '#7a5228' },
+  Q: { wall: '#e8e4dc', floor: '#7a8a9a', rug: '#2f8a9a', wood: '#6a4a2a' }, M: { wall: '#5a4a46', floor: '#6a5040', rug: '#7a2a3a', wood: '#3a2418' },
+  K: { wall: '#e0c088', floor: '#d8b878', rug: '#2a6ab0', wood: '#8a5a2a' },
+};
+const OW_ROOM_SOLID = '#kbthfpcCouN', OW_ROOM_USE = 'NkChbfou', OW_INN_PRICE = 10;
+const owRoom = id => { const L = id && WW_LANDS[id[0]]; return L && L.rooms && L.rooms[+id.slice(1)] || null; };
+// the grid of a room: its map, its people by place, and the chest left as a barrel when the room has none
+function owRoomGrid(id) {
+  const R = owRoom(id), g = OW_ROOM_MAPS[R.kind].map(r => r.split('')), npcs = {}; let n = 0;
+  g.forEach((row, y) => row.forEach((c, x) => { if (c === 'N') { const p = R.npcs[n++]; if (p) npcs[x + ',' + y] = p; else row[x] = '.'; } else if (c === 'C' && !R.chest) row[x] = 'c'; }));
+  return { g, w: g[0].length, h: g.length, dg: null, inside: id, room: R, npcs, W: wwWorld() };
+}
+function owRoomStart(id) { const m = OW_ROOM_MAPS[owRoom(id).kind]; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [1, 1]; }
+// where a room's door is on the map, and the room behind a door
+const owRoomDoor = id => (wwWorld().rdoors[id] || WW_ARRIVE).slice();
+const owOutside = st => st.room ? owRoomDoor(st.room) : st.dg ? wwDoorAt(st.dg.id) : [st.x, st.y];   // where you are on the map, even indoors
+const owHereLand = st => st.room ? st.room[0] : st.dg ? st.dg.id : wwRegionAt(st.x, st.y).id;
+function owEnterRoom(st, x, y) {
+  const id = wwWorld().doorAt[x + ',' + y]; if (!id) return false;
+  st.room = id; [st.x, st.y] = owRoomStart(id); st.dir = 'up'; owSave(st); owView(); owSay(owRoom(id).name + '.'); return true;
+}
+function owLeaveRoom(st) { const [dx, dy] = owRoomDoor(st.room); st.room = null; st.x = dx; st.y = dy + 1; st.dir = 'down'; owSave(st); owView(); }
+// ---- inside: what is in front of you
+function owRoomBump(G, st, x, y, t) {
+  const R = G.room, low = s => s.charAt(0).toLowerCase() + s.slice(1);
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) owTalk(p, G.inside); return !!p; }
+  if (t === 'k') {   // a counter: whoever stands behind it
+    const [ax, ay] = owRun ? TOWN_DIRS[owRun.dir] : [0, -1];
+    for (const [a, b] of [[ax, ay], [ax * 2, ay * 2], [0, -1], [-1, -1], [1, -1], [-2, -1], [2, -1], [0, -2], [-1, -2], [1, -2]]) { const p = G.npcs[(x + a) + ',' + (y + b)]; if (p) { owTalk(p, G.inside); return true; } }
+    owSay('A counter, worn smooth by elbows.'); return true;
+  }
+  if (t === 'C') { owRoomChest(G.inside); return true; }
+  if (t === 'h') { const B = R.books || []; if (!B.length) { owSay('Shelves of jars, rope, candles and old books.'); return true; } const k = (owRoomBump.read = ((owRoomBump.read || 0) + 1)) % B.length; owSay(B[k]); return true; }
+  if (t === 'b') { owSay(R.kind === 'inn' ? 'A bed. Ask the innkeeper for one.' : 'Somebody’s bed. Better not.'); return true; }
+  if (t === 'f') { owSay('The fire crackles. You warm your hands a moment.'); return true; }
+  if (t === 'o') { owSay('An altar. Candles burn on it, and someone has left flowers.'); return true; }
+  if (t === 'u') { owSay(['A horse. It looks at you, then at your pockets, hoping for an apple.', 'This one stamps and snorts. It does not like strangers.', 'A tall grey. It lets you stroke its nose.'][(x + y) % 3]); return true; }
+  return false;
+}
+// someone to talk to: what they say, and what they do (rest at the inn, buy, be healed)
+function owTalk(p, room) {
+  if (p.role === 'inn') return owInnDlg(p, room);
+  if (p.role === 'shop') return owShopDlg(p);
+  if (p.role === 'heal') return owHealDlg(p);
+  wildsDialog(p.name, p.lines, [{ text: 'Thanks', primary: true }], null, true);
+}
+function owInnDlg(p, room) {
+  const st = owState(), e = owExp(st), coins = townState().coins, can = coins >= OW_INN_PRICE;
+  const rest = night => () => { if (townState().coins < OW_INN_PRICE) return; const t = townState(); t.coins -= OW_INN_PRICE; t.log.unshift({ at: Date.now(), text: `A night at ${owRoom(room).name} (-${OW_INN_PRICE} coins)` }); townSave(t);
+    owStop(); owRest(night); owView(); owSay(`You sleep till ${night ? 'night' : 'morning'}. Life full, every card back, mana 1, and the springs flow again.`); };
+  wildsDialog(p.name, p.lines.concat([`A room costs ${OW_INN_PRICE} coins (you have ${coins}): like the camp, it brings your life to full, every card back, your mana to 1 and the springs back. Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}.`]),
+    [{ text: `Sleep till morning (${OW_INN_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${OW_INN_PRICE - coins} more coins`, fn: rest(false) }, { text: `Sleep till night (${OW_INN_PRICE})`, disabled: !can, fn: rest(true) },
+     { text: 'Change your deck', fn: () => wildsDeckDlg('') }], null, false);
+}
+function owShopDlg(p) {
+  const st = owState(), coins = townState().coins, buy = (ok, said) => () => { if (ok()) { owHud(); owSay(said); } owShopDlg(p); };
+  wildsDialog(p.name, p.lines.concat([`You have ${coins} coins. In your bag: ${st.bag.potion} Potion${st.bag.potion === 1 ? '' : 's'}, ${st.bag.elixir} Elixir${st.bag.elixir === 1 ? '' : 's'}, ${st.bag.repel} Repel${st.bag.repel === 1 ? '' : 's'}.`]),
+    [{ text: `A Potion (${OW_POTION_PRICE})`, primary: true, disabled: coins < OW_POTION_PRICE, title: `+${OW_POTION_LIFE} life, in or out of a fight`, fn: buy(() => owBuyItem('potion'), 'A Potion, in your bag.') },
+     { text: `An Elixir (${OW_ELIXIR_PRICE})`, disabled: coins < OW_ELIXIR_PRICE, title: 'One used card back to your deck', fn: buy(() => owBuyItem('elixir'), 'An Elixir, in your bag.') },
+     { text: `${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: coins < OW_REPEL_PRICE, title: `Each keeps wild creatures away for ${OW_REPEL_STEPS} steps`, fn: buy(owBuyRepel, `${OW_REPEL_PACK} Repels, in your bag.`) }], null, false);
+}
+function owHealDlg(p) {
+  const st = owState(), e = owExp(st), hurt = e.life < e.max;
+  wildsDialog(p.name, p.lines.concat([hurt ? `Your life comes back to full (${e.life} of ${e.max} now). Your used cards stay used: for those, rest at an inn or a camp.` : 'You are not hurt: your life is full.']),
+    [{ text: hurt ? 'Be healed' : 'Thank them', primary: true, fn: () => { if (!hurt) return; const s = owState(); s.life = owExp(s).max; owSave(s); owHud(); owSay(`Life ${s.life} of ${s.life}.`); } }], null, false);
+}
+function owRoomChest(id) {
+  const st = owState(), R = owRoom(id); if (!R || !R.chest) return;
+  if (st.rchests.includes(id)) { owSay('The chest is empty: you took what was in it.'); return; }
+  st.rchests.push(id); const c = R.chest, got = [];
+  for (const [k, one, many] of [['potion', 'a Potion', 'Potions'], ['elixir', 'an Elixir', 'Elixirs'], ['repel', 'a Repel', 'Repels']]) if (c[k]) { st.bag[k] += c[k]; got.push(c[k] > 1 ? c[k] + ' ' + many : one); }
+  owSave(st); if (c.coins) { try { townEarn(c.coins, `found a chest in ${R.name}`); } catch (e) { /* no town */ } got.push(c.coins + ' coins'); }
+  const text = c.card ? owGainCard(c.card, `found a chest in ${R.name}`) : '';
+  wildsDialog('A chest!', [got.length ? `Inside: ${wildsList(got)}.` : '', text ? `And a card: ${text}` : ''].filter(Boolean), [{ text: 'Take it', primary: true }], c.card ? h('div', { class: 'wm-foes' }, owCardEl(c.card)) : null, true); owHud();
+}
+// ---- on the map: a statue is read, a stall is the town's shop, a well and a boat say something
+function owTownBump(G, st, x, y, t) {
+  const id = wwRegionAt(x, y).id, L = WW_LANDS[id] || {};
+  if (t === 'q') { owSay(G.W.signs[x + ',' + y] || 'A statue, weathered smooth.'); return true; }
+  if (t === 'm') { const shop = (L.rooms || []).flatMap(R => R.npcs).find(p => p.role === 'shop'); if (shop) { owShopDlg({ name: 'A market stall', lines: [`"Same as ${shop.name.replace(/^The /, 'the ')} sells, and no need to go in."`] }); return true; } owSay('A market stall, closed for now.'); return true; }
+  if (t === 'w') { owSay(id === 'K' ? 'A fountain fed by the Luxa. The water is cold and sweet.' : 'A well. You drop a pebble and count: four, five… splash.'); return true; }
+  if (t === 'j') { owSay('A fishing boat, pulled up and tied fast.'); return true; }
+  if (t === 'R') { owSay('A wall. The door is round the front.'); return true; }
+  return false;
+}
+// ---- drawing the town tiles on the map (from owDrawTile, src/95-open-world-map.js). k: the helpers there
+function owDrawTownTile(ctx, G, st, t, x, y, px, py, ts, k) {
+  const { rect, ground, water, P, id, nb, sh } = k, B = OW_TOWN[id] || OW_TOWN.J, isB = c => c === 'R' || c === 'd', night = owIsNight(st);
+  const pave = () => { const c = sh(P.road, 0.05); rect(c, 0, 0, 16, 16); rect(sh(c, -0.16), 0, 15, 16, 1); rect(sh(c, -0.16), 15, 0, 1, 16); rect(sh(c, 0.14), 0, 0, 15, 1); };
+  const under = () => [nb(-1, 0), nb(1, 0), nb(0, -1), nb(0, 1)].filter(c => c === '_').length >= 2 ? pave() : ground();
+  const front = (door) => {   // the front wall of a building
+    rect(B.wall, 0, 0, 16, 16); rect(sh(B.wall, -0.22), 0, 14, 16, 2); rect(sh(B.wall, 0.12), 0, 0, 16, 1);
+    if (B.timber) { rect(B.trim, 0, 0, 16, 1); rect(B.trim, 0, 0, 1, 14); rect(B.trim, 15, 0, 1, 14); if (!door) { rect(B.trim, 1, 1, 3, 1); rect(B.trim, 12, 1, 3, 1); } }
+    if (B.flat) { rect(B.trim, 0, 2, 16, 1); }
+    if (!isB(nb(-1, 0))) rect(sh(B.wall, -0.3), 0, 0, 1, 16); if (!isB(nb(1, 0))) rect(sh(B.wall, -0.3), 15, 0, 1, 16);
+    if (door) return;
+    const lit = night && wwHash(x, y, 63) < 0.75;
+    rect(B.trim, 4, 4, 8, 7); rect(lit ? '#ffd86a' : sh(B.roof, -0.35), 5, 5, 6, 5); rect(B.trim, 7, 5, 2, 5); rect(B.trim, 5, 7, 6, 1); rect(sh(B.wall, -0.15), 3, 11, 10, 1);
+    if (!lit) rect('#ffffff60', 5, 5, 2, 1);
+  };
+  if (t === 'R') {
+    if (!isB(nb(0, 1))) { front(false); return true; }
+    ground();
+    if (B.flat) { rect(B.roof, 0, 0, 16, 16); for (let k2 = 0; k2 < 4; k2++) rect(sh(B.roof, -0.06), (k2 * 5 + y * 3) % 16, k2 * 4 + 1, 3, 1); if (!isB(nb(0, -1))) { rect(B.roof2, 0, 0, 16, 3); rect(B.trim, 0, 3, 16, 1); } if (!isB(nb(-1, 0))) rect(B.roof2, 0, 0, 2, 16); if (!isB(nb(1, 0))) rect(sh(B.roof, -0.25), 14, 0, 2, 16); return true; }
+    const top = !isB(nb(0, -1)), l = !isB(nb(-1, 0)), r = !isB(nb(1, 0)), eave = !isB(nb(0, 2)) && isB(nb(0, 1));
+    rect(B.roof, 0, 0, 16, 16); for (let k2 = 0; k2 < 4; k2++) { rect(sh(B.roof, -0.16), 0, k2 * 4 + 3, 16, 1); rect(sh(B.roof, -0.1), ((k2 + x) % 2) * 6 + 3, k2 * 4, 1, 3); rect(sh(B.roof, -0.1), ((k2 + x) % 2) * 6 + 9, k2 * 4, 1, 3); }
+    if (top) { rect(B.roof2, 0, 0, 16, 3); rect(sh(B.roof2, 0.25), 0, 0, 16, 1); }
+    if (eave) rect(sh(B.roof, -0.38), 0, 14, 16, 2);
+    if (l) rect(sh(B.roof, -0.28), 0, 0, 2, 16); if (r) rect(sh(B.roof, -0.28), 14, 0, 2, 16);
+    if (B.round) { ctx.save(); ctx.beginPath(); ctx.rect(px, py, 16, 16); ctx.clip(); if (l && top) { rect(P.g, 0, 0, 4, 2); rect(P.g, 0, 2, 2, 2); } if (r && top) { rect(P.g, 12, 0, 4, 2); rect(P.g, 14, 2, 2, 2); } ctx.restore(); }
+    if (top && !l && !r && wwHash(x, y, 61) < 0.35) {   // a chimney, smoking
+      rect('#6a5a50', 6, -3, 4, 7); rect('#8a7a70', 6, -3, 4, 1); if (!owStill()) for (let k2 = 0; k2 < 3; k2++) { const f = ((ts / 900 + k2 / 3 + wwHash(x, y, 62)) % 1); rect(`rgba(220,220,230,${(0.5 * (1 - f)).toFixed(2)})`, 7 + Math.round(Math.sin(f * 6 + k2) * 2), -5 - Math.round(f * 12), 3, 2); }
+    }
+    return true;
+  }
+  if (t === 'd') {
+    front(true); rect(sh(B.door, -0.3), 3, 3, 10, 13); rect(B.door, 4, 4, 8, 12); rect(sh(B.door, 0.18), 5, 5, 2, 10); rect('#ffd447', 10, 10, 1, 2);
+    if (night) { rect('#ffd86a', 4, 4, 8, 1); }
+    const kind = (owRoom(wwWorld().doorAt[x + ',' + y]) || {}).kind, icon = { inn: ['#c84a3a', '#ffd447'], shop: ['#3a8a4a', '#8ff0a0'], hall: ['#ffd447', '#fff4d6'], stable: ['#8a5a2a', '#d8d0c0'], archive: ['#3a5a9a', '#f4e8c0'] }[kind];
+    if (icon) { rect('#3a2a1a', -1, 1, 1, 5); rect(icon[0], -4, 2, 4, 5); rect(icon[1], -3, 3, 2, 2); }   // a hanging sign beside the door
+    return true;
+  }
+  if (t === 'w') { under(); if (id === 'K') { rect('#c8a870', 1, 6, 14, 9); rect('#e8d0a0', 2, 5, 12, 2); rect('#3f8fd0', 3, 7, 10, 6); rect('#e8d0a0', 7, 1, 2, 8); const f = Math.floor(ts / 200) % 3; rect('#bfe8ff', 6 + f, 2, 1, 2); rect('#bfe8ff', 9 - f, 3, 1, 2); return true; }
+    rect('#5a5664', 2, 6, 12, 9); rect('#8a8a96', 2, 5, 12, 3); rect('#2a4a7a', 4, 8, 8, 4); rect('#6a4220', 2, 0, 1, 7); rect('#6a4220', 13, 0, 1, 7); rect('#8a5a2a', 1, 0, 14, 2); rect('#3a2a1a', 7, 2, 1, 6); return true; }
+  if (t === 'l') { under(); rect('#00000030', 5, 14, 6, 2); rect('#2a2a34', 7, 5, 2, 10); rect('#2a2a34', 5, 13, 6, 2); rect('#2a2a34', 4, 0, 8, 6); rect(night ? '#ffe08a' : '#c8c0a0', 5, 1, 6, 4); if (night) rect('#fff8d0', 7, 2, 2, 2); return true; }
+  if (t === 'm') { under(); const a = id === 'K' ? '#3a6ab0' : id === 'M' ? '#6a2a3a' : '#c84a3a'; rect('#5a3a1a', 2, 6, 1, 9); rect('#5a3a1a', 13, 6, 1, 9); for (let k2 = 0; k2 < 4; k2++) rect(k2 % 2 ? '#f4ecd8' : a, k2 * 4, 1, 4, 5); rect(sh(a, -0.3), 0, 6, 16, 1);
+    rect('#8a5a2a', 1, 10, 14, 4); rect('#a87a4a', 1, 10, 14, 1); for (const [gx, c] of [[3, '#d23a3a'], [6, '#5ad04a'], [9, '#ffd447'], [12, '#9a7ac0']]) rect(c, gx, 8, 2, 2); return true; }
+  if (t === 'q') { under();
+    if (id === 'P') { const bob = owStill() ? 0 : Math.round(Math.sin(ts / 600 + x) * 1.5); rect('#00000030', 4, 14, 8, 2); for (let j = 0; j < 12; j++) { const w = Math.max(1, Math.round(5 - Math.abs(j - 6) * 0.8)); rect(j < 6 ? '#c8b890' : '#a89878', 8 - w, 1 + j + bob, w * 2, 1); } rect('#8ff0ff', 7, 6 + bob, 2, 2); return true; }
+    const c = id === 'K' ? '#e8c060' : '#a8a4b4', d = sh(c, -0.25); rect(sh(c, -0.35), 3, 12, 10, 4); rect(c, 4, 12, 8, 1);
+    if (id === 'M') { rect(c, 6, 3, 4, 9); rect(sh(c, 0.2), 7, 1, 2, 3); rect(d, 1, 4, 5, 5); rect(d, 10, 4, 5, 5); rect(sh(c, 0.3), 11, 0, 1, 7); return true; }   // Avacyn, wings and spear
+    if (id === 'K') { rect(c, 6, 2, 4, 10); rect(sh(c, 0.25), 6, 0, 4, 3); rect('#3a6ab0', 6, 1, 4, 1); rect(d, 4, 4, 2, 4); rect(d, 10, 4, 2, 4); return true; }   // a god of Amonkhet
+    rect(c, 6, 3, 4, 9); rect(sh(c, 0.2), 6, 1, 4, 3); rect(d, 10, 0, 1, 8); rect(d, 9, 3, 3, 1); return true; }   // a knight, sword raised
+  if (t === 'c') { under(); rect('#00000030', 2, 14, 12, 2); rect('#7a5228', 2, 6, 7, 8); rect('#a07038', 2, 6, 7, 1); rect('#5a3a18', 5, 6, 1, 8); rect('#8a5a2a', 9, 3, 5, 11); rect('#a87a4a', 9, 3, 5, 1); rect('#3a3a44', 9, 6, 5, 1); rect('#3a3a44', 9, 11, 5, 1); return true; }
+  if (t === 'j') { water(); const bob = owStill() ? 0 : Math.round(Math.sin(ts / 500 + x) * 1); rect('#4a2a14', 1, 9 + bob, 14, 4); rect('#7a4a24', 2, 8 + bob, 12, 2); rect('#f4ecd8', 7, 1 + bob, 1, 8); rect('#f4ecd8', 8, 2 + bob, 5, 5); rect('#d8d0c0', 8, 6 + bob, 5, 1); return true; }
+  return false;
+}
+// ---- drawing a room (from owDrawTile)
+const OW_HORSE = { cv: null };
+function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
+  const S = OW_ROOM_STYLE[G.inside[0]] || OW_ROOM_STYLE.J, kind = G.room.kind, sh = townShade, at = (a, b) => (G.g[y + b] || [])[x + a] || '#', night = owIsNight(st);
+  const floor = () => {
+    if (kind === 'stable') { rect('#c8a860', 0, 0, 16, 16); for (let k = 0; k < 4; k++) rect('#a88a48', Math.floor(R(k) * 14), Math.floor(R(k + 5) * 14), 3, 1); return; }
+    if (kind === 'hall') { const c = (x + y) % 2 ? S.floor : sh(S.floor, 0.12); rect(c, 0, 0, 16, 16); rect(sh(c, -0.12), 0, 15, 16, 1); rect(sh(c, -0.12), 15, 0, 1, 16); return; }
+    rect(S.floor, 0, 0, 16, 16); for (let k = 0; k < 4; k++) rect(sh(S.floor, -0.12), 0, k * 4 + 3, 16, 1); rect(sh(S.floor, -0.18), ((y % 2) * 7 + 4), 0, 1, 16); if (R(1) < 0.3) rect(sh(S.floor, 0.1), Math.floor(R(2) * 12), Math.floor(R(3) * 3) * 4, 3, 1);
+  };
+  if (t === '#') {
+    const face = y + 1 < G.h && at(0, 1) !== '#';
+    if (face) { const w = kind === 'stable' ? '#8a5a2a' : S.wall; rect(w, 0, 0, 16, 16); rect(sh(w, 0.12), 0, 0, 16, 1); rect(S.wood, 0, 10, 16, 1); rect(sh(w, -0.15), 0, 11, 16, 5);
+      if (kind === 'stable') for (let k = 0; k < 3; k++) rect(sh(w, -0.2), 0, k * 4 + 1, 16, 1);
+      else if (y === 0 && x % 4 === 2 && at(-1, 0) === '#' && at(1, 0) === '#') { rect(S.wood, 4, 2, 8, 7); rect(night ? '#1a2048' : '#9fd3ff', 5, 3, 6, 5); rect(S.wood, 7, 3, 2, 5); if (night) rect('#fff4d6', 9, 4, 1, 1); }
+      return; }
+    rect('#1c1618', 0, 0, 16, 16); const rim = sh(S.wall, -0.4);
+    if (at(-1, 0) !== '#' && at(-1, 0) !== undefined) rect(rim, 0, 0, 3, 16); if (at(1, 0) !== '#') rect(rim, 13, 0, 3, 16); if (at(0, -1) !== '#' && y > 0) rect(rim, 0, 0, 16, 3);
+    return;
+  }
+  if (t === 'E') { rect(night ? '#1a2048' : '#f4e8c0', 3, 0, 10, 16); rect(S.wood, 2, 0, 1, 16); rect(S.wood, 13, 0, 1, 16); rect(sh(S.rug, -0.15), 4, 0, 8, 4); return; }
+  floor();
+  if (t === 'r') { rect(S.rug, 1, 0, 14, 16); rect(sh(S.rug, 0.25), 3, 0, 1, 16); rect(sh(S.rug, 0.25), 12, 0, 1, 16); if (at(0, -1) !== 'r') rect(sh(S.rug, 0.25), 1, 1, 14, 1); if (at(0, 1) !== 'r') rect(sh(S.rug, 0.25), 1, 14, 14, 1); return; }
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); ctx.drawImage(owFolk(p.name, G.inside[0]), px, py - 1 - bob, 16, 16); } return; }
+  if (t === 'k') { rect(S.wood, 0, 3, 16, 12); rect(sh(S.wood, 0.3), 0, 3, 16, 3); rect(sh(S.wood, -0.2), 0, 14, 16, 1); if (at(-1, 0) !== 'k') rect(sh(S.wood, -0.3), 0, 3, 1, 12); if (at(1, 0) !== 'k') rect(sh(S.wood, -0.3), 15, 3, 1, 12); if (R(4) < 0.3) { rect('#e8e0d0', 6, 1, 3, 3); rect('#c8a060', 7, 2, 1, 1); } return; }
+  if (t === 'b') { rect(S.wood, 2, 0, 12, 16); rect('#f4ecd8', 3, 2, 10, 12); rect('#ffffff', 4, 2, 8, 3); rect(S.rug, 3, 7, 10, 8); rect(sh(S.rug, 0.2), 3, 7, 10, 1); return; }
+  if (t === 't') { rect('#00000030', 2, 13, 12, 2); rect(S.wood, 2, 4, 12, 8); rect(sh(S.wood, 0.25), 2, 4, 12, 2); rect(sh(S.wood, -0.25), 3, 12, 2, 3); rect(sh(S.wood, -0.25), 11, 12, 2, 3); if (R(5) < 0.5) { rect('#e8e0d0', 6, 5, 3, 3); } else { rect('#fff4d6', 9, 2, 1, 3); if (!owStill()) rect('#ffd447', 9, 1 - (Math.floor(ts / 200) % 2), 1, 1); } return; }
+  if (t === 'h') { rect('#4a2e14', 0, 0, 16, 16); for (let k = 0; k < 3; k++) { rect('#2a1a0a', 1, k * 5 + 4, 14, 1); for (let j = 0; j < 6; j++) if (R(10 + k * 6 + j) < 0.8) rect(['#c84a3a', '#3a6ab0', '#5a8a3a', '#d8b060', '#7a4a8a'][Math.floor(R(30 + k * 6 + j) * 5)], 2 + j * 2, k * 5 + 1, 2, 3); } return; }
+  if (t === 'f') { rect('#7a7686', 0, 0, 16, 16); rect('#9a96a6', 0, 0, 16, 2); rect('#1a1010', 3, 6, 10, 10); const f = owStill() ? 0 : Math.floor(ts / 150) % 2; rect('#ff8a3a', 5, 10 + f, 6, 5 - f); rect('#ffd447', 7, 8 + f, 2, 5); rect('#5a3a24', 4, 14, 8, 2); return; }
+  if (t === 'p') { rect('#a0603a', 5, 10, 6, 6); rect('#c0804a', 5, 10, 6, 1); rect('#3f8a35', 3, 3, 10, 7); rect('#5fa548', 5, 2, 4, 4); rect('#2f6b2a', 7, 6, 2, 4); return; }
+  if (t === 'c') { rect('#00000030', 3, 13, 10, 3); rect('#7a5228', 4, 3, 8, 12); rect('#9a7040', 4, 3, 8, 2); rect('#3a3a44', 4, 6, 8, 1); rect('#3a3a44', 4, 11, 8, 1); return; }
+  if (t === 'C') { const open = st.rchests.includes(G.inside); rect('#3a2410', 2, 6, 12, 9); rect(open ? '#2a1a0a' : '#a0703c', 3, 7, 10, 7); if (open) rect('#a0703c', 2, 3, 12, 3); else { rect('#c8904c', 3, 7, 10, 2); rect('#ffd447', 7, 9, 2, 3); } return; }
+  if (t === 'o') { rect('#d8d0c0', 1, 5, 14, 10); rect('#f4ecd8', 1, 5, 14, 2); rect(S.rug, 4, 7, 8, 8); for (const cx of [3, 12]) { rect('#fff4d6', cx, 1, 1, 4); if (!owStill()) rect(Math.floor(ts / 180 + cx) % 2 ? '#ffd447' : '#ff8a3a', cx, 0, 1, 1); } return; }
+  if (t === 'u') { if (!OW_HORSE.cv) OW_HORSE.cv = wildsSpriteCv({ name: 'horse', col: ['W'], ty: 'Creature — Horse' }); ctx.drawImage(OW_HORSE.cv, px, py, 16, 16); return; }
+}
+// the people of the Open World: drawn like you (the hero's sprite), each with their own hair, skin and clothes from their name; a knight, a
+// priest or a cathar dresses for it, a geist is pale and see-through, and a boggart is a goblin
+const OW_FOLK_CV = new Map();
+function owFolk(name, land) {
+  const key = name + '|' + land; if (OW_FOLK_CV.has(key)) return OW_FOLK_CV.get(key);
+  let hsh = 7; for (const ch of name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16; const ctx = cv.getContext('2d');
+  if (/boggart/i.test(name)) { townSprite(ctx, WILDS_SPRITES.goblin, { o: '#141020', b: '#7a5a2a', d: '#4a3418', l: '#a88a4a', k: '#101018', w: '#f8f4ff', y: '#ffd447', r: '#d23a3a', f: '#8ab04a' }, 0, 0, 1, false); OW_FOLK_CV.set(key, cv); return cv; }
+  const pick = (L, k) => L[(hsh >>> k) % L.length];
+  const pal = { h: pick(['#5a3a24', '#2a1a10', '#c8a060', '#8a3a1a', '#e8e0d0', '#1a1424'], 0), f: pick(['#f1c9a0', '#e0b088', '#b88058', '#8a5a38'], 3), k: '#1a1424', m: '#b5615a',
+    r: pick(['#3a5a9a', '#8a3a3a', '#3a7a4a', '#7a5a2a', '#5a3a7a', '#2f8a9a', '#a07a2a', '#4a4a5a'], 6), R: pick(['#e3b95c', '#e8e0d0', '#c8c8d4', '#d8a878'], 9), b: '#4a2f1b' };
+  if (/knight|squire|guard|cathar|borderguard/i.test(name)) Object.assign(pal, { r: '#a8a8b8', R: land === 'M' ? '#5a1a2a' : land === 'K' ? '#3a6ab0' : '#ffd447', b: '#5a5a6a' });
+  else if (/priest|vizier|cenn/i.test(name)) Object.assign(pal, { r: '#e8e0d0', R: land === 'K' ? '#3a6ab0' : '#c8963a' });
+  else if (/initiate/i.test(name)) Object.assign(pal, { r: '#e8d8a8', R: '#3a6ab0', h: '#1a1424' });
+  else if (/kithkin/i.test(name)) Object.assign(pal, { h: '#c8a060', r: '#6a8a3a' });
+  const ghost = /geist|voice/i.test(name); if (ghost) Object.assign(pal, { h: '#c8d8f0', f: '#e8f0ff', r: '#a8c0e8', R: '#e8f0ff', b: '#a8c0e8', m: '#8aa0c8' });
+  if (ghost) ctx.globalAlpha = 0.72; townSprite(ctx, TOWN_HERO.down[0], pal, 2, 3, 1, false); ctx.globalAlpha = 1; OW_FOLK_CV.set(key, cv); return cv;
+}
 // ---- v0.99.136 The Open World, past the north gate of Alexandria Town, which opens once the Wilds (the training grounds, src/94-wilds.js) are cleared.
 // Built on the draft of 3 December (branch claude/blissful-hamilton-bp8gl8). The duel, the cards and the deck stay in src/94-wilds.js. The world:
-//  - Nine lands in a 3 x 3 grid (v0.99.140; their maps, people, chests and legends are in src/95-open-world-lands.js), 30 x 20 tiles each:
-//        The Frostfang Heights       The Elder Rift              The Iron Barrens
-//        The Sunlit Plains (white)   The Tidewater Isles (blue)  The Gloomfen (black)
-//        The Deepwood (green)        The Crossroads              The Ember Peaks (red)
+//  - Fifteen lands in a 4 x 4 grid (v0.99.140, v0.99.154; their maps, people, chests and legends are in src/95-open-world-lands.js), 30 x 20 tiles each:
+//        The Frostfang Heights       The Elder Rift              The Iron Barrens            The Sunscorched Desert (Naktamun)
+//        The Sunlit Plains (white)   The Tidewater Isles (blue)  The Gloomfen (black)        The Moorland (Thraben)
+//        The Deepwood (green)        The Crossroads              The Ember Peaks (red)       The Saltwind Coast (Sea Gate)
+//        Benalia                     (forest: Alexandria)        The Goldmeadow (Kinsbaile)  The Hedron Fields
+//    The towns of the last six have buildings you can walk into (src/95-open-world-towns.js).
 //    You come in from town at the south of the Crossroads. The top row opens later: the heights with the red emblem, the barrens with four emblems,
 //    the rift once the Spirit Dragon is beaten.
 //  - Roads are safe. A step on wild ground can start a fight with the land's creatures (after 3 safe steps, 1 in 8), harder the further you go:
@@ -22781,7 +23295,7 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
 //  - Time passes as you walk: nights (src/95-open-world-night.js). The creatures you meet go in the Bestiary (src/95-open-world-bestiary.js), and the
 //    quest board in town posts bounties for some (src/95-open-world-bounties.js).
 //  - Walk with the arrow keys or WASD, the touch pad, a tap (you walk there along the shortest way) or a game controller (src/95-wilds-controls.js).
-const WW_W = WW_RW * 3, WW_H = WW_RH * 3;
+const WW_W = WW_RW * 4, WW_H = WW_RH * 4;   // v0.99.154 four lands by four (the south-west corner, by Alexandria, is forest)
 const wwLand = id => WILDS_REGIONS.find(r => r.id === id);
 const WW_COLOUR = { G: 'G', R: 'R', W: 'W', B: 'B', U: 'U' };
 const WW_FIVE = WILDS_REGIONS.filter(r => r.colour).map(r => r.id);   // the lands whose bosses hold the five emblems
@@ -22834,15 +23348,15 @@ const wwHash = (x, y, k) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y 
 let wwWorldCache = null;
 function wwWorld() { return wwWorldCache || (wwWorldCache = wwBuild()); }
 function wwBuild() {
-  const g = Array.from({ length: WW_H }, () => Array(WW_W).fill('T')), W = { g, signs: {}, npcs: {}, caches: {}, legends: {}, springs: {}, doors: {}, ways: {} };
-  for (const reg of WILDS_REGIONS) { const L = WW_LANDS[reg.id], x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH; let s = 0, n = 0;
+  const g = Array.from({ length: WW_H }, () => Array(WW_W).fill('T')), W = { g, signs: {}, npcs: {}, caches: {}, legends: {}, springs: {}, doors: {}, ways: {}, rdoors: {}, doorAt: {} };
+  for (const reg of WILDS_REGIONS) { const L = WW_LANDS[reg.id], x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH; let s = 0, n = 0, d = 0;
     L.map.forEach((row, yy) => [...row].forEach((c, xx) => { const x = x0 + xx, y = y0 + yy, k = x + ',' + y; g[y][x] = c;
-      if (c === 'S') W.signs[k] = L.signs[s++]; else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
+      if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
-const wwDoorAt = id => wwWorld().doors[id].slice();
+const wwDoorAt = id => { const at = wwWorld().doors[id]; return at ? at.slice() : null; };   // v0.99.154 a land with no dungeon (a town land) has no door
 // ---- v0.99.140 the ways that open as you go: is this tile open to you yet?
 const wwGift = t => WW_FIVE.find(id => WW_GIFTS[id].tiles.includes(t));
 function wwOpen(st, t) { if (t === 'I') return owEmblems(st) >= 4; if (t === 'r') return st.bosses.includes('S'); const id = wwGift(t); return !!id && st.bosses.includes(id); }
@@ -22857,7 +23371,7 @@ function wwShut(st, t) {
 // Saved in 'mtgpt.world': where you are (x, y, dir; dg = inside a dungeon), safe (wild steps since the last fight), repel (steps left), bag.repel
 // (Repels to use), bosses (lands whose boss you beat: their emblems; 'S' = the Shrine), chests (opened), guards (per land, how many guards beaten).
 const OW_KEY = 'mtgpt.world', OW_SAFE = 3, OW_ODDS = 8, OW_REPEL_STEPS = 60, OW_REPEL_PACK = 3, OW_REPEL_PRICE = 30, OW_VW = 15, OW_VH = 11;
-const OW_SCENE = { X: 0, G: 0, R: 4, W: 3, B: 2, U: 4, F: 6, A: 4, Z: 6, dungeon: 5, shrine: 6 };   // the battle backdrop for each land (WILDS_SCENES, src/94-wilds.js)
+const OW_SCENE = { X: 0, G: 0, R: 4, W: 3, B: 2, U: 4, F: 6, A: 4, Z: 6, J: 3, O: 11, Q: 7, P: 10, M: 9, K: 8, dungeon: 5, shrine: 6 };   // the battle backdrop for each land (WILDS_SCENES, src/94-wilds.js)
 const OW_PAL = {
   X: { g: '#6aa84f', w: '#5a9a42', tr: '#2f6b2a', tr2: '#3f8a35', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#c9a86a', tuft: '#ffd447' },
   G: { g: '#4f9a3a', w: '#3a7f2c', tr: '#1f5020', tr2: '#2f6b2a', wa: '#2f6fb5', wa2: '#5a9ae0', road: '#b8955a', tuft: '#8fd06a' },
@@ -22868,16 +23382,24 @@ const OW_PAL = {
   F: { g: '#dfe8f2', w: '#c2d2e6', tr: '#3a5f5a', tr2: '#5a8a80', wa: '#7fb4d8', wa2: '#e8f6ff', road: '#a8a29a', tuft: '#ffffff' },
   A: { g: '#a08a70', w: '#8a6a4e', tr: '#5a5048', tr2: '#8a7a6c', wa: '#1c1a22', wa2: '#4a3f5e', road: '#b8b4ac', tuft: '#c87a4a' },
   Z: { g: '#8a84a8', w: '#6a5f94', tr: '#3a3458', tr2: '#5a5284', wa: '#0c0a1c', wa2: '#4a3f8a', road: '#d8d0f0', tuft: '#b48aff' },
+  // v0.99.154 the six new lands
+  J: { g: '#7ab04f', w: '#8ab85a', tr: '#2f6b2a', tr2: '#4f8a3a', wa: '#3f7fc5', wa2: '#7ab0e8', road: '#d0c8b4', tuft: '#f4e3a0' },
+  O: { g: '#b8b450', w: '#d8c060', tr: '#4f7a2a', tr2: '#7aa83a', wa: '#3f8fd0', wa2: '#8ac8f0', road: '#d8b878', tuft: '#fff0a0' },
+  Q: { g: '#e0d0a0', w: '#c8c080', tr: '#4f8a4a', tr2: '#7aa860', wa: '#2a7ac0', wa2: '#8ad0f4', road: '#c8b89a', tuft: '#8aa860' },
+  P: { g: '#b09878', w: '#9a8a5a', tr: '#6a5a4a', tr2: '#8a7a68', wa: '#1c1a22', wa2: '#4a3f5e', road: '#c8b8a0', tuft: '#6a8a4a' },
+  M: { g: '#6a7a5a', w: '#6a5a70', tr: '#2a3428', tr2: '#3a4636', wa: '#35524f', wa2: '#6a8a7a', road: '#8a8278', tuft: '#b88ac8' },
+  K: { g: '#e8c890', w: '#dcb878', tr: '#4a8a3a', tr2: '#6aa84a', wa: '#2a7ac0', wa2: '#7ac0f0', road: '#d0b080', tuft: '#f4dca0' },
 };
 const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: '#5a9ae0', p: '#6a4a24' }, R: { wall: '#3a2420', floor: '#5a3a2a', wa: '#d8502a', wa2: '#ffb347', p: '#ffb347' },
   W: { wall: '#8a8478', floor: '#c8bca0', wa: '#3f7fc5', wa2: '#7ab0e8', p: '#e8e0d0' }, B: { wall: '#2a2430', floor: '#3e3646', wa: '#35524f', wa2: '#6a8a7a', p: '#8a8a9a' }, U: { wall: '#2a4a5a', floor: '#4a7a7a', wa: '#2f6fb5', wa2: '#7ab8f0', p: '#9fe8ff' },
-  F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' } };
+  F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' },
+  J: { wall: '#8a8478', floor: '#c8bca0', p: '#e8e0d0' }, O: { wall: '#6a4a2a', floor: '#b89a5a', p: '#a0703c' }, Q: { wall: '#8a8478', floor: '#c8bca0', p: '#e8e4dc' }, P: { wall: '#6a5a48', floor: '#a89878', p: '#a89878' }, M: { wall: '#3a3440', floor: '#5a5262', p: '#8a8a9a' }, K: { wall: '#a8885a', floor: '#e0c088', p: '#e8c890' } };
 const owNum = (v, d) => Number.isFinite(+v) ? +v : d;
 function owState() {
   const v = lsGet(OW_KEY, null) || {}, lands = Object.keys(WILDS_DUNGEONS), list = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(ok))] : [];
-  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
+  const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, room = !dg && typeof v.room === 'string' && owRoom(v.room) ? v.room : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
   const used = {}; if (v.used && typeof v.used === 'object') for (const [n, k] of Object.entries(v.used)) if (WILDS_CARDS[n] && Math.floor(+k) > 0) used[n] = Math.floor(+k);
-  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
+  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, room, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
     bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), guards: Object.fromEntries(lands.map(id => [id, Math.max(0, owNum(v.guards && v.guards[id], 0))])),
     wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)),
     // v0.99.138 the expedition: life (null = full), mana level, used cards, springs used since the last rest, experience, the intro seen
@@ -22888,7 +23410,8 @@ function owState() {
     // nights: the clock (steps since the morning), the day, whether the first night was explained; bounties: the board's and whether new ones are due;
     // the Bestiary: the creatures met (0) and beaten (how often), and the pages that paid their reward
     clock: Math.max(0, Math.min(OW_DAY - 1, Math.floor(owNum(v.clock, 0)))), day: Math.max(1, Math.floor(owNum(v.day, 1))), nights: !!v.nights, hunts: owHuntClean(v.hunts), fresh: v.fresh !== false,
-    book: v.book == null ? owBookSeed(v) : owBookClean(v.book), pages: list(v.pages, id => WILDS_REGIONS.some(r => r.id === id)) };
+    book: v.book == null ? owBookSeed(v) : owBookClean(v.book), pages: list(v.pages, id => WILDS_REGIONS.some(r => r.id === id)),
+    rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)) };   // v0.99.154 the rooms' chests you opened
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -22896,18 +23419,20 @@ function owUnlocked() { try { const st = wildsState(); return WILDS_TRAIL.every(
 const owEmblems = st => WW_FIVE.filter(id => st.bosses.includes(id)).length;
 // ---- the grid you are on: the world, or a dungeon
 function owGrid(st) {
+  if (st.room && !st.dg) return owRoomGrid(st.room);   // v0.99.154 inside a building (src/95-open-world-towns.js)
   if (!st.dg) { const W = wwWorld(); return { g: W.g, w: WW_W, h: WW_H, dg: null, signs: W.signs, W }; }
   const D = WILDS_DUNGEONS[st.dg.id], g = D.map.map(r => r.split('')); return { g, w: g[0].length, h: g.length, dg: st.dg.id, D };
 }
-const owTile = (G, x, y) => x < 0 || y < 0 || x >= G.w || y >= G.h ? (G.dg ? '#' : 'T') : G.g[y][x];
+const owTile = (G, x, y) => x < 0 || y < 0 || x >= G.w || y >= G.h ? (G.dg || G.inside ? '#' : 'T') : G.g[y][x];
 const owGuardDown = (st, id, k) => (st.guards[id] || 0) >= k;
 function owSolid(G, st, x, y) {
   const t = owTile(G, x, y);
   if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
+  if (G.inside) return OW_ROOM_SOLID.includes(t);
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
-  return 'T~KSCHFVYNfpn$'.includes(t);
+  return 'T~KSCHFVYNfpn$Rwlmqcj'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -22918,7 +23443,7 @@ function openWorld() {
   try { closeTown(); } catch (e) { /* no town */ }
   try { toggleUtilityMenu(false); } catch (e) { /* no menus */ }
   document.body.append(h('div', { id: 'wildsRoot', class: 'town wilds ow', 'data-ow': '1', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The Open World' })); document.body.classList.add('wilds-on');
-  { const s = owState(); s.dg = null; [s.x, s.y] = WW_ARRIVE; s.dir = 'up'; s.safe = 0; owSave(s); }   // v0.99.139 you always come in by the gate, not where you last stood
+  { const s = owState(); s.dg = null; s.room = null; [s.x, s.y] = WW_ARRIVE; s.dir = 'up'; s.safe = 0; owSave(s); }   // v0.99.139 you always come in by the gate, not where you last stood
   owView();
   const st = owState(); if (!st.seen.length) { st.seen.push('X'); owSave(st); wildsDialog('The Open World', ['Five lands lie round the Crossroads, one for each colour of Magic, and more lie past those. Roads are safe; in the tall grass wild creatures can attack.', 'Each land has a dungeon with guards, a chest and a boss. A boss you beat gives its land’s emblem, and each emblem opens ways that were closed. With all five, the Shrine at the Crossroads calls the Spirit Dragon.', 'Losing a fight is no disaster: you wake at the camp (or outside the dungeon), with nothing lost. A Repel from the Card Shop (Supplies) keeps wild creatures away for a while.'], [{ text: 'Let’s go', primary: true, fn: owExpIntro }]); return; }
   owExpIntro();
@@ -22930,7 +23455,9 @@ function owClose(toTown) {
 }
 function owStop() { if (owRun) { cancelAnimationFrame(owRun.raf); const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); } owRun = null; }
 function owSay(text) { wildsSay(text); }
-function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; return wwRegionAt(st.x, st.y).name; }
+function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (st.room) return owRoom(st.room).name; const reg = wwRegionAt(st.x, st.y); return reg.town && reg.town !== reg.name && owInTown(st.x, st.y) ? `${reg.town}, ${owLow(reg.name)}` : reg.name; }
+// near a town's buildings (for the place's name)
+function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
   const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st);
@@ -22948,7 +23475,7 @@ function owView() {
       h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
-  if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
+  if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
   cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
   owHud();
   const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); owRun.raf = requestAnimationFrame(loop); };
@@ -22980,16 +23507,18 @@ function owWalkTo(tx, ty) {
   const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]]; let found = null, n = 0;
   while (q.length && n++ < 4000) { const [x, y] = q.shift();
     if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
-    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
-  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : 'SHCFVYNL$vioxgsbIr').includes(owTile(G, use[0], use[1])) || (!G.dg && owHuntAt(st, use[0], use[1]))) ? use : null;
+  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwj').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && owHuntAt(st, use[0], use[1]))) ? use : null;
 }
 function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, a person, a chest, a waystone, a spring or the camp to use it.'); }
 // the tile in front of you: signs, the shrine, the camp, the broken bridge; in a dungeon its guards and boss
 function owBump(x, y) {
   const st = owState(), G = owRun ? owRun.G : owGrid(st), t = owTile(G, x, y);
   if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
+  if (G.inside) return owRoomBump(G, st, x, y, t);
+  if ('qmwjR'.includes(t)) return owTownBump(G, st, x, y, t);
   if (t === ',') { const b = owHuntAt(st, x, y); if (b) owHuntDlg(b); return !!b; }
   if (t === 'S') { owSay(G.signs[x + ',' + y] || 'A weathered signpost.'); return true; }
   if (t === 'H') { owShrineDlg(); return true; }
@@ -23007,9 +23536,11 @@ function owArrive(x, y) {
   const r = owRun, st = owState(), G = r.G, t = owTile(G, x, y);
   st.x = x; st.y = y; st.dir = r.dir;
   const hour = owHour(st.clock), turned = owTick(st); if (turned || hour !== owHour(st.clock)) { owSave(st); owHud(); }   // time passes as you walk
-  if (turned && owTurned(st, 'EDc'.includes(t))) return false;   // the first night is explained: nothing else happens on this step (a door or a chest goes first: the next night explains it)
+  if (turned && owTurned(st, 'EDcd'.includes(t))) return false;   // the first night is explained: nothing else happens on this step (a door or a chest goes first: the next night explains it)
+  if (G.inside) { if (t === 'E') { owLeaveRoom(st); return true; } owSave(st); return false; }   // v0.99.154 inside a building: the door out
   if (!G.dg) {
     if (t === 'E') { owSave(st); owClose(true); return true; }
+    if (t === 'd') return owEnterRoom(st, x, y);
     if (t === 'D') { const reg = wwRegionAt(x, y); st.dg = { id: reg.id }; [st.x, st.y] = owDgStart(reg.id); st.dir = 'up'; owSave(st); owView(); owSay(`${WILDS_DUNGEONS[reg.id].name}: guards block the halls, and its boss waits at the back.`); return true; }
     const reg = wwRegionAt(x, y);
     if (!st.seen.includes(reg.id)) { st.seen.push(reg.id); owSay(reg.tier ? `${reg.name}${reg.colour ? `, the ${reg.colour} land` : ''}. Danger ${WW_STARS(reg.tier)}.` : reg.name); }
@@ -23104,7 +23635,7 @@ function owDuelEnd(D, won, why) {
   if (!won) {   // v0.99.138 you wake at the camp, rested (dungeon progress stays)
     st.losses++; D.endWhy = why || 'You were beaten.'; wildsLog(D, D.endWhy);
     D.owWake = st.dg ? `You come to by the campfire at the Crossroads, far from ${WILDS_DUNGEONS[st.dg.id].name}. Its guards stay beaten.` : 'You wake up by the campfire at the Crossroads.';
-    st.dg = null; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; st.safe = 0; owSave(st); owRest(); return;
+    st.dg = null; st.room = null; st.x = WW_CAMP[0]; st.y = WW_CAMP[1]; st.dir = 'down'; st.safe = 0; owSave(st); owRest(); return;
   }
   st.wins++; const before = owExp(st); let coins = 0, pack = 0, extra = '';
   if (S.world === 'wild') coins = Math.round((6 + 4 * S.tier) * (S.night ? 1.5 : 1));
@@ -23141,7 +23672,7 @@ function townWorldGate() {
   const w = owState(); townDialog('The Open World', null, ['Past the north gate lie five lands, one for each colour of Magic, round the Crossroads, and more lie past those. Roads are safe; tall grass is where wild creatures attack.', `Emblems: ${owEmblems(w)} of 5.${owWays(w).length > 1 ? ' Waystones take you back to the lands you have touched one in.' : ''}`], [{ text: 'Go through', primary: true, fn: openWorld }]);
 }
 // ---- drawing: the camera follows you; every tile is drawn in code (wwHash gives each tile its own details, the same every visit)
-function owCam(r) { const G = r.G; return [Math.max(0, Math.min(G.w - r.vw, r.fx - (r.vw - 1) / 2)), Math.max(0, Math.min(G.h - r.vh, r.fy - (r.vh - 1) / 2))]; }
+function owCam(r) { const G = r.G, c = (n, v, f) => n <= v ? (n - v) / 2 : Math.max(0, Math.min(n - v, f - (v - 1) / 2)); return [c(G.w, r.vw, r.fx), c(G.h, r.vh, r.fy)]; }   // v0.99.154 a room smaller than the view sits in its middle
 const OW_SPR = new Map();
 function owSprite(name) { if (!OW_SPR.has(name)) { const f = WILDS_FOES[name] || { col: [], ty: 'Creature' }; OW_SPR.set(name, wildsSpriteCv({ name, foe: true, col: f.col, ty: f.ty })); } return OW_SPR.get(name); }
 function owDraw(ts) {
@@ -23152,7 +23683,7 @@ function owDraw(ts) {
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
   ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
   townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left');
-  if (!G.dg && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+  if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }
@@ -23360,7 +23891,7 @@ function owCampDlg() {
   const st = owState(), e = owExp(st), ws = wildsState();
   const usedList = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]).map(([n, k]) => `${n} ×${Math.min(k, ws.deck[n])}`);
   const rest = night => () => { owStop(); owRest(night); owView(); owSay(`You rest by the fire till ${night ? 'night' : 'morning'}. Life full, every card back, mana 1, and the springs flow again.`); };
-  wildsDialog('The camp', ['A campfire at the Crossroads. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.', 'You choose when to wake. By night stronger creatures are out, and they carry more.', `Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
+  wildsDialog('The camp', [`A campfire${wwRegionAt(st.x, st.y).id === 'X' ? ' at the Crossroads' : `, in ${owLow(wwRegionAt(st.x, st.y).name)}`}. Resting here brings your life to full, every card back to your deck, your mana back to 1, and fills the revival springs again. Dungeon progress stays.`, 'You choose when to wake. By night stronger creatures are out, and they carry more.', `Now: ${owTimeText(st)}, life ${e.life}/${e.max}, cards ${e.avail}/${e.deckN}, mana ${e.mana}.${usedList.length ? ' Used: ' + usedList.join(', ') + '.' : ''}`],
     [{ text: 'Rest by the fire till morning', primary: true, fn: rest(false) }, { text: 'Rest by the fire till night', fn: rest(true) },
      { text: 'Change your deck', fn: () => wildsDeckDlg('') }, { text: 'Travel', title: 'Go to a waystone you have touched', fn: () => owMapDlg(true) }]);
 }

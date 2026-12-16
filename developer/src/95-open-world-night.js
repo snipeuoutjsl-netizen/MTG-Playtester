@@ -25,8 +25,8 @@ function owTick(st) {
 // the night has just begun or ended: say so. The first night ever is explained in a window (true: the step stops there), unless the step
 // ended on a door or a chest (busy)
 function owTurned(st, busy) {
-  if (!owIsNight(st)) { owSay(st.dg ? 'Outside, the sun comes up.' : 'The sun comes up. There are new bounties on the quest board in town.'); return false; }
-  if (st.nights || busy) { owSay(st.dg ? 'Outside, night falls.' : 'Night falls. Stronger creatures come out, and they carry more.'); return false; }
+  if (!owIsNight(st)) { owSay(st.dg || st.room ? 'Outside, the sun comes up.' : 'The sun comes up. There are new bounties on the quest board in town.'); return false; }
+  if (st.nights || busy) { owSay(st.dg || st.room ? 'Outside, night falls.' : 'Night falls. Stronger creatures come out, and they carry more.'); return false; }
   st.nights = true; owSave(st);
   wildsDialog('Night falls', ['By night the wild ground has stronger creatures, and some that come out only then. They pay more and drop more, and a creature of the night sometimes drops its own card.', 'Roads stay safe. The night passes as you walk; at the camp you can rest till morning, or till night.'], [{ text: 'Go on', primary: true }], null, true);
   return true;
@@ -34,7 +34,7 @@ function owTurned(st, busy) {
 // resting moves the clock to the next morning or the next nightfall
 function owWake(st, night) { if (!night || owIsNight(st)) st.day++; st.clock = night ? OW_NIGHT : 0; st.fresh = true; return st; }
 // ---- drawing the dark: over the finished map, in blocks of 4 pixels with rings of light, so it stays pixel art
-const OW_LIGHT = { F: 66, V: 30, Y: 30, H: 34, D: 26 };
+const OW_LIGHT = { F: 66, V: 30, Y: 30, H: 34, D: 26, l: 44, d: 22, m: 18 };   // v0.99.154 the towns' lamps, doors and stalls
 function owLights(r, st, ox, oy) {
   const L = [[Math.round(r.fx * TS) - ox + 8, Math.round(r.fy * TS) - oy + 8, 50]], x0 = Math.floor(ox / TS) - 4, y0 = Math.floor(oy / TS) - 4;
   for (let y = y0; y <= y0 + r.vh + 9; y++) for (let x = x0; x <= x0 + r.vw + 9; x++) { const t = owTile(r.G, x, y), R = OW_LIGHT[t]; if (!R || x < 0 || y < 0) continue;
@@ -42,7 +42,7 @@ function owLights(r, st, ox, oy) {
   return L;
 }
 function owDrawDark(ctx, r, st, ox, oy, ts) {
-  const k = owDark(st.clock); if (k <= 0 || r.G.dg) return;
+  const k = owDark(st.clock); if (k <= 0 || r.G.dg || r.G.inside) return;
   const low = 1 - k, mix = (a, b) => Math.round(a * k + b * low), col = `${mix(8, 120)},${mix(12, 52)},${mix(52, 20)}`;   // a low sun is warm, the night is blue
   const W = r.vw * TS, H = r.vh * TS, q = 4, L = owLights(r, st, ox, oy), base = 0.66 * k, rings = [1, 0.74, 0.42, 0.1].map(a => `rgba(${col},${(base * a).toFixed(3)})`);
   for (let y = 0; y < H; y += q) { let from = 0, was = -1;
