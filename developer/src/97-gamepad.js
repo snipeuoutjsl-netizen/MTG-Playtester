@@ -76,7 +76,7 @@ function padDo(name, walker) {
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
-  else if (name === 'Start') { if (walker) walker.start(); else padTable(' '); }
+  else if (name === 'Start') { if (walker) walker.start(); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.158 Start closes the Open World's menu too
   else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
   else if (name === 'L1') { if (walker) walker.l1(); else if (battle) padBattleList(-1); else padTable('z', true); }
   else if (name === 'R1') { if (walker) walker.r1(); else if (battle) padBattleList(1); else padTable('u'); }
@@ -101,7 +101,7 @@ const PAD_ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
 const PAD_WALK = { walk(d, was) { if (was) padSend(PAD_ARROW[was], 'keyup'); if (d) padSend(PAD_ARROW[d]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
-const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owBook(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
+const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
   if (document.querySelector('#modalRoot > *')) return null;
   try {
@@ -287,7 +287,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · ${B}: leave · ${X}: items · ${Y}: deck · Select: map · Start: Bestiary · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`

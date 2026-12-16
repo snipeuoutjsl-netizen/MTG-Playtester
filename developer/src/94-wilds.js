@@ -965,7 +965,7 @@ const wildsPops = L => L.map((x, k) => h('span', { class: 'wd-pop' + (x.heal ? '
 function wildsUnitEl(D, c, at, ghost) {
   const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg), blk = !c.foe ? wildsBlockOf(D, c.id) : null, blockers = c.foe ? (D.blocks[c.id] || []) : [];
   const hits = D.hits.filter(x => x.id === c.id), sick = !c.foe && c.sick && !wHas(c, 'haste'), cls = [ghost ? 'wd-ghost' : 'wd-unit', c.foe ? 'foe' : 'mine'];
-  if (c.boss) cls.push('boss');
+  if (c.boss) cls.push('boss'); if (c.foil) cls.push('foil');   // v0.99.158 a foil creature shimmers
   if (!ghost) {
     if (c.tapped) cls.push('tapped'); if (D.sel === c.id) cls.push('sel');
     if (D.pend && wildsLegal(D, D.pend.fx[D.pend.got.length]).includes(c)) cls.push('tgt');
@@ -1191,6 +1191,6 @@ document.addEventListener('keydown', e => {
   const D = wildsDuel; if (D) { const back = !D.pend && !D.sel && e.target && e.target.closest && e.target.closest('#wdBox .wd-list') && root.querySelector('#wdBox .wd-cmdb[aria-pressed="true"]');
     if (back) { back.focus(); return; }   // v0.99.151 from a list back to the commands
     if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
-  if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
+  if (root.dataset.ow) { owMenu(); return; }   // v0.99.136 the Open World; v0.99.158 Esc opens its menu (src/95-open-world-menu.js)
   closeWilds(true);
 }, true);

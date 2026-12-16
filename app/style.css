@@ -3484,3 +3484,68 @@ body.pad-on #row-hand .card.pad-cur { transform: translateY(-14px); z-index: 6; 
 .ow-winst { opacity: .8; font-size: 12px; }
 body.a11y-calm .ow-chip, body.a11y-calm .ow-lvup.on { animation: none; } body.a11y-calm .ow-xp em { transition: none; }
 .wd-stage { isolation: isolate; }   /* v0.99.157 the creatures' stacking stays inside the scene, under the victory window */
+/* v0.99.158 foil creatures and boss banners (src/95-open-world-weather.js) */
+.wd-unit.foil .wd-body canvas { animation: wdFoil 2.4s linear infinite; }
+.wd-unit.foil::after { content: '✦'; position: absolute; right: 2px; top: 0; z-index: 2; pointer-events: none; color: #fff4a8; font-size: 13px; text-shadow: 0 0 4px #ffd447, 1px 1px 0 #000; animation: wdFoilStar 1.2s ease-in-out infinite; }
+@keyframes wdFoil { 0% { filter: hue-rotate(0deg) saturate(1.7) brightness(1.15); } 100% { filter: hue-rotate(360deg) saturate(1.7) brightness(1.15); } }
+@keyframes wdFoilStar { 0%, 100% { opacity: .4; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.bk-cell.foil { box-shadow: inset 0 0 0 2px #ffd447, 0 0 6px #ffd44788; }
+.ow-intro { position: absolute; left: 0; right: 0; top: 34%; z-index: 20; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px;
+  background: linear-gradient(90deg, transparent, #000000d0 14%, #000000d0 86%, transparent); border-top: 2px solid #ff6a5a; border-bottom: 2px solid #ff6a5a; animation: owIntroIn .45s ease-out; transition: opacity .5s; }
+.ow-intro b { font-size: clamp(18px, 4.5vw, 30px); color: #fff4d6; letter-spacing: 2px; text-shadow: 0 2px 0 #000; text-align: center; }
+.ow-intro-k { color: #ff6a5a; font-size: 13px; letter-spacing: 5px; font-weight: bold; }
+.ow-intro-w { font-size: 12px; opacity: .85; }
+.ow-intro.legend { border-color: #b98aff; } .ow-intro.legend .ow-intro-k { color: #c8a8ff; }
+.ow-intro.gold { border-color: #ffd447; } .ow-intro.gold .ow-intro-k { color: #ffd447; }
+.ow-intro.out { opacity: 0; }
+@keyframes owIntroIn { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
+body.a11y-calm .ow-intro, body.a11y-calm .wd-unit.foil .wd-body canvas, body.a11y-calm .wd-unit.foil::after { animation: none; }
+/* v0.99.158 the Open World full screen, and its Start menu (src/95-open-world-menu.js) */
+.town.ow:has(> .ow-full) { padding: 0; gap: 0; }
+.ow-full { position: absolute; inset: 0; overflow: hidden; background: #000; }
+.ow-full > .ow-cv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+.ow-hudl, .ow-hudr { position: absolute; top: max(6px, calc(env(safe-area-inset-top) * var(--vpk, 1))); display: flex; gap: 6px; align-items: center; z-index: 2; pointer-events: none; }
+.ow-hudl { left: max(6px, calc(env(safe-area-inset-left) * var(--vpk, 1))); } .ow-hudr { right: max(6px, calc(env(safe-area-inset-right) * var(--vpk, 1))); }
+.ow-hchip { padding: 3px 8px; font-size: 12px; background: #1c1830d8; border: 2px solid #f4ecd8; box-shadow: 2px 2px 0 #000; color: #f4ecd8; white-space: nowrap; }
+.ow-hchip.ow-time.night { color: #b9b4ff; }
+.ow-menu-btn { pointer-events: auto; padding: 4px 10px; font: bold 12px ui-monospace, monospace; background: #1c1830e8; color: #ffd447; border: 2px solid #f4ecd8; box-shadow: 2px 2px 0 #000; cursor: pointer; }
+.ow-menu-btn.due { background: #ffd447; color: #1c1830; }
+.ow-place { position: absolute; left: 50%; top: 44px; transform: translate(-50%, -20px); z-index: 2; padding: 6px 18px; font: bold 15px ui-monospace, monospace; color: #fff4d6; background: #1c1830e8; border: 3px solid #f4ecd8;
+  box-shadow: 3px 3px 0 #000; opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; white-space: nowrap; }
+.ow-place:empty { display: none; } .ow-place.on { opacity: 1; transform: translate(-50%, 0); }
+.ow-say { position: absolute; left: 50%; bottom: max(10px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))); transform: translateX(-50%); width: min(92%, 760px); max-width: none; z-index: 2; text-align: left;
+  border: 3px solid #f4ecd8; box-shadow: 0 0 0 3px #000, 4px 4px 0 3px #00000080; padding: 8px 14px; font-size: 14px; pointer-events: none; }
+.ow-full .town-pad { opacity: .78; }
+.ow-full.up .ow-hudl { top: max(6px, calc(env(safe-area-inset-top) * var(--vpk, 1))); } .ow-full.up .ow-hudr { top: calc(max(6px, calc(env(safe-area-inset-top) * var(--vpk, 1))) + 30px); }
+.ow-full.up .ow-place { top: 80px; }
+/* the menu */
+.ow-menu { align-items: center !important; justify-content: flex-end !important; background: #00000066; padding: max(10px, calc(env(safe-area-inset-top) * var(--vpk, 1))) max(10px, calc(env(safe-area-inset-right) * var(--vpk, 1) + 4px)) max(10px, calc(env(safe-area-inset-bottom) * var(--vpk, 1))) max(10px, calc(env(safe-area-inset-left) * var(--vpk, 1) + 4px)) !important; }
+.ow-menu-wrap { max-width: 100%; }
+.ow-menu-wrap { display: flex; gap: 8px; align-items: stretch; max-height: calc(100% - 8px); animation: owMenuIn .18s ease-out; }
+@keyframes owMenuIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ow-menu-card, .ow-menu-cmds { background: linear-gradient(#26305a, #161a38); border: 3px solid #f4ecd8; border-radius: 6px; box-shadow: 0 0 0 3px #000, 5px 5px 0 3px #00000080; color: #f4ecd8; }
+.ow-menu-card { width: min(330px, 52vw); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; overflow: auto; }
+.ow-menu-card p { margin: 0; }
+.ow-mc-top { display: flex; gap: 10px; align-items: center; margin-bottom: 2px; } .ow-mc-top b { display: block; font-size: 15px; color: #ffd447; } .ow-mc-top span { font-size: 13px; }
+.ow-menu-hero { width: 46px; height: 46px; image-rendering: pixelated; background: #0006; border: 2px solid #f4ecd880; border-radius: 4px; }
+.ow-mbar { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 6px; align-items: center; font-size: 12px; }
+.ow-mbar b { color: #8ff0ff; } .ow-mbar.hp b { color: #7fe08a; }
+.ow-mbar i { display: block; height: 7px; background: #ffffff22; border: 1px solid #ffffff44; border-radius: 4px; overflow: hidden; }
+.ow-mbar em { display: block; height: 100%; background: #8ff0ff; } .ow-mbar.hp em { background: linear-gradient(90deg, #5ad06a, #9ff07a); }
+.ow-mc-coins { color: #ffd447; } .ow-mc-where { color: #ffd447; font-weight: bold; } .ow-mc-gear { font-size: 11px; opacity: .85; }
+.ow-gems { display: flex; align-items: center; gap: 5px; font-size: 12px; } .ow-gems span { margin-right: 3px; }
+.ow-gem { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid #f4ecd8aa; background: #ffffff12; display: inline-block; }
+.ow-gem.got.g-G { background: #3fb24a; } .ow-gem.got.g-R { background: #e0503a; } .ow-gem.got.g-W { background: #f4ecc0; } .ow-gem.got.g-B { background: #6a4a8a; } .ow-gem.got.g-U { background: #3a8ae0; }
+.ow-menu-cmds { display: flex; flex-direction: column; padding: 6px 4px; min-width: 150px; overflow: auto; }
+.ow-mi { position: relative; text-align: left; padding: 5px 12px 5px 24px; font: bold 14px ui-monospace, monospace; color: #f4ecd8; background: none; border: 0; cursor: pointer; white-space: nowrap; }
+.ow-mi:hover, .ow-mi:focus { outline: none; color: #ffd447; background: #ffffff14; }
+.ow-mi:focus::before, .ow-mi:hover::before { content: '\25B6'; position: absolute; left: 7px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #ffd447; animation: owCur .6s steps(2) infinite; }
+@keyframes owCur { 50% { left: 9px; } }
+.ow-mi.due::after { content: '!'; margin-left: 8px; padding: 0 5px; border-radius: 8px; background: #ffd447; color: #1c1830; font-size: 11px; }
+.ow-mi[disabled] { opacity: .45; cursor: default; } .ow-mi.close { margin-top: 4px; border-top: 1px solid #f4ecd833; }
+@media (max-height: 430px) { .ow-mi { padding-top: 3px; padding-bottom: 3px; font-size: 13px; } .ow-menu-card { font-size: 12px; gap: 3px; } }
+@media (max-width: 520px) { .ow-menu { justify-content: center !important; } .ow-menu-wrap { flex-direction: column-reverse; width: 100%; } .ow-menu-card { width: auto; } .ow-menu-cmds { display: grid; grid-template-columns: 1fr 1fr; } }
+body.a11y-calm .ow-menu-wrap, body.a11y-calm .ow-mi::before { animation: none; }
+/* touch screens (the Retroid's too): a Menu button and rows big enough for a thumb; on a short wide screen the commands sit in two columns */
+@media (pointer: coarse) { .ow-menu-btn { min-height: 40px; padding: 6px 14px; font-size: 14px; } .ow-mi { min-height: 38px; } }
+@media (pointer: coarse) and (max-height: 430px) and (min-width: 521px) { .ow-menu-cmds { display: grid; grid-template-columns: 1fr 1fr; align-content: start; } .ow-mi { padding-top: 4px; padding-bottom: 4px; } }

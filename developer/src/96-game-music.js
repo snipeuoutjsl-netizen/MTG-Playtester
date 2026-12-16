@@ -110,14 +110,16 @@ const SG_JINGLES = {
   win: [[72, 0, 0.12], [72, 0.13, 0.12], [72, 0.26, 0.12], [72, 0.39, 0.5], [68, 0.95, 0.4], [70, 1.4, 0.4], [72, 1.85, 0.22], [70, 2.1, 0.12], [72, 2.25, 1.1]],
   level: [[67, 0, 0.1], [72, 0.1, 0.1], [76, 0.2, 0.1], [79, 0.3, 0.1], [84, 0.4, 0.6], [88, 0.55, 0.6]],
   quest: [[76, 0, 0.14], [79, 0.15, 0.14], [84, 0.3, 0.5]],
-  lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]]
+  lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]],
+  foil: [[84, 0, 0.08], [88, 0.07, 0.08], [91, 0.14, 0.08], [96, 0.21, 0.3], [91, 0.4, 0.08], [96, 0.47, 0.5]],   // v0.99.158
+  boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]]
 };
 function sgJingle(kind) {
   try {
     const so = settings.sound; if (!so || !so.on) return; const ac = audio(), J = SG_JINGLES[kind]; if (!ac || !J) return;
     const bus = ac.createGain(), t0 = ac.currentTime + 0.05; bus.gain.value = Math.max(0.0001, (so.vol === undefined ? 0.5 : so.vol) * 0.3); bus.connect(ac.destination);
     const M = { ac, bus };
-    for (const [m, at, len] of J) { sgVoice(M, 'pulse25', midiHz(m), t0 + at, len, 0.22); if (kind === 'win') sgVoice(M, 'tri', midiHz(m - 24), t0 + at, len, 0.3); }
+    for (const [m, at, len] of J) { sgVoice(M, 'pulse25', midiHz(m), t0 + at, len, 0.22); if (kind === 'win' || kind === 'boss') sgVoice(M, 'tri', midiHz(m - (kind === 'boss' ? 12 : 24)), t0 + at, len, 0.3); }
     if (kind === 'win') for (const [m, at] of [[56, 0.95], [58, 1.4], [60, 1.85]]) sgVoice(M, 'tri', midiHz(m - 12), t0 + at, 0.42, 0.25);
     setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 4500);
   } catch (e) { /* no sound */ }
