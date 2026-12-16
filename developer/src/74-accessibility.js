@@ -2,7 +2,8 @@
 //  scale     whole interface size (100-175 %)          contrast  high-contrast colours and thicker borders
 //  calm      no animation, tilt, fan or scrolling      targets   larger buttons and click areas
 //  focus     a strong focus outline for keyboard use   announce  the game log is also read out by screen readers (aria-live)
-const A11Y_DEFAULT = { scale: 100, contrast: false, calm: false, targets: false, focus: false, announce: false };
+//  padSwap   v0.99.151 a game controller's A and B (and X and Y) swap places, for pads whose confirm button is on the right (src/97-gamepad.js)
+const A11Y_DEFAULT = { scale: 100, contrast: false, calm: false, targets: false, focus: false, announce: false, padSwap: false };
 const a11y = () => Object.assign({}, A11Y_DEFAULT, settings.a11y || {});
 function applyA11y() {
   const a = a11y(), b = document.body; if (!b) return;
@@ -34,6 +35,9 @@ function buildA11yTab() {
     sw('focus', 'Strong keyboard focus', 'a thick outline around whatever has keyboard focus (use Tab and Enter)'),
     h('div', { class: 'fhead', text: 'Screen readers' }),
     sw('announce', 'Read out the game log', 'new log lines are announced by a screen reader as they happen'),
+    h('div', { class: 'fhead', text: 'Game controller' }),
+    h('div', { class: 'small muted', style: 'margin-bottom:6px', text: 'A controller (a handheld\'s own buttons, or an Xbox, PlayStation or other pad) works as soon as you press a button. The D-pad or left stick moves a yellow highlight; A presses (twice on a card: play it or tap it); B goes back; X opens a card\'s menu; Y draws; Start goes to the next phase; Select opens the gear menu; L1 undoes; R1 untaps everything; the right stick scrolls. In a Wilds or Open World battle X ends your turn and Y drinks a Potion. In Alexandria Town and on the Open World map the D-pad walks and A looks at or uses what is in front of you.' }),
+    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose confirm button is on the right'),
     h('div', { class: 'small muted', style: 'margin-top:10px', text: 'More options are planned: colour-blind markers, full keyboard play and a text view of every zone. Tell us what would help you.' }));
   return box;
 }

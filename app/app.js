@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.150';
+const APP_VERSION = '0.99.151';
 const CHANGELOG = [
+  { v: '0.99.151', title: 'Battles in a command window, and full game-controller play', notes: ["WILDS AND OPEN WORLD BATTLES have a new screen in the way of old console RPGs. A message window at the top says what just happened, the battle scene fills the middle, and at the bottom a small command window holds Spells, Fight (Block when the enemies attack), Bag, Run and End turn.", "Beside the commands, a list shows what you chose: the cards in your hand, your creatures, the enemies to fight, the targets of a spell, the blockers, or your Bag (Potions in the Open World, and your relics). Tapping creatures in the scene still works too.", "The battle now fits any screen without scrolling. The scene takes whatever room is left, and a long list scrolls inside its own window, so the commands always stay in view (on a handheld such as the Retroid Pocket Flip 2, the blockers used to push the screen down).", "GAME CONTROLLERS now work across the whole app: the Library, every menu and window, Settings, the card table, the life tracker, town, the Wilds and the Open World. A handheld's built-in controls (a Retroid, an Ayn, a Steam Deck's browser) or an Xbox, PlayStation or other pad: press any button and it works.", "The D-pad or left stick moves a yellow highlight; A presses; B goes back. On the table: twice A on a card plays or taps it, X opens its menu, Y draws, Start goes to the next phase, Select opens the gear menu, L1 undoes, R1 untaps everything. In a battle: X ends your turn and Y drinks a Potion. In town and on the Open World map the D-pad walks.", "Confirm button on the right (Nintendo-style)? Settings → Accessibility → Nintendo-style buttons swaps A with B and X with Y."] },
   { v: '0.99.150', title: 'Keywords, part 2: Conspire, Demonstrate, Assist, Teamwork, Freerunning, Sneak, Skulk and speed', notes: ["KEYWORDS, part 2: nine more keywords now work by the rules, each checked with real cards.", "Conspire (Ghastly Discovery, Burn Trail): as you cast it you may tap two untapped creatures that share a colour with it, and it is copied.", "Demonstrate (Replication Technique and the other Techniques): when you cast it you may copy it; if you do, your opponent gets a copy too, shown on the stack as their spell.", "Assist (Charging Binox, Huddle Up): another player can pay some of the generic mana. You choose how much with the + and − buttons, and you can cast it even if you can only pay the coloured part.", "Teamwork (Heroic Teamwork, Go Nuts!): tap any of your creatures with enough total power, and \"if this spell was cast using teamwork\" applies.", "Freerunning (Eagle Vision, Petty Larceny): the cheaper cost works once an Assassin or your commander has dealt combat damage this turn.", "Sneak (the Ninja Turtles cards): in the declare blockers step, return an unblocked attacker to cast it for its sneak cost; a creature enters tapped and attacking. A sorcery with sneak can be cast then too.", "Skulk (Fogwalker): the practice opponent can't block it with a bigger creature.", "Start your engines! and Max speed (the Aetherdrift racers): you get speed 1, it goes up once on each of your turns when your opponent loses life, up to 4, shown with a gauge in the game-state icons. \"Max speed\" abilities work only at 4 (before, their triggered abilities worked at any speed).", "Also fixed: \"one or two target creatures\" now lets you choose one (it asked for exactly two)."] },
   { v: '0.99.149', title: 'A new look, part 2: bigger cards, the phase bar at the bottom, a held hand', notes: ["NEW LOOK, part 2: the cards on the battlefield grow to fill the room they have, up to half again their old size, and shrink only when the board gets crowded.", "The phase bar now runs along the bottom edge of the table, just above your hand, so the battlefield is one open space.", "Your hand is held like a real hand: the cards sit close together in a fan, and the one you point at still lifts and straightens.", "Lands always stay grouped: lands that make the same colour share one pile with a count (×3), and each land's name stays readable. Clicking one land still taps just that land.", "Upright phones keep their layout. Card movement and the card preview come in the next part."] },
   { v: '0.99.148', title: 'A new look, part 1: the table', notes: ["NEW LOOK, part 1: the table has one style. Every button in the top bar has the same shape, gold is the one highlight colour, and only the main action (Next phase) stands out.", "The row of small game-state icons (monarch, day/night, storm…) now shows only the ones that apply. The ⋯ button still shows them all, to set monarch, energy, poison and the rest.", "The phase strip on the board is easier to read: larger step names, and the current step in gold.", "Cards you can play now have a thin green outline instead of a glow, and permanents with an ability you can use no longer pulse.", "The card preview stays small until you point at a card, and \"Opponent casts a spell…\" stays closed until you open it.", "The status lights (pictures, card data) no longer get cut off; on narrower windows they show just their light, with the words as a tooltip.", "Every UI theme still applies. Bigger cards, the hand fan and card movement come in the next parts."] },
@@ -14773,7 +14774,8 @@ function millAmongOptions(tx, obj) {
 //  scale     whole interface size (100-175 %)          contrast  high-contrast colours and thicker borders
 //  calm      no animation, tilt, fan or scrolling      targets   larger buttons and click areas
 //  focus     a strong focus outline for keyboard use   announce  the game log is also read out by screen readers (aria-live)
-const A11Y_DEFAULT = { scale: 100, contrast: false, calm: false, targets: false, focus: false, announce: false };
+//  padSwap   v0.99.151 a game controller's A and B (and X and Y) swap places, for pads whose confirm button is on the right (src/97-gamepad.js)
+const A11Y_DEFAULT = { scale: 100, contrast: false, calm: false, targets: false, focus: false, announce: false, padSwap: false };
 const a11y = () => Object.assign({}, A11Y_DEFAULT, settings.a11y || {});
 function applyA11y() {
   const a = a11y(), b = document.body; if (!b) return;
@@ -14805,6 +14807,9 @@ function buildA11yTab() {
     sw('focus', 'Strong keyboard focus', 'a thick outline around whatever has keyboard focus (use Tab and Enter)'),
     h('div', { class: 'fhead', text: 'Screen readers' }),
     sw('announce', 'Read out the game log', 'new log lines are announced by a screen reader as they happen'),
+    h('div', { class: 'fhead', text: 'Game controller' }),
+    h('div', { class: 'small muted', style: 'margin-bottom:6px', text: 'A controller (a handheld\'s own buttons, or an Xbox, PlayStation or other pad) works as soon as you press a button. The D-pad or left stick moves a yellow highlight; A presses (twice on a card: play it or tap it); B goes back; X opens a card\'s menu; Y draws; Start goes to the next phase; Select opens the gear menu; L1 undoes; R1 untaps everything; the right stick scrolls. In a Wilds or Open World battle X ends your turn and Y drinks a Potion. In Alexandria Town and on the Open World map the D-pad walks and A looks at or uses what is in front of you.' }),
+    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose confirm button is on the right'),
     h('div', { class: 'small muted', style: 'margin-top:10px', text: 'More options are planned: colour-blind markers, full keyboard play and a text view of every zone. Tell us what would help you.' }));
   return box;
 }
@@ -21657,24 +21662,34 @@ document.addEventListener('pointerdown', () => { wildsKeyNav = false; }, true);
 function wildsFocusKey(el) {
   if (!el || !el.closest || !el.closest('#wdBox')) return null;
   if (el.dataset.chip) return `[data-chip="${el.dataset.chip}"]`;
+  if (el.dataset.cmd) return `[data-cmd="${el.dataset.cmd}"]`;   // v0.99.151 the command window and the lists
+  if (el.dataset.u && el.classList.contains('wd-row')) return `.wd-row[data-u="${el.dataset.u}"]`;
   if (el.classList.contains('wd-unit')) return `.wd-unit[data-id="${el.dataset.id}"]`;
   if (el.classList.contains('wd-card')) return { hand: +el.dataset.i };
   return el.id ? '#' + el.id : null;
 }
+// v0.99.151 a highlighted row of a list points at its creature in the scene
+document.addEventListener('focusin', e => {
+  const box = document.getElementById('wdBox'); if (!box) return; for (const u of box.querySelectorAll('.wd-unit.aim')) u.classList.remove('aim');
+  const r = e.target && e.target.closest && e.target.closest('#wdBox .wd-row[data-u], #wdBox .wd-chip[data-chip]'), id = r && (r.dataset.u || String(r.dataset.chip).split('-')[0]);   // a blocker's button: the blocker
+  const u = id && box.querySelector(`.wd-unit[data-id="${id}"]`); if (u) u.classList.add('aim');
+});
 function wildsRefocus(D, key) {
+  const into = D.into; D.into = false;   // v0.99.151 a command was chosen: on into its list
   if (!wildsKeyNav || document.querySelector('#wildsRoot .town-dlg')) return; const box = document.getElementById('wdBox'); if (!box) return;
   const q = x => box.querySelector(x), turned = D.focusPhase !== D.phase; D.focusPhase = D.phase; let el = null;   // a new phase: its first choice, not the old focus
   if (turned) key = null;
-  if (D.pend) el = q('.wd-unit.tgt');
-  else if (D.phase === 'main' && D.sel) el = q('.wd-unit.foe');
+  if (D.pend) el = q('.wd-row.tgt') || q('.wd-unit.tgt');
+  else if (D.phase === 'main' && D.sel) el = q('.wd-row.foe') || q('.wd-unit.foe');
+  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])');
   if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
   if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
-  if (!el) el = q('.wd-card:not(.no)') || q('#wdEnd') || q('#wdDone');
+  if (!el) el = q('.wd-card:not(.no)') || q('.wd-list button:not([disabled]):not(.no)') || q('#wdEnd') || q('#wdDone');
   if (el && el !== document.activeElement) el.focus();
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
 function wildsFlee() { const D = wildsDuel; if (D && D.stop && D.stop.world) { if (D.phase === 'won' || D.phase === 'lost') owView(); else owFlee(); return; } if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
@@ -21786,30 +21801,80 @@ window.addEventListener('resize', () => { cancelAnimationFrame(wildsResizeT); wi
 function wildsPrompt(D) {
   const nm = id => ((wildsFind(D, id) || {}).name || '');
   if (D.pend) return `Choose ${WILDS_TGT[D.pend.fx[D.pend.got.length].tg] === 'any target' ? 'a creature' : WILDS_TGT[D.pend.fx[D.pend.got.length].tg]} for ${D.pend.name}: ${wildsFxText(D.pend.fx[D.pend.got.length])}.`;
-  if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: tap an enemy to fight it.` : `Your turn ${D.turn}: cast cards from your hand, or tap one of your creatures and then an enemy to fight it. End your turn when you are done.`;
-  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers below (or let them through), then press Done blocking. Instants work now too.';
+  if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: choose an enemy to fight.` : `Turn ${D.turn}: what will you do?`;
+  if (D.phase === 'block') return D.sel ? `Now choose the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers (or let them through), then Done blocking. Instants work now too.';
   return D.phase === 'won' ? 'You win!' : D.endWhy || 'You were beaten.';
+}
+// ---- v0.99.151 the battle screen, in the way of old console RPGs. A message window on top says what just happened; the scene takes whatever
+// height is left; under it a text window (left) and a small command window (right): Spells, Fight (Block when the enemies attack), Bag, Run and
+// End turn (Done blocking). The text window shows the list for the command you chose: the cards in your hand, your creatures, the enemies to
+// fight, the targets of a spell, the blockers, or your bag (Potions in the Open World, and your relics). A long list scrolls inside its window, so
+// the screen itself never scrolls, whatever its size. Tapping creatures in the scene works as before.
+function wildsView(D) {
+  if (D.pend) return 'target';
+  if (D.phase === 'main' && D.sel) return 'foe';
+  if (D.uiPhase !== D.phase) { D.uiPhase = D.phase; D.ui = D.phase === 'block' ? 'block' : 'spells'; }   // a new phase starts on its usual list
+  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'];
+  return ok.includes(D.ui) ? D.ui : ok[0];
+}
+// a creature as a row of a list: its name, power/toughness, health, and a note (why it can't act, or what it is doing)
+function wildsRow(D, c, note, onclick, extra) {
+  const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg);
+  return h('button', { type: 'button', class: 'wd-row ' + (c.foe ? 'foe' : 'mine') + (extra ? ' ' + extra : ''), 'data-u': c.id, onclick },
+    h('b', { class: 'wd-rname', text: c.name }), h('span', { class: 'wd-rpt', text: `${wP(c)}/${wT(c)}` }),
+    h('span', { class: 'wd-hp' }, h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-rnote', text: note }));
+}
+const wildsAlive = L => L.filter(c => !wDead(c));
+function wildsItems(D, view) {
+  const none = t => h('p', { class: 'wd-none', text: t });
+  if (view === 'target') {   // the legal targets, the enemies first
+    const f = D.pend.fx[D.pend.got.length], L = wildsLegal(D, f);
+    return L.length ? L.map(c => wildsRow(D, c, c.foe ? 'enemy' : 'yours', () => wildsUnitClick(c.id), 'tgt')) : [none('Nothing can be chosen.')];
+  }
+  if (view === 'foe') return wildsAlive(D.foes).map(c => wildsRow(D, c, D.attackers.includes(c.id) ? 'attacking' : c.kw.join(', ') || 'enemy', () => wildsUnitClick(c.id)));
+  if (view === 'fight') { const L = wildsAlive(D.mine);
+    return L.length ? L.map(c => { const why = wildsCanFight(D, c), note = !why ? 'ready to fight' : c.tapped ? 'tapped' : c.sick && !wHas(c, 'haste') ? 'just arrived: fights next turn' : wHas(c, 'defender') ? "defender: can't attack" : why;
+      return wildsRow(D, c, note, () => wildsUnitClick(c.id), why ? 'no' : ''); }) : [none('You have no creatures yet: cast one from Spells.')]; }
+  if (view === 'block') return [wildsBlockPanel(D) || none('Nothing attacks.')];
+  if (view === 'bag') {
+    const out = [];
+    if (D.stop && D.stop.world) { const np = owState().bag.potion, max = D.maxLife || 20;   // v0.99.138 a Potion in an Open World fight
+      out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPotion', disabled: !np || D.life >= max, title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= max ? 'Your life is full' : null, onclick: owBattlePotion },
+        h('b', { class: 'wd-rname', text: 'Potion' }), h('span', { class: 'wd-rpt', text: `×${np}` }), h('span', { class: 'wd-rnote', text: !np ? 'none left: buy them at the Card Shop (Supplies)' : D.life >= max ? 'your life is full' : `+${OW_POTION_LIFE} life, up to ${max}` }))); }
+    for (const n of D.relics || []) out.push(h('div', { class: 'wd-row bag relic' }, h('b', { class: 'wd-rname', text: n }), h('span', { class: 'wd-rpt', text: 'relic' }), h('span', { class: 'wd-rnote', text: WILDS_RELIC_TEXT[WILDS_RELICS[n]] })));
+    return out.length ? out : [none(D.stop && D.stop.world ? 'Your bag is empty.' : 'Your bag is empty. Potions work in the Open World.')];
+  }
+  // spells: the cards in your hand, and a creature of yours that taps for mana
+  const out = wildsAlive(D.mine).filter(c => c.mana && !c.tapped && !(c.sick && !wHas(c, 'haste'))).map(c => h('button', { type: 'button', class: 'wd-row mine mana', 'data-u': c.id, 'data-mana': '1', onclick: () => { wildsTapMana(c.id); wildsRender(); } },
+    h('b', { class: 'wd-rname', text: c.name }), h('span', { class: 'wd-rpt', text: `+${c.mana} mana` }), h('span', { class: 'wd-rnote', text: 'tap it for mana' })));
+  D.hand.forEach((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
+    out.push(h('button', { type: 'button', class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
+      h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) }))); });
+  return out.length ? out : [none('Your hand is empty.')];
+}
+// the command window: your mana and library, then the commands
+function wildsCmds(D, view) {
+  const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
+  const b = (text, a) => h('button', Object.assign({ type: 'button', text }, a, { class: 'wd-cmdb' + (a.cls ? ' ' + a.cls : ''), cls: null }));
+  const tab = (k, text) => b(text, { 'data-cmd': k, 'aria-pressed': view === k || (k === 'fight' && view === 'foe') ? 'true' : 'false', onclick: () => { D.ui = k; D.sel = null; D.into = true; wildsRender(); } });
+  const live = D.phase === 'main' || D.phase === 'block'; let cmds = [];
+  if (live && D.pend) cmds = D.pend.spell ? [b('Cancel', { 'data-cmd': 'cancel', cls: 'wide', onclick: () => { D.pend = null; wildsRender(); } })] : [h('p', { class: 'wd-none', text: 'Choose first.' })];
+  else if (live) cmds = [tab('spells', `Spells ${D.hand.length}`), D.phase === 'block' ? tab('block', 'Block') : tab('fight', 'Fight'), tab('bag', 'Bag'), b('Run', { 'data-cmd': 'run', onclick: wildsFlee }),
+    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide', onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
+  return h('div', { class: 'wd-cmds', role: 'group', 'aria-label': 'Commands' },
+    h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
+    h('div', { class: 'wd-grid' }, ...cmds));
 }
 function wildsRender() {
   const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
-  const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
-  const acts = [];
-  if (D.pend && D.pend.spell) acts.push(h('button', { class: 'town-btn', text: 'Cancel', onclick: () => { D.pend = null; wildsRender(); } }));
-  else if (D.phase === 'main') acts.push(h('button', { class: 'town-btn primary', id: 'wdEnd', text: 'End turn', disabled: !!D.pend, onclick: () => { wildsEndTurn(); wildsRender(); } }));
-  else if (D.phase === 'block') acts.push(h('button', { class: 'town-btn primary', id: 'wdDone', text: 'Done blocking', disabled: !!D.pend, onclick: () => { wildsDoneBlocking(); wildsRender(); } }));
-  if (D.stop && D.stop.world && !D.pend && (D.phase === 'main' || D.phase === 'block')) { const np = owState().bag.potion;   // v0.99.138 a Potion in an Open World fight
-    acts.unshift(h('button', { class: 'town-btn', id: 'wdPotion', text: `Potion ×${np}`, disabled: !np || D.life >= (D.maxLife || 20), title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= (D.maxLife || 20) ? 'Your life is full' : `+${OW_POTION_LIFE} life, up to ${D.maxLife || 20}`, onclick: owBattlePotion })); }
-  const stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
-  box.replaceChildren(stage,
-    h('div', { class: 'wd-cmd' },
-      h('div', { class: 'wd-log', 'aria-live': 'polite' }, ...D.log.slice(0, 3).map(s => h('p', { text: s }))),
-      h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
-      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null, D.phase === 'block' && !D.pend ? wildsBlockPanel(D) : null),
-    h('div', { class: 'wd-hand' }, ...D.hand.map((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
-      return h('button', { class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
-        h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) })); })),
-    h('div', { class: 'wd-acts' }, ...acts));
+  const view = wildsView(D), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
+  box.replaceChildren(
+    h('div', { class: 'wd-msg', 'aria-live': 'polite' }, D.why ? h('p', { class: 'wd-why', text: D.why }) : null, ...D.log.slice(0, D.why ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
+    stage,
+    h('div', { class: 'wd-menu' },
+      h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
+      wildsCmds(D, view)));
   wildsStage(D, stage); wildsRefocus(D, fk);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
@@ -21855,7 +21920,9 @@ document.addEventListener('keydown', e => {
   if (unit && e.target === unit) { e.preventDefault(); wildsUnitClick(+unit.dataset.id); return; }   // a creature tile is a div (it holds the mana button)
   if (e.key !== 'Escape') return; e.preventDefault();
   const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
-  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
+  const D = wildsDuel; if (D) { const back = !D.pend && !D.sel && e.target && e.target.closest && e.target.closest('#wdBox .wd-list') && root.querySelector('#wdBox .wd-cmdb[aria-pressed="true"]');
+    if (back) { back.focus(); return; }   // v0.99.151 from a list back to the commands
+    if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
   if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
   closeWilds(true);
 }, true);
@@ -23007,8 +23074,8 @@ document.addEventListener('keyup', e => { if (!owRun) return; const map = { Arro
 //  - Windows, menus, the Wilds trail and battles: the arrow keys move to the nearest button, card or creature that way; Enter or Space presses it;
 //    Escape goes back (closes a window, drops a choice; in a battle with nothing to drop it asks whether to run).
 //  - Battles: E ends your turn (or finishes blocking), P drinks a Potion (Open World). On the Open World map: I opens Items, C your deck, M the map, B the Bestiary.
-//  - A game controller (the browser's Gamepad API, standard layout): the d-pad or left stick is the arrow keys, A is Enter, B is Escape,
-//    X is E in a battle (I on the map), Y is P in a battle (C on the map), View or the left bumper is M, Menu or the right bumper is B. Holding a direction repeats it in menus.
+//  - A game controller: src/97-gamepad.js (v0.99.151). It walks as the arrow keys do; in a battle X is E and Y is P; on the map X is I, Y is C,
+//    Select is M and Start is B.
 const SG_FOCUS = 'button:not([disabled]), [tabindex="0"], input:not([disabled]), select:not([disabled])';
 const sgRoot = () => document.getElementById('wildsRoot') || document.getElementById('townRoot');
 // where the arrow keys move the focus: an open window, a battle, or the Wilds trail map (null = the arrows walk instead)
@@ -23048,45 +23115,11 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && scope && !typing && !(t && t !== document.body && scope.contains(t))) { e.preventDefault(); sgMove('down'); return; }   // nothing chosen yet: choose the first
   if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : '';
-  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); sgClick('#wdPotion'); } return; }
+  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); if (wildsDuel.stop && wildsDuel.stop.world) owBattlePotion(); } return; }
   if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(owDeckLock()); } else if (k === 'm') { e.preventDefault(); owMapDlg(); } else if (k === 'b') { e.preventDefault(); owBook(); } }
 }, true);
-// ---- the game controller: polled while the side game is open
-const SG_PAD = { held: {}, next: {}, raf: 0 };
-function sgSend(key, type) {
-  // a key from the controller goes to what has the focus, or to the page when nothing in the side game has it (so A on the map uses what is in front of you)
-  const a = document.activeElement, root = sgRoot(), on = a && a !== document.body && root && root.contains(a) && sgScope() && sgScope().contains(a);
-  (on ? a : document).dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
-}
-function sgPadDown(k) {
-  try { wildsKeyNav = true; } catch (x) { /* no Wilds */ }
-  const battle = !!(wildsDuel && document.getElementById('wdBox'));
-  if (k === 'M' || k === 'B') { if (!battle && !sgScope()) sgSend(k.toLowerCase()); return; }
-  if (k === 'X' || k === 'Y') { sgSend(battle ? (k === 'X' ? 'e' : 'p') : (k === 'X' ? 'i' : 'c')); return; }
-  if (k === 'Enter') {   // a key event made in code doesn't press a button by itself
-    const a = document.activeElement, scope = sgScope();
-    if (scope && a && scope.contains(a) && a.tagName === 'BUTTON') { a.click(); return; }
-  }
-  sgSend(k);
-}
-function sgPadLoop() {
-  SG_PAD.raf = 0; if (!sgRoot()) { SG_PAD.held = {}; return; }
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-  if (gp) {
-    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), now = performance.now();
-    const st = { ArrowUp: b(12) || ay < -0.5, ArrowDown: b(13) || ay > 0.5, ArrowLeft: b(14) || ax < -0.5, ArrowRight: b(15) || ax > 0.5, Enter: b(0), Escape: b(1), X: b(2), Y: b(3), M: b(8) || b(4), B: b(9) || b(5) };
-    for (const [k, on] of Object.entries(st)) {
-      const was = SG_PAD.held[k], dir = !!SG_DIRS[k];
-      if (on && !was) { SG_PAD.held[k] = true; SG_PAD.next[k] = now + 380; sgPadDown(k); }
-      else if (on && dir && sgScope() && now >= SG_PAD.next[k]) { SG_PAD.next[k] = now + 150; sgPadDown(k); }
-      else if (!on && was) { SG_PAD.held[k] = false; if (dir) sgSend(k, 'keyup'); }
-    }
-  }
-  SG_PAD.raf = requestAnimationFrame(sgPadLoop);
-}
-const sgPadStart = () => { if (!SG_PAD.raf && sgRoot() && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) SG_PAD.raf = requestAnimationFrame(sgPadLoop); };
-window.addEventListener('gamepadconnected', sgPadStart);
-setInterval(sgPadStart, 1000);
+// The game controller: src/97-gamepad.js (v0.99.151) runs the whole app's, this side game included: it walks with the arrow keys above, and
+// moves a highlight between buttons, cards and creatures everywhere else.
 // ---- v0.99.140 The Deck screen of the side game (the owner's request, 9 December 2026: "a tab at the top of the RPG screen that lets me edit my
 // deck, showing the cards in the deck and the cards in colour order to add"). The Deck tab is on the bar at the top of the town, the Wilds and the
 // Open World (and C on the keyboard, Y on a controller, on the Open World map).
@@ -23405,6 +23438,300 @@ function drawPuzzleBar() {
 }
 
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#btnSavePuzzle, #btnPuzzles'); if (!b) return; try { document.getElementById('gameMenu').hidden = true; } catch (er) {} if (b.id === 'btnSavePuzzle') savePuzzleFromGame(); else openPuzzles(); });
+// ---- v0.99.151 game controllers (the Gamepad API) for the whole app: a handheld's built-in controls (a Retroid, an Ayn, a Steam Deck in its
+// browser), or an Xbox, PlayStation or other pad. Nothing to set up: press a button and it works. It takes over from the side game's own
+// controller loop (v0.99.138, src/95-wilds-controls.js, which keeps the keyboard).
+//  - The D-pad or the left stick moves a yellow highlight to the nearest thing you can press in that direction: buttons, cards, the piles, list
+//    rows, a battle's commands and creatures. Only what is on top can be reached (padReach): an element counts when one of its own points is the
+//    topmost thing on screen, so a window, a menu or an overlapping card hides what is under it. Something scrolled out of view in a list that
+//    is on top counts too, and is scrolled into view when the highlight gets there.
+//  - A presses it; on a card, two presses in a row are a double tap (cast it from your hand, tap it on the battlefield). B is Escape: it closes
+//    the top window or menu, cancels a choice, goes back (in a battle: from a list to the commands, then asks whether to run).
+//  - On the table: X opens the highlighted card's menu (a right click), Y draws, Start goes to the next phase, Select opens the gear menu,
+//    L1 undoes and R1 untaps everything (the keyboard's D, Space, Ctrl+Z and U).
+//  - In a battle (the Wilds, the Open World): X ends your turn (or finishes blocking), Y drinks a Potion (Open World).
+//  - Walking (Alexandria Town, the Open World): the D-pad and the stick walk, A looks at or uses what is in front of you, B leaves. In town
+//    Start opens Places. On the Open World map X opens Items, Y your deck, Select the map and Start the Bestiary.
+//  - The right stick scrolls. A slider (Interface size) moves with left and right while it is highlighted.
+//  - Settings → Accessibility → "Nintendo-style buttons" swaps A with B and X with Y, for pads whose confirm button is on the right.
+//  - When the app moves the focus itself (a battle drawn again, a window that opens on its main button), the highlight goes with it.
+// Chrome on Android hands a controller's buttons to the page only while the page is reading gamepads; until then B can act as the phone's Back
+// button and leave the app. So the page asks for gamepads as soon as it loads and listens for one from the start.
+const PAD = { under: null, on: false, raf: 0, prev: [], dir: null, dirT: 0, walkDir: null, walker: null, walked: false, cur: null, key: null, rect: null, lastA: { id: null, t: 0 }, fixT: 0, miss: 0, find: false, seen: false, setting: false };
+const PAD_DEAD = 0.5, PAD_FIRST = 380, PAD_REPEAT = 110;
+const PAD_SEL = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=button], .card[data-id], .stack[data-open], .frow, .sk-head';
+const PAD_TEXT = 'textarea, input:not([type]), input[type=text], input[type=search], input[type=number], input[type=email], input[type=url], input[type=password], input[type=tel]';
+function padPads() { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected !== false); } catch (e) { return []; } }
+// the buttons held on every pad together (standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 L1, 5 R1, 8 Select, 9 Start, 12-15 the D-pad), and the sticks
+function padRead() {
+  const s = { b: [], ax: [0, 0, 0, 0] };
+  for (const p of padPads()) {
+    p.buttons.forEach((b, i) => { if (b && (b.pressed || b.value > 0.5)) s.b[i] = true; });
+    p.axes.forEach((v, i) => { if (Math.abs(v) > Math.abs(s.ax[i] || 0)) s.ax[i] = v; });
+    if (p.mapping !== 'standard' && p.axes.length >= 8) { const x = p.axes[6], y = p.axes[7]; if (y < -0.5) s.b[12] = true; if (y > 0.5) s.b[13] = true; if (x < -0.5) s.b[14] = true; if (x > 0.5) s.b[15] = true; }   // some pads put the D-pad on axes 6 and 7
+  }
+  if (padSwapped()) { [s.b[0], s.b[1]] = [s.b[1], s.b[0]]; [s.b[2], s.b[3]] = [s.b[3], s.b[2]]; }
+  return s;
+}
+function padSwapped() { try { return !!a11y().padSwap; } catch (e) { return false; } }
+function padDirOf(s) {
+  if (s.b[12]) return 'up'; if (s.b[13]) return 'down'; if (s.b[14]) return 'left'; if (s.b[15]) return 'right';
+  const x = s.ax[0] || 0, y = s.ax[1] || 0; if (Math.max(Math.abs(x), Math.abs(y)) < PAD_DEAD) return null;
+  return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down');
+}
+// ---- the loop: runs while a pad is connected (it stops by itself when none is)
+function padStart() {
+  if (PAD.raf) return;
+  const tick = ts => { PAD.raf = 0; if (!padPads().length) { padWalkStop(); return; } try { padPoll(ts); } catch (e) { /* keep reading the pad */ } PAD.raf = requestAnimationFrame(tick); };
+  PAD.raf = requestAnimationFrame(tick);
+}
+function padPoll(ts) {
+  const s = padRead(), was = PAD.prev, now = i => !!s.b[i] && !was[i]; PAD.prev = s.b;
+  const d = padDirOf(s), walker = padWalker(), any = s.b.some(Boolean) || !!d;
+  if (any) try { if (document.getElementById('wildsRoot')) wildsKeyNav = true; } catch (e) { /* no Wilds */ }   // a battle puts the focus back where you were after each move
+  // the first press after a touch only brings the highlight back (it could be on something you can no longer see); walking just walks
+  if (!PAD.on && any) { padMode(true); if (!walker) { if (!PAD.cur || !PAD.cur.isConnected || !padReach(PAD.cur, PAD.cur.getBoundingClientRect())) padFind(); PAD.dir = d; PAD.dirT = ts + PAD_FIRST; return; } }
+  if (walker !== PAD.walker) { padWalkStop(); PAD.walker = walker; }
+  if (walker) { if (d !== PAD.walkDir) { walker.walk(d, PAD.walkDir); PAD.walkDir = d; } PAD.dir = null; if (!PAD.walked) { PAD.walked = true; padForget(); } }
+  else {
+    if (PAD.walked) { PAD.walked = false; PAD.find = true; PAD.fixT = ts + 80; PAD.dir = d; PAD.dirT = ts + PAD_FIRST; }   // a window opened over the walking screen: highlight its main button (a direction still held from walking doesn't move it)
+    if (d !== PAD.dir) { PAD.dir = d; if (d) { padMove(d); PAD.dirT = ts + PAD_FIRST; } }
+    else if (d && ts >= PAD.dirT) { padMove(d); PAD.dirT = ts + PAD_REPEAT; }
+  }
+  const sx = s.ax[2] || 0, sy = s.ax[3] || 0; if (Math.abs(sx) > 0.25 || Math.abs(sy) > 0.25) padScroll(sx, sy);
+  for (const [i, name] of PAD_BUTTONS) if (now(i)) padDo(name, walker);
+  // the page drew the highlighted thing again: find it again; a window covered it (twice in a row, so a passing animation doesn't): its main button
+  if (PAD.on && !walker && ts > PAD.fixT && (PAD.cur || PAD.find)) {
+    PAD.fixT = ts + 200;
+    if (PAD.find || !PAD.cur.isConnected) { PAD.find = false; PAD.miss = 0; padFind(); }
+    else if (!padReach(PAD.cur, PAD.cur.getBoundingClientRect())) { if (++PAD.miss >= 2) { PAD.miss = 0; padFind(); } }
+    else PAD.miss = 0;
+  }
+}
+// what each button does: on a walking screen, in a battle, and everywhere else
+const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1']];
+function padDo(name, walker) {
+  const battle = !walker && padBattle();
+  if (name === 'A') { if (walker) walker.use(); else padA(); }
+  else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
+  else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
+  else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
+  else if (name === 'Start') { if (walker) walker.start(); else padTable(' '); }
+  else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
+  else if (name === 'L1') padTable('z', true);
+  else if (name === 'R1') padTable('u');
+}
+// One press of a button or a direction, as the loop handles it, starting from what has the focus (the rules suite presses buttons with it)
+function padPress(name) {
+  const walker = padWalker(); if (!PAD.on) padMode(true);
+  try { if (document.getElementById('wildsRoot')) wildsKeyNav = true; } catch (e) { /* no Wilds */ }
+  const a = document.activeElement; if (!walker && a && a !== document.body && a !== PAD.cur && a.matches && a.matches(PAD_SEL)) padSet(a, false);
+  if (PAD_ARROW[name]) { if (walker) { walker.walk(name, null); walker.walk(null, name); } else padMove(name); return; }
+  padDo(name, walker);
+}
+function padMode(on) {
+  PAD.on = on; document.body.classList.toggle('pad-on', on);
+  if (on && PAD.cur && PAD.cur.isConnected) PAD.cur.classList.add('pad-cur'); else if (!on) padUnmark();
+}
+function padForget() { padUnmark(); PAD.cur = null; PAD.key = null; PAD.rect = null; PAD.under = null; }   // a new screen: start afresh
+function padUnmark() { for (const e of document.querySelectorAll('.pad-cur')) e.classList.remove('pad-cur'); }
+// ---- walking screens: the town and the Open World map, while no window is open. They read the arrow keys (held while the key is down), Enter
+// and Escape, so the pad sends those.
+const PAD_ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
+const PAD_WALK = { walk(d, was) { if (was) padSend(PAD_ARROW[was], 'keyup'); if (d) padSend(PAD_ARROW[d]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {} };
+const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
+const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owBook(); } });
+function padWalker() {
+  if (document.querySelector('#modalRoot > *')) return null;
+  try {
+    const t = document.getElementById('townRoot'); if (t && townRun && !t.querySelector('.town-dlg')) return PAD_TOWN;
+    const w = document.getElementById('wildsRoot'); if (w && w.dataset.ow && owRun && !wildsDuel && !w.querySelector('.town-dlg')) return PAD_OW;
+  } catch (e) { /* not loaded */ }
+  return null;
+}
+function padWalkStop() { if (PAD.walkDir) padSend(PAD_ARROW[PAD.walkDir], 'keyup'); PAD.walkDir = null; }
+// ---- battles: the Wilds' and the Open World's (src/94-wilds.js), while no window is open over them
+function padBattle() { try { return !!(wildsDuel && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .town-dlg')); } catch (e) { return false; } }
+function padBattleKey(k) { const a = document.activeElement; (a && a !== document.body ? a : document).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
+// ---- what the highlight can reach
+// one of the element's own points is the topmost thing on screen (a window, a menu or the next card in a fanned hand can hide the rest)
+function padReach(el, r) {
+  if (!el || !el.isConnected || r.width < 2 || r.height < 2) return false;
+  for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.15], [0.5, 0.85], [0.1, 0.12], [0.9, 0.12]]) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+    const t = document.elementFromPoint(x, y); if (t && (t === el || el.contains(t))) return true;
+  }
+  return false;
+}
+function padScroller(el, memo) {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    if (memo && memo.has(p)) return memo.get(p);
+    const cs = getComputedStyle(p), ok = /(auto|scroll)/.test(cs.overflowY + ' ' + cs.overflowX) && (p.scrollHeight > p.clientHeight + 2 || p.scrollWidth > p.clientWidth + 2);
+    if (ok) { if (memo) memo.set(p, p); return p; }
+  }
+  return null;
+}
+const padDisabled = el => el.disabled || el.getAttribute('aria-disabled') === 'true' || !!el.closest('[inert], fieldset[disabled]');
+function padCands() {
+  const out = [], memo = new Map(), shown = new Map();
+  for (const el of document.querySelectorAll(PAD_SEL)) {
+    if (padDisabled(el)) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (padReach(el, r)) { out.push({ el, r }); continue; }
+    // scrolled out of view in a list: reachable when the list itself is on top
+    const sc = padScroller(el, memo); if (!sc) continue;
+    const sr = sc.getBoundingClientRect();
+    if (r.bottom > sr.top + 4 && r.top < sr.bottom - 4 && r.right > sr.left + 4 && r.left < sr.right - 4) continue;   // in view in its list, so something covers it
+    if (!shown.has(sc)) shown.set(sc, padReach(sc, sr)); if (shown.get(sc)) out.push({ el, r, off: true });
+  }
+  const all = new Set(out.map(c => c.el));   // nothing inside a button
+  return out.filter(c => { const p = c.el.parentElement && c.el.parentElement.closest('button, a[href], summary'); return !(p && all.has(p)); });
+}
+// The nearest one in a direction. What counts: the gap to it, how far its middle is, how far off to the side it is (three times), and how
+// much of the current one's side it lines up with: from a life panel's "−", right is that panel's "+", not the small button at its corner.
+function padBest(cands, from, d) {
+  const cx = from.left + from.width / 2, cy = from.top + from.height / 2, horiz = d === 'left' || d === 'right'; let best = null, bs = Infinity;
+  for (const c of cands) {
+    const r = c.r, x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const along = d === 'right' ? x - cx : d === 'left' ? cx - x : d === 'down' ? y - cy : cy - y;
+    if (along < 4) continue;
+    const gap = Math.max(0, d === 'right' ? r.left - from.right : d === 'left' ? from.left - r.right : d === 'down' ? r.top - from.bottom : from.top - r.bottom);
+    const side = horiz ? Math.max(0, r.top - from.bottom, from.top - r.bottom) : Math.max(0, r.left - from.right, from.left - r.right);
+    const lap = horiz ? Math.min(from.bottom, r.bottom) - Math.max(from.top, r.top) : Math.min(from.right, r.right) - Math.max(from.left, r.left);
+    const line = Math.min(1, Math.max(0, lap) / Math.max(1, horiz ? from.height : from.width));
+    const score = gap + along * 0.25 + side * 3 + (1 - line) * 150 + Math.abs(horiz ? y - cy : x - cx) * 0.1;
+    if (score < bs) { bs = score; best = c; }
+  }
+  return best;
+}
+// where the highlight starts: what has the focus, else a window's main button, else whatever is nearest the middle of the screen
+function padFirst(cands) {
+  const a = document.activeElement, f = a && cands.find(c => c.el === a); if (f) return f;
+  const p = cands.find(c => c.el.matches('.primary')); if (p) return p;
+  let best = null, bs = Infinity; for (const c of cands) { if (c.off) continue; const dd = Math.hypot(c.r.left + c.r.width / 2 - innerWidth / 2, c.r.top + c.r.height / 2 - innerHeight / 2); if (dd < bs) { bs = dd; best = c; } }
+  return best || cands[0];
+}
+function padKeyOf(el) {
+  const q = (n, v) => `[${n}="${CSS.escape(v)}"]`, tag = el.tagName.toLowerCase();
+  if (el.id) return { sel: '#' + CSS.escape(el.id) };
+  for (const n of ['data-id', 'data-card', 'data-open', 'data-place', 'data-k', 'data-i', 'data-u', 'data-cmd', 'data-chip']) if (el.hasAttribute(n)) return { sel: tag + q(n, el.getAttribute(n)) };
+  if (el.getAttribute('aria-label')) return { sel: tag + q('aria-label', el.getAttribute('aria-label')) };
+  return { tag: el.tagName, text: (el.textContent || '').trim().slice(0, 80) };
+}
+// The highlighted thing was drawn again: what the page focused, if it moved the focus itself (a battle puts it where the next choice is); else
+// the same one if it is still there (a card keeps its id); else the nearest. A window that opened on top starts at its own main button.
+const padSame = el => { const k = PAD.key; return !!k && (k.sel ? el.matches(k.sel) : el.tagName === k.tag && (el.textContent || '').trim().slice(0, 80) === k.text); };
+function padFind() {
+  const cands = padCands(); if (!cands.length) { padUnmark(); PAD.cur = null; return null; }
+  const k = PAD.key, covered = PAD.cur && PAD.cur.isConnected, a = document.activeElement; let hit = null;
+  if (a && a !== document.body && a !== PAD.cur) hit = cands.find(c => c.el === a) || null;
+  if (!hit && !covered && PAD.under) { hit = cands.find(c => c.el === PAD.under) || null; if (hit) PAD.under = null; }   // a window closed: back to what was under it
+  if (!hit && !covered && k) hit = cands.find(c => padSame(c.el));
+  if (!hit && !covered && PAD.rect) { const x = PAD.rect.left + PAD.rect.width / 2, y = PAD.rect.top + PAD.rect.height / 2; let bs = Infinity;
+    for (const c of cands) { const dd = Math.hypot(c.r.left + c.r.width / 2 - x, c.r.top + c.r.height / 2 - y); if (dd < bs) { bs = dd; hit = c; } } }
+  hit = hit || padFirst(cands); padSet(hit.el, false); return hit.el;
+}
+function padSet(el, scroll) {
+  if (PAD.cur && PAD.cur !== el) { PAD.cur.classList.remove('pad-cur'); if (PAD.cur.isConnected && !PAD.cur.contains(el) && !padReach(PAD.cur, PAD.cur.getBoundingClientRect())) PAD.under = PAD.cur; }   // a window opened over it
+  PAD.cur = el; PAD.key = padKeyOf(el); if (PAD.on) el.classList.add('pad-cur');
+  // focus it (so a screen reader follows), but never a text box: that would open the on-screen keyboard; A does that
+  const a = document.activeElement; PAD.setting = true;
+  try {
+    if (el.matches(PAD_TEXT) || !el.matches('a[href], button, input, select, textarea, summary, [tabindex]')) { if (a && a !== document.body && a !== el && !a.contains(el)) a.blur(); }
+    else if (a !== el) el.focus({ preventScroll: true });
+  } catch (e) { /* not focusable */ }
+  PAD.setting = false;
+  if (scroll !== false) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  PAD.rect = el.getBoundingClientRect();
+}
+// the page moved the focus itself (a window focuses its main button, a battle the next choice): the highlight goes with it
+document.addEventListener('focusin', e => {
+  if (!PAD.on || PAD.setting || padWalker()) return; const el = e.target;
+  if (el && el !== PAD.cur && el.matches && el.matches(PAD_SEL) && !padDisabled(el)) padSet(el, false);
+}, true);
+function padMove(d) {
+  const cands = padCands(); if (!cands.length) return;
+  const cur = PAD.cur && cands.find(c => c.el === PAD.cur);
+  if (!cur) { padFind(); return; }   // the first press shows where you are
+  PAD.under = null;
+  if (cur.el.matches('input[type=range]') && (d === 'left' || d === 'right')) { padRange(cur.el, d === 'right' ? 1 : -1); return; }
+  const best = padBest(cands.filter(c => c.el !== cur.el && !c.el.contains(cur.el) && !cur.el.contains(c.el)), cur.r, d);
+  if (best) { padSet(best.el); return; }
+  const se = document.scrollingElement, dy = d === 'down' ? 1 : d === 'up' ? -1 : 0, dx = d === 'right' ? 1 : d === 'left' ? -1 : 0;   // nothing further that way: the page scrolls
+  if (se) se.scrollBy(dx * innerWidth * 0.6, dy * innerHeight * 0.6);
+}
+function padRange(el, k) { try { k > 0 ? el.stepUp() : el.stepDown(); } catch (e) { return; } el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+function padScroll(sx, sy) {
+  const at = PAD.cur && PAD.cur.isConnected ? PAD.cur : document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  const box = (at && padScroller(at)) || document.scrollingElement; if (box) box.scrollBy(sx * 14, sy * 14);
+}
+// ---- the buttons
+function padMouse(el, type) {
+  const r = el.getBoundingClientRect();
+  el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, detail: type === 'dblclick' ? 2 : 1, button: type === 'contextmenu' ? 2 : 0 }));
+}
+function padA() {
+  // Nothing highlighted yet, or a window opened over it: A only shows the highlight, it presses nothing. The page drew it again (a card
+  // after the first of two presses): A presses the new one.
+  let el = PAD.cur; if (!el) { padFind(); return; }
+  if (!el.isConnected) { const k = PAD.key; el = padFind(); if (!el || !k || !(PAD.key && JSON.stringify(PAD.key) === JSON.stringify(k))) return; }
+  else if (!padReach(el, el.getBoundingClientRect())) { padFind(); return; }
+  if (el.matches('select')) { el.focus(); try { el.showPicker(); } catch (e) { el.click(); } return; }
+  if (el.matches(PAD_TEXT)) { el.focus(); return; }   // the on-screen keyboard opens
+  if (el.matches('.card[data-id]')) {
+    const t = performance.now(), id = el.dataset.id, dbl = PAD.lastA.id === id && t - PAD.lastA.t < 500;
+    PAD.lastA = dbl ? { id: null, t: 0 } : { id, t };
+    padMouse(el, dbl ? 'dblclick' : 'click');
+  } else el.click();
+  PAD.find = !PAD.cur || !PAD.cur.isConnected; PAD.fixT = 0;   // what it did may have drawn the screen again
+}
+function padX() {
+  const el = PAD.cur && PAD.cur.isConnected ? PAD.cur : null; if (!el || !el.matches('.card[data-id], #libstack')) return;
+  padMouse(el, 'contextmenu');
+  setTimeout(() => { const b = document.querySelector('#ctxMenu:not([hidden]) button, #libMenu button'); if (b) padSet(b); }, 40);
+}
+// a key for whatever handles it: Escape for the top window or screen (each has its own), the table's shortcuts only when the table is on top
+function padKey(key, ctrl) {
+  if (key === 'Escape' && padTopMenu()) { try { toggleUtilityMenu(false); } catch (e) { /* no menus */ } padFind(); return; }   // the top bar's menus don't answer Escape
+  // a key typed in a form field is the field's own (the table ignores it), so B lets go of a highlighted checkbox or box first
+  let a = document.activeElement; if (a && a !== document.body && a.matches('input, textarea, select')) { a.blur(); a = null; }
+  const t = a && a !== document.body && a.isConnected ? a : document.body;
+  t.dispatchEvent(new KeyboardEvent('keydown', { key, code: key === 'Escape' ? 'Escape' : '', bubbles: true, cancelable: true, ctrlKey: !!ctrl }));
+  PAD.find = !PAD.cur || !PAD.cur.isConnected; PAD.fixT = 0;
+}
+function padOnTable() {
+  if (typeof state === 'undefined' || !state || document.querySelector('#modalRoot > *')) return false;
+  const m = document.getElementById('mat'); return !!m && padReach(m, m.getBoundingClientRect());
+}
+function padTable(key, ctrl) { if (!padOnTable()) return; const a = document.activeElement; if (a && a !== document.body && a.matches(PAD_TEXT)) a.blur(); padKey(key, ctrl); }
+const padTopMenu = () => ['utilityMenu', 'gameMenu'].map(id => document.getElementById(id)).find(m => m && !m.hidden) || null;
+// Select: the gear menu (Settings, card data, updates ...) opens with its first item highlighted; Select again closes it
+function padSettings() {
+  if (padTopMenu()) { toggleUtilityMenu(false); padFind(); return; }
+  if (!padOnTable()) return; try { toggleUtilityMenu(true); } catch (e) { return; }
+  const m = document.getElementById('utilityMenu'), first = m && [...m.querySelectorAll('button, a[href], [role=menuitem]')].find(b => !padDisabled(b) && b.getClientRects().length); if (first) padSet(first);
+}
+// ---- the first time a controller is used: what its buttons do
+function padHello() {
+  const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
+  const old = document.getElementById('padTip'); if (old) old.remove();
+  const sw = padSwapped(), A = sw ? 'B' : 'A', B = sw ? 'A' : 'B', X = sw ? 'Y' : 'X', Y = sw ? 'X' : 'Y';
+  const what = padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion`
+    : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
+    : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
+  const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),
+    h('span', { class: 'pad-tip-small', text: 'Confirm on the right? Settings → Accessibility → Nintendo-style buttons.' }));
+  host.append(tip); setTimeout(() => tip.classList.add('on'), 20); setTimeout(() => { tip.classList.remove('on'); setTimeout(() => tip.remove(), 400); }, 7000);
+}
+window.addEventListener('gamepadconnected', () => { padStart(); if (!PAD.seen) { PAD.seen = true; padMode(true); padHello(); } });
+window.addEventListener('gamepaddisconnected', () => { if (!padPads().length) { padWalkStop(); padMode(false); } });
+// touching the screen or clicking hides the highlight (it comes back with the next press on the pad)
+document.addEventListener('pointerdown', e => { if (e.isTrusted && PAD.on) padMode(false); }, true);
+// a pad already in use when the page loads, or one the browser reports late
+padPads(); if (padPads().length) padStart();
+setInterval(() => { if (!PAD.raf && padPads().length) padStart(); }, 1000);
 // ---- v0.99.91 Practice opponent: the goldfish can fight back. Off by default ("Goldfish").
 // Between your turns the opponent takes a turn of its own: it attacks you (a clock that grows), and sometimes destroys your best creature.
 // On your turn a Control opponent may counter a spell you cast (its Counterspell goes on the stack, so you can respond to it), and an

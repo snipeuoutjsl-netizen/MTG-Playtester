@@ -795,24 +795,34 @@ document.addEventListener('pointerdown', () => { wildsKeyNav = false; }, true);
 function wildsFocusKey(el) {
   if (!el || !el.closest || !el.closest('#wdBox')) return null;
   if (el.dataset.chip) return `[data-chip="${el.dataset.chip}"]`;
+  if (el.dataset.cmd) return `[data-cmd="${el.dataset.cmd}"]`;   // v0.99.151 the command window and the lists
+  if (el.dataset.u && el.classList.contains('wd-row')) return `.wd-row[data-u="${el.dataset.u}"]`;
   if (el.classList.contains('wd-unit')) return `.wd-unit[data-id="${el.dataset.id}"]`;
   if (el.classList.contains('wd-card')) return { hand: +el.dataset.i };
   return el.id ? '#' + el.id : null;
 }
+// v0.99.151 a highlighted row of a list points at its creature in the scene
+document.addEventListener('focusin', e => {
+  const box = document.getElementById('wdBox'); if (!box) return; for (const u of box.querySelectorAll('.wd-unit.aim')) u.classList.remove('aim');
+  const r = e.target && e.target.closest && e.target.closest('#wdBox .wd-row[data-u], #wdBox .wd-chip[data-chip]'), id = r && (r.dataset.u || String(r.dataset.chip).split('-')[0]);   // a blocker's button: the blocker
+  const u = id && box.querySelector(`.wd-unit[data-id="${id}"]`); if (u) u.classList.add('aim');
+});
 function wildsRefocus(D, key) {
+  const into = D.into; D.into = false;   // v0.99.151 a command was chosen: on into its list
   if (!wildsKeyNav || document.querySelector('#wildsRoot .town-dlg')) return; const box = document.getElementById('wdBox'); if (!box) return;
   const q = x => box.querySelector(x), turned = D.focusPhase !== D.phase; D.focusPhase = D.phase; let el = null;   // a new phase: its first choice, not the old focus
   if (turned) key = null;
-  if (D.pend) el = q('.wd-unit.tgt');
-  else if (D.phase === 'main' && D.sel) el = q('.wd-unit.foe');
+  if (D.pend) el = q('.wd-row.tgt') || q('.wd-unit.tgt');
+  else if (D.phase === 'main' && D.sel) el = q('.wd-row.foe') || q('.wd-unit.foe');
+  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])');
   if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
   if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
-  if (!el) el = q('.wd-card:not(.no)') || q('#wdEnd') || q('#wdDone');
+  if (!el) el = q('.wd-card:not(.no)') || q('.wd-list button:not([disabled]):not(.no)') || q('#wdEnd') || q('#wdDone');
   if (el && el !== document.activeElement) el.focus();
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
 function wildsFlee() { const D = wildsDuel; if (D && D.stop && D.stop.world) { if (D.phase === 'won' || D.phase === 'lost') owView(); else owFlee(); return; } if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
@@ -924,30 +934,80 @@ window.addEventListener('resize', () => { cancelAnimationFrame(wildsResizeT); wi
 function wildsPrompt(D) {
   const nm = id => ((wildsFind(D, id) || {}).name || '');
   if (D.pend) return `Choose ${WILDS_TGT[D.pend.fx[D.pend.got.length].tg] === 'any target' ? 'a creature' : WILDS_TGT[D.pend.fx[D.pend.got.length].tg]} for ${D.pend.name}: ${wildsFxText(D.pend.fx[D.pend.got.length])}.`;
-  if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: tap an enemy to fight it.` : `Your turn ${D.turn}: cast cards from your hand, or tap one of your creatures and then an enemy to fight it. End your turn when you are done.`;
-  if (D.phase === 'block') return D.sel ? `Now tap the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers below (or let them through), then press Done blocking. Instants work now too.';
+  if (D.phase === 'main') return D.sel ? `${nm(D.sel)} is ready: choose an enemy to fight.` : `Turn ${D.turn}: what will you do?`;
+  if (D.phase === 'block') return D.sel ? `Now choose the attacker ${nm(D.sel)} blocks.` : 'The enemies attack! Choose your blockers (or let them through), then Done blocking. Instants work now too.';
   return D.phase === 'won' ? 'You win!' : D.endWhy || 'You were beaten.';
+}
+// ---- v0.99.151 the battle screen, in the way of old console RPGs. A message window on top says what just happened; the scene takes whatever
+// height is left; under it a text window (left) and a small command window (right): Spells, Fight (Block when the enemies attack), Bag, Run and
+// End turn (Done blocking). The text window shows the list for the command you chose: the cards in your hand, your creatures, the enemies to
+// fight, the targets of a spell, the blockers, or your bag (Potions in the Open World, and your relics). A long list scrolls inside its window, so
+// the screen itself never scrolls, whatever its size. Tapping creatures in the scene works as before.
+function wildsView(D) {
+  if (D.pend) return 'target';
+  if (D.phase === 'main' && D.sel) return 'foe';
+  if (D.uiPhase !== D.phase) { D.uiPhase = D.phase; D.ui = D.phase === 'block' ? 'block' : 'spells'; }   // a new phase starts on its usual list
+  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'];
+  return ok.includes(D.ui) ? D.ui : ok[0];
+}
+// a creature as a row of a list: its name, power/toughness, health, and a note (why it can't act, or what it is doing)
+function wildsRow(D, c, note, onclick, extra) {
+  const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg);
+  return h('button', { type: 'button', class: 'wd-row ' + (c.foe ? 'foe' : 'mine') + (extra ? ' ' + extra : ''), 'data-u': c.id, onclick },
+    h('b', { class: 'wd-rname', text: c.name }), h('span', { class: 'wd-rpt', text: `${wP(c)}/${wT(c)}` }),
+    h('span', { class: 'wd-hp' }, h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-rnote', text: note }));
+}
+const wildsAlive = L => L.filter(c => !wDead(c));
+function wildsItems(D, view) {
+  const none = t => h('p', { class: 'wd-none', text: t });
+  if (view === 'target') {   // the legal targets, the enemies first
+    const f = D.pend.fx[D.pend.got.length], L = wildsLegal(D, f);
+    return L.length ? L.map(c => wildsRow(D, c, c.foe ? 'enemy' : 'yours', () => wildsUnitClick(c.id), 'tgt')) : [none('Nothing can be chosen.')];
+  }
+  if (view === 'foe') return wildsAlive(D.foes).map(c => wildsRow(D, c, D.attackers.includes(c.id) ? 'attacking' : c.kw.join(', ') || 'enemy', () => wildsUnitClick(c.id)));
+  if (view === 'fight') { const L = wildsAlive(D.mine);
+    return L.length ? L.map(c => { const why = wildsCanFight(D, c), note = !why ? 'ready to fight' : c.tapped ? 'tapped' : c.sick && !wHas(c, 'haste') ? 'just arrived: fights next turn' : wHas(c, 'defender') ? "defender: can't attack" : why;
+      return wildsRow(D, c, note, () => wildsUnitClick(c.id), why ? 'no' : ''); }) : [none('You have no creatures yet: cast one from Spells.')]; }
+  if (view === 'block') return [wildsBlockPanel(D) || none('Nothing attacks.')];
+  if (view === 'bag') {
+    const out = [];
+    if (D.stop && D.stop.world) { const np = owState().bag.potion, max = D.maxLife || 20;   // v0.99.138 a Potion in an Open World fight
+      out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPotion', disabled: !np || D.life >= max, title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= max ? 'Your life is full' : null, onclick: owBattlePotion },
+        h('b', { class: 'wd-rname', text: 'Potion' }), h('span', { class: 'wd-rpt', text: `×${np}` }), h('span', { class: 'wd-rnote', text: !np ? 'none left: buy them at the Card Shop (Supplies)' : D.life >= max ? 'your life is full' : `+${OW_POTION_LIFE} life, up to ${max}` }))); }
+    for (const n of D.relics || []) out.push(h('div', { class: 'wd-row bag relic' }, h('b', { class: 'wd-rname', text: n }), h('span', { class: 'wd-rpt', text: 'relic' }), h('span', { class: 'wd-rnote', text: WILDS_RELIC_TEXT[WILDS_RELICS[n]] })));
+    return out.length ? out : [none(D.stop && D.stop.world ? 'Your bag is empty.' : 'Your bag is empty. Potions work in the Open World.')];
+  }
+  // spells: the cards in your hand, and a creature of yours that taps for mana
+  const out = wildsAlive(D.mine).filter(c => c.mana && !c.tapped && !(c.sick && !wHas(c, 'haste'))).map(c => h('button', { type: 'button', class: 'wd-row mine mana', 'data-u': c.id, 'data-mana': '1', onclick: () => { wildsTapMana(c.id); wildsRender(); } },
+    h('b', { class: 'wd-rname', text: c.name }), h('span', { class: 'wd-rpt', text: `+${c.mana} mana` }), h('span', { class: 'wd-rnote', text: 'tap it for mana' })));
+  D.hand.forEach((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
+    out.push(h('button', { type: 'button', class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
+      h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) }))); });
+  return out.length ? out : [none('Your hand is empty.')];
+}
+// the command window: your mana and library, then the commands
+function wildsCmds(D, view) {
+  const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
+  const b = (text, a) => h('button', Object.assign({ type: 'button', text }, a, { class: 'wd-cmdb' + (a.cls ? ' ' + a.cls : ''), cls: null }));
+  const tab = (k, text) => b(text, { 'data-cmd': k, 'aria-pressed': view === k || (k === 'fight' && view === 'foe') ? 'true' : 'false', onclick: () => { D.ui = k; D.sel = null; D.into = true; wildsRender(); } });
+  const live = D.phase === 'main' || D.phase === 'block'; let cmds = [];
+  if (live && D.pend) cmds = D.pend.spell ? [b('Cancel', { 'data-cmd': 'cancel', cls: 'wide', onclick: () => { D.pend = null; wildsRender(); } })] : [h('p', { class: 'wd-none', text: 'Choose first.' })];
+  else if (live) cmds = [tab('spells', `Spells ${D.hand.length}`), D.phase === 'block' ? tab('block', 'Block') : tab('fight', 'Fight'), tab('bag', 'Bag'), b('Run', { 'data-cmd': 'run', onclick: wildsFlee }),
+    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide', onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
+  return h('div', { class: 'wd-cmds', role: 'group', 'aria-label': 'Commands' },
+    h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
+    h('div', { class: 'wd-grid' }, ...cmds));
 }
 function wildsRender() {
   const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
-  const pips = []; for (let k = 0; k < Math.max(D.max, D.mana); k++) pips.push(h('i', { class: 'wd-pip' + (k < D.mana ? ' on' : '') }));
-  const acts = [];
-  if (D.pend && D.pend.spell) acts.push(h('button', { class: 'town-btn', text: 'Cancel', onclick: () => { D.pend = null; wildsRender(); } }));
-  else if (D.phase === 'main') acts.push(h('button', { class: 'town-btn primary', id: 'wdEnd', text: 'End turn', disabled: !!D.pend, onclick: () => { wildsEndTurn(); wildsRender(); } }));
-  else if (D.phase === 'block') acts.push(h('button', { class: 'town-btn primary', id: 'wdDone', text: 'Done blocking', disabled: !!D.pend, onclick: () => { wildsDoneBlocking(); wildsRender(); } }));
-  if (D.stop && D.stop.world && !D.pend && (D.phase === 'main' || D.phase === 'block')) { const np = owState().bag.potion;   // v0.99.138 a Potion in an Open World fight
-    acts.unshift(h('button', { class: 'town-btn', id: 'wdPotion', text: `Potion ×${np}`, disabled: !np || D.life >= (D.maxLife || 20), title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= (D.maxLife || 20) ? 'Your life is full' : `+${OW_POTION_LIFE} life, up to ${D.maxLife || 20}`, onclick: owBattlePotion })); }
-  const stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
-  box.replaceChildren(stage,
-    h('div', { class: 'wd-cmd' },
-      h('div', { class: 'wd-log', 'aria-live': 'polite' }, ...D.log.slice(0, 3).map(s => h('p', { text: s }))),
-      h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
-      h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), D.why ? h('p', { class: 'wd-why', text: D.why }) : null, D.phase === 'block' && !D.pend ? wildsBlockPanel(D) : null),
-    h('div', { class: 'wd-hand' }, ...D.hand.map((n, i) => { const r = wildsRead(n), why = (D.phase === 'main' || D.phase === 'block') ? wildsCanCast(D, i) : 'the duel is over';
-      return h('button', { class: 'wd-card ' + wildsColCls(r) + (why ? ' no' : ''), 'data-i': i, title: why ? `${n}: ${why}` : `Cast ${n}`, onclick: () => wildsHandClick(i) },
-        h('span', { class: 'wd-cost', text: String(r.cost || 0) }), h('b', { text: n }), h('span', { class: 'wd-ctext', text: wildsCardText(r) })); })),
-    h('div', { class: 'wd-acts' }, ...acts));
+  const view = wildsView(D), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
+  box.replaceChildren(
+    h('div', { class: 'wd-msg', 'aria-live': 'polite' }, D.why ? h('p', { class: 'wd-why', text: D.why }) : null, ...D.log.slice(0, D.why ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
+    stage,
+    h('div', { class: 'wd-menu' },
+      h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
+      wildsCmds(D, view)));
   wildsStage(D, stage); wildsRefocus(D, fk);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
@@ -993,7 +1053,9 @@ document.addEventListener('keydown', e => {
   if (unit && e.target === unit) { e.preventDefault(); wildsUnitClick(+unit.dataset.id); return; }   // a creature tile is a div (it holds the mana button)
   if (e.key !== 'Escape') return; e.preventDefault();
   const dlg = root.querySelector('.town-dlg'); if (dlg) { if (!dlg.dataset.stay) dlg.remove(); return; }
-  const D = wildsDuel; if (D) { if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
+  const D = wildsDuel; if (D) { const back = !D.pend && !D.sel && e.target && e.target.closest && e.target.closest('#wdBox .wd-list') && root.querySelector('#wdBox .wd-cmdb[aria-pressed="true"]');
+    if (back) { back.focus(); return; }   // v0.99.151 from a list back to the commands
+    if (D.pend && D.pend.spell) D.pend = null; else if (D.sel) D.sel = null; else if (!D.pend && (D.phase === 'main' || D.phase === 'block')) { wildsFlee(); return; } wildsRender(); return; }   // v0.99.138 nothing to drop: run?
   if (root.dataset.ow) { owClose(true); return; }   // v0.99.136 the Open World
   closeWilds(true);
 }, true);
