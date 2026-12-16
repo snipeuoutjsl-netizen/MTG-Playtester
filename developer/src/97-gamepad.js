@@ -76,8 +76,8 @@ function padDo(name, walker) {
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
-  else if (name === 'Start') { if (walker) walker.start(); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.158 Start closes the Open World's menu too
-  else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
+  else if (name === 'Start') { if (walker) walker.start(); else if (battle) padBattleKey('b'); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.160 in a battle: Best blocks   // v0.99.158 Start closes the Open World's menu too
+  else if (name === 'Select') { if (walker) walker.select(); else if (battle) padBattleKey('l'); else padSettings(); }   // v0.99.160 in a battle: the log
   else if (name === 'L1') { if (walker) walker.l1(); else if (battle) padBattleList(-1); else padTable('z', true); }
   else if (name === 'R1') { if (walker) walker.r1(); else if (battle) padBattleList(1); else padTable('u'); }
 }
@@ -289,7 +289,7 @@ function padHello() {
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
   const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
-    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
     : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
   const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),

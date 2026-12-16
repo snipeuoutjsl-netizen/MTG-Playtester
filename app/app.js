@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.159';
+const APP_VERSION = '0.99.160';
 const CHANGELOG = [
+  { v: '0.99.160', title: 'Into battle with a flash and a sting, and battles that tell you what will happen', notes: ["INTO BATTLE: a fight now opens the way the old handheld RPGs did: the screen flashes twice, black bars sweep across it while a rising sting plays, and they slide away to show the battle as everyone walks in. A boss, a legend or a great beast gets a darker, heavier one. The battle music starts as the sting ends. With calm mode or reduced motion there are no flashes.", "WHAT A FIGHT WILL DO: choose one of your creatures to fight and each enemy says what would happen: it defeats it and yours lives, both fall, yours falls, or how much health it keeps. The best choice is starred. A ready creature also says which enemy it can beat.", "WHAT THE ENEMIES WILL DO: in your turn each enemy that will attack shows a red mark with its power, and under the prompt you see what they will hit you for next. While they attack, what gets through your blocks shows on you and under the prompt, in red when it would be your last life.", "BEST BLOCKS: while the enemies attack, Best blocks (Start on a controller, B on a keyboard) chooses blockers for you: ones that win first, then ones that hold, then even trades, and a small creature in front only when the hits would be your last life. You can change any before Done blocking. Each blocker button also says how that block goes: wins, trade, holds or falls.", "Spells say what they will do to each target (defeats it, or how much health it keeps).", "The screen shakes and flashes red when you are hit, KO! shows as an enemy falls, and End turn glows (and the cursor goes to it) when nothing is left to do.", "THE BATTLE LOG: tap the message window (Select on a controller, L on a keyboard) to read the whole battle so far."] },
   { v: '0.99.159', title: 'Duelists, a hound, great beasts, renown and companions in the Open World', notes: ["DUELISTS: a wandering duelist stands by a road in every land. Step into their sight and they spot you (a ! over their head), walk up and challenge you to a duel with their best creatures. Beat one for coins and renown; each will duel you again the next day, for half the coins.", "A HOUND: a stray hound waits near the camp. Whistle to it and it follows you everywhere, taking the tile you just left. Each land has treasure buried each day: walk your hound over it and it digs up coins, Potions, Elixirs, Lotus Petals, Bait, or now and then a hoard. It barks when it smells something close.", "GREAT BEASTS: once you hold an emblem, a great beast may roam one of the lands you have walked: a Colossal Dreadmaw, a Brimstone Dragon, a Goliath Sphinx and more, a different one by land. Its shadow sweeps over you as you come into its land. Its fight has two lives and pays coins, a card and a pack, and another may roam the next day.", "RENOWN: every fight you win, quest you finish, duelist and beast you beat makes you better known. Your title on the menu card grows from Wanderer to Adventurer, Hero, Champion and Legend, each rank pays a purse, townsfolk greet you by it, and from Hero on the inns give you your room for free.", "COMPANIONS: hire a companion at an inn (an Elvish Archer, a Benalish Sellsword, a Kor Skyscout or a Knight-Errant). They start every Open World fight on your side, give you a tip about the strongest enemy, and grow into a Veteran and a Champion as you win together. If they fall in a fight, they go home.", "A TIDIER MAP: signs now stand beside the roads they name, waystones by the paths, a road that ran into the trees now goes somewhere, a corner you could see but never reach is gone, and the road in the Crossroads now reaches the campfire.", "On a handheld (or any small screen shown large), the Open World's corner buttons, the menu and its windows are drawn bigger, so their words are as easy to read as a battle's.", "The Sunlit Plains no longer snow half the year: they get the odd light rain."] },
   { v: '0.99.158', title: 'The Open World full screen with a Start menu, weather and foil creatures', notes: ["FULL SCREEN: the Open World map now fills the whole screen at any shape (wide on a handheld or a laptop, tall on a phone), with no bar of buttons over it. Only your level and life, the time of day and a Menu button sit in the corners, and a land's or a building's name shows for a moment as you come into it.", "THE MENU, as in the old console RPGs: Start on a controller, Esc on a keyboard, or the Menu button. On the left is your card: your hero, level, HP and EXP bars, cards and mana, coins, the five emblems, where and when you are, the weather, and your gear. On the right are the commands: Journal, Items, Gear, Deck, Map, Bestiary, Curios, Ride (with a mount), Save, To town and Close. Close a window you opened from it and the menu comes back. Start, B or Esc closes it. The Menu button lights up when a quest is ready to hand in or a Bestiary page is paid.", "WEATHER: each land has its own weather for the day: falling leaves in the Deepwood, fog in the Gloomfen and on the Moorland at night, rain on the Tidewater Isles and the coasts, snow on the Frostfang Heights most days, ash over the Ember Peaks and the Iron Barrens, sandstorms in the desert and the Hedron Fields, and petals on the wind in the Goldmeadow. It shows by the time of day. Fog, snow and sand make wild fights rarer.", "FOIL CREATURES: now and then a wild creature is a shimmering foil (more often at night). It is +1/+1, and beating it pays three times the coins, double experience, an Elixir and the creature's card. The Bestiary marks the foils you have beaten with a star.", "Boss fights, the legends and the final trial open with the foe's name across the screen and a fanfare.", "Fixed: since v0.99.155 your hero no longer glided from tile to tile or swung their legs when walking in the Open World. Both are back."] },
   { v: '0.99.157', title: 'Victory fanfares, music for the side games, and livelier towns', notes: ["VICTORY SCREEN: after an Open World fight, what you won pops up as coins, experience and items, then your experience bar fills. If you go up a level the bar fills to the end, a LEVEL UP banner shows your new life and deck capacity, and a jingle plays. It also says how far the fight took your quests (for example 'Too many spiders: 1 of 3').", "A victory fanfare plays when you win a fight, in the Wilds and the Open World, and a sad little tune when you lose. Finishing a quest has its own chime.", "MUSIC FOR THE SIDE GAMES: with music on, the town, the Wilds and the Open World now play their own tunes in the style of old console RPGs, made in the app like its other music: one for the fields by day, a quiet one at night, a waltz for towns and buildings, a low one in dungeons, a fast battle theme and a harder boss theme. The app's own music comes back when you leave. Turn it off in Settings, Sound: Side-game music.", "LIVELIER TOWNS: hens, cats, dogs, goats, gulls, crows, crabs and an ibis wander about the towns' lands (each town has its own), and scatter when you walk up to them.", "Townsfolk near you now say things now and then in a speech bubble ('Polish your armour!', 'Fair winds!'), and snore at night.", "Fixed: in a battle, the creatures' boxes could show on top of the victory window."] },
@@ -21698,7 +21699,7 @@ const wildsColCls = r => 'c-' + (r.col && r.col.length === 1 ? r.col[0] : r.col 
 // lock: why the deck can't be changed here ('' or nothing = it can); in the Open World the capacity line shows (v0.99.138)
 function wildsBegin(i) {
   const cards = wildsDeckCards(); if (wildsDeckShort(cards.length)) return;
-  wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView();
+  if (wildsComing()) return; wildsEncounter(i === WILDS_TRAIL.length - 1 ? 'boss' : 'wild', () => { wildsStart(i, cards, { deck: 'Your Wilds deck' }); wildsDuelView(); });   // v0.99.160 the way in
 }
 // ---- the Wilds counter at the Card Shop in town: real cards the Wilds reads, for coins (src/93-town.js's townShop opens it)
 const WILDS_SHOP_COLS = [['all', 'All'], ['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['other', 'Other']];
@@ -21729,7 +21730,7 @@ function wildsBlockPanel(D) {
     return h('div', { class: 'wd-brow' + (bl.length ? ' blocked' : '') }, h('span', { class: 'wd-batk' }, h('b', { text: `${a.name} ${wP(a)}/${wT(a)}${wHas(a, 'flying') ? ' (flying)' : ''}` }), h('span', { text: st })),
       h('span', { class: 'wd-bchips' }, ...(mine.length ? mine.map(c => { const on = bl.includes(c.id), why = on ? '' : wildsCanBlock(D, c, a), other = !on && wildsBlockOf(D, c.id);
         return h('button', { class: 'wd-chip' + (on ? ' on' : ''), 'data-chip': c.id + '-' + a.id, 'aria-pressed': on ? 'true' : 'false', disabled: !!why, title: why ? up(why) : on ? `${c.name} blocks ${a.name}: press again to take the block back` : other ? `${c.name} blocks another attacker now: press to block ${a.name} instead` : `Block ${a.name} with ${c.name}`,
-          text: `${on ? '\u2713 ' : ''}${c.name} ${wP(c)}/${wT(c)}${other ? ' \u21bb' : ''}`, onclick: () => { wildsBlock(c.id, a.id); D.sel = null; wildsRender(); } }); }) : [h('span', { class: 'wd-bnone', text: 'You have no creature to block with.' })])));
+          text: `${on ? '\u2713 ' : ''}${c.name} ${wP(c)}/${wT(c)}${other ? ' \u21bb' : ''}`, onclick: () => { wildsBlock(c.id, a.id); D.sel = null; wildsRender(); } }, why ? null : (o => h('span', { class: 'wd-odds ' + o.k, text: o.t }))(wildsBlockOdds(c, a))); }) : [h('span', { class: 'wd-bnone', text: 'You have no creature to block with.' })])));
   }));
 }
 // keyboard and controller play (src/95-wilds-controls.js): after each drawing the focus goes back to the same card, creature or button, or on to
@@ -21759,8 +21760,9 @@ function wildsRefocus(D, key) {
   if (D.pend) el = q('.wd-row.tgt') || q('.wd-unit.tgt');
   else if (D.phase === 'main' && D.sel) el = q('.wd-row.foe') || q('.wd-unit.foe');
   else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])') || q('.wd-cmdb[aria-pressed="true"]');   // v0.99.152 an empty list: stay on its command
+  if (!el && !into && D.phase === 'main' && !D.pend && wildsIdle(D)) el = q('#wdEnd');   // v0.99.160 nothing left to do
   if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
-  if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
+  if (!el && D.phase === 'block') el = q('#wdBest:not([disabled])') || q('.wd-chip:not([disabled])') || q('#wdDone');
   if (!el) el = q('.wd-card:not(.no)') || q('.wd-list button:not([disabled]):not(.no)') || q('#wdEnd') || q('#wdDone');
   if (el && el !== document.activeElement) el.focus();
 }
@@ -21861,9 +21863,11 @@ function wildsUnitEl(D, c, at, ghost) {
   const full = c.foe ? (D.attackers.includes(c.id) ? (blockers.length ? 'blocked by ' + blockers.map(id => (D.mine.find(x => x.id === id) || {}).name).join(', ') : 'attacking you') : '')
     : blk ? 'blocks ' + (D.foes.find(x => x.id === blk) || {}).name : c.tapped ? 'tapped' : sick ? 'just arrived' : 'ready';
   const label = `${c.foe ? '' : 'Your '}${c.name} ${wP(c)}/${wT(c)}, HP ${hp} of ${hpMax}${c.kw.length ? ', ' + c.kw.join(', ') : ''}${c.boss ? `, ${c.lives} li${c.lives === 1 ? 'fe' : 'ves'}` : ''}${full ? ', ' + full : ''}`;
+  const intent = !ghost && c.foe && D.phase === 'main' && wildsWillAttack(D, c);   // v0.99.160 it will attack you next, for this much
   return h('div', { class: cls.join(' '), 'data-id': ghost ? null : c.id, 'data-gid': ghost ? c.id : null, role: ghost ? null : 'button', tabindex: ghost ? null : '0', 'aria-label': ghost ? null : label, 'aria-hidden': ghost ? 'true' : null, title: ghost ? null : label,
       style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.13}s`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
-    st ? h('span', { class: 'wd-st', text: st }) : null,
+    st ? h('span', { class: 'wd-st', text: st }) : null, intent ? h('span', { class: 'wd-intent', title: `${c.name} will attack you for ${wP(c)} next turn`, text: `\u2694${wP(c)}` }) : null,
+    ghost && c.foe ? h('span', { class: 'wd-ko', 'aria-hidden': 'true', text: 'KO!' }) : null,
     h('span', { class: 'wd-body' }, wildsSpriteCv(c)),
     h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: c.name }),
       h('span', { class: 'wd-stat' }, h('span', { class: 'wd-pt', text: `${wP(c)}/${wT(c)}` }), h('span', { class: 'wd-hp' }, h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-hpn', text: String(hp) })),
@@ -21876,7 +21880,7 @@ function wildsHeroEl(D, at) {
   const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'wd-spr';
   townSprite(cv.getContext('2d'), TOWN_HERO.side[0], townHeroPal(), 0, 0, 1, true);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
-    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` })), ...wildsPops(hits),
+    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
     (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136
 }
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
@@ -21950,7 +21954,7 @@ function wildsView(D) {
   if (D.pend) return 'target';
   if (D.phase === 'main' && D.sel) return 'foe';
   if (D.uiPhase !== D.phase) { D.uiPhase = D.phase; D.ui = D.phase === 'block' ? 'block' : 'spells'; }   // a new phase starts on its usual list
-  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'];
+  const ok = D.phase === 'block' ? ['block', 'spells', 'bag', 'log'] : ['spells', 'fight', 'bag', 'log'];   // v0.99.160 the log too
   return ok.includes(D.ui) ? D.ui : ok[0];
 }
 // a creature as a row of a list: its name, power/toughness, health, and a note (why it can't act, or what it is doing)
@@ -21965,13 +21969,21 @@ function wildsItems(D, view) {
   const none = t => h('p', { class: 'wd-none', text: t });
   if (view === 'target') {   // the legal targets, the enemies first
     const f = D.pend.fx[D.pend.got.length], L = wildsLegal(D, f);
-    return L.length ? L.map(c => wildsRow(D, c, c.foe ? 'enemy' : 'yours', () => wildsUnitClick(c.id), 'tgt')) : [none('Nothing can be chosen.')];
+    return L.length ? L.map(c => { const o = wildsSpellOdds(f, c);   // v0.99.160 what it does to each
+      return wildsRow(D, c, (c.foe ? 'enemy' : 'yours') + (o ? ': ' + o.t : ''), () => wildsUnitClick(c.id), 'tgt' + (o ? ' odds-' + o.k : '')); }) : [none('Nothing can be chosen.')];
   }
-  if (view === 'foe') return wildsAlive(D.foes).map(c => wildsRow(D, c, D.attackers.includes(c.id) ? 'attacking' : c.kw.join(', ') || 'enemy', () => wildsUnitClick(c.id)));
+  if (view === 'foe') { const a = D.mine.find(c => c.id === D.sel), best = a && wildsBestFoe(D, a);   // v0.99.160 what each fight will do, and the best one
+    return wildsAlive(D.foes).map(c => { const o = a && wildsFightOdds(a, c), kw = c.kw.join(', ');
+      return wildsRow(D, c, o ? `${c === best ? '\u2605 ' : ''}${o.t}${kw ? ' \u00b7 ' + kw : ''}` : kw || 'enemy', () => wildsUnitClick(c.id), (o ? 'odds-' + o.k : '') + (c === best ? ' best' : '')); }); }
   if (view === 'fight') { const L = wildsAlive(D.mine);
-    return L.length ? L.map(c => { const why = wildsCanFight(D, c), note = !why ? 'ready to fight' : c.tapped ? 'tapped' : c.sick && !wHas(c, 'haste') ? 'just arrived: fights next turn' : wHas(c, 'defender') ? "defender: can't attack" : why;
-      return wildsRow(D, c, note, () => wildsUnitClick(c.id), why ? 'no' : ''); }) : [none('You have no creatures yet: cast one from Spells.')]; }
-  if (view === 'block') return [wildsBlockPanel(D) || none('Nothing attacks.')];
+    return L.length ? L.map(c => { const why = wildsCanFight(D, c), bf = !why && wildsBestFoe(D, c), win = bf && wildsFightOdds(c, bf).k === 'good', note = !why ? (win ? `ready: can beat ${bf.name}` : 'ready to fight') : c.tapped ? 'tapped' : c.sick && !wHas(c, 'haste') ? 'just arrived: fights next turn' : wHas(c, 'defender') ? "defender: can't attack" : why;
+      return wildsRow(D, c, note, () => wildsUnitClick(c.id), why ? 'no' : win ? 'odds-good' : ''); }) : [none('You have no creatures yet: cast one from Spells.')]; }
+  if (view === 'log') return wildsLogItems(D);   // v0.99.160 (src/95-wilds-tactics.js)
+  if (view === 'block') { const P = wildsBlockPanel(D); if (!P) return [none('Nothing attacks.')];   // v0.99.160 Best blocks, with what it would let through
+    const B = wildsBestBlocks(D), n = Object.values(B).reduce((s, L) => s + L.length, 0), through = wildsIncoming(D, B);
+    return [h('button', { type: 'button', class: 'wd-row auto', id: 'wdBest', disabled: !n, onclick: wildsUseBestBlocks },
+      h('b', { class: 'wd-rname', text: 'Best blocks' }), h('span', { class: 'wd-rpt', text: n ? `${through} through` : '' }),
+      h('span', { class: 'wd-rnote', text: n ? `${n} blocker${n === 1 ? '' : 's'}: the game picks, you can change any` : 'nothing of yours can block well' })), P]; }
   if (view === 'bag') {
     const out = [];
     if (D.stop && D.stop.world) { const np = owState().bag.potion, max = D.maxLife || 20;   // v0.99.138 a Potion in an Open World fight
@@ -21998,7 +22010,7 @@ function wildsCmds(D, view) {
   const live = D.phase === 'main' || D.phase === 'block'; let cmds = [];
   if (live && D.pend) cmds = D.pend.spell ? [b('Cancel', { 'data-cmd': 'cancel', cls: 'wide', onclick: () => { D.pend = null; wildsRender(); } })] : [h('p', { class: 'wd-none', text: 'Choose first.' })];
   else if (live) cmds = [tab('spells', `Spells ${D.hand.length}`), D.phase === 'block' ? tab('block', 'Block') : tab('fight', 'Fight'), tab('bag', 'Bag'), b('Run', { 'data-cmd': 'run', onclick: wildsFlee }),
-    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide', onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
+    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide' + (wildsIdle(D) ? ' nudge' : ''), onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
   return h('div', { class: 'wd-cmds', role: 'group', 'aria-label': 'Commands' },
     h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
     h('div', { class: 'wd-grid' }, ...cmds));
@@ -22006,7 +22018,7 @@ function wildsCmds(D, view) {
 // v0.99.152 what a game controller's buttons do now, in the top bar (shown only while a controller is in use)
 function wildsKeys(D) {
   const k = (b, t) => [h('b', { class: 'wd-key', text: b }), h('span', { text: t })], live = D.phase === 'main' || D.phase === 'block';
-  return live ? [...k('A', 'choose'), ...k('B', 'back'), ...k('X', D.phase === 'block' ? 'done' : 'end turn'), ...(D.stop && D.stop.world ? k('Y', 'Potion') : []), ...(D.pend ? [] : k('L1 R1', 'lists'))] : [];
+  return live ? [...k('A', 'choose'), ...k('B', 'back'), ...k('X', D.phase === 'block' ? 'done' : 'end turn'), ...(D.stop && D.stop.world ? k('Y', 'Potion') : []), ...(D.pend ? [] : k('L1 R1', 'lists')), ...(D.phase === 'block' && !D.pend ? k('Start', 'best blocks') : []), ...(D.pend ? [] : k('Select', 'log'))] : [];
 }
 // v0.99.152 a sound for what just happened: the fight's end, a hit, a spell cast, or a boost. Each render plays at most one
 function wildsSound(D) {
@@ -22021,16 +22033,19 @@ function wildsRender() {
   const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
   const keys = document.getElementById('wdKeys'); if (keys) keys.replaceChildren(...wildsKeys(D));
-  const view = wildsView(D), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
+  const view = wildsView(D), hurt = D.hits.some(x => x.id === 'you' && !x.heal), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') + (hurt ? ' quake' : '') });   // v0.99.160 the scene shakes when you are hit
+  const note = D.why || D.tip, idle = view !== 'log' && wildsIdle(D), danger = view === 'log' ? '' : idle ? 'Nothing left to do this turn: End turn.' : wildsDanger(D);
   box.replaceChildren(
-    h('div', { class: 'wd-msg', 'aria-live': 'polite' }, D.why ? h('p', { class: 'wd-why', text: D.why }) : null, ...D.log.slice(0, D.why ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
+    h('div', { class: 'wd-msg', 'aria-live': 'polite', title: 'Tap to see the whole battle', onclick: () => wildsToggleLog() }, note ? h('p', { class: D.why ? 'wd-why' : 'wd-tip', text: note }) : null, ...D.log.slice(0, note ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
     stage,
     h('div', { class: 'wd-menu' },
-      h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
+      h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: view === 'log' ? 'The battle so far, newest first.' : wildsPrompt(D) }),
+        danger ? h('p', { class: 'wd-danger' + (idle ? ' idle' : /last life/.test(danger) ? ' lethal' : ''), text: danger }) : null,
+        h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : view === 'log' ? ' log' : '') }, ...wildsItems(D, view))),
       wildsCmds(D, view)));
   wildsStage(D, stage); wildsRefocus(D, fk); wildsSound(D);
-  D.hits = []; D.why = ''; D.lunge = []; D.fell = []; D.fx = []; D.dash = [];
-  if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
+  D.hits = []; D.why = ''; D.tip = ''; D.lunge = []; D.fell = []; D.fx = []; D.dash = [];
+  if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) { document.querySelectorAll('#wildsRoot .wd-trans').forEach(e => e.remove()); wildsEndDlg(); }   // v0.99.160 never under the way-in's cover
 }
 function wildsEndDlg() {
   if (wildsDuel && wildsDuel.stop && wildsDuel.stop.world) { owEndDlg(wildsDuel); return; }   // v0.99.136
@@ -24580,12 +24595,12 @@ function owEncounter(reg) {
   owFight({ id: 'wild-' + reg.id, name: reg.name + (night ? ', at night' : ''), foes, world: 'wild', land: reg.id, tier: reg.tier, scene: OW_SCENE[reg.id], night, foil: Math.random() < (night ? OW_FOIL_NIGHT : OW_FOIL_ODDS) });
 }
 function owFight(S) {
+  if (wildsComing()) return;   // v0.99.160 one is already on its way in
   const why = owDeckWhy(); if (why) { owSay(why.charAt(0).toUpperCase() + why.slice(1) + '. Change it at the camp (or in town).'); return; }
   owStop(); const st = owState(), e = owExp(st), cards = owAvailable(st);   // v0.99.138 only the cards not used since you last rested
   owMeet(st, S.foes); owSave(st);   // the Bestiary: these creatures are met now
    const root = document.getElementById('wildsRoot'); if (!root) return;
-  const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } owFoilStart(D, S); owAllyStart(D, S); } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); if (['boss', 'legend', 'shrine', 'rival', 'beast'].includes(S.world)) owBossIntro(S); }, 520);   // v0.99.158 its name across the screen
+  wildsEncounter(['boss', 'legend', 'shrine', 'beast'].includes(S.world) ? 'boss' : 'wild', () => { const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } owFoilStart(D, S); owAllyStart(D, S); } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); if (['boss', 'legend', 'shrine', 'rival', 'beast'].includes(S.world)) owBossIntro(S); });   // v0.99.160 the way in: flashes, bars and a sting   // v0.99.158 its name across the screen
 }
 function owMetNow(foes) { const st = owState(); owMeet(st, foes); owSave(st); }   // you walked up to them: they are in the Bestiary
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
@@ -24779,7 +24794,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && scope && !typing && !(t && t !== document.body && scope.contains(t))) { e.preventDefault(); sgMove('down'); return; }   // nothing chosen yet: choose the first
   if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : '';
-  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); if (wildsDuel.stop && wildsDuel.stop.world) owBattlePotion(); } return; }
+  if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); if (wildsDuel.stop && wildsDuel.stop.world) owBattlePotion(); } else if (k === 'l') { e.preventDefault(); wildsToggleLog(); } else if (k === 'b') { e.preventDefault(); wildsUseBestBlocks(); } return; }
   if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(owDeckLock()); } else if (k === 'm') { e.preventDefault(); owMapDlg(); } else if (k === 'b') { e.preventDefault(); owBook(); } else if (k === 'r') { e.preventDefault(); owRide(); } else if (k === 'j') { e.preventDefault(); owJournal(); } }   // v0.99.155 R: ride or get down; v0.99.156 J: the Journal
 }, true);
 // The game controller: src/97-gamepad.js (v0.99.151) runs the whole app's, this side game included: it walks with the arrow keys above, and
@@ -24869,6 +24884,139 @@ function wildsDeckDlg(lock) {
     h('p', { class: 'dk-foot', text: `Press a card to ${lock ? 'read it' : 'move one copy'}. ${WILDS_MIN_DECK} to ${WILDS_DECK_MAX} cards, up to ${WILDS_MAX_COPIES} of each (the Power Nine: 1). No lands: your mana grows by itself. Buy more at the Card Shop in town.` })));
   draw(); root.append(dlg); setTimeout(() => { const f = (lock ? null : ownList.querySelector('.dk-card[aria-disabled="false"]')) || dlg.querySelector('.dk-done'); if (f) f.focus({ preventScroll: true }); }, 30);
   return dlg;
+}
+// ---- v0.99.160 the way into a fight, in the manner of the old handheld RPGs (our own look and sound). The battle starts at once, under a cover:
+// a picture of the screen you were on flashes twice, black bars sweep across it from both sides while a short rising sting plays
+// (src/96-game-music.js sgEncounter; darker for a boss), and the bars slide away to show the battle. With calm mode or reduced motion there are no
+// flashes: the cover fades out. Taps on the cover do nothing, so nothing in the battle is chosen before you can see it.
+let wildsTransT = 0;
+const wildsCalm = () => document.body.classList.contains('a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function wildsEncounter(kind, go) {
+  const root = document.getElementById('wildsRoot'); if (!root) { go(); return; }
+  const calm = wildsCalm(), ms = calm ? 300 : 880, bars = Array.from({ length: 8 }, (_, k) => h('i', { style: `--k:${k}` }));
+  let snap = null;   // the screen you were on: the biggest canvas (the Open World's map or the trail's), copied where it stood
+  try {
+    const cv = [...root.querySelectorAll('canvas')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0], rr = root.getBoundingClientRect();
+    if (cv && cv.width && cv.height) { const r = cv.getBoundingClientRect(); snap = h('canvas', { class: 'wd-snap', width: cv.width, height: cv.height, style: `left:${r.left - rr.left}px;top:${r.top - rr.top}px;width:${r.width}px;height:${r.height}px` }); snap.getContext('2d').drawImage(cv, 0, 0); }
+  } catch (e) { snap = null; }
+  go();
+  const r = document.getElementById('wildsRoot'); if (!r) return; const box = document.getElementById('wdBox'); if (box) box.style.setProperty('--in', (ms / 1000).toFixed(2) + 's');   // they walk in as the bars open
+  const cover = h('div', { class: 'wd-trans' + (calm ? ' calm' : '') + (kind === 'boss' ? ' boss' : ''), 'aria-hidden': 'true' }, snap, ...bars); r.append(cover);
+  wildsTransT = Date.now() + ms; sgTransit = wildsTransT + 120; try { sgEncounter(kind); sgMusicTick(); } catch (e) { /* no sound */ }
+  setTimeout(() => { wildsTransT = 0; cover.classList.add('open'); setTimeout(() => cover.remove(), calm ? 420 : 520); }, ms);
+}
+// a fight is on its way in: another can't start over it
+const wildsComing = () => wildsTransT > Date.now() && !!wildsDuel && (wildsDuel.phase === 'main' || wildsDuel.phase === 'block');
+// ---- v0.99.160 battles, clearer (src/94-wilds.js). Nothing here changes how a fight goes: it reads the same steps wildsFight and
+// wildsDoneBlocking use, on copies, to say before you choose what a fight, a block or a spell will do; what the enemies will hit you for;
+// a "Best blocks" helper; when nothing is left to do this turn; and the whole battle log.
+
+// one creature striking another, and the other striking back (when it can), step by step (first strike, then the rest), on copies:
+// whether each one falls, and the health it keeps
+function wildsOdds(a, b, back) {
+  const dmg = { a: a.dmg, b: b.dmg }, dead = { a: !!a.dead, b: !!b.dead }, hp = k => (k === 'a' ? wT(a) : wT(b)) - dmg[k], down = k => dead[k] || hp(k) <= 0;
+  for (const s of wildsSteps([a, b])) {
+    const ev = [];
+    if (!down('a') && !down('b') && wStrikes(a, s)) ev.push(['b', wP(a), wHas(a, 'deathtouch')]);
+    if (back && !down('a') && !down('b') && wStrikes(b, s)) ev.push(['a', wP(b), wHas(b, 'deathtouch')]);
+    for (const [k, n, dt] of ev) if (n > 0) { dmg[k] += n; if (dt) dead[k] = true; }
+  }
+  return { aDies: down('a'), bDies: down('b'), aHP: Math.max(0, hp('a')), bHP: Math.max(0, hp('b')) };
+}
+// your creature a fights the enemy b: good (b falls, a lives), trade (both fall), even (neither falls) or bad (a falls)
+function wildsFightOdds(a, b) {
+  const back = !(wHas(a, 'flying') && !wHas(b, 'flying') && !wHas(b, 'reach')), o = wildsOdds(a, b, back), life = b.lives > 1;
+  let k, t;
+  if (o.bDies && !o.aDies) { k = 'good'; t = life ? 'takes a life, and yours lives' : 'defeats it, and yours lives'; }
+  else if (o.bDies) { k = 'trade'; t = life ? 'takes a life, but yours falls' : 'both fall'; }
+  else if (o.aDies) { k = 'bad'; t = `yours falls; it keeps ${o.bHP} HP`; }
+  else { k = 'even'; t = wP(a) ? `deals ${wP(a)}: it keeps ${o.bHP} HP` : 'deals no damage'; }
+  if (!back) t += ' (it can’t strike back)';
+  return { k, t, o };
+}
+// the enemy to fight: the strongest one it beats and lives; else one it hurts and lives; else an even trade or better
+function wildsBestFoe(D, a) {
+  let best = null, bs = 0;
+  for (const b of D.foes) {
+    if (wDead(b)) continue; const { k } = wildsFightOdds(a, b), v = wP(b) * 3 + (b.boss ? 4 : 0);
+    const s = k === 'good' ? 100 + v : k === 'even' && wP(a) ? 30 + Math.min(wP(a), wHP(b)) + v / 3 : k === 'trade' && wP(b) + wT(b) >= wP(a) + wT(a) ? 20 + v : 0;
+    if (s > bs) { bs = s; best = b; }
+  }
+  return best;
+}
+// your creature c blocks the attacker a alone
+function wildsBlockOdds(c, a) {
+  const o = wildsOdds(a, c, true);
+  if (o.aDies && !o.bDies) return { k: 'good', t: a.lives > 1 ? 'takes a life' : 'wins' };
+  if (o.aDies) return { k: 'trade', t: 'trade' };
+  if (!o.bDies) return { k: 'even', t: 'holds' };
+  return { k: 'bad', t: 'falls' };
+}
+// what a spell's effect does to its target, for the list of targets
+function wildsSpellOdds(f, c) {
+  if (f.k === 'kill') return { k: c.foe ? 'good' : 'bad', t: c.lives > 1 ? 'takes a life' : f.exile ? 'exiles it' : 'destroys it' };
+  if (f.k !== 'dmg' || !f.n) return null;
+  const hp = Math.max(0, wHP(c)); if (f.n >= hp) return { k: c.foe ? 'good' : 'bad', t: c.lives > 1 ? 'takes a life' : c.foe ? 'defeats it' : 'yours falls' };
+  return { k: 'even', t: `${f.n} damage: it keeps ${hp - f.n} HP` };
+}
+// the enemies that will attack on their turn (all but defenders and those with no power), and for how much
+const wildsWillAttack = (D, c) => !wDead(c) && !wHas(c, 'defender') && wP(c) > 0 && !(D.extra > 0);
+const wildsThreat = D => D.foes.filter(c => wildsWillAttack(D, c)).reduce((s, c) => s + wP(c), 0);
+// while they attack: the damage that gets through the blocks (a trampler's leftover too); first strikes that end an attacker early are not
+// counted, so it is at most this
+function wildsIncoming(D, blocks) {
+  let n = 0; blocks = blocks || D.blocks;
+  for (const id of D.attackers) {
+    const a = D.foes.find(c => c.id === id); if (!a || wDead(a)) continue;
+    const bl = (blocks[id] || []).map(x => D.mine.find(c => c.id === x)).filter(c => c && !c.tapped && !wDead(c));
+    if (!bl.length) n += wP(a);
+    else if (wHas(a, 'trample')) n += Math.max(0, wP(a) - bl.reduce((s, c) => s + (wHas(a, 'deathtouch') ? 1 : Math.max(1, wHP(c))), 0));
+  }
+  return n;
+}
+// Best blocks: a blocker that beats its attacker and lives; then one that just lives; then an even trade; and if the rest would still be your
+// last life, your smallest creatures in front of the biggest attackers (two for menace). It only chooses: you can change any, then Done blocking.
+function wildsBestBlocks(D) {
+  const att = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(a => a && !wDead(a)).sort((x, y) => wP(y) - wP(x));
+  const free = new Set(D.mine.filter(c => !wDead(c) && !c.tapped)), open = new Set(att), blocks = {}, val = c => wP(c) + wT(c);
+  const can = (c, a) => free.has(c) && !wildsCanBlock(D, c, a);
+  const give = (a, L) => { blocks[a.id] = L.map(c => c.id); L.forEach(c => free.delete(c)); open.delete(a); };
+  const pick = (a, want) => [...free].filter(c => can(c, a) && want(wildsOdds(a, c, true), c)).sort((x, y) => val(x) - val(y))[0];
+  const single = att.filter(a => !wHas(a, 'menace'));
+  for (const a of single) { const c = pick(a, o => o.aDies && !o.bDies); if (c) give(a, [c]); }
+  for (const a of single.filter(a => open.has(a))) { const c = pick(a, o => !o.bDies); if (c) give(a, [c]); }
+  for (const a of single.filter(a => open.has(a))) { const c = pick(a, (o, c) => o.aDies && val(c) <= val(a)); if (c) give(a, [c]); }
+  for (const a of att) {
+    if (wildsIncoming(D, blocks) < D.life) break; if (!open.has(a)) continue;
+    const L = [...free].filter(c => can(c, a)).sort((x, y) => val(x) - val(y)), need = wHas(a, 'menace') ? 2 : 1;
+    if (L.length >= need) give(a, L.slice(0, need));
+  }
+  return blocks;
+}
+function wildsUseBestBlocks() {
+  const D = wildsDuel; if (!D || D.phase !== 'block' || D.pend) return false;
+  const B = wildsBestBlocks(D), n = Object.values(B).reduce((s, L) => s + L.length, 0); D.blocks = B; D.sel = null;
+  D.tip = n ? `Best blocks: ${n} blocker${n === 1 ? '' : 's'} chosen, ${wildsIncoming(D)} damage gets through. Change any you like, then Done blocking.` : 'No block helps here: let them through (Done blocking), or cast an instant.';
+  wildsRender(); return true;
+}
+// nothing is left to do this turn: no card you can cast (counting the mana your creatures can still tap for), no creature ready to fight
+function wildsIdle(D) {
+  if (!D || D.phase !== 'main' || D.pend) return false;
+  const pot = D.mine.filter(c => c.mana && !c.tapped && !wDead(c) && !(c.sick && !wHas(c, 'haste'))).reduce((s, c) => s + c.mana, 0), m = D.mana;
+  D.mana = m + pot; let cast = false; try { cast = D.hand.some((n, i) => !wildsCanCast(D, i)); } finally { D.mana = m; }
+  return !cast && !D.mine.some(c => !wDead(c) && !wildsCanFight(D, c));
+}
+// the line under the prompt about the enemies: what they will hit you for next, or what gets through your blocks now
+function wildsDanger(D) {
+  if (D.phase === 'main' && !D.pend) { const n = wildsThreat(D); return n ? `The enemies will attack for ${n} next${n >= D.life ? ': that would be your last life!' : '.'}` : ''; }
+  if (D.phase === 'block') { const n = wildsIncoming(D); return n ? `${n} damage gets through${n >= D.life ? ': that would be your last life! Block more, or heal.' : ` (you’d have ${D.life - n} life left).`}` : 'Nothing gets through your blocks.'; }
+  return '';
+}
+// the whole battle so far, newest first (tap the message window, Select on a controller, or L on a keyboard)
+function wildsLogItems(D) { return D.log.length ? D.log.map(s => h('p', { class: 'wd-logl', text: s })) : [h('p', { class: 'wd-none', text: 'Nothing has happened yet.' })]; }
+function wildsToggleLog() {
+  const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return false;
+  D.ui = D.ui === 'log' ? (D.phase === 'block' ? 'block' : 'spells') : 'log'; D.sel = null; D.into = true; wildsRender(); return true;
 }
 // ---- v0.99.138 The Open World as an expedition (the owner's design, 9 December 2026). Only out here: the Wilds trail stays fresh training.
 //  - Your life carries over from fight to fight, and so does your mana level: a fight that ends at 5 mana means the next starts at 5 (full), still
@@ -25063,11 +25211,11 @@ function sgStep(M, n, t) {
   if (T.drums === 'pulse' && s === 0) sgKick(M, t, 0.35);
 }
 const sgVol = id => (typeof musicVolume === 'function' ? musicVolume() : 0.09) * 1.25 * ((SG_TRACKS[id] && SG_TRACKS[id].vol) || 1);
-function sgPlay(id) {
-  sgHush(); const T = SG_TRACKS[id], ac = audio(); if (!T || !ac) return;
-  const bus = ac.createGain(); bus.gain.setValueAtTime(0.0001, ac.currentTime); bus.gain.linearRampToValueAtTime(sgVol(id) || 0.0001, ac.currentTime + 0.8);
+function sgPlay(id, delay) {
+  sgHush(); const T = SG_TRACKS[id], ac = audio(); if (!T || !ac) return; const t0 = ac.currentTime + Math.max(0, delay || 0);   // delay: it starts after the encounter sting
+  const bus = ac.createGain(); bus.gain.setValueAtTime(0.0001, ac.currentTime); bus.gain.setValueAtTime(0.0001, t0); bus.gain.linearRampToValueAtTime(sgVol(id) || 0.0001, t0 + 0.8);
   const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; bus.connect(lp); lp.connect(ac.destination); const wet = ac.createGain(); wet.gain.value = 0.25; lp.connect(wet); try { wet.connect(reverbIn(ac)); } catch (e) { /* no reverb */ }
-  const M = sgM = { id, T, ac, bus, e: 60 / T.bpm / 2, n: 0, next: ac.currentTime + 0.15, mel: sgMelody(T), timer: 0 };
+  const M = sgM = { id, T, ac, bus, e: 60 / T.bpm / 2, n: 0, next: t0 + 0.15, mel: sgMelody(T), timer: 0 };
   M.timer = setInterval(() => { try { while (M.next < ac.currentTime + 0.6) { sgStep(M, M.n, M.next); M.n++; M.next += M.e; } } catch (e) { /* never break the game */ } }, 150);
 }
 function sgHush() {
@@ -25090,6 +25238,7 @@ let sgWas = null;
 function sgMusicTick() {
   try {
     const want = sgMusicWant();
+    if (want && want !== 'hush' && sgTransit > Date.now()) { if (music) stopMusic(); if (!sgM || sgM.id !== want) sgPlay(want, (sgTransit - Date.now()) / 1000); sgWas = want; return; }   // v0.99.160 the encounter sting first, then the battle's tune
     if (want) { if (music) stopMusic(); if (want === 'hush') { sgHush(); sgWas = 'hush'; return; } if (!sgM || sgM.id !== want) sgPlay(want); else { const v = sgVol(want); try { if (Math.abs(sgM.bus.gain.value - v) > 0.002 && sgM.ac.currentTime > 1) sgM.bus.gain.setTargetAtTime(v || 0.0001, sgM.ac.currentTime, 0.2); } catch (e) {} } sgWas = want; return; }
     if (sgM) sgHush(); if (sgWas && sgWas !== 'none' && !music) startMusic(); sgWas = 'none';
   } catch (e) { /* music is never allowed to break the game */ }
@@ -25105,6 +25254,20 @@ const SG_JINGLES = {
   boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]],
   spot: [[76, 0, 0.07], [83, 0.08, 0.3]]   // v0.99.159 a duelist has seen you
 };
+// v0.99.160 the sting as a fight begins (src/95-wilds-encounter.js): a fast run up a minor scale with each note's neighbour a half step above it
+// (the shiver), a rush of noise rising as the bars sweep in, and a stab on the beat; a boss's is lower and slower and ends on a clash
+let sgTransit = 0;   // until then the music is hushed, so the sting is heard
+function sgEncounter(kind) {
+  const so = settings.sound; if (!so || !so.on) return; const ac = audio(); if (!ac) return;
+  const bus = ac.createGain(), t0 = ac.currentTime + 0.03, boss = kind === 'boss'; bus.gain.value = Math.max(0.0001, (so.vol === undefined ? 0.5 : so.vol) * 0.3); bus.connect(ac.destination);
+  const M = { ac, bus }, base = boss ? 52 : 64, step = boss ? 0.052 : 0.04, sc = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19, 20, 22];
+  sc.forEach((d, k) => { const t = t0 + k * step; sgVoice(M, 'pulse12', midiHz(base + d), t, step * 0.9, 0.15); sgVoice(M, 'pulse25', midiHz(base + d + 1), t + step / 2, step * 0.45, 0.07); });
+  for (let k = 0; k < 4; k++) sgNoise(M, t0 + 0.14 + k * 0.1, 0.18, 1400 + k * 1700, 0.05 + k * 0.015);
+  const tEnd = t0 + sc.length * step;
+  if (boss) { sgVoice(M, 'saw', midiHz(base - 12), tEnd, 0.55, 0.2); sgVoice(M, 'saw', midiHz(base - 11), tEnd, 0.55, 0.15); sgVoice(M, 'tri', midiHz(base - 24), tEnd, 0.8, 0.35); sgNoise(M, tEnd, 0.4, 160, 0.3, 'lowpass'); }
+  else { for (const d of [0, 7, 12]) sgVoice(M, 'pulse25', midiHz(base + 12 + d), tEnd, 0.2, 0.11); sgVoice(M, 'tri', midiHz(base - 12), tEnd, 0.32, 0.3); sgNoise(M, tEnd, 0.14, 220, 0.22, 'lowpass'); }
+  setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, 2500);
+}
 function sgJingle(kind) {
   try {
     const so = settings.sound; if (!so || !so.on) return; const ac = audio(), J = SG_JINGLES[kind]; if (!ac || !J) return;
@@ -25312,8 +25475,8 @@ function padDo(name, walker) {
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
-  else if (name === 'Start') { if (walker) walker.start(); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.158 Start closes the Open World's menu too
-  else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
+  else if (name === 'Start') { if (walker) walker.start(); else if (battle) padBattleKey('b'); else if (document.querySelector('#wildsRoot .ow-menu')) owMenu(); else padTable(' '); }   // v0.99.160 in a battle: Best blocks   // v0.99.158 Start closes the Open World's menu too
+  else if (name === 'Select') { if (walker) walker.select(); else if (battle) padBattleKey('l'); else padSettings(); }   // v0.99.160 in a battle: the log
   else if (name === 'L1') { if (walker) walker.l1(); else if (battle) padBattleList(-1); else padTable('z', true); }
   else if (name === 'R1') { if (walker) walker.r1(); else if (battle) padBattleList(1); else padTable('u'); }
 }
@@ -25525,7 +25688,7 @@ function padHello() {
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
   const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
-    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
     : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
   const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),

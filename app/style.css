@@ -3146,7 +3146,7 @@ html.portrait-ui .wd, html.portrait-ui .wd-hud { zoom: 1; }
 .wd-unit.hit .wd-body, .wd-unit.hit .wd-spr, .wd-hero.hit .wd-spr { animation-delay: var(--hd, 0s); }
 .wd-ghost { animation-delay: var(--hd, 0s); }
 /* walking in at the start of a fight: the enemies from the left, you and yours from the right, with a hop at each step */
-.wd-unit.enter .wd-body, .wd-hero.enter .wd-body { animation: wd-in 1s steps(10) both; animation-delay: calc(var(--d, 0s) * .5); }
+.wd-unit.enter .wd-body, .wd-hero.enter .wd-body { animation: wd-in 1s steps(10) both; animation-delay: calc(var(--in, 0s) + var(--d, 0s) * .5); }   /* --in: the way in is still covering the battle (v0.99.160) */
 .wd-unit.foe.enter .wd-body { --way: -1; } .wd-unit.mine.enter .wd-body, .wd-hero.enter .wd-body { --way: 1; }
 @keyframes wd-in { 0% { transform: translateX(calc(var(--s, 32px) * 3 * var(--way, 1))); opacity: 0; } 10% { opacity: 1; } 20% { transform: translate(calc(var(--s, 32px) * 2.4 * var(--way, 1)), -8%); } 40% { transform: translateX(calc(var(--s, 32px) * 1.7 * var(--way, 1))); } 60% { transform: translate(calc(var(--s, 32px) * 1 * var(--way, 1)), -8%); } 80% { transform: translateX(calc(var(--s, 32px) * .4 * var(--way, 1))); } 100% { transform: none; } }
 /* an attacker runs at its enemy and back (--dx, --dy: most of the way there) */
@@ -3318,8 +3318,6 @@ html.portrait-ui .wd-cmdb[data-cmd="cancel"] { grid-column: 1 / -1; }
 .ow-view { align-items: center; }
 .ow-stage { position: relative; aspect-ratio: 15 / 11; width: min(100%, 980px, calc((100vh - 150px) * 15 / 11)); flex: none; border: 4px solid #f4ecd8; box-shadow: 0 0 0 4px #000, 6px 6px 0 4px #00000080; background: #000; }
 .ow-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
-.ow-flash { position: absolute; inset: 0; z-index: 20; pointer-events: none; animation: owFlash .52s steps(4) forwards; }
-@keyframes owFlash { 0% { background: #fff0; } 25% { background: #fffffff0; } 50% { background: #000000e0; } 75% { background: #fffffff0; } 100% { background: #000; } }
 .town-fishact.waiting { opacity: .7; }
 /* v0.99.136 the Power Nine relics float round the hero in a Wilds fight */
 .wd-relics { position: absolute; left: 50%; top: 32%; width: 0; height: 0; pointer-events: none; z-index: 3; }
@@ -3553,3 +3551,58 @@ body.a11y-calm .ow-menu-wrap, body.a11y-calm .ow-mi::before { animation: none; }
    words about 7 px high on the Retroid. They are drawn larger by the same factor as a battle (at most 1.5x). Upright phones keep their own layout. */
 .ow-hudl, .ow-hudr, .ow-place, .ow-say, .ow-menu-wrap, #wildsRoot .town-dlg > .town-box { zoom: clamp(1, var(--vpk, 1), 1.5); }
 html.portrait-ui .ow-hudl, html.portrait-ui .ow-hudr, html.portrait-ui .ow-place, html.portrait-ui .ow-say, html.portrait-ui .ow-menu-wrap, html.portrait-ui #wildsRoot .town-dlg > .town-box { zoom: 1; }
+/* v0.99.160 battles, clearer: forecasts on the lists and blockers, what the enemies will hit you for, Best blocks, a shake when you are hit,
+   KO! as an enemy falls, End turn glowing when nothing is left to do, and the whole battle log */
+.wd-row.odds-good .wd-rnote, .wd-odds.good { color: #8ff08a; }
+.wd-row.odds-trade .wd-rnote, .wd-odds.trade { color: #ffd447; }
+.wd-row.odds-bad .wd-rnote, .wd-odds.bad { color: #ff9090; }
+.wd-row.odds-even .wd-rnote, .wd-odds.even { color: #9fd3ff; }
+.wd-row.best { border-color: #ffd447; box-shadow: 2px 2px 0 #000, inset 0 0 0 1px #ffd44766; }
+.wd-odds { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; font-size: 10px; font-weight: bold; line-height: 1.4; vertical-align: 1px; }
+.wd-row.auto { grid-column: 1 / -1; border-color: #ffd447; background: #3a3018; }
+.wd-row.auto .wd-rname { color: #ffd447; }
+.wd-danger { flex: none; margin: -2px 0 0; text-align: left; font-size: 11px; line-height: 1.3; color: #ffb08a; }
+.wd-danger.lethal { color: #ff5a5a; font-weight: bold; animation: wd-alarm .8s steps(2) infinite; }
+.wd-danger.idle { color: #9fe08a; }
+.wd-tip { margin: 0; color: #9fe08a; }
+.wd-msg { cursor: pointer; }
+.wd-list.log { display: block; padding-left: 8px; }
+.wd-logl { margin: 0; padding: 3px 4px; border-bottom: 1px solid #4a4466; font-size: 12px; line-height: 1.35; text-align: left; color: #fff4d6; }
+.wd-logl:first-child { color: #ffd447; }
+.wd-intent { position: absolute; top: 0; left: 0; z-index: 1; padding: 0 3px; border: 1px solid #000; background: #7a1c1c; font-size: 9px; font-weight: bold; color: #fff4d6; white-space: nowrap; }
+.wd-inc { font-weight: bold; font-size: 11px; color: #ff8a8a; text-align: center; }
+.wd-inc.lethal { color: #ff3a3a; animation: wd-alarm .8s steps(2) infinite; }
+.wd-cmdb.nudge { animation: wd-nudgeb 1s steps(2) infinite; }
+@keyframes wd-nudgeb { 50% { box-shadow: 0 0 0 3px #ffd447, 2px 2px 0 #000; filter: brightness(1.25); } }
+.wd-stage.quake { animation: wd-quake .42s steps(6); animation-delay: var(--hd, 0s); }
+.wd-stage.quake::before { content: ''; position: absolute; inset: 0; z-index: 5000; pointer-events: none; background: #ff2a2a; opacity: 0; animation: wd-redflash .45s steps(3); animation-delay: var(--hd, 0s); }
+@keyframes wd-quake { 0%, 100% { transform: none; } 17% { transform: translate(-6px, 2px); } 33% { transform: translate(5px, -3px); } 50% { transform: translate(-4px, 1px); } 67% { transform: translate(3px, 2px); } 83% { transform: translate(-2px, -1px); } }
+@keyframes wd-redflash { 0% { opacity: .35; } 100% { opacity: 0; } }
+.wd-ko { position: absolute; top: 18%; left: 50%; z-index: 4; transform: translateX(-50%); font: bold 15px/1 ui-monospace, monospace; color: #ffd447; text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000; white-space: nowrap; animation: wd-ko .8s steps(5) both; animation-delay: var(--hd, 0s); }
+@keyframes wd-ko { 0% { transform: translate(-50%, 6px) scale(.4); } 40% { transform: translate(-50%, -6px) scale(1.25); } 100% { transform: translate(-50%, -10px) scale(1); } }
+body.a11y-calm .wd-stage.quake, body.a11y-calm .wd-cmdb.nudge, body.a11y-calm .wd-danger.lethal, body.a11y-calm .wd-inc.lethal, body.a11y-calm .wd-ko { animation: none; }
+body.a11y-calm .wd-stage.quake::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wd-stage.quake, .wd-cmdb.nudge, .wd-danger.lethal, .wd-inc.lethal, .wd-ko { animation: none !important; }
+  .wd-stage.quake::before { display: none; }
+}
+/* v0.99.160 the way into a fight (src/95-wilds-encounter.js): over the battle, a picture of the screen you were on flashes twice, black bars sweep
+   in from both sides, then the picture goes and the bars slide away to show the battle */
+.wd-trans { position: absolute; inset: 0; z-index: 19; pointer-events: auto; display: flex; flex-direction: column; overflow: hidden; }
+.wd-snap { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+.wd-trans:not(:has(.wd-snap)) { background: #08060f; }
+.wd-trans::before { content: ''; position: absolute; inset: 0; z-index: 1; background: #fff; opacity: 0; animation: wdTFlash .17s linear 2; }
+@keyframes wdTFlash { 0% { opacity: 0; } 40% { opacity: .8; } 100% { opacity: 0; } }
+.wd-trans i { position: relative; z-index: 2; flex: 1 1 0; margin: -1px 0; background: #08060f; transform: translateX(-101%); animation: wdTIn .3s steps(6) forwards; animation-delay: calc(.32s + var(--k) * .035s); }
+.wd-trans i:nth-child(even) { transform: translateX(101%); }
+.wd-trans.boss i { background: #1c0409; }
+@keyframes wdTIn { to { transform: none; } }
+.wd-trans.open { pointer-events: none; background: none; }
+.wd-trans.open .wd-snap, .wd-trans.open::before { display: none; }
+.wd-trans.open i { transform: none; animation: wdTOut .36s steps(6) forwards; animation-delay: calc(var(--k) * .03s); }
+.wd-trans.open i:nth-child(even) { --o: -101%; }
+@keyframes wdTOut { from { transform: none; } to { transform: translateX(var(--o, 101%)); } }
+.wd-trans.calm::before { display: none; }
+.wd-trans.calm i { transform: none; opacity: 0; animation: none; }
+.wd-trans.calm.open { animation: wdTFade .4s forwards; }
+@keyframes wdTFade { to { opacity: 0; } }
