@@ -113,11 +113,12 @@ function padWalker() {
 function padWalkStop() { if (PAD.walkDir) padSend(PAD_ARROW[PAD.walkDir], 'keyup'); PAD.walkDir = null; }
 // ---- battles: the Wilds' and the Open World's (src/94-wilds.js), while no window is open over them
 function padBattle() { try { return !!(wildsDuel && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .town-dlg')); } catch (e) { return false; } }
-// v0.99.152 L1/R1 in a battle: the previous or next list of the phase's commands (Spells, Fight, Bag; or Block, Spells, Bag), with the highlight in it
+// v0.99.161 L1/R1 in a battle: jump to the previous or next group: your hand (or the blockers), your creatures, the enemies, the actions
 function padBattleList(d) {
-  const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return;
-  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'], v = wildsView(D), i = Math.max(0, ok.indexOf(v === 'foe' ? 'fight' : v));
-  D.ui = ok[(i + d + ok.length) % ok.length]; D.sel = null; D.into = true; wildsRender(); padFind(); padBlip('menu');
+  if (!document.getElementById('wdBox')) return;
+  const groups = ['#wdBox .wd-hand .wd-card, #wdBox .wd-chip', '#wdBox .wd-unit.mine', '#wdBox .wd-unit.foe', '#wdBox .wd-acts button, #wdBox .wd-you button'].map(sel => [...document.querySelectorAll(sel)].filter(e => !padDisabled(e)));
+  const a = document.activeElement; let i = groups.findIndex(g => g.includes(a)); if (i < 0) i = d > 0 ? -1 : 0;
+  for (let k = 1; k <= groups.length; k++) { const g = groups[((i + d * k) % groups.length + groups.length) % groups.length]; if (g.length) { padSet(g.find(e => !e.classList.contains('no')) || g[0], true); padBlip('menu'); return; } }
 }
 // a soft blip as the highlight moves or presses, in the side games only (the card table has its own sounds)
 function padBlip(k) { if (document.getElementById('wildsRoot') || document.getElementById('townRoot')) try { sfx(k, true); } catch (e) { /* no sound */ } }
@@ -176,7 +177,7 @@ function padBest(cands, from, d) {
 // where the highlight starts: what has the focus, else a window's main button, else whatever is nearest the middle of the screen
 function padFirst(cands) {
   const a = document.activeElement, f = a && cands.find(c => c.el === a); if (f) return f;
-  if (padBattle()) { const w = ['#wdBox .wd-card:not(.no)', '#wdBox .wd-list button:not([disabled]):not(.no)', '#wdBox .wd-chip:not([disabled])', '#wdBox .wd-cmdb[aria-pressed="true"]'];   // v0.99.152 in a battle: something to do, never End turn first
+  if (padBattle()) { const w = ['#wdBox .wd-panel button:not([disabled])', '#wdBox .wd-unit.tgt', '#wdBox .wd-card:not(.no)', '#wdBox .wd-chip:not([disabled])', '#wdBox .wd-unit.mine.ready', '#wdBest:not([disabled])', '#wdEnd', '#wdDone'];   // v0.99.152 in a battle: something to do, never End turn first
     for (const s of w) { const c = cands.find(x => x.el.matches(s)); if (c) return c; } }
   const p = cands.find(c => c.el.matches('.primary')); if (p) return p;
   let best = null, bs = Infinity; for (const c of cands) { if (c.off) continue; const dd = Math.hypot(c.r.left + c.r.width / 2 - innerWidth / 2, c.r.top + c.r.height / 2 - innerHeight / 2); if (dd < bs) { bs = dd; best = c; } }
@@ -289,7 +290,7 @@ function padHello() {
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
   const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
-    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: jump between your hand, your creatures, the enemies and the actions · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
     : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
   const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),

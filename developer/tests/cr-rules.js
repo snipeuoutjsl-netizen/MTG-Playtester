@@ -3517,7 +3517,6 @@ const { setup } = require('./common.js');
       X('padPress')('A'); await W(30); o.pend = !!D.pend && (document.activeElement || {}).classList && document.activeElement.classList.contains('tgt');
       const tgt = +(document.activeElement.dataset.u || document.activeElement.dataset.id), hp0 = X('wildsFind')(D, tgt) ? X('wHP')(X('wildsFind')(D, tgt)) : -1; X('padPress')('A'); await W(30);
       const after = X('wildsFind')(D, tgt); o.shock = `${!D.pend} ${after ? hp0 - X('wHP')(after) : 'gone'}`;
-      X('padPress')('B'); await W(40); o.back = (document.activeElement || {}).dataset ? document.activeElement.dataset.cmd || 'none' : 'none';   // v0.99.151 from the hand back to the commands first
       X('padPress')('B'); await W(40); o.flee = (document.querySelector('#wildsRoot .town-dlg b') || {}).textContent || 'none'; X('padPress')('B'); await W(30); o.fleeClosed = !document.querySelector('#wildsRoot .town-dlg');
       X('closeWilds')(false);
       // a controller's d-pad on the Open World map
@@ -3528,7 +3527,7 @@ const { setup } = require('./common.js');
       o.padWalk = p0 !== X('owRun').x + ',' + X('owRun').y;
       navigator.getGamepads = gp0; delete window.__pad; d.owClose(false); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
-    return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && r.turn2 === 'main 2 wd-card' && r.pend && r.shock === 'true gone' && r.back === 'spells' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
+    return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && /^main 2 wd-card/.test(r.turn2) && r.pend && r.shock === 'true gone' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
   // v0.99.139 found by the card-behaviour sweep (behaviour.js); the sweep's sample runs with these checks, so these are the rules behind it and what it can't judge
   await T('106.12 + 207.2d + 702.85 + 608.2h', 'An effect that taps a land makes no mana: Silt Crawler taps every land you control and your mana pool stays empty, and City of Brass still deals its 1 damage (once, also when tapped for mana); the name of a mode is not part of what it does (You See a Pair of Goblins); Plasma Cascade has no cascade, Bloodbraid Elf has it once and Apex Devastator four times; Might of the Masses counts your creatures as it resolves; Tomb of the Spirit Dragon counts only colorless creatures', async () => {
     const r = await kb3(`const out = {}; const topBd = () => [...document.querySelectorAll('#modalRoot .backdrop')].pop();
@@ -4225,40 +4224,44 @@ const { setup } = require('./common.js');
       X('openTown')(); X('townBoard')(); all('#townRoot .bn-head button')[0].click(); o.fromTown = !!q('#townRoot .bk-dlg');
     });
     return owCheck(r, { all: 'true missing: extra:', pages: true, facts: 0, seed: 'true true 0', key: true, unseen: '??? 2 true false', esc: true, met: 'Ambush Viper true true false', found: 'Ambush Viper', won: /^Ambush Viper 2\/1 · flash, deathtouch Creature — Snake Home: The Deepwood Found: the wild ground of the Deepwood, only at night\. Drops: At night: a Potion 40%, an Elixir 15%, its own card 12%\. Fights won against it: 1\.$/, notDue: true, last: 'the Deepwood', badge: true, menu: true, claim: 'Claim 125 coins and a pack', paid: '125 1 true 0 G false', line: true, arrow: true, padEsc: true, fromTown: true }); });
-  await T('UI wilds 12', "The battle screen (v0.99.151): a message window, the scene, then a list window and a command window. On your turn the commands are Spells, Fight, Bag, Run and End turn, and the list starts on your hand; Fight with no creature says to cast one; a creature cast from the list, once it can fight, is a row in Fight's list, and choosing it lists the enemies to fight; a spell that needs a target lists only the legal targets with Cancel as the only command, and the row you are on points at its creature in the scene; the trail's Bag says Potions work in the Open World; when the enemies attack the commands are Spells, Block, Bag, Run and Done blocking with the blockers in the list; squeezed into a short screen with twelve cards and the blockers the battle doesn't scroll (the list scrolls in its window) and its commands stay on screen; with a controller A on a hand card goes to its targets, B goes from the hand back to the commands", async () => {
-    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wdBox ' + s), qa = s => [...document.querySelectorAll('#wdBox ' + s)];
-      const cmds = () => qa('.wd-cmdb').map(b => b.textContent).join(','), click = s => { const e = q(s); if (e) e.click(); return !!e; };
+  await T('UI wilds 12', "The battle screen (v0.99.161): a top bar with what just happened (tap it for the whole log), the scene, and a dock with you (life, mana, library, Bag, Log), your hand always in view (cards you can cast stand up) and the actions; tapping a creature card casts it; a ready creature is marked and, once tapped, each enemy shows what that fight would do with the best one starred, and Back keeps it back; a spell that needs a target marks the targets on the scene with what it would do to each and offers Cancel; Bag and Log open in a panel over the scene that Esc closes; while the enemies attack the dock shows the blockers (Hand shows the hand), with Best blocks and Done blocking; on a short screen with twelve cards nothing scrolls but the hand; with a controller A on a card picks its target, B drops it, B again asks to run, and R1 jumps to your creatures", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), qa = s => [...document.querySelectorAll('#wildsRoot ' + s)];
+      const click = s => { const e = q(s); if (e) e.click(); return !!e; }, txt = s => (q(s) || {}).textContent || '';
       localStorage.removeItem('mtgpt.wilds'); d.openWilds(); await W(150);
       const D = X('wildsStart')({ id: 't', name: 'Test', foes: ['Grizzly Bears', 'Wind Drake'], scene: 0 }, [], { hand: ['Lightning Bolt', 'Grizzly Bears', 'Giant Growth'], lib: ['Shock', 'Shock', 'Shock', 'Shock'] }); X('wildsDuelView')(); D.mana = D.max = 5; X('wildsRender')(); await W(30);
-      o.parts = ['.wd-msg', '.wd-stage', '.wd-win', '.wd-cmds'].every(s => !!q(s)) && q('.wd-msg').compareDocumentPosition(q('.wd-stage')) & 4 ? 'ok' : 'missing';
-      o.main = `${cmds()} | ${qa('.wd-list .wd-card').length} ${q('[data-cmd="spells"]').getAttribute('aria-pressed')}`;
-      click('[data-cmd="fight"]'); await W(20); o.noFight = (q('.wd-list .wd-none') || {}).textContent;
-      click('[data-cmd="spells"]'); click('.wd-card[data-i="1"]'); await W(20); D.mine[0].sick = false; click('[data-cmd="fight"]'); await W(20);
-      o.fight = qa('.wd-list .wd-row.mine').map(e => e.querySelector('.wd-rnote').textContent).join();
-      click('.wd-row.mine'); await W(20); o.foes = `${qa('.wd-list .wd-row.foe').length} ${q('.wd-prompt').textContent}`;
-      D.sel = null; click('[data-cmd="spells"]'); click('.wd-card[data-i="0"]'); await W(20);
-      o.targets = `${qa('.wd-list .wd-row.tgt').length} ${cmds()} | ${q('.wd-prompt').textContent}`;
-      const row = qa('.wd-list .wd-row.tgt')[1]; row.focus(); o.aim = !!q('.wd-unit.aim') && q('.wd-unit.aim').dataset.id === row.dataset.u;
-      row.click(); await W(20); o.cast = `${D.pend} ${D.foes.filter(c => !X('wDead')(c)).length}`;
-      click('[data-cmd="bag"]'); await W(20); o.bag = (q('.wd-list .wd-none') || {}).textContent;
+      o.parts = ['.wd-hud #wdMsg', '#wdBox .wd-stage', '#wdBox .wd-dock .wd-you', '#wdBox .wd-dock .wd-hand', '#wdBox .wd-dock .wd-acts #wdEnd', '#wdBag', '#wdLog'].every(s => !!q(s)) && q('.wd-stage').compareDocumentPosition(q('.wd-dock')) & 4 ? 'ok' : 'missing';
+      o.hand = `${qa('.wd-hand .wd-card').length} ${qa('.wd-hand .wd-card.ok').length} ${txt('#wdTurn')} / ${txt('.wd-prompt')}`;
+      click('.wd-card[data-i="1"]'); await W(20); D.mine[0].sick = false; X('wildsRender')(); await W(20);
+      o.ready = `${qa('.wd-unit.mine.ready').length} ${/tap a ready creature/.test(txt('.wd-prompt'))}`;
+      q('.wd-unit.mine').click(); await W(20); o.odds = `${qa('.wd-unit.foe').map(u => (u.classList.contains('best') ? 'best:' : '') + ((u.querySelector('.wd-odds') || {}).textContent || '-')).join(' | ')} / ${!!q('#wdBack')} ${/best: Grizzly Bears/.test(txt('.wd-prompt'))}`;
+      click('#wdBack'); await W(20); o.back = `${D.sel} ${qa('.wd-odds').length}`;
+      click('.wd-card[data-i="0"]'); await W(20);
+      o.targets = `${qa('.wd-unit.tgt').length} ${!!q('#wdCancel')} ${!!q('.wd-card.on')} | ${txt('.wd-prompt')} | ${qa('.wd-unit.tgt .wd-odds').map(e => e.textContent).join(', ')}`;
+      q('.wd-unit.foe[data-id="' + D.foes[1].id + '"]').click(); await W(20); o.cast = `${D.pend} ${D.foes.filter(c => !X('wDead')(c)).length}`;
+      click('#wdBag'); await W(20); o.bag = `${(q('.wd-panel') || {}).dataset ? q('.wd-panel').dataset.view : 'none'} ${txt('.wd-panel .wd-none')}`;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await W(20); o.bagEsc = `${!q('.wd-panel')} ${!q('.town-dlg')}`;
+      click('#wdMsg'); await W(20); o.log = `${(q('.wd-panel') || {}).dataset ? q('.wd-panel').dataset.view : 'none'} ${qa('.wd-panel .wd-logl').length === D.log.length}`; click('.wd-panel .wd-x'); await W(20); o.log += ` ${!q('.wd-panel')}`;
       D.foes.forEach(c => { c.dmg = 0; c.dead = false; }); X('wildsEndTurn')(); X('wildsRender')(); await W(20);
-      o.block = `${D.phase} ${cmds()} ${!!q('.wd-list .wd-blockp')}`;
-      // a short screen: twelve cards and the blockers
-      const root = document.getElementById('wildsRoot'); root.style.bottom = 'auto'; root.style.height = '560px';
-      D.hand = Array.from({ length: 12 }, (_, i) => ['Lightning Bolt', 'Grizzly Bears', 'Giant Growth'][i % 3]); click('[data-cmd="spells"]'); await W(20);
-      const bx = document.getElementById('wdBox'), list = q('.wd-list'), rb = root.getBoundingClientRect();
-      o.fits = `${bx.scrollHeight <= bx.clientHeight + 1} ${list.scrollHeight > list.clientHeight} ${qa('.wd-cmdb').every(b => { const r = b.getBoundingClientRect(); return r.top >= rb.top && r.bottom <= rb.bottom + 1; })} ${q('.wd-stage').getBoundingClientRect().height >= 120}`;
+      o.block = `${D.phase} ${txt('#wdTurn')} ${!!q('.wd-handw .wd-blockp')} ${!!q('#wdBest')} ${!!q('#wdDone')} ${qa('.wd-tab').map(t => t.textContent).join(',')}`;
+      click('.wd-tab[data-cmd="spells"]'); await W(20); o.block += ` / ${!!q('.wd-hand')} ${!q('.wd-blockp')}`; click('.wd-tab[data-cmd="block"]'); await W(20); o.block += ` ${!!q('.wd-blockp')}`;
+      // a short screen with twelve cards
+      X('wildsDoneBlocking')(); const root = document.getElementById('wildsRoot'); root.style.bottom = 'auto'; root.style.height = '560px';
+      D.hand = Array.from({ length: 12 }, (_, i) => ['Lightning Bolt', 'Grizzly Bears', 'Giant Growth'][i % 3]); X('wildsRender')(); await W(30);
+      const bx = document.getElementById('wdBox'), hand = q('.wd-hand'), rb = root.getBoundingClientRect(), on = e => { const r = e.getBoundingClientRect(); return r.top >= rb.top - 1 && r.bottom <= rb.bottom + 1; };
+      o.fits = `${bx.scrollHeight <= bx.clientHeight + 1} ${hand.scrollWidth > hand.clientWidth} ${on(q('#wdEnd'))} ${q('.wd-stage').getBoundingClientRect().height >= 140}`;
       root.style.bottom = ''; root.style.height = '';
       // the controller
-      X('wildsDoneBlocking')(); D.hand = ['Lightning Bolt', 'Grizzly Bears']; D.mana = 5; X('wildsRender')(); await W(20);
-      q('.wd-card[data-i="0"]').focus(); X('padPress')('A'); await W(30); o.padA = `${!!D.pend} ${document.activeElement.matches('.wd-row.tgt')}`;
-      X('padPress')('B'); await W(30); X('padPress')('B'); await W(30); o.padB = (document.activeElement.dataset || {}).cmd || document.activeElement.className;
+      D.hand = ['Lightning Bolt', 'Grizzly Bears']; D.mana = 5; for (const c of D.mine) { c.tapped = false; c.sick = false; } X('wildsRender')(); await W(20);
+      q('.wd-card[data-i="0"]').focus(); X('padPress')('A'); await W(30); o.padA = `${!!D.pend} ${document.activeElement.matches('.wd-unit.tgt')}`;
+      X('padPress')('B'); await W(30); o.padB = `${D.pend}`; X('padPress')('B'); await W(30); o.padB += ` ${txt('.town-dlg b')}`; X('padPress')('B'); await W(30); o.padB += ` ${!q('.town-dlg')}`;
+      q('.wd-card[data-i="0"]').focus(); X('padPress')('R1'); await W(30); o.jump = document.activeElement.matches('.wd-unit.mine');
       X('padMode')(false); X('closeWilds')(false); localStorage.removeItem('mtgpt.wilds');
       return o; });
-    return { ok: r.parts === 'ok' && r.main === 'Spells 3,Fight,Bag,Run,End turn | 3 true' && r.noFight === 'You have no creatures yet: cast one from Spells.' && r.fight === 'ready to fight' && r.foes === '2 Grizzly Bears is ready: choose an enemy to fight.'
-      && r.targets === '3 Cancel | Choose a creature for Lightning Bolt: 3 damage to any target.' && r.aim && r.cast === 'null 1' && r.bag === 'Your bag is empty. Potions work in the Open World.' && r.block === 'block Spells 1,Block,Bag,Run,Done blocking true' && r.fits === 'true true true true'
-      && r.padA === 'true true' && r.padB === 'spells', why: JSON.stringify(r) }; });
-  // v0.99.154 the bigger Open World: towns and the buildings you can walk into (src/95-open-world-towns.js)
+    const ok = r.parts === 'ok' && r.hand === '3 3 Your turn 1 / Your turn 1: play a card from your hand.' && r.ready === '1 true' && r.odds === 'best:★ trade | trade / true true' && r.back === 'null 0'
+      && r.targets === '3 true true | Choose a creature for Lightning Bolt: 3 damage to any target. | defeats it, defeats it, yours falls' && r.cast === 'null 1'
+      && r.bag === 'bag Your bag is empty. Potions work in the Open World.' && r.bagEsc === 'true true' && r.log === 'log true true'
+      && r.block === 'block Enemy attack! true true true Blockers,Hand 1 / true true true' && r.fits === 'true true true true' && r.padA === 'true true' && r.padB === 'null Flee? true' && r.jump === true;
+    return { ok, why: JSON.stringify(r) }; });
   await T('UI wilds 13', "Towns in the Open World (v0.99.154): the world is four lands by four, with six new lands (Benalia, the Goldmeadow, the Saltwind Coast, the Hedron Fields, the Moorland and the Sunscorched Desert); walking onto Benalia's inn door takes you inside, and the bar names the room; the innkeeper rests you till morning for 10 coins (life to full, used cards back); Sea Gate's provisioner, across the counter, sells a Potion and stays open; the lighthouse chest pays once and is empty after; Thraben's priest heals you; the exit puts you back outside below the door; every room door in the world leads to a room and every room's exit can be reached from where you come in", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
       const until = async (f, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
@@ -4492,7 +4495,7 @@ const { setup } = require('./common.js');
     const bad = Object.keys(want).filter(k => r[k] !== want[k]);
     if (!/^50 pip (10|1[0-9]) true$/.test(r.won || '')) bad.push('won'); if (!/^true true 2 1 true \S+/.test(r.beast || '')) bad.push('beast'); if (!/^\{"id":"archer","wins":0\} 450 1 null true$/.test(r.ally || '')) bad.push('ally');
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
-  await T('UI wilds 20', "Battles, clearer (v0.99.160): a fight opens with two flashes and black bars sweeping in (and a sting), and opens out as they slide away; another fight can't start while one is on its way in; a ready creature in the Fight list says which enemy it can beat, and once chosen each enemy shows what that fight will do, the best one starred; in your turn each enemy that will attack shows for how much, and the prompt sums it; while they attack, what gets through your blocks shows on you and under the prompt (in red when it is your last life), each blocker button says how that block goes, and Best blocks (Start on a controller, B on a keyboard) picks blockers that win, then hold, then trade, and throws a small one in front only when the hits would be your last life; the scene shakes when you are hit, KO! shows as an enemy falls, End turn glows when nothing is left to do, and the message window (Select, or L) opens the whole battle log", async () => {
+  await T('UI wilds 20', "Battles, clearer (v0.99.160): a fight opens with two flashes and black bars sweeping in (and a sting), and opens out as they slide away; another fight can't start while one is on its way in; a ready creature is marked on the scene, and once chosen each enemy shows what that fight will do, the best one starred; in your turn each enemy that will attack shows for how much, and the prompt sums it; while they attack, what gets through your blocks shows on you and under the prompt (in red when it is your last life), each blocker button says how that block goes, and Best blocks (Start on a controller, B on a keyboard) picks blockers that win, then hold, then trade, and throws a small one in front only when the hits would be your last life; the scene shakes when you are hit, KO! shows as an enemy falls, End turn glows when nothing is left to do, and the message window (Select, or L) opens the whole battle log", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), all = s => [...document.querySelectorAll('#wildsRoot ' + s)];
       const shut = () => all('.town-dlg').forEach(e => e.remove()), until = async (f, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
       localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
@@ -4506,14 +4509,14 @@ const { setup } = require('./common.js');
       const serra = U({ name: 'Serra Angel', p: 4, t: 4, kw: ['flying', 'vigilance'], col: ['W'] }), mine = U({ name: 'Grizzly Bears', p: 2, t: 2, col: ['G'] }), elves = U({ name: 'Llanowar Elves', p: 1, t: 1, col: ['G'], mana: 1 });
       D.foes = [spider, bears, courser]; D.mine = [serra, mine, elves]; X('wildsRender')(); await W(40);
       o.threat = `${X('wildsThreat')(D)} ${all('.wd-intent').map(e => e.textContent).join(' ')} / ${q('.wd-danger').textContent}`;
-      D.ui = 'fight'; X('wildsRender')(); o.ready = all('.wd-list .wd-row .wd-rnote').map(e => e.textContent).join(' | ');
-      X('wildsUnitClick')(serra.id); o.odds = all('.wd-list .wd-row').map(e => [...e.classList].filter(c => /^odds-|^best$/.test(c)).join('+') + ' ' + e.querySelector('.wd-rnote').textContent).join(' | ');
+      o.ready = all('.wd-unit.mine.ready').map(e => e.dataset.id === String(serra.id) ? 'serra' : 'x').join(' ');
+      X('wildsUnitClick')(serra.id); o.odds = all('.wd-unit.foe').map(e => { const b = e.querySelector('.wd-odds'); return b ? [...b.classList].filter(c => c !== 'wd-odds').join('+') + ' ' + b.textContent + ' ' + (b.title || '') : '-'; }).join(' | ');
       X('wildsUnitClick')(courser.id); await W(40); o.fought = `${D.foes.length} ${all('.wd-ko').length}`;
       mine.tapped = true; elves.tapped = true; serra.tapped = true; X('wildsRender')(); o.idle = `${X('wildsIdle')(D)} ${!!q('#wdEnd.nudge')} ${!!q('.wd-danger.idle')}`;
       elves.tapped = false; o.notIdle = X('wildsIdle')(D); elves.tapped = true;   // it could still fight
       // their attack
       for (const c of D.mine) c.tapped = false; X('wildsEndTurn')(); X('wildsRender')(); await W(40);
-      o.inc = `${D.phase} ${q('.wd-inc').textContent} / ${q('.wd-danger').textContent} / ${(q('#wdBest .wd-rpt') || {}).textContent}`;
+      o.inc = `${D.phase} ${q('.wd-inc').textContent} / ${q('.wd-danger').textContent}`;
       o.chips = all('.wd-chip').map(e => e.querySelector('.wd-odds') ? e.querySelector('.wd-odds').textContent : '-').join(' ');
       X('padPress')('Start'); X('padMode')(false); await W(40);
       const nm = id => (D.mine.find(c => c.id === id) || {}).name; o.best = Object.entries(D.blocks).map(([a, L]) => `${D.foes.find(c => c.id === +a).name}:${L.map(nm).join('+')}`).sort().join(' ');
@@ -4521,16 +4524,16 @@ const { setup } = require('./common.js');
       D.blocks = {}; D.life = 3; X('wildsRender')(); o.lethal = `${!!q('.wd-danger.lethal')} ${!!q('.wd-inc.lethal')}`;
       { const keep = D.mine, att = D.attackers; D.mine = [elves]; D.attackers = [spider.id]; D.life = 2; o.chump = JSON.stringify(X('wildsBestBlocks')(D)) === JSON.stringify({ [spider.id]: [elves.id] }); D.life = 10; o.chump += ' ' + JSON.stringify(X('wildsBestBlocks')(D)); D.mine = keep; D.attackers = att; }
       D.life = 20; D.blocks = {}; X('wildsDoneBlocking')(); X('wildsRender')(); o.hit = `${D.life} ${!!q('.wd-stage.quake')}`;
-      q('.wd-msg').click(); await W(20); o.log = `${!!q('.wd-list.log')} ${all('.wd-logl').length === D.log.length} ${q('.wd-prompt').textContent}`;
+      q('.wd-msg').click(); await W(20); o.log = `${!!q('.wd-panel .wd-list.log')} ${all('.wd-logl').length === D.log.length} ${((q('.wd-panelh') || {}).textContent || '').replace('\u00d7', '').trim()}`;
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true })); await W(20); o.logOff = !q('.wd-list.log');
       o.spell = [X('wildsSpellOdds')({ k: 'dmg', n: 3 }, bears).t, X('wildsSpellOdds')({ k: 'dmg', n: 1 }, spider).t, X('wildsSpellOdds')({ k: 'kill' }, spider).t].join(' / ');
       X('wildsEnd')(D, true); X('wildsRender')(); await W(60); shut(); X('wildsDuel = null');
       d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
-    const want = { trans: 'true 8 true true true', reveal: 'true true', once: true, threat: '7 \u26942 \u26942 \u26943 / The enemies will attack for 7 next.', ready: 'ready: can beat Centaur Courser | ready to fight | ready to fight',
-      odds: 'odds-good defeats it, and yours lives \u00b7 reach | odds-good defeats it, and yours lives (it can\u2019t strike back) | odds-good+best \u2605 defeats it, and yours lives (it can\u2019t strike back)', fought: '2 1', idle: 'true true true', notIdle: false,
-      inc: 'block \u22124 / 4 damage gets through (you\u2019d have 16 life left). / 0 through', chips: 'wins falls falls wins trade falls', best: 'Giant Spider:Serra Angel Grizzly Bears:Grizzly Bears', after: 'none / Nothing gets through your blocks. / true',
-      lethal: 'true true', chump: 'true {}', hit: '16 true', log: 'true true The battle so far, newest first.', logOff: true, spell: 'defeats it / 1 damage: it keeps 3 HP / destroys it' };
+    const want = { trans: 'true 8 true true true', reveal: 'true true', once: true, threat: '7 \u26942 \u26942 \u26943 / The enemies will attack for 7 next.', ready: 'serra x x',
+      odds: 'good defeats it defeats it, and yours lives | good defeats it defeats it, and yours lives (it can\u2019t strike back) | good+best \u2605 defeats it defeats it, and yours lives (it can\u2019t strike back)', fought: '2 1', idle: 'true true true', notIdle: false,
+      inc: 'block \u22124 / 4 damage gets through (you\u2019d have 16 life left).', chips: 'wins falls falls wins trade falls', best: 'Giant Spider:Serra Angel Grizzly Bears:Grizzly Bears', after: 'none / Nothing gets through your blocks. / true',
+      lethal: 'true true', chump: 'true {}', hit: '16 true', log: 'true true The battle so far', logOff: true, spell: 'defeats it / 1 damage: it keeps 3 HP / destroys it' };
     const bad = Object.keys(want).filter(k => r[k] !== want[k]);
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad

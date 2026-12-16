@@ -23,7 +23,8 @@ function wildsFightOdds(a, b) {
   else if (o.aDies) { k = 'bad'; t = `yours falls; it keeps ${o.bHP} HP`; }
   else { k = 'even'; t = wP(a) ? `deals ${wP(a)}: it keeps ${o.bHP} HP` : 'deals no damage'; }
   if (!back) t += ' (it can’t strike back)';
-  return { k, t, o };
+  const s = k === 'good' ? (life ? 'takes a life' : 'defeats it') : k === 'trade' ? 'trade' : k === 'bad' ? 'yours falls' : wP(a) ? `${wP(a)} damage` : 'no damage';   // v0.99.161 short, for the scene
+  return { k, t, s, o };
 }
 // the enemy to fight: the strongest one it beats and lives; else one it hurts and lives; else an even trade or better
 function wildsBestFoe(D, a) {
@@ -45,10 +46,10 @@ function wildsBlockOdds(c, a) {
 }
 // what a spell's effect does to its target, for the list of targets
 function wildsSpellOdds(f, c) {
-  if (f.k === 'kill') return { k: c.foe ? 'good' : 'bad', t: c.lives > 1 ? 'takes a life' : f.exile ? 'exiles it' : 'destroys it' };
+  if (f.k === 'kill') return { k: c.foe ? 'good' : 'bad', t: c.lives > 1 ? 'takes a life' : f.exile ? 'exiles it' : 'destroys it' };   // (t is short enough for the scene)
   if (f.k !== 'dmg' || !f.n) return null;
   const hp = Math.max(0, wHP(c)); if (f.n >= hp) return { k: c.foe ? 'good' : 'bad', t: c.lives > 1 ? 'takes a life' : c.foe ? 'defeats it' : 'yours falls' };
-  return { k: 'even', t: `${f.n} damage: it keeps ${hp - f.n} HP` };
+  return { k: 'even', t: `${f.n} damage: it keeps ${hp - f.n} HP`, s: `${f.n} damage` };
 }
 // the enemies that will attack on their turn (all but defenders and those with no power), and for how much
 const wildsWillAttack = (D, c) => !wDead(c) && !wHas(c, 'defender') && wP(c) > 0 && !(D.extra > 0);
@@ -107,5 +108,5 @@ function wildsDanger(D) {
 function wildsLogItems(D) { return D.log.length ? D.log.map(s => h('p', { class: 'wd-logl', text: s })) : [h('p', { class: 'wd-none', text: 'Nothing has happened yet.' })]; }
 function wildsToggleLog() {
   const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return false;
-  D.ui = D.ui === 'log' ? (D.phase === 'block' ? 'block' : 'spells') : 'log'; D.sel = null; D.into = true; wildsRender(); return true;
+  D.ui = D.ui === 'log' ? null : 'log'; D.sel = null; wildsRender(); return true;
 }
