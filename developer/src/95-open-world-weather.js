@@ -6,7 +6,8 @@
 //   pays three times the coins, twice the experience, an Elixir, and its card when it is one the Wilds can use. The Bestiary marks the ones you
 //   have beaten (in the save: foils, their names).
 // - Banners: a boss, a legend or the Spirit Dragon is announced with its name across the screen, and a sting.
-const OW_WEATHER = { X: [['rain', 0.2]], G: [['leaves', 0.45], ['rain', 0.25]], B: [['fog', 0.55], ['rain', 0.3]], U: [['rain', 0.35]], W: [['snow', 0.5]], F: [['snow', 0.85]],
+const OW_WEATHER = { X: [['rain', 0.2]], G: [['leaves', 0.45], ['rain', 0.25]], B: [['fog', 0.55], ['rain', 0.3]], U: [['rain', 0.35]], W: [['rain', 0.15]], F: [['snow', 0.85]],   // v0.99.159 no snow on the Sunlit Plains (the owner: "make sure where things are placed make sense")
+ 
   R: [['ash', 0.5]], A: [['ash', 0.4]], K: [['sand', 0.4]], P: [['sand', 0.2]], M: [['rain', 0.4], ['fog', 0.25]], Q: [['rain', 0.25]], O: [['petals', 0.45]], J: [['rain', 0.2]] };
 const OW_WX = { rain: ['Rain', '☂'], snow: ['Snow', '❄'], sand: ['A sandstorm', '≋'], fog: ['Fog', '▒'], leaves: ['Falling leaves', '❦'], petals: ['Petals on the wind', '✿'], ash: ['Ash on the wind', '∴'] };
 function owWeather(st, id) {
@@ -55,8 +56,8 @@ function owFoilWon(st, S) {
 // ---- boss banners
 function owBossIntro(S) {
   const root = document.getElementById('wildsRoot'); if (!root) return;
-  const kind = S.world === 'shrine' ? 'THE FINAL TRIAL' : S.world === 'legend' ? 'LEGEND' : 'BOSS';
+  const kind = S.world === 'shrine' ? 'THE FINAL TRIAL' : S.world === 'legend' ? 'LEGEND' : S.world === 'rival' ? 'A DUELIST CHALLENGES YOU' : S.world === 'beast' ? 'A GREAT BEAST' : 'BOSS';   // v0.99.159
   const el = h('div', { class: 'ow-intro' + (S.world === 'shrine' ? ' gold' : S.world === 'legend' ? ' legend' : ''), role: 'status', 'aria-live': 'polite' },
-    h('span', { class: 'ow-intro-k', text: kind }), h('b', { text: S.foes[0] }), h('span', { class: 'ow-intro-w', text: S.name }));
+    h('span', { class: 'ow-intro-k', text: kind }), h('b', { text: S.banner || S.foes[0] }), h('span', { class: 'ow-intro-w', text: S.world === 'rival' ? wildsList(S.foes) : S.name }));
   root.append(el); sgJingle('boss'); setTimeout(() => el.classList.add('out'), owStill() ? 1200 : 2000); setTimeout(() => el.remove(), owStill() ? 1300 : 2600);
 }

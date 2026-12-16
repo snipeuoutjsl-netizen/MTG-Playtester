@@ -77,7 +77,7 @@ function owBattlePotion() {
   st.bag.potion--; owSave(st); const was = D.life; D.life = Math.min(max, D.life + OW_POTION_LIFE); D.hits.push({ id: 'you', t: '+' + (D.life - was), heal: true }); wildsLog(D, `You drink a Potion: +${D.life - was} life.`); wildsRender();
 }
 // ---- after a fight: experience, drops, what was used
-const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300, legend: t => 35 * t, hunt: t => 25 * t };
+const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300, legend: t => 35 * t, hunt: t => 25 * t, rival: t => 15 * t + 10, beast: t => 40 * t };   // v0.99.159 duelists and great beasts
 // how often a win drops each thing (night: on the wild ground after dark). The Bestiary shows these same numbers
 const OW_DROPS = { wild: { potion: 0.25, elixir: 0.08, card: 0.05 }, night: { potion: 0.4, elixir: 0.15, card: 0.12 }, guard: { potion: 0.5, elixir: 0.2 }, hunt: { potion: 0.5, elixir: 0.25 },
   boss: { potion: 1, elixir: 1 }, legend: { potion: 1, elixir: 1 }, shrine: { potion: 1, elixir: 1, n: 2 } };

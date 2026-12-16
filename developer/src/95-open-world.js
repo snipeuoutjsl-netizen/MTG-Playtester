@@ -140,7 +140,8 @@ function owState() {
     curios: list(v.curios, id => !!owCurio(id)), cpaid: list(v.cpaid, k => OW_CURIO_PAY.some(p => p[0] === k)), secrets: list(v.secrets, id => OW_SECRETS.some(x => x.id === id)),
     mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern, foils: list(v.foils, n => !!WILDS_FOES[n]),   // v0.99.158 the foil creatures beaten (src/95-open-world-weather.js)
     // v0.99.156 (src/95-open-world-quests.js) the quests taken and done, the gear owned and worn
-    quests: owQuestClean(v.quests), gear: list(v.gear, id => !!OW_GEAR[id]), wear: owWearClean(v.wear, list(v.gear, id => !!OW_GEAR[id])) };
+    quests: owQuestClean(v.quests), gear: list(v.gear, id => !!OW_GEAR[id]), wear: owWearClean(v.wear, list(v.gear, id => !!OW_GEAR[id])),
+    ...owHeroClean(v) };   // v0.99.159 renown, duelists, the hound, great beasts, a companion (src/95-open-world-heroes.js)
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -159,6 +160,7 @@ function owSolid(G, st, x, y) {
   if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
   if (G.inside) return OW_ROOM_SOLID.includes(t);
   if (owSecretAt(st, x, y)) return true;   // v0.99.155 someone stands there (src/95-open-world-wonders.js)
+  if (owHeroSolid(st, x, y)) return true;   // v0.99.159 a duelist, the stray hound, a great beast (src/95-open-world-heroes.js)
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
@@ -224,10 +226,10 @@ function owView() {
 }
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it
 function owTry(dir) {
-  const r = owRun; if (!r || r.moving || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;
+  const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
   r.dir = dir; const [ax, ay] = TOWN_DIRS[dir], nx = r.x + ax, ny = r.y + ay, st = owState();
   if (owSolid(r.G, st, nx, ny)) { r.held = null; owBump(nx, ny); return false; }
-  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; r.x = nx; r.y = ny; return true;
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; owDogStep(r, st); r.x = nx; r.y = ny; return true;
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
@@ -260,6 +262,7 @@ function owBump(x, y) {
   if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
   if (G.inside) return owRoomBump(G, st, x, y, t);
   { const sc = owSecretAt(st, x, y); if (sc) { owSecretDlg(sc); return true; } }   // v0.99.155
+  if (owHeroBump(st, x, y)) return true;   // v0.99.159
   if (t === 'z') { owFishSpot(x, y); return true; }
   if ('qmwjR'.includes(t)) return owTownBump(G, st, x, y, t);
   if (t === ',') { const b = owHuntAt(st, x, y); if (b) owHuntDlg(b); return !!b; }
@@ -288,6 +291,7 @@ function owArrive(x, y) {
     const reg = wwRegionAt(x, y);
     if (!st.seen.includes(reg.id)) { st.seen.push(reg.id); owSay(reg.tier ? `${reg.name}${reg.colour ? `, the ${reg.colour} land` : ''}. Danger ${WW_STARS(reg.tier)}.` : reg.name); }
     if (r.lastReg && r.lastReg !== reg.id) owHud(); r.lastReg = reg.id;
+    { const f = owHeroArrive(st, x, y, reg); if (f === 'stop') return true; if (f === 'dug') { owSave(st); owHud(); return false; } }   // v0.99.159 (src/95-open-world-heroes.js)
     { const cu = owCurioAt(st, x, y); if (cu) { owSave(st); owFoundCurio(cu.id); return false; } }   // v0.99.155 a curio on the ground
     if (t === ',' && reg.tier > 0) {
       if (st.repel > 0) { st.repel--; if (!st.repel) owSay('The Repel wears off: wild creatures can find you again.'); owSave(st); owHud(); return false; }
@@ -314,7 +318,7 @@ function owFight(S) {
   owMeet(st, S.foes); owSave(st);   // the Bestiary: these creatures are met now
    const root = document.getElementById('wildsRoot'); if (!root) return;
   const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } owFoilStart(D, S); } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); if (['boss', 'legend', 'shrine'].includes(S.world)) owBossIntro(S); }, 520);   // v0.99.158 its name across the screen
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } owFoilStart(D, S); owAllyStart(D, S); } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); if (['boss', 'legend', 'shrine', 'rival', 'beast'].includes(S.world)) owBossIntro(S); }, 520);   // v0.99.158 its name across the screen
 }
 function owMetNow(foes) { const st = owState(); owMeet(st, foes); owSave(st); }   // you walked up to them: they are in the Bestiary
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
@@ -389,7 +393,10 @@ function owDuelEnd(D, won, why) {
   else if (S.world === 'boss') { const first = !st.bosses.includes(S.land); if (first) { st.bosses.push(S.land); coins = 60 + 20 * S.tier; pack = 1; extra = owPrize(S.land, st); } else coins = 20; }
   else if (S.world === 'legend') { coins = 40 + 15 * S.tier; if (!st.legends.includes(S.land)) { st.legends.push(S.land); pack = 1; extra = `${S.foes[0]} bows, and joins you: ${owGainCard(S.foes[0], 'beat a legend')}`; } }
   else if (S.world === 'shrine') { const first = !st.bosses.includes('S'); if (first) { st.bosses.push('S'); coins = 300; pack = 2; extra = 'The Spirit Dragon is beaten: you are the Champion of the Open World! Far to the north, past the Tidewater Isles, something has come unsealed.'; } else coins = 50; }
+  else if (S.world === 'rival') { const w = owRivalWon(st, S); coins = w.coins; extra = w.extra; }   // v0.99.159 (src/95-open-world-heroes.js)
+  else if (S.world === 'beast') { const w = owBeastWon(st, S); coins = w.coins; pack = w.pack; extra = w.extra; }
   if (S.foil) { coins *= 3; extra = owFoilWon(st, S); }   // v0.99.158 a foil: treasure
+  extra = [extra, owAllyAfter(D, st), owFameWin(st, S, pack)].filter(Boolean).join(' ');   // v0.99.159 your companion; renown
   // v0.99.138 the expedition: life and mana level carry on, the cards cast are used (creatures still standing come back), experience, drops
   owSpend(D, st); if (Number.isFinite(D.life)) st.life = Math.max(1, Math.min(before.max, D.life)); if (Number.isFinite(D.max)) st.mana = Math.max(1, Math.min(10, D.max));
   const pages = owPagesDue(st), found = owBeat(st, S.foes), page = owPagesDue(st).filter(id => !pages.includes(id)).map(id => owLow(wwLand(id).name));
@@ -427,11 +434,13 @@ function owDraw(ts) {
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
   owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
+  owDrawHeroes(ctx, r, st, ox, oy, ts);   // v0.99.159 duelists, the hound, a great beast, buried treasure (src/95-open-world-heroes.js)
   if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
     townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left'); }
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
+  owDrawSweep(ctx, r, ts);   // v0.99.159 a great beast's shadow
   owDrawWeather(ctx, r, st, ox, oy, ts);   // v0.99.158 rain, snow and the rest (src/95-open-world-weather.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }

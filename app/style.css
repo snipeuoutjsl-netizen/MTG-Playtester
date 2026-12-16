@@ -3549,3 +3549,7 @@ body.a11y-calm .ow-menu-wrap, body.a11y-calm .ow-mi::before { animation: none; }
 /* touch screens (the Retroid's too): a Menu button and rows big enough for a thumb; on a short wide screen the commands sit in two columns */
 @media (pointer: coarse) { .ow-menu-btn { min-height: 40px; padding: 6px 14px; font-size: 14px; } .ow-mi { min-height: 38px; } }
 @media (pointer: coarse) and (max-height: 430px) and (min-width: 521px) { .ow-menu-cmds { display: grid; grid-template-columns: 1fr 1fr; align-content: start; } .ow-mi { padding-top: 4px; padding-bottom: 4px; } }
+/* v0.99.159 on a handheld the app's layout is shrunk to fit (--vpk), which left the Open World's corners, its menu and the side games' windows with
+   words about 7 px high on the Retroid. They are drawn larger by the same factor as a battle (at most 1.5x). Upright phones keep their own layout. */
+.ow-hudl, .ow-hudr, .ow-place, .ow-say, .ow-menu-wrap, #wildsRoot .town-dlg > .town-box { zoom: clamp(1, var(--vpk, 1), 1.5); }
+html.portrait-ui .ow-hudl, html.portrait-ui .ow-hudr, html.portrait-ui .ow-place, html.portrait-ui .ow-say, html.portrait-ui .ow-menu-wrap, html.portrait-ui #wildsRoot .town-dlg > .town-box { zoom: 1; }
