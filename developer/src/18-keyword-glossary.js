@@ -37,6 +37,15 @@ const KEYWORDS = [
   ['Evoke', /\bevoke\b/i, 'You may cast this for its evoke cost. If you do, it’s sacrificed when it enters the battlefield.'],
   ['Madness', /\bmadness\b/i, 'If you discard this card, you may cast it for its madness cost instead of putting it into your graveyard.'],
   ['Dash', /\bdash\b(?=\s*[{—])/i, 'You may cast this for its dash cost. It gains haste and returns to your hand at end of turn.'],
+  ['Sneak', /\bsneak\b/i, 'During your declare blockers step, cast this for its sneak cost by also returning an unblocked attacker you control to hand. A permanent enters tapped and attacking.'],
+  ['Freerunning', /\bfreerunning\b/i, 'You may cast this for its freerunning cost if an Assassin or commander you controlled dealt combat damage to a player this turn.'],
+  ['Conspire', /\bconspire\b/i, 'As you cast this, you may tap two untapped creatures you control that share a color with it. If you do, copy it.'],
+  ['Demonstrate', /\bdemonstrate\b/i, 'When you cast this, you may copy it. If you do, an opponent also copies it.'],
+  ['Teamwork', /\bteamwork\b/i, 'As you cast this, you may tap any number of creatures you control with the total power shown, for a bonus.'],
+  ['Assist', /\bassist\b/i, 'Another player can pay some of the generic mana in this spell\u2019s cost.'],
+  ['Skulk', /\bskulk\b/i, 'This creature can\u2019t be blocked by creatures with greater power.'],
+  ['Start your engines!', /\bstart your engines!/i, 'If you have no speed, it becomes 1. It goes up by 1 once on each of your turns when an opponent loses life, up to 4 (max speed).'],
+  ['Max speed', /\bmax speed\b/i, 'This ability works only while your speed is 4.'],
   ['Ninjutsu', /\bninjutsu\b/i, 'Pay the cost and return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking.'],
   ['Toxic', /\btoxic \d/i, 'Whenever this creature deals combat damage to a player, that player gets that many poison counters.'],
   ['Infect', /\binfect\b/i, 'Deals damage to creatures as -1/-1 counters and to players as poison counters.'],
@@ -653,7 +662,7 @@ function dealCombatDamage(){
   if(state.oppLife<=0) log(`Goldfish kill on turn ${state.turn}`);
   if(lifeGain>0 && lifeGainBlocked()){ log(`Lifelink: no life gained (${lifeGainBlocked().g.name})`); lifeGain=0; }
   if(lifeGain>0){ state.life+=lifeGain; log(`Lifelink: gained ${lifeGain} life (${lifeParts.join(', ')}) → ${state.life}`); toast(`Lifelink: +${lifeGain} life`, `You are now at ${state.life}.`); for(const n of gains) fireTrigger('lifegain',{amount:n}); }   // v0.99.143 each source's lifelink is its own life-gaining event (CR 702.15e)
-  noteCombatDealers(dealers); commanderDamage(dealers);
+  noteCombatDealers(dealers); commanderDamage(dealers); noteFreerun(fxHits.map(x=>(findCard(x.id)||{}).card));   // v0.99.150 freerunning (702.173a)
   for(const d of dealers) fireTrigger('combatdmg',{card:d, amount:dealtBy.has(d.id)?dealtBy.get(d.id):powerOf(d).n});
   // v0.99.127 the practice opponent's 1/1 blocker: the attacker dealt combat damage to a creature (and any trample damage to the player), and the 1/1 deals 1 back
   if(!(state.fx||[]).some(e=>e.kind==='fog')){

@@ -36,6 +36,7 @@ const GS_ICON = {
   poison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5"/>',
   opppoison: '<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/><path d="M9.500 15h5M12 12.500v5"/>',   // v0.99.113 the opponent's poison
   dungeon: '<path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/><path d="M4 13h3M17 13h3"/>',
+  speed: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M6.500 16h1M16.500 16h1M12 9.500v1"/>',   // v0.99.150
   experience: '<path d="M12 3l2.600 5.600 6 .8-4.400 4.200 1.100 6L12 16.700 6.700 19.600l1.100-6L3.400 9.400l6-.8z"/>'
 };
 function gameStates() {
@@ -61,6 +62,7 @@ function gameStates() {
   add('energy', 'Energy', (gs.energy || 0) > 0, gs.energy || '', 'Energy counters (rule 107.14): you pay them with {E}. Click to add one, right-click to remove one.', { counter: 'energy' });
   add('poison', 'Poison', (gs.poison || 0) > 0, gs.poison || '', 'Poison counters (rule 704.5c): at ten or more you lose the game. Click to add one, right-click to remove one.', { counter: 'poison' });
   add('opppoison', 'Opponent poison', (gs.oppPoison || 0) > 0, gs.oppPoison || '', 'Poison counters on your opponent (infect, toxic, proliferate): at ten they lose. Click to add one, right-click to remove one.', { counter: 'oppPoison' });   // v0.99.113
+  if (speedNow() !== null) add('speed', 'Speed', true, String(speedNow()), `Your speed (rule 702.179): ${speedNow()}${speedNow() >= 4 ? ', max speed' : ''}. It goes up by 1 once on each of your turns when an opponent loses life, up to 4. "Max speed" abilities work only at 4.`, { functional: true });   // v0.99.150
   add('experience', 'Experience', (gs.exp || 0) > 0, gs.exp || '', 'Experience counters: some cards count them. Click to add one, right-click to remove one.', { counter: 'exp' });
   return L;
 }

@@ -12,6 +12,8 @@ const ALT_KW = [
   { cr: '702.76', kw: 'prowl', cond: 'If an opponent was dealt combat damage by a creature you controlled that shares a type with this card', test: c => prowlWhy(c) },
   { cr: '702.94', kw: 'miracle', cond: 'As you draw it, if it is the first card you drew this turn', test: c => (c.miracleNow ? '' : 'miracle only works right after you draw this card as the first card you draw this turn') },
   { cr: '702.143', kw: 'foretell', cond: 'It was foretold on an earlier turn', test: c => (c.fromExile && c.foretold && state.turn > c.foretold ? '' : 'it has not been foretold on an earlier turn') },
+  { cr: '702.173', kw: 'freerunning', cond: 'If a player was dealt combat damage this turn by an Assassin or commander you controlled', test: () => freerunWhy() },   // v0.99.150
+  { cr: '702.190', kw: 'sneak', cond: 'During your declare blockers step, also return an unblocked attacker you control to its owner\'s hand', test: () => sneakWhy(), comps: () => sneakComps(), note: 'A permanent enters tapped and attacking.' },   // v0.99.150
   { cr: '702.117', kw: 'surge', cond: 'If you or a teammate has cast another spell this turn', test: () => (spellsCastNow() > 0 ? '' : 'you have not cast another spell this turn') }
 ];
 function altKwLine(line, c) {
@@ -19,7 +21,7 @@ function altKwLine(line, c) {
     if (im) { const cs = parseCostComps(im[2], c.name); return { kind: 'impending', cr: '702.176', label: `Impending ${im[1]}`, mana: manaOf(cs), comps: cs.filter(x => x.k !== 'mana'), cond: '', test: null, note: `It enters with ${im[1]} time counters and is not a creature until the last is removed.` }; } }
   for (const k of ALT_KW) {
     let m = line.match(new RegExp('^' + k.kw + '\\s+((?:\\{[^}]+\\})+)\\s*$', 'i'));
-    if (m) return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1), mana: m[1], comps: [], cond: k.cond, test: k.test || null, note: k.note || '', reduceBySac: !!k.reduceBySac, comps: k.reduceBySac ? parseCostComps('Sacrifice a creature', c.name).map(x => Object.assign(x, { emerge: true })) : [] };
+    if (m) return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1), mana: m[1], comps: [], cond: k.cond, test: k.test || null, note: k.note || '', reduceBySac: !!k.reduceBySac, comps: k.reduceBySac ? parseCostComps('Sacrifice a creature', c.name).map(x => Object.assign(x, { emerge: true })) : k.comps ? k.comps(c) : [] };
     m = line.match(new RegExp('^' + k.kw + '\\s*[\\u2014-]\\s*(.+?)\\.?$', 'i'));
     if (m) { const cs = parseCostComps(m[1], c.name); return { kind: k.kw, cr: k.cr, label: k.kw[0].toUpperCase() + k.kw.slice(1) + ' — ' + m[1].replace(/\.$/, ''), mana: manaOf(cs), comps: cs.filter(x => x.k !== 'mana'), cond: k.cond, test: k.test || null, note: k.note || '' }; }
   }
