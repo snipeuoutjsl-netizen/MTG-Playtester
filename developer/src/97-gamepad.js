@@ -78,8 +78,8 @@ function padDo(name, walker) {
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
   else if (name === 'Start') { if (walker) walker.start(); else padTable(' '); }
   else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
-  else if (name === 'L1') padTable('z', true);
-  else if (name === 'R1') padTable('u');
+  else if (name === 'L1') { if (battle) padBattleList(-1); else padTable('z', true); }
+  else if (name === 'R1') { if (battle) padBattleList(1); else padTable('u'); }
 }
 // One press of a button or a direction, as the loop handles it, starting from what has the focus (the rules suite presses buttons with it)
 function padPress(name) {
@@ -113,6 +113,14 @@ function padWalker() {
 function padWalkStop() { if (PAD.walkDir) padSend(PAD_ARROW[PAD.walkDir], 'keyup'); PAD.walkDir = null; }
 // ---- battles: the Wilds' and the Open World's (src/94-wilds.js), while no window is open over them
 function padBattle() { try { return !!(wildsDuel && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .town-dlg')); } catch (e) { return false; } }
+// v0.99.152 L1/R1 in a battle: the previous or next list of the phase's commands (Spells, Fight, Bag; or Block, Spells, Bag), with the highlight in it
+function padBattleList(d) {
+  const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return;
+  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'], v = wildsView(D), i = Math.max(0, ok.indexOf(v === 'foe' ? 'fight' : v));
+  D.ui = ok[(i + d + ok.length) % ok.length]; D.sel = null; D.into = true; wildsRender(); padFind(); padBlip('menu');
+}
+// a soft blip as the highlight moves or presses, in the side games only (the card table has its own sounds)
+function padBlip(k) { if (document.getElementById('wildsRoot') || document.getElementById('townRoot')) try { sfx(k, true); } catch (e) { /* no sound */ } }
 function padBattleKey(k) { const a = document.activeElement; (a && a !== document.body ? a : document).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
 // ---- what the highlight can reach
 // one of the element's own points is the topmost thing on screen (a window, a menu or the next card in a fanned hand can hide the rest)
@@ -168,6 +176,8 @@ function padBest(cands, from, d) {
 // where the highlight starts: what has the focus, else a window's main button, else whatever is nearest the middle of the screen
 function padFirst(cands) {
   const a = document.activeElement, f = a && cands.find(c => c.el === a); if (f) return f;
+  if (padBattle()) { const w = ['#wdBox .wd-card:not(.no)', '#wdBox .wd-list button:not([disabled]):not(.no)', '#wdBox .wd-chip:not([disabled])', '#wdBox .wd-cmdb[aria-pressed="true"]'];   // v0.99.152 in a battle: something to do, never End turn first
+    for (const s of w) { const c = cands.find(x => x.el.matches(s)); if (c) return c; } }
   const p = cands.find(c => c.el.matches('.primary')); if (p) return p;
   let best = null, bs = Infinity; for (const c of cands) { if (c.off) continue; const dd = Math.hypot(c.r.left + c.r.width / 2 - innerWidth / 2, c.r.top + c.r.height / 2 - innerHeight / 2); if (dd < bs) { bs = dd; best = c; } }
   return best || cands[0];
@@ -217,7 +227,7 @@ function padMove(d) {
   PAD.under = null;
   if (cur.el.matches('input[type=range]') && (d === 'left' || d === 'right')) { padRange(cur.el, d === 'right' ? 1 : -1); return; }
   const best = padBest(cands.filter(c => c.el !== cur.el && !c.el.contains(cur.el) && !cur.el.contains(c.el)), cur.r, d);
-  if (best) { padSet(best.el); return; }
+  if (best) { padSet(best.el); padBlip('menu'); return; }
   const se = document.scrollingElement, dy = d === 'down' ? 1 : d === 'up' ? -1 : 0, dx = d === 'right' ? 1 : d === 'left' ? -1 : 0;   // nothing further that way: the page scrolls
   if (se) se.scrollBy(dx * innerWidth * 0.6, dy * innerHeight * 0.6);
 }
@@ -243,7 +253,7 @@ function padA() {
     const t = performance.now(), id = el.dataset.id, dbl = PAD.lastA.id === id && t - PAD.lastA.t < 500;
     PAD.lastA = dbl ? { id: null, t: 0 } : { id, t };
     padMouse(el, dbl ? 'dblclick' : 'click');
-  } else el.click();
+  } else { padBlip('pick'); el.click(); }
   PAD.find = !PAD.cur || !PAD.cur.isConnected; PAD.fixT = 0;   // what it did may have drawn the screen again
 }
 function padX() {
@@ -276,13 +286,13 @@ function padSettings() {
 function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
-  const sw = padSwapped(), A = sw ? 'B' : 'A', B = sw ? 'A' : 'B', X = sw ? 'Y' : 'X', Y = sw ? 'X' : 'Y';
+  const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
   const what = padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
-    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
     : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
   const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),
-    h('span', { class: 'pad-tip-small', text: 'Confirm on the right? Settings → Accessibility → Nintendo-style buttons.' }));
+    h('span', { class: 'pad-tip-small', text: 'A and B the wrong way round? Settings → Accessibility → Nintendo-style buttons.' }));
   host.append(tip); setTimeout(() => tip.classList.add('on'), 20); setTimeout(() => { tip.classList.remove('on'); setTimeout(() => tip.remove(), 400); }, 7000);
 }
 window.addEventListener('gamepadconnected', () => { padStart(); if (!PAD.seen) { PAD.seen = true; padMode(true); padHello(); } });

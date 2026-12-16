@@ -3091,6 +3091,11 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wm-left { max-height: 32vh; overflow-y: auto; margin: 8px 0 0; padding-left: 20px; font-size: 12px; color: #c9c2e0; }
 .wd { flex: 1 1 auto; min-height: 0; width: min(100%, 1280px); display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: 4px 4px 6px; }
 .wd-hud { width: min(100%, 1280px); }
+/* v0.99.152 the app shrinks its whole layout to fit a small screen (--vpk: layout pixels per screen pixel), which left battle text about 7 px high
+   on a handheld such as the Retroid Pocket. A battle is drawn larger by that factor again (at most 1.5x), so its words stay readable; the scene and
+   the windows still share the height, and nothing scrolls. Upright phones keep their own layout. */
+.wd, .wd-hud { zoom: clamp(1, var(--vpk, 1), 1.5); }
+html.portrait-ui .wd, html.portrait-ui .wd-hud { zoom: 1; }
 /* v0.99.129 the battle scene, a side view: wildsStage places everyone in pixels (enemies left, your creatures in front of you, you on the right) */
 /* v0.99.151 the scene takes whatever height the message window and the menu leave, so the battle fits any screen (wildsStage lays it out in that size) */
 .wd-stage { position: relative; flex: 3 1 0; min-height: 120px; width: 100%; overflow: hidden; border: 4px solid #f4ecd8; box-shadow: 0 0 0 4px #000; background: #1c1830; }
@@ -3151,9 +3156,9 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wd-menu { flex: 2 1 0; min-height: 150px; max-height: 270px; display: flex; gap: 12px; }
 .wd-win { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 6px 8px; }
 .wd-win .wd-prompt { flex: none; text-align: left; font-size: 12px; color: #ffd447; }
-.wd-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 6px; padding: 2px 6px 4px 2px; }
+.wd-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 6px; padding: 2px 6px 4px 14px; }
 .wd-none { grid-column: 1 / -1; margin: 4px 2px; font-size: 12px; color: #c9c2e0; }
-.wd-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; min-height: 46px; padding: 4px 8px; border: 2px solid #4a4466; border-radius: 0; background: #2a2440; box-shadow: 2px 2px 0 #000; color: #fff4d6; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.wd-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; min-height: 46px; padding: 4px 8px; border: 2px solid #4a4466; border-radius: 0; background: #2a2440; box-shadow: 2px 2px 0 #000; color: #fff4d6; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .wd-row.foe { border-color: #d9774a; } .wd-row.mine { border-color: #5aa04a; } .wd-row.tgt { border-color: #3fd47a; } .wd-row.mana { border-color: #6fc3ff; } .wd-row.bag { border-color: #9fd3ff; }
 .wd-row.no, .wd-row[disabled] { opacity: .55; } .wd-row[disabled] { cursor: not-allowed; box-shadow: none; } div.wd-row { cursor: default; box-shadow: none; }
 .wd-rname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -3163,13 +3168,21 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .wd-list .wd-card { width: auto; min-width: 0; min-height: 46px; gap: 1px; }
 .wd-list .wd-ctext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wd-list .wd-blockp { grid-column: 1 / -1; max-height: none; overflow: visible; }
-.wd-cmds { flex: none; width: clamp(210px, 26%, 320px); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.wd-cmds { flex: none; width: clamp(236px, 28%, 320px); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
 .wd-cmds .wd-me { justify-content: space-between; gap: 4px 8px; font-size: 12px; }
 .wd-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(32px, 1fr); gap: 6px; }
 .wd-grid .wd-none { margin: auto; text-align: center; }
 .wd-grid > :only-child { align-self: start; min-height: 42px; }
 .wd-cmdb { position: relative; min-width: 0; min-height: 32px; padding: 4px 6px 4px 20px; border: 2px solid #4a4466; border-radius: 0; background: #2a2440; box-shadow: 2px 2px 0 #000; color: #fff4d6; font: inherit; font-size: 13px; font-weight: bold; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .wd-cmdb.wide { grid-column: 1 / -1; }
+/* v0.99.152 with a controller: a bouncing pointer beside the highlighted row or card, as in old console RPGs, and the buttons under the commands */
+body.pad-on .wd-list .wd-row.pad-cur::before, body.pad-on .wd-list .wd-card.pad-cur::before { content: '\25B6'; position: absolute; left: -14px; top: 50%; transform: translateY(-50%); z-index: 2; font-size: 11px; line-height: 1; color: #ffd447; text-shadow: 1px 1px 0 #000; animation: wd-nudge .5s steps(2) infinite; }
+@keyframes wd-nudge { 50% { margin-left: -3px; } }
+body.a11y-calm .wd-list .pad-cur::before { animation: none; }
+.wd-keys { display: none; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 5px; margin: 0 0 0 auto; font-size: 11px; color: #c9c2e0; }
+body.pad-on .wd-keys { display: flex; }
+.wd-key { min-width: 17px; padding: 0 4px; border: 1px solid #c9c2e0; border-radius: 9px; color: #fff4d6; font-size: 10px; line-height: 15px; text-align: center; }
+.wd-keys span { margin-right: 4px; }
 .wd-cmdb.primary { background: #a83a3a; border-color: #ffd447; text-align: center; }
 .wd-cmdb[aria-pressed="true"] { border-color: #ffd447; background: #3a3260; }
 .wd-cmdb[aria-pressed="true"]::before, .wd-cmdb:focus-visible::before, .wd-cmdb.pad-cur::before { content: '\25B6'; position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 9px; color: #ffd447; }
@@ -3206,6 +3219,7 @@ body.wilds-on #modalRoot .backdrop { z-index: 8500; }
 .ow-stat { color: #fff4d6; }
 @media (prefers-reduced-motion: reduce) {
   .wd-spr, .wd-unit .wd-body, .wd-unit .wd-body::before, .wd-stage.attack::after, .wd-ghost, .wd-pop { animation: none !important; }
+  .wd-list .pad-cur::before { animation: none !important; }
   .wd-ghost { opacity: .3; } .wd-pop { transform: translate(-50%, -12px); }
 }
 /* v0.99.129 your Wilds cards: the deck builder, the Wilds counter at the Card Shop, and the outfit rack */
