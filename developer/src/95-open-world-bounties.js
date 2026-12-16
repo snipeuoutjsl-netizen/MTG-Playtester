@@ -87,7 +87,7 @@ function owHuntWon(st, n) {
 }
 // the hunted creatures in view: the creature itself (before the dark is drawn), then a mark over it that shows in the dark
 function owDrawHunts(ctx, r, st, ox, oy, ts, mark) {
-  if (r.G.dg) return; for (const b of st.hunts) { if (!owHuntAt(st, b.x, b.y)) continue; const px = b.x * TS - ox, py = b.y * TS - oy, bob = Math.floor(Math.abs(Math.sin(ts / 400 + b.x)) * 2); if (px < -24 || py < -24 || px > r.vw * TS + 8 || py > r.vh * TS + 16) continue;
+  if (r.G.dg || r.G.inside) return; for (const b of st.hunts) { if (!owHuntAt(st, b.x, b.y)) continue; const px = b.x * TS - ox, py = b.y * TS - oy, bob = Math.floor(Math.abs(Math.sin(ts / 400 + b.x)) * 2); if (px < -24 || py < -24 || px > r.vw * TS + 8 || py > r.vh * TS + 16) continue;
     if (!mark) { ctx.fillStyle = '#00000040'; ctx.fillRect(px + 1, py + 13, 14, 3); ctx.drawImage(owSprite(b.n), px - 4, py - 8 - bob, 24, 24); }
     else { ctx.fillStyle = '#000'; ctx.fillRect(px + 5, py - 17 - bob, 6, 10); ctx.fillStyle = '#ff9af0'; ctx.fillRect(px + 7, py - 16 - bob, 2, 5); ctx.fillRect(px + 7, py - 10 - bob, 2, 2); } }
 }

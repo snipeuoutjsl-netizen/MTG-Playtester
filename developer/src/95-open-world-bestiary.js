@@ -72,7 +72,7 @@ function owBeastPic(e, known) { const f = WILDS_FOES[e.n], cv = wildsSpriteCv({ 
 let owBookLand = '';   // the page it was left on
 function owBook(land) {
   const root = sgRoot(); if (!root) return null; const old = root.querySelector('.town-dlg'); if (old) old.remove();
-  const st0 = owState(), knownLand = (st, r) => st.seen.includes(r.id) || r.colour || r.id === 'X', order = WILDS_REGIONS.slice().sort((a, b) => a.tier - b.tier), here = st0.dg ? st0.dg.id : wwRegionAt(owRun ? owRun.x : st0.x, owRun ? owRun.y : st0.y).id;
+  const st0 = owState(), knownLand = (st, r) => st.seen.includes(r.id) || r.colour || r.id === 'X', order = WILDS_REGIONS.slice().sort((a, b) => a.tier - b.tier), here = st0.dg ? st0.dg.id : st0.room ? st0.room[0] : wwRegionAt(owRun ? owRun.x : st0.x, owRun ? owRun.y : st0.y).id;
   owBookLand = land || (root.dataset.ow && here !== 'X' ? here : owBookLand || 'G'); let pick = '';   // out in the world it opens at the land you are in
   const total = h('span', { class: 'bk-total', 'aria-live': 'polite' }), chips = h('div', { class: 'ws-chips bk-chips', role: 'group', 'aria-label': 'Lands' }), bar = h('i'), line = h('span', { class: 'bk-line' }), claim = h('button', { class: 'town-btn primary bk-claim', onclick: () => { const c = owPagePay(owBookLand); draw(); if (c) { note.textContent = `+${c} coins and a pack: open it at the Card Shop in town.`; if (owRun) owHud(); } const f = chips.querySelector('.on'); if (f) f.focus(); } });
   const note = h('p', { class: 'bk-note', 'aria-live': 'polite' }), grid = h('div', { class: 'bk-grid', role: 'group', 'aria-label': 'Creatures' }), card = h('div', { class: 'bk-card', 'aria-live': 'polite' });
