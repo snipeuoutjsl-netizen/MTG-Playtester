@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.155';
+const APP_VERSION = '0.99.156';
 const CHANGELOG = [
+  { v: '0.99.156', title: 'Quests, a Journal, and gear to wear', notes: ["QUESTS: eighteen people across the lands have work for you. Someone with a quest has a yellow ! over their head; talk to them to hear it, and agree or say not now. When you have done what they asked, their mark turns to a blue ? and the Journal button lights up: go back and hand it in for coins, Potions, Elixirs, Lotus Petals, Repels, bait or gear.", "Quests ask you to beat creatures (counted from when you agree, so earlier wins do not count), catch a fish, beat a land's legend, find a curio, walk to a land, or bring Potions. Some of the creatures only come out at night, and the quest says so.", "THE JOURNAL (the Journal button, J on a keyboard, L1 on a controller): what to do next on the main road (which dungeon, the Shrine, then the legends), the quests you have and where to take them, and how much of the world you have done, from lands walked to fish caught, with an overall percentage. It also opens your gear, curios and the Bestiary.", "GEAR: a weapon, an armour and a charm, worn together. They work in every Open World fight. Ten pieces: the Short Sword (+1/+0 for your creatures), the Benalish Longsword (+1/+0 and 2 more life), Bonesplitter (+2/+0), the Leather Jerkin (+2 life), the Fur Cloak (+3 life), Benalish Plate (+5 life), the Mind Stone (+1 mana on your first turn), the Blessed Silver Charm (1 life at the start of each of your turns), the Kraken-Tooth Charm (+0/+1) and the Lightning Greaves (haste). Most are quest rewards; Benalia sells the Short Sword and the Plate. Change what you wear in Items, Gear (or the Journal).", "The Open World's bar has a Journal button; 'Back to town' is now just 'Town', so the bar still fits on two rows on a handheld."] },
   { v: '0.99.155', title: 'Fishing spots, curios to collect, secret characters and mounts', notes: ["FISHING IN THE OPEN WORLD: look for rings on the water where fish are rising, in ten lands (the Crossroads lake, the Deepwood, the Gloomfen, the isles, a hole in the ice, under the iron bridge, Benalia's garden pond, the river by Kinsbaile, Sea Gate's harbour and the Luxa). Walk into one to fish. Each land has two fish of its own, from the Mossback Gar to the Tazeem Swordfish; the Trader in town buys them all. Bait is sold at every shop and market stall.", "PLANAR CURIOS: 24 things to find. 15 glint on the ground in far corners of the lands, 3 are fished up and 6 are gifts. Find them in Items, Curios (L1 on a controller). The expedition master at Sea Gate's Expeditionary House pays for every 6.", "SECRET CHARACTERS: seven famous travellers of the planes appear only sometimes: one by day, two at night, one only once a legend is beaten, one only with three emblems, and one always there if you can find him. Rumours in the towns point the way. Meet them all, and the last one gives you something special.", "MOUNTS: buy a Benalish warhorse at Benalia's stables (once you hold an emblem) or a springjack from a Kinsbaile farmer. Press R (R1 on a controller) to ride or get down. Riding is faster and wild creatures find you half as often. You get down at doors.", "NEW ITEMS: Lotus Petals (+1 mana for a turn in a fight, from the Bag), sold in Naktamun and Sea Gate, and a Lantern that lights up the night, sold in Thraben."] },
   { v: '0.99.154', title: 'A bigger world: six new lands, four towns and buildings to walk into', notes: ["THE OPEN WORLD IS TWICE AS BIG: it is now four lands by four, with six new lands to the east and south.", "Benalia (Dominaria): a walled knights' city with an inn, an outfitter, the Hall of the Seven Families, the chapel of Serra and the Benalish stables.", "The Goldmeadow (Lorwyn): Kinsbaile, a kithkin village of round thatched cottages among the wheat.", "The Saltwind Coast (Zendikar): Sea Gate on the shore, with a lighthouse, the Salt and Anchor and the Expeditionary House.", "The Hedron Fields (Zendikar): wild ground under floating hedrons.", "The Moorland (Innistrad): Thraben, with its cathedral, an apothecary and shuttered houses. Lady Orca waits behind the grave gate.", "The Sunscorched Desert (Amonkhet): Naktamun, with the Temple of the Gods and a bazaar.", "WALK INTO BUILDINGS: step onto a door to go inside. Inns let you sleep till morning or till night for 10 coins (life to full, used cards back); shops sell Potions, Elixirs and Repels; priests heal you; bookshelves have books to read, and some rooms have a chest.", "Towns have people to talk to, signs, statues, market stalls, wells and lamps that light up at night.", "35 new creatures to meet, among them five legends (Sir Shandlar of Eberyn, Torsten Von Ursus, Jerrard of the Closed Fist, Lady Orca and the Elder Dragon Palladia-Mors), and 15 new cards to win.", "The signs at the edges of the old lands now point the way, and the map shows all 16 lands."] },
   { v: '0.99.153', title: 'A living world: spell effects, moving creatures, birds and cloud shadows', notes: ["BATTLES MOVE. At the start of a fight everyone walks in: the enemies from the left, you and your creatures from the right.", "Creatures shuffle from foot to foot while they wait, one pixel at a time.", "An attacker runs at its enemy and back, and when the enemies attack each one runs at its blocker, or at you.", "SPELLS HAVE EFFECTS in their colour: you raise your hands, a bolt flies from you to the target and bursts there, and its damage shows as it lands.", "A spell that hits every creature sweeps a wave across the field; a boost, a gain of life or a draw rises in sparkles.", "A creature you cast arrives from a flash of light in a ring on the ground, and so do tokens. A creature's own enters ability flies from that creature.", "When you win, you and your creatures jump for joy.", "THE OPEN WORLD has a sky: the shadows of clouds drift over the ground, and flocks of birds cross overhead with their shadows below them (gulls over the isles and the heights, crows in the barrens, bats by night).", "Calm motion (Settings, Accessibility) or your system's reduced motion turns all of it off."] },
@@ -21359,8 +21360,10 @@ const wRelic = k => !!(wildsDuel && wildsDuel.relics && wildsDuel.relics.some(n 
 const wBase = c => c.p + c.pp + c.ctr + c.t + c.pt + c.ctr;
 const wEmerald = c => !c.foe && wRelic('emerald') && wildsDuel.mine.filter(x => !x.dead).reduce((a, x) => (!a || wBase(x) < wBase(a) ? x : a), null) === c;
 const wBuff = c => c.foe ? 0 : (wRelic('ruby') ? 1 : 0) + (wEmerald(c) ? 3 : 0);
-const wHas = (c, k) => c.kw.includes(k) || (k === 'haste' && !c.foe && wRelic('ruby'));
-const wP = c => Math.max(0, c.p + c.pp + c.ctr + wBuff(c)), wT = c => c.t + c.pt + c.ctr + wBuff(c);
+// v0.99.156 the Open World's gear (src/95-open-world-quests.js): D.gear { pow, tough, regen, haste, mana }
+const wGear = (c, k) => c.foe ? 0 : (wildsDuel && wildsDuel.gear && wildsDuel.gear[k]) || 0;
+const wHas = (c, k) => c.kw.includes(k) || (k === 'haste' && !c.foe && (wRelic('ruby') || wGear(c, 'haste') > 0));
+const wP = c => Math.max(0, c.p + c.pp + c.ctr + wBuff(c) + wGear(c, 'pow')), wT = c => c.t + c.pt + c.ctr + wBuff(c) + wGear(c, 'tough');
 const wHPMax = c => wT(c), wHP = c => wT(c) - c.dmg;
 const wDead = c => c.dead || wHP(c) <= 0;
 const wildsWho = c => (c.foe ? c.name : 'your ' + c.name);
@@ -21557,6 +21560,7 @@ function wildsNextTurn(D) {
   D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {};
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
+  const regen = (D.gear && D.gear.regen) || 0, cap = D.maxLife || 20; if (regen && D.life < cap) { D.life = Math.min(cap, D.life + regen); wildsLog(D, `Your charm: +${regen} life.`); }   // v0.99.156
   wildsRelicsTurn(D);
 }
 // v0.99.136 the relics that act at the start of your turns: Black Lotus +3 mana, Mox Pearl +2 life, Mox Sapphire a card, Mox Jet 1 HP from each enemy
@@ -22892,7 +22896,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'F': { ground(); rect('#5a3a24', 3, 12, 10, 2); const f = Math.floor(ts / 160) % 2; rect('#ff8a3a', 5, 7 + f, 6, 5 - f); rect('#ffd447', 7, 5 + f, 2, 5); return; }
     case 'V': { ground(); const dry = (st.revived || []).includes(id), f = Math.floor(ts / 300) % 3; rect('#7a7a86', 2, 6, 12, 9); rect('#9a9aa6', 3, 5, 10, 2); rect(dry ? '#4a4a56' : '#3f9fe0', 4, 7, 8, 5); if (!dry) { rect('#bfe8ff', 5 + f * 2, 8, 2, 1); rect('#e8fbff', 7, 2 + f, 2, 2); } return; }
     case 'Y': { ground(); const on = owWays(st).includes(id), p = Math.floor(ts / 250) % 4; rect('#5a5664', 2, 12, 12, 4); rect('#7a7686', 4, 1, 8, 12); rect('#9a96a6', 5, 1, 2, 11); rect(on ? (p < 2 ? '#8ff0ff' : '#4ac0e8') : '#4a4654', 7, 4, 2, 2); rect(on ? (p > 1 ? '#8ff0ff' : '#4ac0e8') : '#4a4654', 7, 8, 2, 2); return; }
-    case 'N': { ground(); const who = G.W.npcs[x + ',' + y]; sprite(who ? owFolk(who.name, id) : owPerson(id)); return; }   // v0.99.154 each person their own look (src/95-open-world-towns.js)
+    case 'N': { ground(); const who = G.W.npcs[x + ',' + y]; sprite(who ? owFolk(who.name, id) : owPerson(id)); owDrawQuestMark(ctx, px, py, owQuestMark(who, id, st), ts); return; }   // v0.99.154 each person their own look (src/95-open-world-towns.js)
     case '$': { ground(); const got = (st.caches || []).includes(G.W.caches[x + ',' + y]); rect('#3a2410', 2, 6, 12, 9); rect(got ? '#2a1a0a' : '#a0703c', 3, 7, 10, 7); if (got) rect('#a0703c', 2, 3, 12, 3); else { rect('#c8904c', 3, 7, 10, 2); rect('#ffd447', 7, 9, 2, 3); } return; }
     case 'L': { ground(); const who = G.W.legends[x + ',' + y]; if (!(st.legends || []).includes(who)) sprite(owSprite(WW_LANDS[who].legend.name), true); return; }
     case 'H': { const c = '#a8a4b4'; rect(c, 0, 0, 16, 16); rect('#8a8a96', 2, 6, 12, 10); rect('#b8b8c4', 3, 4, 10, 3); WW_FIVE.forEach((k, i) => rect(st.bosses.includes(k) ? ({ W: '#fff4d6', U: '#5a9ae0', B: '#9a7ac0', R: '#ff6a3a', G: '#5ad04a' })[k] : '#3a3a44', 3 + i * 2, 9, 2, 2)); return; }
@@ -23020,6 +23024,171 @@ function owNightScene(cv) {
   for (let k = 0; k < W * hz / 90; k++) { ctx.fillStyle = wwHash(k, 3, 51) < 0.75 ? '#fff4d6' : '#9fd3ff'; ctx.fillRect(Math.floor(wwHash(k, 1, 52) * W), Math.floor(wwHash(k, 2, 53) * hz * 0.5), 1, 1); }
   const mx = Math.round(W * 0.8), my = Math.round(hz * 0.16); ctx.fillStyle = '#f4ecd8'; ctx.fillRect(mx + 1, my, 5, 7); ctx.fillRect(mx, my + 1, 7, 5); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(mx + 2, my + 2, 2, 1); ctx.fillRect(mx + 4, my + 4, 1, 2);
 }
+// ---- v0.99.156 Quests, the Journal and gear (the owner: "make it better. Everything about the rpg portion. Make it all better").
+// - Quests: people in the lands ask for something: beat a creature so many times (counted in the Bestiary, from when you agree), catch a fish
+//   (counted in the town's fish book), beat a land's legend, find a curio, walk in a land, or bring items. Someone with work for you has a
+//   yellow ! over their head; a ? when you can hand it in. In the save: quests ({ id: ['on' or 'done', the count when you agreed] }).
+// - The Journal (J, L1): what to do next on the main road (the dungeons, the Shrine, the legends), the quests you have, and how much of the world
+//   you have done.
+// - Gear: a weapon, an armour and a charm, worn at once. They work in Open World fights: +power or +toughness for your creatures, more life,
+//   mana on your first turn, life each turn, haste. Quest rewards, and two sold in Benalia. In the save: gear (owned), wear (by slot).
+const OW_GEAR = {
+  shortsword: { name: 'Short Sword', slot: 'weapon', pow: 1, text: 'Your creatures get +1/+0.', price: 220, shop: 'J' },
+  longsword: { name: 'Benalish Longsword', slot: 'weapon', pow: 1, life: 2, text: 'Your creatures get +1/+0, and you have 2 more life.' },
+  bonesplitter: { name: 'Bonesplitter', slot: 'weapon', pow: 2, text: 'Your creatures get +2/+0.' },
+  jerkin: { name: 'Leather Jerkin', slot: 'armour', life: 2, text: 'You have 2 more life.' },
+  furcloak: { name: 'Fur Cloak', slot: 'armour', life: 3, text: 'You have 3 more life.' },
+  plate: { name: 'Benalish Plate', slot: 'armour', life: 5, text: 'You have 5 more life.', price: 400, shop: 'J' },
+  mindstone: { name: 'Mind Stone', slot: 'charm', mana: 1, text: '+1 mana on your first turn of every fight.' },
+  silvercharm: { name: 'Blessed Silver Charm', slot: 'charm', regen: 1, text: 'You gain 1 life at the start of each of your turns.' },
+  krakentooth: { name: 'Kraken-Tooth Charm', slot: 'charm', tough: 1, text: 'Your creatures get +0/+1.' },
+  greaves: { name: 'Lightning Greaves', slot: 'charm', haste: 1, text: 'Your creatures have haste: they can fight the turn they arrive.' },
+};
+const OW_SLOTS = [['weapon', 'Weapon'], ['armour', 'Armour'], ['charm', 'Charm']];
+const owGearSum = (st, k) => OW_SLOTS.reduce((a, [s]) => a + (((st.wear || {})[s] && OW_GEAR[st.wear[s]] && OW_GEAR[st.wear[s]][k]) || 0), 0);
+function owWearClean(v, gear) { const out = {}; for (const [s] of OW_SLOTS) out[s] = v && OW_GEAR[v[s]] && OW_GEAR[v[s]].slot === s && gear.includes(v[s]) ? v[s] : ''; return out; }
+// the gear's numbers for a fight (src/94-wilds.js reads D.gear: pow, tough, regen, haste)
+function owGearFight(st) { const g = {}; for (const k of ['pow', 'tough', 'regen', 'haste', 'mana']) g[k] = owGearSum(st, k); return g; }
+function owGetGear(id, quiet) {
+  const st = owState(); if (!OW_GEAR[id] || st.gear.includes(id)) return; st.gear.push(id); const G = OW_GEAR[id]; if (!st.wear[G.slot]) st.wear[G.slot] = id; owSave(st); owHud();
+  if (!quiet) owSay(`${G.name}: ${st.wear[G.slot] === id ? 'you wear it now' : 'in your gear (Items, Gear)'}.`);
+}
+function owGearDlg() {
+  const st = owState(), rows = OW_SLOTS.map(([s, label]) => { const id = st.wear[s], own = st.gear.filter(g => OW_GEAR[g].slot === s);
+    return h('div', { class: 'ow-gear-slot' }, h('b', { text: `${label}: ${id ? OW_GEAR[id].name : 'nothing'}` }), h('span', { text: id ? OW_GEAR[id].text : own.length ? 'Choose one below.' : 'None yet: quests and shops have them.' }),
+      h('div', { class: 'ow-gear-btns' }, ...own.map(g => h('button', { class: 'town-btn' + (g === id ? ' primary' : ''), text: g === id ? `Take off ${OW_GEAR[g].name}` : `Wear ${OW_GEAR[g].name}`, title: OW_GEAR[g].text,
+        onclick: () => { const u = owState(); u.wear[s] = u.wear[s] === g ? '' : g; owSave(u); owHud(); owGearDlg(); } })))); });
+  const e = owExp(st);
+  wildsDialog('Gear', [`Gear works in every Open World fight. Life ${e.life}/${e.max}.`, `You have ${st.gear.length} of ${Object.keys(OW_GEAR).length} pieces.`], [], h('div', { class: 'ow-gear' }, ...rows));
+}
+// ---- quests
+const OW_QUESTS = [
+  { id: 'bears', land: 'X', who: 'The gate warden', title: 'Clear the road', ask: '“Bears keep stopping travellers on the Deepwood road. Beat two of them and I will see you right.”', goal: { beat: 'Grizzly Bears', n: 2 }, reward: { coins: 40, potion: 2 }, thanks: '“The road is safer already. Here, for your trouble.”' },
+  { id: 'spiders', land: 'G', who: 'A forester', title: 'Too many spiders', ask: '“Giant spiders have webbed half my trees. Beat three of them and you can have my old jerkin: it has stopped a few bites.”', goal: { beat: 'Giant Spider', n: 3 }, reward: { coins: 60, gear: 'jerkin' }, thanks: '“I can see the sky through the branches again. Take the jerkin.”' },
+  { id: 'goblins', land: 'R', who: 'A miner', title: 'Goblins in the tunnels', ask: '“Raging goblins in my tunnels. Three of them. They set fire to my lunch.”', goal: { beat: 'Raging Goblin', n: 3 }, reward: { coins: 80, elixir: 1 }, thanks: '“Quiet at last. Here: coins, and something to drink.”' },
+  { id: 'wolves', land: 'W', who: 'A farmer', title: 'Wolves at the flock', ask: '“Tundra wolves come down from the north at the sheep. Drive off two of them, please.”', goal: { beat: 'Tundra Wolves', n: 2 }, reward: { coins: 90, potion: 2 }, thanks: '“The flock is safe. You have a farmer’s thanks, and his coins.”' },
+  { id: 'silverfin', land: 'U', who: 'A fisher', title: 'A Silverfin for supper', ask: '“My line snapped and my knees are bad. Catch me a Merfolk Silverfin at the fishing spot in the isles, would you? Bring your own bait.”', goal: { fish: 'silverfin', n: 1 }, reward: { coins: 60, petal: 1, bait: 5 }, thanks: '“A beauty! Here, take some of my bait, and this petal I fished up last spring.”' },
+  { id: 'douser', land: 'B', who: 'A ferryman', title: 'The Douser of Lights', ask: '“At night a Douser of Lights puts out my lantern and steals my passengers. Beat it, and I will give you the blade I found in the reeds.”', goal: { beat: 'Douser of Lights', n: 1 }, reward: { coins: 120, gear: 'bonesplitter' }, thanks: '“My lantern burns again. The blade is yours: it is called Bonesplitter, and it earns the name.”' },
+  { id: 'russet', land: 'F', who: 'A trapper', title: 'Russet wolves', ask: '“Russet wolves come out at night and rob my traps. Beat two of them and my spare cloak is yours.”', goal: { beat: 'Russet Wolves', n: 2 }, reward: { coins: 120, gear: 'furcloak' }, thanks: '“My traps are my own again. Wear the cloak: the Heights are cold.”' },
+  { id: 'thopters', land: 'A', who: 'A tinker', title: 'Spare parts', ask: '“I need parts from two snare thopters. They will not hand them over nicely.”', goal: { beat: 'Snare Thopter', n: 2 }, reward: { coins: 150, gear: 'mindstone' }, thanks: '“Lovely parts. Here, I made you a Mind Stone with the leftovers.”' },
+  { id: 'carp', land: 'J', who: 'A weaver', title: 'Golden thread', ask: '“The gold thread in the Hall’s banners is dyed with the scales of a Benalish Golden Carp. Catch me one in the garden pond?”', goal: { fish: 'goldcarp', n: 1 }, reward: { coins: 70, potion: 2 }, thanks: '“Perfect. The banners will shine for the Families.”' },
+  { id: 'shandlar', land: 'J', who: 'An old soldier', title: 'Prove your mettle', ask: '“You want a soldier’s respect? Beat Sir Shandlar of Eberyn. Then you can have my old longsword.”', goal: { legend: 'J' }, reward: { coins: 100, gear: 'longsword' }, thanks: '“You beat Shandlar! Take the sword, and look after it better than I did.”' },
+  { id: 'boggart', land: 'O', who: 'A boggart', title: 'Tasty things', ask: '“Potions! I want to taste potions. Two of them. I will trade you shiny petals, promise.”', goal: { bring: 'potion', n: 2 }, reward: { petal: 2, coins: 60 }, thanks: '“Mmm, tastes like purple. Here are your petals. I did not steal them. Much.”' },
+  { id: 'octopus', land: 'Q', who: 'A fisher’s child', title: 'The octopus at night', ask: '“There is a giant octopus that only comes up at night. Beat it, and I will give you my lucky kraken tooth!”', goal: { beat: 'Giant Octopus', n: 1 }, reward: { coins: 100, gear: 'krakentooth' }, thanks: '“You did it! Keep the tooth. It makes you tougher, honest.”' },
+  { id: 'scout', land: 'Q', who: 'A Kor sailor', title: 'Scout the Hedron Fields', ask: '“The House wants news of the Hedron Fields, south of here. Walk there and come back.”', goal: { visit: 'P' }, reward: { coins: 80, repel: 3 }, thanks: '“Rocks in the air, you say? As usual. Thanks: here, for the road.”' },
+  { id: 'corpses', land: 'M', who: 'A widow', title: 'He walks at night', ask: '“The dead walk on the moor. Beat three walking corpses, and maybe my husband will rest. Take his charm when you do.”', goal: { beat: 'Walking Corpse', n: 3 }, reward: { coins: 120, gear: 'silvercharm' }, thanks: '“Thank you. Wear the charm; Avacyn blessed it, and it will keep you whole.”' },
+  { id: 'geist', land: 'M', who: 'A friendly geist', title: 'Unfinished business', ask: '“I lost a moonsilver key on the moor, the night I died. Find it, and I can finally open my box of letters.”', goal: { curio: 'moonsilver' }, reward: { coins: 150, elixir: 2 }, thanks: '“My key! Keep it, I only needed to see it. Here, the coins I hid under the floor.”' },
+  { id: 'cheetah', land: 'K', who: 'A cat-keeper', title: 'The cheetah', ask: '“A pouncing cheetah keeps raiding my cats’ dinners. Beat two, and I will share the temple’s petals.”', goal: { beat: 'Pouncing Cheetah', n: 2 }, reward: { coins: 150, petal: 2 }, thanks: '“The cats thank you. Mostly by ignoring you, but they mean it.”' },
+  { id: 'dragon', land: 'K', who: 'An initiate', title: 'The trial of the dragon', ask: '“My final trial is to watch a hero beat Palladia-Mors. I have waited a long time. Will you?”', goal: { legend: 'K' }, reward: { coins: 300, gear: 'greaves' }, thanks: '“I saw it! Take my Lightning Greaves: I will not need to run anywhere now.”' },
+  { id: 'scorpions', land: 'P', who: 'An explorer', title: 'Hedron survey', ask: '“Giant scorpions keep my surveyors off the fields. Beat three of them.”', goal: { beat: 'Giant Scorpion', n: 3 }, reward: { coins: 150, elixir: 2 }, thanks: '“The survey can go on. Sea Gate will hear of this.”' },
+];
+const owQuest = id => OW_QUESTS.find(q => q.id === id);
+const owQuestFor = (p, land) => OW_QUESTS.find(q => q.who === p.name && q.land === land);
+function owQuestClean(v) { const out = {}; if (v && typeof v === 'object') for (const id in v) if (owQuest(id) && Array.isArray(v[id]) && ['on', 'done'].includes(v[id][0])) out[id] = [v[id][0], Math.max(0, Math.floor(+v[id][1]) || 0)]; return out; }
+// how far along: [now, of]
+function owQuestCount(st, q) {
+  const g = q.goal, base = (st.quests[q.id] || [])[1] || 0;
+  if (g.beat) return [Math.max(0, (st.book[g.beat] || 0) - base), g.n];
+  if (g.fish) return [Math.max(0, (townState().fish[g.fish] || 0) - base), g.n];
+  if (g.legend) return [st.legends.includes(g.legend) ? 1 : 0, 1];
+  if (g.curio) return [st.curios.includes(g.curio) ? 1 : 0, 1];
+  if (g.visit) return [st.seen.includes(g.visit) ? 1 : 0, 1];
+  if (g.bring) return [Math.min(g.n, st.bag[g.bring] || 0), g.n];
+  return [0, 1];
+}
+const owQuestReady = (st, q) => { const [a, b] = owQuestCount(st, q); return (st.quests[q.id] || [])[0] === 'on' && a >= b; };
+function owQuestBase(st, q) { const g = q.goal; return g.beat ? st.book[g.beat] || 0 : g.fish ? townState().fish[g.fish] || 0 : 0; }
+const owFishName = id => (TOWN_FISH.find(f => f.id === id) || { name: id }).name;
+function owGoalText(q) {
+  const g = q.goal, land = id => owLow(wwLand(id).name);
+  if (g.beat) return `beat ${g.n > 1 ? `${g.n} ${g.beat.endsWith('s') ? g.beat : g.beat + 's'}` : `a ${g.beat}`}${WILDS_FOES[g.beat] && owNightOnlyName(g.beat) ? ' (out at night)' : ''}`;
+  if (g.fish) return `catch ${g.n > 1 ? `${g.n} ` : 'a '}${owFishName(g.fish)}`;
+  if (g.legend) return `beat ${WW_LANDS[g.legend].legend.name}, the legend of ${land(g.legend)}`;
+  if (g.curio) return `find ${owCurio(g.curio).name.replace(/^An? /, 'the ')}`;
+  if (g.visit) return `walk in ${land(g.visit)}`;
+  if (g.bring) return `bring ${g.n} ${g.bring === 'potion' ? 'Potions' : g.bring + 's'}`;
+  return '';
+}
+const owNightOnlyName = n => WILDS_REGIONS.some(r => owNightOnly(r).includes(n)) && !WILDS_REGIONS.some(r => (r.pool || []).some(p => p[0] === n));
+function owRewardText(r) {
+  return [r.coins ? `${r.coins} coins` : '', r.potion ? `${r.potion} Potion${r.potion > 1 ? 's' : ''}` : '', r.elixir ? `${r.elixir} Elixir${r.elixir > 1 ? 's' : ''}` : '', r.petal ? `${r.petal} Lotus Petal${r.petal > 1 ? 's' : ''}` : '',
+    r.repel ? `${r.repel} Repels` : '', r.bait ? `${r.bait} bait` : '', r.gear ? `${OW_GEAR[r.gear].name} (${OW_GEAR[r.gear].text.replace(/\.$/, '').replace(/^./, c => c.toLowerCase())})` : ''].filter(Boolean).join(', ');
+}
+// talking to someone with a quest: offer it, say how far you are, or take it in. false: nothing to say about it (their usual words)
+function owQuestTalk(p, q) {
+  const st = owState(), s = (st.quests[q.id] || [])[0];
+  if (s === 'done') return false;
+  if (!s) { wildsDialog(p.name, [q.ask, `Quest: ${q.title}. ${owGoalText(q).replace(/^./, c => c.toUpperCase())}. Reward: ${owRewardText(q.reward)}.`], [{ text: 'I’ll do it', primary: true, fn: () => {
+    const u = owState(); if (u.quests[q.id]) return; u.quests[q.id] = ['on', owQuestBase(u, q)]; owSave(u); owHud(); owSay(`Quest: ${q.title}. It is in your Journal (J).`); } }, { text: 'Not now' }], null, true); return true; }
+  if (!owQuestReady(st, q)) { const [a, b] = owQuestCount(st, q); wildsDialog(p.name, [q.ask, `${q.title}: ${owGoalText(q)}${b > 1 ? ` (${a} of ${b} so far)` : ''}.`], [{ text: 'On my way', primary: true }], null, true); return true; }
+  wildsDialog(p.name, [q.thanks, `You receive ${owRewardText(q.reward)}.`], [{ text: 'Hand it in', primary: true, fn: () => owQuestDone(q) }], null, true); return true;
+}
+function owQuestDone(q) {
+  const st = owState(); if (!owQuestReady(st, q)) return; const r = q.reward;
+  if (q.goal.bring) st.bag[q.goal.bring] = Math.max(0, (st.bag[q.goal.bring] || 0) - q.goal.n);
+  for (const k of ['potion', 'elixir', 'petal', 'repel']) if (r[k]) st.bag[k] = (st.bag[k] || 0) + r[k];
+  st.quests[q.id] = ['done', st.quests[q.id][1]]; owSave(st);
+  if (r.bait) { const t = townState(); t.bait += r.bait; townSave(t); }
+  if (r.coins) townEarn(r.coins, `the quest "${q.title}"`);
+  if (r.gear) owGetGear(r.gear, true);
+  owHud(); try { sfx('win', true); } catch (e) { /* no sound */ }
+  owSay(`Quest done: ${q.title}!${r.gear ? ` You wear ${OW_GEAR[r.gear].name} now (Items, Gear).` : ''}`);
+}
+// the mark over someone: ! work to offer, ? ready to hand in
+function owQuestMark(p, land, st) {
+  const q = p && owQuestFor(p, land); if (!q) return ''; const s = (st.quests[q.id] || [])[0];
+  return !s ? '!' : s === 'on' && owQuestReady(st, q) ? '?' : '';
+}
+function owDrawQuestMark(ctx, px, py, mark, ts) {
+  if (!mark) return; const b = owStill() ? 0 : Math.round(Math.sin(ts / 260) * 1.5), x = px + 6, y = py - 9 + b;
+  ctx.fillStyle = '#1a1424'; ctx.fillRect(x - 1, y - 1, 6, 10); ctx.fillStyle = mark === '?' ? '#8ff0ff' : '#ffd447';
+  if (mark === '!') { ctx.fillRect(x + 1, y, 2, 5); ctx.fillRect(x + 1, y + 6, 2, 2); }
+  else { ctx.fillRect(x, y, 4, 1); ctx.fillRect(x + 3, y + 1, 1, 2); ctx.fillRect(x + 1, y + 3, 2, 1); ctx.fillRect(x + 1, y + 4, 2, 1); ctx.fillRect(x + 1, y + 6, 2, 2); }
+}
+const owQuestsDue = st => OW_QUESTS.filter(q => owQuestReady(st, q));
+const owWho = q => q.who.replace(/^(A|An|The) /, 'the ');
+const owQuestWhere = q => `${owWho(q)} in ${owLow(wwLand(q.land).name)}`;
+// a quest's goal just met: say so (once; not for what was already done when the game loaded)
+let owQuestKnown = null;
+function owQuestNotice(st) {
+  const due = owQuestsDue(st).map(q => q.id), fresh = owQuestKnown ? OW_QUESTS.filter(q => due.includes(q.id) && !owQuestKnown.includes(q.id)) : [];
+  owQuestKnown = due; if (fresh.length) setTimeout(() => owSay(`Quest ready: ${fresh[0].title}! Go back to ${owQuestWhere(fresh[0])}.`), 900);
+}
+// ---- the Journal
+const OW_MAIN = ['G', 'R', 'W', 'B', 'U'];
+function owNextGoal(st) {
+  const dg = id => WILDS_DUNGEONS[id] && WILDS_DUNGEONS[id].name, land = id => owLow(wwLand(id).name), e = owExp(st);
+  const next5 = OW_MAIN.find(id => !st.bosses.includes(id));
+  if (next5) { const reg = wwLand(next5), first = !st.bosses.length;
+    return `${first ? 'Start with the Deepwood, north-west of the Crossroads. ' : ''}Beat the guards and the boss of ${dg(next5)} in ${land(next5)} (danger ${WW_STARS(reg.tier)}) for its emblem.${e.L < reg.tier * 2 ? ` You are level ${e.L}: winning fights in the grass first will help.` : ''}`; }
+  if (!st.bosses.includes('S')) return 'You hold all five emblems. Go to the Shrine of Five at the Crossroads and face the Spirit Dragon.';
+  const rest = Object.keys(WILDS_DUNGEONS).filter(id => !st.bosses.includes(id)).sort((a, b) => wwLand(a).tier - wwLand(b).tier)[0];
+  if (rest) return `The way is open. Beat the boss of ${dg(rest)} in ${land(rest)} (danger ${WW_STARS(wwLand(rest).tier)}).`;
+  const leg = WILDS_REGIONS.filter(r => WW_LANDS[r.id] && WW_LANDS[r.id].legend && !st.legends.includes(r.id)).sort((a, b) => a.tier - b.tier)[0];
+  if (leg) return `Every dungeon is beaten. Now the legends: ${WW_LANDS[leg.id].legend.name} waits in ${land(leg.id)}.`;
+  return 'Every boss and legend is beaten. Finish the quests, the Bestiary and the curio case, and find the secret travellers.';
+}
+function owProgress(st) {
+  const lands = WILDS_REGIONS.length, beasts = owBeasts().length, beat = owBeasts().filter(b => st.book[b.n] > 0).length, fishAll = TOWN_FISH.filter(f => f.id !== 'chest').length, fishGot = TOWN_FISH.filter(f => f.id !== 'chest' && (townState().fish[f.id] || 0) > 0).length;
+  const done = OW_QUESTS.filter(q => (st.quests[q.id] || [])[0] === 'done').length, legends = WILDS_REGIONS.filter(r => WW_LANDS[r.id] && WW_LANDS[r.id].legend).length, dgs = Object.keys(WILDS_DUNGEONS).length;
+  const rows = [['Lands', st.seen.filter(id => id !== 'X').length + 1, lands], ['Emblems', owEmblems(st), 5], ['Dungeons', Object.keys(WILDS_DUNGEONS).filter(id => st.bosses.includes(id)).length, dgs], ['Spirit Dragon', st.bosses.includes('S') ? 1 : 0, 1],
+    ['Legends', st.legends.length, legends], ['Quests', done, OW_QUESTS.length], ['Bestiary', beat, beasts], ['Curios', st.curios.length, OW_CURIOS.length], ['Secrets', st.secrets.length, OW_SECRETS.length], ['Fish', fishGot, fishAll], ['Gear', st.gear.length, Object.keys(OW_GEAR).length]];
+  const pct = Math.round(rows.reduce((a, r) => a + Math.min(1, r[1] / r[2]), 0) / rows.length * 100);
+  return { rows, pct };
+}
+function owJournal() {
+  const st = owState(), P = owProgress(st), mine = OW_QUESTS.filter(q => (st.quests[q.id] || [])[0] === 'on'), open = OW_QUESTS.filter(q => !st.quests[q.id]).length;
+  const qrow = q => { const [a, b] = owQuestCount(st, q), ready = owQuestReady(st, q);
+    return h('div', { class: 'ow-jq' + (ready ? ' ready' : '') }, h('b', { text: (ready ? '? ' : '') + q.title }), h('span', { text: `${owGoalText(q).replace(/^./, c => c.toUpperCase())}${b > 1 ? ` (${a}/${b})` : ''}. ${ready ? 'Go back to' : 'For'} ${owQuestWhere(q)}.` })); };
+  const body = h('div', { class: 'ow-journal' },
+    h('div', { class: 'ow-jnext' }, h('b', { text: 'Next' }), h('span', { text: owNextGoal(st) })),
+    h('div', { class: 'ow-jsec' }, h('b', { text: `Quests (${mine.length})` }), ...(mine.length ? mine.map(qrow) : [h('span', { class: 'ow-jnone', text: 'None yet.' })]),
+      h('span', { class: 'ow-jnone', text: open ? `People marked ! in the lands have work for you (${open} more quest${open === 1 ? '' : 's'} to find).` : 'You have found every quest.' })),
+    h('div', { class: 'ow-jsec' }, h('b', { text: `Your adventure: ${P.pct}%` }), h('div', { class: 'ow-jbars' }, ...P.rows.map(([n, a, b]) => h('div', { class: 'ow-jbar' + (a >= b ? ' full' : '') }, h('span', { text: n }), h('i', null, h('em', { style: `width:${Math.round(Math.min(1, a / b) * 100)}%` })), h('span', { class: 'ow-jn', text: `${a}/${b}` }))))));
+  wildsDialog('Journal', [], [{ text: 'Gear…', close: false, fn: owGearDlg }, { text: 'Curios…', close: false, fn: owCurios }, { text: 'Bestiary…', fn: () => owBook() }], body);
+}
+function owJournalTab() { return h('button', { class: 'town-btn bk-tab', id: 'owJournalTab', text: 'Journal', title: 'What to do next, your quests and your progress (J)', onclick: () => owJournal() }); }
+function owJournalBadge(st) { owQuestNotice(st); const b = document.getElementById('owJournalTab'); if (!b) return; const due = owQuestsDue(st).length > 0; b.classList.toggle('due', due); b.setAttribute('aria-label', due ? 'Journal: a quest is ready to hand in' : 'Journal'); }
 // ---- v0.99.153 The sky over the Open World: the shadows of clouds drifting over the ground, and birds crossing overhead (bats by night).
 // Drawn on the map after you and before the dark of the night (owDraw), never in a dungeon or indoors. Calm motion (Settings, Accessibility) or a
 // system's reduced motion leaves the birds out and holds the clouds still.
@@ -23138,6 +23307,7 @@ function owRoomBump(G, st, x, y, t) {
 }
 // someone to talk to: what they say, and what they do (rest at the inn, buy, be healed)
 function owTalk(p, room, land) {
+  const q = owQuestFor(p, land || (room || '')[0]); if (q && owQuestTalk(p, q)) return;   // v0.99.156 work for you (src/95-open-world-quests.js)
   if (p.role === 'inn') return owInnDlg(p, room);
   if (p.role === 'shop') return owShopDlg(p, land || (room || 'J')[0]);
   if (p.role === 'heal') return owHealDlg(p);
@@ -23259,7 +23429,7 @@ function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
   if (t === 'E') { rect(night ? '#1a2048' : '#f4e8c0', 3, 0, 10, 16); rect(S.wood, 2, 0, 1, 16); rect(S.wood, 13, 0, 1, 16); rect(sh(S.rug, -0.15), 4, 0, 8, 4); return; }
   floor();
   if (t === 'r') { rect(S.rug, 1, 0, 14, 16); rect(sh(S.rug, 0.25), 3, 0, 1, 16); rect(sh(S.rug, 0.25), 12, 0, 1, 16); if (at(0, -1) !== 'r') rect(sh(S.rug, 0.25), 1, 1, 14, 1); if (at(0, 1) !== 'r') rect(sh(S.rug, 0.25), 1, 14, 14, 1); return; }
-  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); ctx.drawImage(owFolk(p.name, G.inside[0]), px, py - 1 - bob, 16, 16); } return; }
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); ctx.drawImage(owFolk(p.name, G.inside[0]), px, py - 1 - bob, 16, 16); owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
   if (t === 'k') { rect(S.wood, 0, 3, 16, 12); rect(sh(S.wood, 0.3), 0, 3, 16, 3); rect(sh(S.wood, -0.2), 0, 14, 16, 1); if (at(-1, 0) !== 'k') rect(sh(S.wood, -0.3), 0, 3, 1, 12); if (at(1, 0) !== 'k') rect(sh(S.wood, -0.3), 15, 3, 1, 12); if (R(4) < 0.3) { rect('#e8e0d0', 6, 1, 3, 3); rect('#c8a060', 7, 2, 1, 1); } return; }
   if (t === 'b') { rect(S.wood, 2, 0, 12, 16); rect('#f4ecd8', 3, 2, 10, 12); rect('#ffffff', 4, 2, 8, 3); rect(S.rug, 3, 7, 10, 8); rect(sh(S.rug, 0.2), 3, 7, 10, 1); return; }
   if (t === 't') { rect('#00000030', 2, 13, 12, 2); rect(S.wood, 2, 4, 12, 8); rect(sh(S.wood, 0.25), 2, 4, 12, 2); rect(sh(S.wood, -0.25), 3, 12, 2, 3); rect(sh(S.wood, -0.25), 11, 12, 2, 3); if (R(5) < 0.5) { rect('#e8e0d0', 6, 5, 3, 3); } else { rect('#fff4d6', 9, 2, 1, 3); if (!owStill()) rect('#ffd447', 9, 1 - (Math.floor(ts / 200) % 2), 1, 1); } return; }
@@ -23471,6 +23641,8 @@ const OW_PETAL_PRICE = 40, OW_LANTERN_PRICE = 120;
 function owShopMore(land) {
   const st = owState(), coins = townState().coins, out = [{ text: `${TOWN_BAIT_PACK} bait (${TOWN_BAIT_PRICE})`, disabled: coins < TOWN_BAIT_PRICE, title: `For the fishing spots (you have ${townState().bait})`, fn: () => { const t = townState(); if (t.coins < TOWN_BAIT_PRICE) return; t.coins -= TOWN_BAIT_PRICE; t.bait += TOWN_BAIT_PACK; t.log.unshift({ at: Date.now(), text: `Bought ${TOWN_BAIT_PACK} bait (-${TOWN_BAIT_PRICE} coins)` }); townSave(t); owHud(); owSay(`${TOWN_BAIT_PACK} bait: ${t.bait} now.`); } }];
   if ('KQ'.includes(land)) out.push({ text: `A Lotus Petal (${OW_PETAL_PRICE})`, disabled: coins < OW_PETAL_PRICE, title: '+1 mana for one turn, in a fight', fn: () => { if (owBuyItem('petal', OW_PETAL_PRICE)) { owHud(); owSay('A Lotus Petal, in your bag. Use it in a fight (Bag).'); } } });
+  for (const [id, G] of Object.entries(OW_GEAR)) if (G.shop === land && !st.gear.includes(id)) out.push({ text: `${G.name} (${G.price})`, disabled: coins < G.price, title: G.text,   // v0.99.156 gear (src/95-open-world-quests.js)
+    fn: () => { const t = townState(); if (t.coins < G.price || owState().gear.includes(id)) return; t.coins -= G.price; t.log.unshift({ at: Date.now(), text: `-${G.price} coins: ${G.name}` }); townSave(t); owGetGear(id); } });
   if (land === 'M' && !st.lantern) out.push({ text: `A Lantern (${OW_LANTERN_PRICE})`, disabled: coins < OW_LANTERN_PRICE, title: 'You see much further at night', fn: () => { const t = townState(); if (t.coins < OW_LANTERN_PRICE) return; t.coins -= OW_LANTERN_PRICE; t.log.unshift({ at: Date.now(), text: `Bought a Lantern (-${OW_LANTERN_PRICE} coins)` }); townSave(t); const s = owState(); s.lantern = true; owSave(s); owHud(); owSay('A Lantern: the nights are less dark now.'); } });
   return out;
 }
@@ -23661,7 +23833,9 @@ function owState() {
     rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)),   // v0.99.154 the rooms' chests you opened
     // v0.99.155 (src/95-open-world-wonders.js) curios found and the curio rewards paid, secret characters met, mounts owned and ridden, the lantern
     curios: list(v.curios, id => !!owCurio(id)), cpaid: list(v.cpaid, k => OW_CURIO_PAY.some(p => p[0] === k)), secrets: list(v.secrets, id => OW_SECRETS.some(x => x.id === id)),
-    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern };
+    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern,
+    // v0.99.156 (src/95-open-world-quests.js) the quests taken and done, the gear owned and worn
+    quests: owQuestClean(v.quests), gear: list(v.gear, id => !!OW_GEAR[id]), wear: owWearClean(v.wear, list(v.gear, id => !!OW_GEAR[id])) };
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -23711,7 +23885,7 @@ function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (
 function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
-  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st);
+  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st); owJournalBadge(st);
   if (t) t.textContent = owPlaceName(st); if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
   const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
 }
@@ -23723,7 +23897,7 @@ function owView() {
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(
     h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }), h('span', { class: 'town-day ow-time', id: 'owTime' }), h('span', { class: 'town-day ow-stat', id: 'owStat' }),
-      h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
+      owJournalTab(), h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Town', title: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   owRun.ms = owStepMs(st, owRun.G);
@@ -23825,7 +23999,7 @@ function owFight(S) {
   owMeet(st, S.foes); owSave(st);   // the Bestiary: these creatures are met now
    const root = document.getElementById('wildsRoot'); if (!root) return;
   const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
 }
 function owMetNow(foes) { const st = owState(); owMeet(st, foes); owSave(st); }   // you walked up to them: they are in the Bestiary
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;
@@ -24013,7 +24187,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : '';
   if (battle && !dlg) { if (k === 'e') { e.preventDefault(); sgClick('#wdEnd') || sgClick('#wdDone'); } else if (k === 'p') { e.preventDefault(); if (wildsDuel.stop && wildsDuel.stop.world) owBattlePotion(); } return; }
-  if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(owDeckLock()); } else if (k === 'm') { e.preventDefault(); owMapDlg(); } else if (k === 'b') { e.preventDefault(); owBook(); } else if (k === 'r') { e.preventDefault(); owRide(); } }   // v0.99.155 R: ride or get down
+  if (root.dataset.ow && !wildsDuel && !scope) { if (k === 'i') { e.preventDefault(); owItems(); } else if (k === 'c') { e.preventDefault(); wildsDeckDlg(owDeckLock()); } else if (k === 'm') { e.preventDefault(); owMapDlg(); } else if (k === 'b') { e.preventDefault(); owBook(); } else if (k === 'r') { e.preventDefault(); owRide(); } else if (k === 'j') { e.preventDefault(); owJournal(); } }   // v0.99.155 R: ride or get down; v0.99.156 J: the Journal
 }, true);
 // The game controller: src/97-gamepad.js (v0.99.151) runs the whole app's, this side game included: it walks with the arrow keys above, and
 // moves a highlight between buttons, cards and creatures everywhere else.
@@ -24122,7 +24296,7 @@ function owLevel(xp) { let L = 1; for (let i = 1; i < OW_LEVELS.length; i++) if 
 const owMaxLife = L => 20 + 2 * (L - 1), owCapacity = L => 32 + 4 * (L - 1);
 // v0.99.140 for good, from the bosses of the lands that open later: the Heart of the Mountain (life) and the core of the Foundry (capacity)
 const owBonus = (st, k) => WILDS_REGIONS.reduce((a, r) => a + (r.prize && r.prize[k] && (st.bosses || []).includes(r.id) ? r.prize[k] : 0), 0);
-const owLifeBonus = st => owBonus(st, 'life');
+const owLifeBonus = st => owBonus(st, 'life') + owGearSum(st, 'life');   // v0.99.156 armour (src/95-open-world-quests.js)
 const wildsWorth = n => wildsPrice(n) || WILDS_FOUND[n] || 0;   // a card that is found, not sold, still has a worth
 function owCardCost(n) { if (WILDS_POWER9.has(n)) return 6; const p = wildsWorth(n); if (p >= 200 && WILDS_FOUND[n]) return 4; return p >= 100 ? 3 : p >= 50 ? 2 : 1; }
 function owDeckCost(ws) { ws = ws || wildsState(); return Object.entries(ws.deck).reduce((a, [n, k]) => a + k * owCardCost(n), 0); }
@@ -24167,7 +24341,7 @@ function owItems() {
   const btns = [{ text: `Drink a Potion`, primary: true, disabled: !st.bag.potion || e.life >= e.max, fn: () => { const s = owState(), x = owExp(s); if (!s.bag.potion) return; s.bag.potion--; s.life = Math.min(x.max, x.life + OW_POTION_LIFE); owSave(s); owHud(); owSay(`A Potion: life ${s.life}/${x.max}.`); } },
     { text: 'Use an Elixir…', disabled: !st.bag.elixir || !used.length, close: false, fn: owElixirDlg },
     { text: st.repel ? 'Use another Repel' : 'Use a Repel', disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } },
-    { text: 'Curios…', close: false, fn: owCurios }];
+    { text: 'Curios…', close: false, fn: owCurios }, { text: `Gear… (${st.gear.length})`, close: false, fn: owGearDlg }];
   if (st.mounts.length) btns.push(owRiding(st) ? { text: 'Get down (R)', fn: () => owRide() } : { text: 'Ride (R)', disabled: !!(st.dg || st.room), title: st.dg || st.room ? 'Only outdoors' : '', fn: () => owRide() });
   wildsDialog('Items', lines, btns);
 }
@@ -24443,7 +24617,7 @@ const PAD_ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
 const PAD_WALK = { walk(d, was) { if (was) padSend(PAD_ARROW[was], 'keyup'); if (d) padSend(PAD_ARROW[d]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
-const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owBook(); }, l1() { owCurios(); }, r1() { owRide(); } });   // v0.99.155 L1 curios, R1 ride
+const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owBook(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
   if (document.querySelector('#modalRoot > *')) return null;
   try {
@@ -24629,7 +24803,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · ${B}: leave · ${X}: items · ${Y}: deck · Select: map · Start: Bestiary · L1: curios · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · ${B}: leave · ${X}: items · ${Y}: deck · Select: map · Start: Bestiary · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`

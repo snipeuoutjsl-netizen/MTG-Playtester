@@ -138,7 +138,9 @@ function owState() {
     rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)),   // v0.99.154 the rooms' chests you opened
     // v0.99.155 (src/95-open-world-wonders.js) curios found and the curio rewards paid, secret characters met, mounts owned and ridden, the lantern
     curios: list(v.curios, id => !!owCurio(id)), cpaid: list(v.cpaid, k => OW_CURIO_PAY.some(p => p[0] === k)), secrets: list(v.secrets, id => OW_SECRETS.some(x => x.id === id)),
-    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern };
+    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern,
+    // v0.99.156 (src/95-open-world-quests.js) the quests taken and done, the gear owned and worn
+    quests: owQuestClean(v.quests), gear: list(v.gear, id => !!OW_GEAR[id]), wear: owWearClean(v.wear, list(v.gear, id => !!OW_GEAR[id])) };
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -188,7 +190,7 @@ function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (
 function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
-  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st);
+  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st); w.title = owTimeNext(st); w.classList.toggle('night', owIsNight(st)); } owBookBadge(st); owJournalBadge(st);
   if (t) t.textContent = owPlaceName(st); if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
   const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
 }
@@ -200,7 +202,7 @@ function owView() {
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(
     h('div', { class: 'town-hud' }, h('b', { class: 'town-title', id: 'owTitle' }), h('span', { class: 'town-coins', id: 'owCoins' }), h('span', { class: 'town-day', id: 'owEmb' }), h('span', { class: 'town-day ow-time', id: 'owTime' }), h('span', { class: 'town-day ow-stat', id: 'owStat' }),
-      h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
+      owJournalTab(), h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Town', title: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   owRun.ms = owStepMs(st, owRun.G);
@@ -302,7 +304,7 @@ function owFight(S) {
   owMeet(st, S.foes); owSave(st);   // the Bestiary: these creatures are met now
    const root = document.getElementById('wildsRoot'); if (!root) return;
   const fl = h('div', { class: 'ow-flash', 'aria-hidden': 'true' }); root.append(fl);
-  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
+  setTimeout(() => { fl.remove(); if (!document.getElementById('wildsRoot')) return; const D = wildsStart(S, cards, { life: e.life, maxLife: e.max, max: e.mana }); if (D) { D.gear = owGearFight(st); if (D.gear.mana) { D.mana += D.gear.mana; wildsLog(D, `Your Mind Stone: +${D.gear.mana} mana this turn.`); } } if (D && !cards.length) wildsLog(D, 'Every card is used: rest at the camp or drink from a spring. Run if you can.'); wildsDuelView(); }, 520);
 }
 function owMetNow(foes) { const st = owState(); owMeet(st, foes); owSave(st); }   // you walked up to them: they are in the Bestiary
 const owDungeonTier = id => (wwLand(id) || {}).tier || 1;

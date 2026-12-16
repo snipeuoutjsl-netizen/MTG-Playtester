@@ -480,8 +480,10 @@ const wRelic = k => !!(wildsDuel && wildsDuel.relics && wildsDuel.relics.some(n 
 const wBase = c => c.p + c.pp + c.ctr + c.t + c.pt + c.ctr;
 const wEmerald = c => !c.foe && wRelic('emerald') && wildsDuel.mine.filter(x => !x.dead).reduce((a, x) => (!a || wBase(x) < wBase(a) ? x : a), null) === c;
 const wBuff = c => c.foe ? 0 : (wRelic('ruby') ? 1 : 0) + (wEmerald(c) ? 3 : 0);
-const wHas = (c, k) => c.kw.includes(k) || (k === 'haste' && !c.foe && wRelic('ruby'));
-const wP = c => Math.max(0, c.p + c.pp + c.ctr + wBuff(c)), wT = c => c.t + c.pt + c.ctr + wBuff(c);
+// v0.99.156 the Open World's gear (src/95-open-world-quests.js): D.gear { pow, tough, regen, haste, mana }
+const wGear = (c, k) => c.foe ? 0 : (wildsDuel && wildsDuel.gear && wildsDuel.gear[k]) || 0;
+const wHas = (c, k) => c.kw.includes(k) || (k === 'haste' && !c.foe && (wRelic('ruby') || wGear(c, 'haste') > 0));
+const wP = c => Math.max(0, c.p + c.pp + c.ctr + wBuff(c) + wGear(c, 'pow')), wT = c => c.t + c.pt + c.ctr + wBuff(c) + wGear(c, 'tough');
 const wHPMax = c => wT(c), wHP = c => wT(c) - c.dmg;
 const wDead = c => c.dead || wHP(c) <= 0;
 const wildsWho = c => (c.foe ? c.name : 'your ' + c.name);
@@ -678,6 +680,7 @@ function wildsNextTurn(D) {
   D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {};
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
+  const regen = (D.gear && D.gear.regen) || 0, cap = D.maxLife || 20; if (regen && D.life < cap) { D.life = Math.min(cap, D.life + regen); wildsLog(D, `Your charm: +${regen} life.`); }   // v0.99.156
   wildsRelicsTurn(D);
 }
 // v0.99.136 the relics that act at the start of your turns: Black Lotus +3 mana, Mox Pearl +2 life, Mox Sapphire a card, Mox Jet 1 HP from each enemy
