@@ -350,21 +350,24 @@ function townBaitToday(t) { return t; }   // v0.99.136 no daily refill: bait is 
 // Fishing: cast, wait for the bite and hook it while the bobber is under, then press while the needle is in the green zone: three hits before two
 // misses lands it. Rarer fish swim faster and leave a smaller zone. Eight bait a day; the catch goes in your basket for the Trader.
 let townFishRun = null;
-function townFish() {
-  const t = townBaitToday(townState()); townSave(t);
+// v0.99.155 o: the same game somewhere else (the Open World's fishing spots, src/95-open-world-wonders.js): dialog(intro) makes its window,
+// roll() picks the fish, land(F, setIdle) may take the catch first (true: handled), say, where (for a pack), calm and noBait (the idle lines)
+function townFish(o) {
+  o = o || {}; const t = townBaitToday(townState()); townSave(t);
   const cv = h('canvas', { class: 'town-fishcv', width: 192, height: 96 }), status = h('p', { class: 'town-fishmsg' }), act = h('button', { class: 'town-btn primary town-fishact' });
   const caught = Object.values(t.fish).reduce((a, b) => a + b, 0), kinds = Object.keys(t.fish).length;
-  const dlg = townDialog('The pier', null, [`Cast your line, wait for a bite and hook it, then reel it in with good timing. ${caught ? `Caught so far: ${caught} (${kinds} kind${kinds === 1 ? '' : 's'}).` : ''}`], []);
+  const intro = `Cast your line, wait for a bite and hook it, then reel it in with good timing. ${caught ? `Caught so far: ${caught} (${kinds} kind${kinds === 1 ? '' : 's'}).` : ''}`;
+  const dlg = o.dialog ? o.dialog(intro) : townDialog('The pier', null, [intro], []);
   if (!dlg) return;
   dlg.querySelector('.town-box-head').after(h('div', { class: 'town-fishbox' }, cv, status));
   const btns = dlg.querySelector('.town-box-btns'); btns.prepend(act);
-  const F = townFishRun = { phase: 'idle', cv, status, act, t0: 0, bite: 0, fish: null, zone: 0.5, hits: 0, miss: 0, raf: 0, dlg };
-  const setIdle = msg => { const s = townState(); F.phase = 'idle'; F.fish = null; F.pause = 0; act.textContent = s.bait ? `Cast your line (${s.bait} bait left)` : 'Out of bait'; act.disabled = !s.bait; act.classList.remove('waiting'); status.textContent = msg || (s.bait ? 'The water is calm.' : 'Buy more bait at the Card Shop (Supplies).'); };
+  const F = townFishRun = { phase: 'idle', cv, status, act, t0: 0, bite: 0, fish: null, zone: 0.5, hits: 0, miss: 0, raf: 0, dlg, o };
+  const setIdle = msg => { const s = townState(); F.phase = 'idle'; F.fish = null; F.pause = 0; act.textContent = s.bait ? `Cast your line (${s.bait} bait left)` : 'Out of bait'; act.disabled = !s.bait; act.classList.remove('waiting'); status.textContent = msg || (s.bait ? o.calm || 'The water is calm.' : o.noBait || 'Buy more bait at the Card Shop (Supplies).'); };
   act.addEventListener('click', () => {
     const now = performance.now();
     if (F.phase === 'idle') { const s = townState(); if (!s.bait) return; s.bait--; townSave(s); F.phase = 'wait'; F.t0 = now; F.bite = now + 1500 + Math.random() * 3000; act.textContent = 'Waiting\u2026'; act.classList.add('waiting'); status.textContent = 'Waiting for a bite\u2026 hook it when the bobber dips.'; return; }
     if (F.phase === 'wait') { setIdle('Too soon: the fish swam off.'); return; }
-    if (F.phase === 'bite') { F.phase = 'reel'; F.fish = townRollFish(); F.t0 = now; F.hits = 0; F.miss = 0; F.zone = 0.2 + Math.random() * 0.6; act.textContent = 'Reel!'; status.textContent = `Hooked${F.fish.id === 'chest' ? ' something heavy' : ` a${/^[AEIOU]/.test(F.fish.r) || /^[aeiou]/.test(F.fish.r) ? 'n' : ''} ${F.fish.r} fish`}! Press Reel when the needle is in the green: 3 good reels before 2 misses.`; return; }
+    if (F.phase === 'bite') { F.phase = 'reel'; F.fish = (o.roll || townRollFish)(); F.t0 = now; F.hits = 0; F.miss = 0; F.zone = 0.2 + Math.random() * 0.6; act.textContent = 'Reel!'; status.textContent = `Hooked${F.fish.id === 'chest' ? ' something heavy' : ` a${/^[AEIOU]/.test(F.fish.r) || /^[aeiou]/.test(F.fish.r) ? 'n' : ''} ${F.fish.r} fish`}! Press Reel when the needle is in the green: 3 good reels before 2 misses.`; return; }
     if (F.phase === 'reel') {
       if (F.pause && now < F.pause) return;   // the short pause after a reel: the needle stands still so you see where it stopped
       const rr = TOWN_REEL[F.fish.r], pos = townNeedle(F, now);
@@ -383,8 +386,9 @@ function townFish() {
 }
 function townNeedle(F, now) { if (F.pause && now < F.pause && F.stopAt != null) return F.stopAt; const sp = TOWN_REEL[F.fish.r].speed, x = ((now - F.t0) / 1000 * sp) % 2; return x < 1 ? x : 2 - x; }
 function townLand(F, setIdle) {
+  const o = F.o || {}, say = o.say || townSay; if (o.land && o.land(F, setIdle)) return;
   const s = townState(), f = F.fish;
-  if (f.id === 'chest') { try { earnPack('fished up at the pier in Alexandria Town'); } catch (e) { /* no packs */ } s.log.unshift({ at: Date.now(), text: 'Fished up a sealed pack' }); townSave(s); townQuest('fish'); setIdle('You fished up a sealed pack! It is with your other packs.'); townSay('A sealed pack, from the bottom of the lake!'); return; }
+  if (f.id === 'chest') { try { earnPack(o.where || 'fished up at the pier in Alexandria Town'); } catch (e) { /* no packs */ } s.log.unshift({ at: Date.now(), text: 'Fished up a sealed pack' }); townSave(s); townQuest('fish'); setIdle('You fished up a sealed pack! It is with your other packs.'); say('A sealed pack, from the bottom of the water!'); return; }
   s.basket[f.id] = (s.basket[f.id] || 0) + 1; s.fish[f.id] = (s.fish[f.id] || 0) + 1; townSave(s); townQuest('fish');
   setIdle(`You caught a${/^[AEIOU]/i.test(f.name) ? 'n' : ''} ${f.name}! (${f.r}, the Trader pays ${f.v} coins)`);
   const art = townFishArt(f, 4); F.status.prepend(art);

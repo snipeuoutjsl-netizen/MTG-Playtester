@@ -1088,7 +1088,9 @@ function wildsItems(D, view) {
     const out = [];
     if (D.stop && D.stop.world) { const np = owState().bag.potion, max = D.maxLife || 20;   // v0.99.138 a Potion in an Open World fight
       out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPotion', disabled: !np || D.life >= max, title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= max ? 'Your life is full' : null, onclick: owBattlePotion },
-        h('b', { class: 'wd-rname', text: 'Potion' }), h('span', { class: 'wd-rpt', text: `×${np}` }), h('span', { class: 'wd-rnote', text: !np ? 'none left: buy them at the Card Shop (Supplies)' : D.life >= max ? 'your life is full' : `+${OW_POTION_LIFE} life, up to ${max}` }))); }
+        h('b', { class: 'wd-rname', text: 'Potion' }), h('span', { class: 'wd-rpt', text: `×${np}` }), h('span', { class: 'wd-rnote', text: !np ? 'none left: buy them at the Card Shop (Supplies)' : D.life >= max ? 'your life is full' : `+${OW_POTION_LIFE} life, up to ${max}` })));
+      const pp = owState().bag.petal, ok = D.phase === 'main' || D.phase === 'block';   // v0.99.155 a Lotus Petal: +1 mana this turn
+      if (pp) out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPetal', disabled: !ok, onclick: owBattlePetal }, h('b', { class: 'wd-rname', text: 'Lotus Petal' }), h('span', { class: 'wd-rpt', text: `×${pp}` }), h('span', { class: 'wd-rnote', text: `+1 mana this turn (you have ${D.mana})` }))); }
     for (const n of D.relics || []) out.push(h('div', { class: 'wd-row bag relic' }, h('b', { class: 'wd-rname', text: n }), h('span', { class: 'wd-rpt', text: 'relic' }), h('span', { class: 'wd-rnote', text: WILDS_RELIC_TEXT[WILDS_RELICS[n]] })));
     return out.length ? out : [none(D.stop && D.stop.world ? 'Your bag is empty.' : 'Your bag is empty. Potions work in the Open World.')];
   }

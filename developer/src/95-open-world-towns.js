@@ -68,10 +68,12 @@ function owRoomBump(G, st, x, y, t) {
   return false;
 }
 // someone to talk to: what they say, and what they do (rest at the inn, buy, be healed)
-function owTalk(p, room) {
+function owTalk(p, room, land) {
   if (p.role === 'inn') return owInnDlg(p, room);
-  if (p.role === 'shop') return owShopDlg(p);
+  if (p.role === 'shop') return owShopDlg(p, land || (room || 'J')[0]);
   if (p.role === 'heal') return owHealDlg(p);
+  if (p.role === 'stable') return owMountDlg(p);   // v0.99.155 mounts and curios (src/95-open-world-wonders.js)
+  if (p.role === 'curio') return owCurioMaster(p);
   wildsDialog(p.name, p.lines, [{ text: 'Thanks', primary: true }], null, true);
 }
 function owInnDlg(p, room) {
@@ -82,12 +84,13 @@ function owInnDlg(p, room) {
     [{ text: `Sleep till morning (${OW_INN_PRICE})`, primary: true, disabled: !can, title: can ? '' : `You need ${OW_INN_PRICE - coins} more coins`, fn: rest(false) }, { text: `Sleep till night (${OW_INN_PRICE})`, disabled: !can, fn: rest(true) },
      { text: 'Change your deck', fn: () => wildsDeckDlg('') }], null, false);
 }
-function owShopDlg(p) {
-  const st = owState(), coins = townState().coins, buy = (ok, said) => () => { if (ok()) { owHud(); owSay(said); } owShopDlg(p); };
-  wildsDialog(p.name, p.lines.concat([`You have ${coins} coins. In your bag: ${st.bag.potion} Potion${st.bag.potion === 1 ? '' : 's'}, ${st.bag.elixir} Elixir${st.bag.elixir === 1 ? '' : 's'}, ${st.bag.repel} Repel${st.bag.repel === 1 ? '' : 's'}.`]),
+function owShopDlg(p, land) {
+  const st = owState(), coins = townState().coins, buy = (ok, said) => () => { if (ok()) { owHud(); owSay(said); } owShopDlg(p, land); };
+  const more = owShopMore(land).map(b => Object.assign({}, b, { fn: () => { b.fn(); owShopDlg(p, land); } }));   // v0.99.155 bait, Lotus Petals, the Lantern
+  wildsDialog(p.name, p.lines.concat([`You have ${coins} coins. In your bag: ${st.bag.potion} Potion${st.bag.potion === 1 ? '' : 's'}, ${st.bag.elixir} Elixir${st.bag.elixir === 1 ? '' : 's'}, ${st.bag.repel} Repel${st.bag.repel === 1 ? '' : 's'}${st.bag.petal ? `, ${st.bag.petal} Lotus Petal${st.bag.petal === 1 ? '' : 's'}` : ''}; ${townState().bait} bait.`]),
     [{ text: `A Potion (${OW_POTION_PRICE})`, primary: true, disabled: coins < OW_POTION_PRICE, title: `+${OW_POTION_LIFE} life, in or out of a fight`, fn: buy(() => owBuyItem('potion'), 'A Potion, in your bag.') },
      { text: `An Elixir (${OW_ELIXIR_PRICE})`, disabled: coins < OW_ELIXIR_PRICE, title: 'One used card back to your deck', fn: buy(() => owBuyItem('elixir'), 'An Elixir, in your bag.') },
-     { text: `${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: coins < OW_REPEL_PRICE, title: `Each keeps wild creatures away for ${OW_REPEL_STEPS} steps`, fn: buy(owBuyRepel, `${OW_REPEL_PACK} Repels, in your bag.`) }], null, false);
+     { text: `${OW_REPEL_PACK} Repels (${OW_REPEL_PRICE})`, disabled: coins < OW_REPEL_PRICE, title: `Each keeps wild creatures away for ${OW_REPEL_STEPS} steps`, fn: buy(owBuyRepel, `${OW_REPEL_PACK} Repels, in your bag.`) }, ...more], null, false);
 }
 function owHealDlg(p) {
   const st = owState(), e = owExp(st), hurt = e.life < e.max;
@@ -107,7 +110,7 @@ function owRoomChest(id) {
 function owTownBump(G, st, x, y, t) {
   const id = wwRegionAt(x, y).id, L = WW_LANDS[id] || {};
   if (t === 'q') { owSay(G.W.signs[x + ',' + y] || 'A statue, weathered smooth.'); return true; }
-  if (t === 'm') { const shop = (L.rooms || []).flatMap(R => R.npcs).find(p => p.role === 'shop'); if (shop) { owShopDlg({ name: 'A market stall', lines: [`"Same as ${shop.name.replace(/^The /, 'the ')} sells, and no need to go in."`] }); return true; } owSay('A market stall, closed for now.'); return true; }
+  if (t === 'm') { const shop = (L.rooms || []).flatMap(R => R.npcs).find(p => p.role === 'shop'); if (shop) { owShopDlg({ name: 'A market stall', lines: [`"Same as ${shop.name.replace(/^The /, 'the ')} sells, and no need to go in."`] }, id); return true; } owSay('A market stall, closed for now.'); return true; }
   if (t === 'w') { owSay(id === 'K' ? 'A fountain fed by the Luxa. The water is cold and sweet.' : 'A well. You drop a pebble and count: four, five… splash.'); return true; }
   if (t === 'j') { owSay('A fishing boat, pulled up and tied fast.'); return true; }
   if (t === 'R') { owSay('A wall. The door is round the front.'); return true; }

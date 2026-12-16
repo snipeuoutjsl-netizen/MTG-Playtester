@@ -123,7 +123,7 @@ function owState() {
   const v = lsGet(OW_KEY, null) || {}, lands = Object.keys(WILDS_DUNGEONS), list = (a, ok) => Array.isArray(a) ? [...new Set(a.filter(ok))] : [];
   const dg = v.dg && WILDS_DUNGEONS[v.dg.id] ? { id: v.dg.id } : null, room = !dg && typeof v.room === 'string' && owRoom(v.room) ? v.room : null, bagN = k => Math.max(0, owNum(v.bag && v.bag[k], 0));
   const used = {}; if (v.used && typeof v.used === 'object') for (const [n, k] of Object.entries(v.used)) if (WILDS_CARDS[n] && Math.floor(+k) > 0) used[n] = Math.floor(+k);
-  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, room, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir') },
+  return { x: owNum(v.x, WW_ARRIVE[0]), y: owNum(v.y, WW_ARRIVE[1]), dir: ['up', 'down', 'left', 'right'].includes(v.dir) ? v.dir : 'up', dg, room, safe: Math.max(0, owNum(v.safe, 0)), repel: Math.max(0, owNum(v.repel, 0)), bag: { repel: bagN('repel'), potion: bagN('potion'), elixir: bagN('elixir'), petal: bagN('petal') },
     bosses: list(v.bosses, id => lands.includes(id) || id === 'S'), chests: list(v.chests, id => lands.includes(id)), guards: Object.fromEntries(lands.map(id => [id, Math.max(0, owNum(v.guards && v.guards[id], 0))])),
     wins: owNum(v.wins, 0), losses: owNum(v.losses, 0), seen: list(v.seen, id => WILDS_REGIONS.some(r => r.id === id)),
     // v0.99.138 the expedition: life (null = full), mana level, used cards, springs used since the last rest, experience, the intro seen
@@ -135,7 +135,10 @@ function owState() {
     // the Bestiary: the creatures met (0) and beaten (how often), and the pages that paid their reward
     clock: Math.max(0, Math.min(OW_DAY - 1, Math.floor(owNum(v.clock, 0)))), day: Math.max(1, Math.floor(owNum(v.day, 1))), nights: !!v.nights, hunts: owHuntClean(v.hunts), fresh: v.fresh !== false,
     book: v.book == null ? owBookSeed(v) : owBookClean(v.book), pages: list(v.pages, id => WILDS_REGIONS.some(r => r.id === id)),
-    rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)) };   // v0.99.154 the rooms' chests you opened
+    rchests: list(v.rchests, id => !!(owRoom(id) && owRoom(id).chest)),   // v0.99.154 the rooms' chests you opened
+    // v0.99.155 (src/95-open-world-wonders.js) curios found and the curio rewards paid, secret characters met, mounts owned and ridden, the lantern
+    curios: list(v.curios, id => !!owCurio(id)), cpaid: list(v.cpaid, k => OW_CURIO_PAY.some(p => p[0] === k)), secrets: list(v.secrets, id => OW_SECRETS.some(x => x.id === id)),
+    mounts: list(v.mounts, id => !!OW_MOUNTS[id]), riding: OW_MOUNTS[v.riding] ? v.riding : '', last: OW_MOUNTS[v.last] ? v.last : '', lantern: !!v.lantern };
 }
 function owSave(s) { lsSet(OW_KEY, s); }
 // the north gate opens once every stop of the Wilds (the training grounds) is cleared
@@ -153,10 +156,11 @@ function owSolid(G, st, x, y) {
   const t = owTile(G, x, y);
   if (G.dg) return t === '#' || t === '~' || t === 'p' || t === 'B' || (/[123]/.test(t) && !owGuardDown(st, G.dg, +t));
   if (G.inside) return OW_ROOM_SOLID.includes(t);
+  if (owSecretAt(st, x, y)) return true;   // v0.99.155 someone stands there (src/95-open-world-wonders.js)
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
-  return 'T~KSCHFVYNfpn$Rwlmqcj'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats
+  return 'T~KSCHFVYNfpn$Rwlmqcjz'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats; v0.99.155 fishing spots
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -199,6 +203,7 @@ function owView() {
       h('button', { class: 'town-btn', text: 'Items', onclick: () => owItems() }), dkTab(owDeckLock), h('button', { class: 'town-btn', text: 'Map', title: 'The lands you have seen, and what is left in them (M)', onclick: () => owMapDlg() }), owBookTab(), h('button', { class: 'town-btn', text: 'Back to town', onclick: () => owClose(true) })),
     h('div', { class: 'town-view ow-view' }, h('div', { class: 'ow-stage' + (up ? ' up' : '') }, cv)), pad, h('div', { class: 'town-say', id: 'wildsSay', 'aria-live': 'polite' }));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
+  owRun.ms = owStepMs(st, owRun.G);
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
   cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
   owHud();
@@ -214,7 +219,7 @@ function owTry(dir) {
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / 150); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.ms || 150));   // v0.99.155 faster on a mount r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
     if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
   if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; owBump(ax, ay); } else if (r.held) owTry(r.held); }
 }
@@ -234,7 +239,7 @@ function owWalkTo(tx, ty) {
     for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
-  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwj').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && owHuntAt(st, use[0], use[1]))) ? use : null;
+  r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwjz').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && (owHuntAt(st, use[0], use[1]) || owSecretAt(st, use[0], use[1])))) ? use : null;
 }
 function owUse() { const r = owRun; if (!r) return; const [ax, ay] = TOWN_DIRS[r.dir]; if (!owBump(r.x + ax, r.y + ay)) owSay('Nothing here. Walk into a sign, a person, a chest, a waystone, a spring or the camp to use it.'); }
 // the tile in front of you: signs, the shrine, the camp, the broken bridge; in a dungeon its guards and boss
@@ -242,6 +247,8 @@ function owBump(x, y) {
   const st = owState(), G = owRun ? owRun.G : owGrid(st), t = owTile(G, x, y);
   if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) { owGuardDlg(G.dg, +t); return true; } if (t === 'B') { owBossDlg(G.dg); return true; } return false; }
   if (G.inside) return owRoomBump(G, st, x, y, t);
+  { const sc = owSecretAt(st, x, y); if (sc) { owSecretDlg(sc); return true; } }   // v0.99.155
+  if (t === 'z') { owFishSpot(x, y); return true; }
   if ('qmwjR'.includes(t)) return owTownBump(G, st, x, y, t);
   if (t === ',') { const b = owHuntAt(st, x, y); if (b) owHuntDlg(b); return !!b; }
   if (t === 'S') { owSay(G.signs[x + ',' + y] || 'A weathered signpost.'); return true; }
@@ -249,7 +256,7 @@ function owBump(x, y) {
   if (t === 'C' || t === 'F') { owCampDlg(); return true; }
   if (t === 'V') { owSpringDlg(wwRegionAt(x, y).id); return true; }
   if (t === 'Y') { owWayDlg(wwRegionAt(x, y).id); return true; }
-  if (t === 'N') { const p = G.W.npcs[x + ',' + y]; if (p) wildsDialog(p.name, p.lines, [{ text: 'Thanks', primary: true }], null, true); return !!p; }
+  if (t === 'N') { const p = G.W.npcs[x + ',' + y]; if (p) owTalk(p, null, wwRegionAt(x, y).id); return !!p; }   // v0.99.155 people on the map can sell things too
   if (t === '$') { owCache(G.W.caches[x + ',' + y]); return true; }
   if (t === 'L' && owSolid(G, st, x, y)) { owLegendDlg(G.W.legends[x + ',' + y]); return true; }
   if ('vioxgsbIr'.includes(t) && owSolid(G, st, x, y)) { owSay(wwShut(st, t)); return true; }
@@ -269,9 +276,11 @@ function owArrive(x, y) {
     const reg = wwRegionAt(x, y);
     if (!st.seen.includes(reg.id)) { st.seen.push(reg.id); owSay(reg.tier ? `${reg.name}${reg.colour ? `, the ${reg.colour} land` : ''}. Danger ${WW_STARS(reg.tier)}.` : reg.name); }
     if (r.lastReg && r.lastReg !== reg.id) owHud(); r.lastReg = reg.id;
+    { const cu = owCurioAt(st, x, y); if (cu) { owSave(st); owFoundCurio(cu.id); return false; } }   // v0.99.155 a curio on the ground
     if (t === ',' && reg.tier > 0) {
       if (st.repel > 0) { st.repel--; if (!st.repel) owSay('The Repel wears off: wild creatures can find you again.'); owSave(st); owHud(); return false; }
-      st.safe++; if (st.safe > OW_SAFE && Math.random() < 1 / OW_ODDS) { st.safe = 0; owSave(st); owEncounter(reg); return true; }
+      st.safe++; if (st.safe > OW_SAFE && Math.random() < owRideOdds(st) / OW_ODDS) {   // v0.99.155 on a mount: half as often (none on the pegasus)
+      st.safe = 0; owSave(st); owEncounter(reg); return true; }
     }
     owSave(st); return false;
   }
@@ -405,8 +414,9 @@ function owDraw(ts) {
   for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
-  ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
-  townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left');
+  owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
+  if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
+    townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left'); }
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);

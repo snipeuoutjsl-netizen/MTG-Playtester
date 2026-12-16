@@ -55,10 +55,15 @@ function owSpringDlg(id) {
 }
 function owItems() {
   const st = owState(), e = owExp(st), ws = wildsState(), used = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]);
-  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`, 'Buy more at the Card Shop in town (Supplies). Enemies drop them too.'];
+  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`,
+    `Lotus Petals: ${st.bag.petal} (+1 mana for a turn, in a fight). Bait: ${townState().bait} (for the fishing spots).${st.lantern ? ' A Lantern lights your way at night.' : ''}`,   // v0.99.155
+    `Curios: ${st.curios.length} of ${OW_CURIOS.length}.${st.mounts.length ? ` Mounts: ${st.mounts.map(m => OW_MOUNTS[m].short).join(', ')}${owRiding(st) ? ` (riding the ${OW_MOUNTS[st.riding].short})` : ''}.` : ''}`,
+    'Buy more at the Card Shop in town (Supplies) and the shops of the towns out here. Enemies drop them too.'];
   const btns = [{ text: `Drink a Potion`, primary: true, disabled: !st.bag.potion || e.life >= e.max, fn: () => { const s = owState(), x = owExp(s); if (!s.bag.potion) return; s.bag.potion--; s.life = Math.min(x.max, x.life + OW_POTION_LIFE); owSave(s); owHud(); owSay(`A Potion: life ${s.life}/${x.max}.`); } },
     { text: 'Use an Elixir…', disabled: !st.bag.elixir || !used.length, close: false, fn: owElixirDlg },
-    { text: st.repel ? 'Use another Repel' : 'Use a Repel', disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } }];
+    { text: st.repel ? 'Use another Repel' : 'Use a Repel', disabled: !st.bag.repel, fn: () => { const s = owState(); if (!s.bag.repel) return; s.bag.repel--; s.repel += OW_REPEL_STEPS; owSave(s); owHud(); owSay(`A Repel: no wild fights for ${s.repel} steps.`); } },
+    { text: 'Curios…', close: false, fn: owCurios }];
+  if (st.mounts.length) btns.push(owRiding(st) ? { text: 'Get down (R)', fn: () => owRide() } : { text: 'Ride (R)', disabled: !!(st.dg || st.room), title: st.dg || st.room ? 'Only outdoors' : '', fn: () => owRide() });
   wildsDialog('Items', lines, btns);
 }
 function owElixirDlg() {
@@ -107,7 +112,7 @@ function owExpIntro() {
 }
 // buying a Potion or an Elixir at the Card Shop (Supplies, src/93-town.js)
 function owBuyItem(k) {
-  const price = k === 'potion' ? OW_POTION_PRICE : OW_ELIXIR_PRICE, t = townState(); if (t.coins < price) return false;
-  t.coins -= price; t.log.unshift({ at: Date.now(), text: `Bought ${k === 'potion' ? 'a Potion' : 'an Elixir'} (-${price} coins)` }); townSave(t);
+  const price = k === 'potion' ? OW_POTION_PRICE : k === 'petal' ? OW_PETAL_PRICE : OW_ELIXIR_PRICE, t = townState(); if (t.coins < price) return false;   // v0.99.155 and Lotus Petals
+  t.coins -= price; t.log.unshift({ at: Date.now(), text: `Bought ${k === 'potion' ? 'a Potion' : k === 'petal' ? 'a Lotus Petal' : 'an Elixir'} (-${price} coins)` }); townSave(t);
   const s = owState(); s.bag[k] = (s.bag[k] || 0) + 1; owSave(s); return true;
 }

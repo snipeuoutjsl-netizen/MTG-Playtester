@@ -2,7 +2,7 @@
 // Drawing: every tile is drawn in code. A tile looks at its neighbours, so a field, a road, a lake or a building has one clean edge round it, and the
 // marks on the ground, the rows of wheat and the waves follow the same pattern everywhere (they were scattered at random before).
 // The Map (M, or the Map button): the lands you have seen, what is left in each, and, at a waystone or the camp, the way to any waystone you touched.
-const OW_WATERY = '~Bbsj', OW_ROADY = '=BEIrbd', OW_TREEY = 'Th';
+const OW_WATERY = '~Bbsjz', OW_ROADY = '=BEIrbd', OW_TREEY = 'Th';
 const sh2 = (c, k) => townShade(c, k);
 function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
@@ -39,6 +39,10 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'E': road(); rect('#5a3a24', 6, 3, 4, 8); rect('#5a3a24', 4, 9, 8, 2); rect('#fff4d6', 7, 12, 2, 2); return;
     case '_': { const c = id === 'X' ? '#a8a4b4' : sh(P.road, 0.05); rect(c, 0, 0, 16, 16); rect(sh(c, -0.16), 0, 15, 16, 1); rect(sh(c, -0.16), 15, 0, 1, 16); rect(sh(c, 0.14), 0, 0, 15, 1); return; }
     case '~': water(); return;
+    case 'z': { water(); if (owStill()) { rect('#ffffff80', 4, 8, 8, 1); return; }   // v0.99.155 a fishing spot: rings spread where the fish are rising, and now and then one jumps
+      for (let k = 0; k < 2; k++) { const f = (ts / 1600 + k / 2 + R(3)) % 1, w = Math.round(2 + f * 10), a = (0.85 * (1 - f)).toFixed(2); rect(`rgba(255,255,255,${a})`, 8 - (w >> 1), 8, w, 1); rect(`rgba(255,255,255,${a})`, 8 - (w >> 2), 6, w >> 1, 1); rect(`rgba(255,255,255,${a})`, 8 - (w >> 2), 10, w >> 1, 1); }
+      const j = (ts / 3000 + R(4)) % 1; if (j < 0.16) { const q = j / 0.16, fx = 3 + Math.round(q * 9), fy = 7 - Math.round(Math.sin(q * Math.PI) * 6); rect('#c8d8e8', fx, fy, 3, 2); rect('#8aa0b8', fx - 1, fy + (q < 0.5 ? 1 : 0), 1, 1); }
+      return; }
     case 'B': { water(); const up = nb(-1, 0) === '~' || nb(1, 0) === '~', c = id === 'Z' ? P.road : id === 'A' || id === 'R' ? '#8a8480' : '#8a5a2a', d = sh(c, -0.28);
       rect(c, 0, 0, 16, 16); for (let k = 0; k < 4; k++) if (up) rect(d, 0, k * 4 + 3, 16, 1); else rect(d, k * 4 + 3, 0, 1, 16);
       for (const [a, b] of sides) if (nb(a, b) === '~') { if (b < 0) rect(sh(c, -0.5), 0, 0, 16, 2); if (b > 0) rect(sh(c, -0.5), 0, 14, 16, 2); if (a < 0) rect(sh(c, -0.5), 0, 0, 2, 16); if (a > 0) rect(sh(c, -0.5), 14, 0, 2, 16); } return; }
@@ -109,7 +113,7 @@ function owMapCanvas(st) {
   const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg && !st.room ? [owRun.x, owRun.y] : owOutside(st);
   for (let y = 0; y < WW_H; y++) for (let x = 0; x < WW_W; x++) { const reg = wwRegionAt(x, y), P = OW_PAL[reg.id], t = W.g[y][x]; let c = P.g;
     if (!st.seen.includes(reg.id)) c = (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? '#17132a' : '#1c1830';
-    else if ('~sb'.includes(t)) c = P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr; else if ('Rd'.includes(t)) c = (OW_TOWN[reg.id] || OW_TOWN.J).roof; else if ('qwlmc'.includes(t)) c = sh2(P.road, -0.1); else if (t === 'j') c = P.wa;
+    else if ('~sbz'.includes(t)) c = t === 'z' ? '#8fd0ff' : P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr; else if ('Rd'.includes(t)) c = (OW_TOWN[reg.id] || OW_TOWN.J).roof; else if ('qwlmc'.includes(t)) c = sh2(P.road, -0.1); else if (t === 'j') c = P.wa;
     ctx.fillStyle = c; ctx.fillRect(x * k, y * k, k, k); }
   const mark = (x, y, c, n) => { n = n || 8; ctx.fillStyle = '#000'; ctx.fillRect(x * k + 2 - n / 2 - 1, y * k + 2 - n / 2 - 1, n + 2, n + 2); ctx.fillStyle = c; ctx.fillRect(x * k + 2 - n / 2, y * k + 2 - n / 2, n, n); };
   for (const reg of WILDS_REGIONS) { if (!st.seen.includes(reg.id)) { ctx.fillStyle = '#6a5f94'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', (reg.cell[0] + 0.5) * WW_RW * k, (reg.cell[1] + 0.5) * WW_RH * k + 10); continue; }
