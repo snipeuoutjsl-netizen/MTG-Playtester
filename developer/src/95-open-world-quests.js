@@ -105,7 +105,7 @@ function owQuestDone(q) {
   if (r.bait) { const t = townState(); t.bait += r.bait; townSave(t); }
   if (r.coins) townEarn(r.coins, `the quest "${q.title}"`);
   if (r.gear) owGetGear(r.gear, true);
-  owHud(); try { sfx('win', true); } catch (e) { /* no sound */ }
+  owHud(); sgJingle('quest');
   owSay(`Quest done: ${q.title}!${r.gear ? ` You wear ${OW_GEAR[r.gear].name} now (Items, Gear).` : ''}`);
 }
 // the mark over someone: ! work to offer, ? ready to hand in

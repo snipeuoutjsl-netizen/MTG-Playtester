@@ -69,6 +69,7 @@ let music = null;
 function musicVolume() { return Math.max(0, Math.min(1, settings.sound.musicVol === undefined ? 0.4 : settings.sound.musicVol)) * 0.22; }
 function startMusic() {
   if (music || !settings.sound.on || !settings.sound.music) return;
+  if (sgMusicWant()) return;   // v0.99.157 a side game is open: its own music plays (src/96-game-music.js)
   const ac = audio(); if (!ac) return;
   const bus = ac.createGain(); bus.gain.value = 0.0001; bus.gain.linearRampToValueAtTime(musicVolume() || 0.0001, ac.currentTime + 3);
   const M = { bus, ac, next: ac.currentTime + 0.3, i: 0, timer: null, style: musicStyleId() }; music = M;

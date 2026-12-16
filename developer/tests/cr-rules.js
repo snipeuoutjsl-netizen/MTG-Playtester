@@ -4364,6 +4364,40 @@ const { setup } = require('./common.js');
       d.owClose && d.owClose(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
     return { ok: r.bears === '! ["on",5] - ? true 40 2 done - 40' && r.bring === '1 2 done' && r.jerkin === 'jerkin 2' && r.shop === 'true 220 shortsword' && r.fight === '2 3 4 2 false 3 true 4' && r.journal === 'true true true', why: JSON.stringify(r) }; });
+  // v0.99.157 the feel of the RPG (src/95-open-world-feel.js, src/96-game-music.js)
+  await T('UI wilds 16', "The RPG's feel (v0.99.157): winning a fight shows coins and experience as chips, an experience bar, a LEVEL UP banner when you go up a level, and how far the fight took a quest; the battle's creatures stay under the victory window; with music on, the side game plays its own tracks (field by day, night, a town, inside a building, a dungeon, a battle, a boss) and the app's music comes back when it closes; critters wander near Benalia's people and scatter when you step next to one", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
+      const dlg = () => { const e = document.querySelector('#wildsRoot .town-dlg'); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, shut = () => document.querySelectorAll('#wildsRoot .town-dlg').forEach(e => e.remove());
+      const put = (x, y, more) => { const s = d.owState(); Object.assign(s, { x, y, room: null, dg: null, safe: 0, repel: 99 }, more || {}); d.owSave(s); d.owView(); };
+      const so = X('settings').sound, was = [so.on, so.music, so.sgMusic]; so.on = true; so.music = true; so.sgMusic = true;
+      const want = () => X('sgMusicWant')();
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut();
+      { const s = d.owState(); s.xp = 55; s.quests.spiders = ['on', 0]; s.book['Giant Spider'] = 0; d.owSave(s); }
+      put(20, 50); o.music = [want()]; { const s = d.owState(); s.clock = Math.floor(X('OW_DAY') * 0.9); d.owSave(s); } o.music.push(want()); { const s = d.owState(); s.clock = 0; d.owSave(s); }
+      X('owFight')({ id: 'wild-G', name: 'The Deepwood', foes: ['Giant Spider'], world: 'wild', land: 'G', tier: 1, scene: X('OW_SCENE').G, night: false }); await W(900); o.music.push(want());
+      X('wildsEnd')(X('wildsDuel'), true); X('wildsRender')(); await W(300); o.music.push(want());
+      const t = dlg(); o.win = [/Victory!/.test(t), /\+10/.test(t) && /\+5 EXP/.test(t), !!document.querySelector('.ow-xp em'), /LEVEL UP! Level 2/.test((document.querySelector('.ow-lvup') || {}).textContent), /Too many spiders: 1 of 3/.test(t)];
+      { const box = document.querySelector('#wildsRoot .town-dlg .town-box').getBoundingClientRect(), u = document.querySelector('.wd-unit'); u.scrollIntoView && 0;
+        const ur = u.getBoundingClientRect(), cx = Math.min(Math.max(ur.left + ur.width / 2, box.left + 5), box.right - 5), cy = Math.min(Math.max(ur.top + ur.height / 2, box.top + 5), box.bottom - 5);
+        o.win.push(!!document.elementFromPoint(cx, cy).closest('.town-dlg')); }
+      await W(2600); o.win.push(!!document.querySelector('.ow-lvup.on'), document.querySelector('.ow-xp-n').textContent);
+      o.win = o.win.join(' '); shut(); d.owView(); await W(100);
+      // music by place
+      put(30 * 2 + 5, 20 * 3 + 5); { const s = d.owState(); const J = d.WILDS_REGIONS.find(x => x.id === 'J'); s.x = J.cell[0] * 30 + 15; s.y = J.cell[1] * 20 + 10; d.owSave(s); } o.music.push(want());
+      { const s = d.owState(); s.room = 'J0'; d.owSave(s); } o.music.push(want()); { const s = d.owState(); s.room = null; s.dg = { id: 'G' }; d.owSave(s); } o.music.push(want());
+      { const s = d.owState(); s.dg = null; d.owSave(s); } X('owFight')({ id: 'boss-G', name: 'The Hollow Oak', foes: ['Giant Spider'], world: 'boss', land: 'G', tier: 1, scene: X('OW_SCENE').G }); await W(900); o.music.push(want());
+      X('wildsEnd')(X('wildsDuel'), false); X('wildsRender')(); await W(200); shut(); d.owView(); await W(100);
+      X('sgMusicTick')(); o.music.push(!!X('sgM'), !!X('music')); o.music = o.music.join(' ');
+      // critters in Benalia
+      const Wd = X('wwWorld')(), folk = Object.keys(Wd.npcs).map(k => k.split(',').map(Number)).filter(([x, y]) => X('wwRegionAt')(x, y).id === 'J')[0]; put(folk[0], folk[1] + 1); await W(300);
+      const L = (X('owCrit') || { list: [] }).list.filter(c => c.land === 'J'); o.crit = [L.length >= 3, L.map(c => c.kind).sort().join(',')];
+      const c = L[0], from = [c.x, c.y]; { const s = d.owState(); const G = d.owGrid(s); const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.x + a, c.y + b]).find(([x, y]) => !X('owSolid')(G, s, x, y)); put(nb[0], nb[1]); }
+      await W(700); o.crit.push(c.x !== from[0] || c.y !== from[1]); o.crit = o.crit.join(' ');
+      d.owClose && d.owClose(true); await W(100); document.getElementById('townRoot') && document.getElementById('townRoot').remove(); X('sgMusicTick')(); o.after = [!!X('sgM'), !!X('music')].join(' ');
+      try { X('stopMusic')(); } catch (e) {} [so.on, so.music, so.sgMusic] = was; localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    return { ok: r.win === 'true true true true true true true Lv 2 · 0/90' && r.music === 'field night battle hush town town dungeon boss true false' && r.crit === 'true cat,dog,hen,hen true' && r.after === 'false true', why: JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
