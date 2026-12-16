@@ -37,7 +37,7 @@ function buildA11yTab() {
     sw('announce', 'Read out the game log', 'new log lines are announced by a screen reader as they happen'),
     h('div', { class: 'fhead', text: 'Game controller' }),
     h('div', { class: 'small muted', style: 'margin-bottom:6px', text: 'A controller (a handheld\'s own buttons, or an Xbox, PlayStation or other pad) works as soon as you press a button. The D-pad or left stick moves a yellow highlight; A presses (twice on a card: play it or tap it); B goes back; X opens a card\'s menu; Y draws; Start goes to the next phase; Select opens the gear menu; L1 undoes; R1 untaps everything; the right stick scrolls. In a Wilds or Open World battle X ends your turn and Y drinks a Potion. In Alexandria Town and on the Open World map the D-pad walks and A looks at or uses what is in front of you.' }),
-    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose confirm button is on the right'),
+    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose A button is on the right (if A goes back and B chooses, turn this on)'),
     h('div', { class: 'small muted', style: 'margin-top:10px', text: 'More options are planned: colour-blind markers, full keyboard play and a text view of every zone. Tell us what would help you.' }));
   return box;
 }

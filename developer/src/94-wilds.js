@@ -814,7 +814,7 @@ function wildsRefocus(D, key) {
   if (turned) key = null;
   if (D.pend) el = q('.wd-row.tgt') || q('.wd-unit.tgt');
   else if (D.phase === 'main' && D.sel) el = q('.wd-row.foe') || q('.wd-unit.foe');
-  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])');
+  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])') || q('.wd-cmdb[aria-pressed="true"]');   // v0.99.152 an empty list: stay on its command
   if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
   if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
   if (!el) el = q('.wd-card:not(.no)') || q('.wd-list button:not([disabled]):not(.no)') || q('#wdEnd') || q('#wdDone');
@@ -822,7 +822,7 @@ function wildsRefocus(D, key) {
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('p', { class: 'wd-keys', id: 'wdKeys', 'aria-hidden': 'true' }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
 function wildsFlee() { const D = wildsDuel; if (D && D.stop && D.stop.world) { if (D.phase === 'won' || D.phase === 'lost') owView(); else owFlee(); return; } if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
@@ -871,7 +871,8 @@ function wildsDrawScene(cv, stop) {
 // multiple of 16
 function wildsSlots(n, x0, x1, y0, y1, fromRight) {
   if (!n) return [];
-  const rows = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, cols = Math.ceil(n / rows), cw = (x1 - x0) / cols, uh = (y1 - y0) / (rows + (cols > 1 ? 0.5 : 0));
+  // v0.99.152 a short scene (a small screen) stands them side by side: no more rows than fit with the smallest sprite and its name plate (about 64 px)
+  const rows = Math.min(n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, Math.max(1, Math.floor((y1 - y0) / 64))), cols = Math.ceil(n / rows), cw = (x1 - x0) / cols, uh = (y1 - y0) / (rows + (cols > 1 ? 0.5 : 0));
   const k = Math.max(2, Math.min(5, Math.floor(Math.min(uh - 36, cw - 6) / 16))), w = Math.max(16 * k, Math.min(cw - 4, 120)), out = [];
   for (let i = 0; i < n; i++) { const c = Math.floor(i / rows), r = i % rows, inCol = Math.min(rows, n - c * rows);
     out.push({ x: fromRight ? x1 - cw * (c + 0.5) : x0 + cw * (c + 0.5), y: y0 + uh * ((rows - inCol) / 2 + r + 1) + (c % 2 ? uh / 2 : 0), w, s: 16 * k }); }
@@ -998,9 +999,24 @@ function wildsCmds(D, view) {
     h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
     h('div', { class: 'wd-grid' }, ...cmds));
 }
+// v0.99.152 what a game controller's buttons do now, in the top bar (shown only while a controller is in use)
+function wildsKeys(D) {
+  const k = (b, t) => [h('b', { class: 'wd-key', text: b }), h('span', { text: t })], live = D.phase === 'main' || D.phase === 'block';
+  return live ? [...k('A', 'choose'), ...k('B', 'back'), ...k('X', D.phase === 'block' ? 'done' : 'end turn'), ...(D.stop && D.stop.world ? k('Y', 'Potion') : []), ...(D.pend ? [] : k('L1 R1', 'lists'))] : [];
+}
+// v0.99.152 a sound for what just happened: the fight's end, a hit, a spell cast, or a boost. Each render plays at most one
+function wildsSound(D) {
+  let k = null; const top = D.log[0] || '';
+  if ((D.phase === 'won' || D.phase === 'lost') && !D.sndEnd) { D.sndEnd = true; k = D.phase === 'won' ? 'win' : 'counter'; }
+  else if (D.hits.some(x => !x.heal)) k = 'hit';
+  else if (top !== D.sndLog && /^You (cast|play) /.test(top)) k = 'cast';
+  else if (D.hits.length) k = 'resolve';
+  D.sndLog = top; if (k) try { sfx(k, true); } catch (e) { /* no sound */ }
+}
 function wildsRender() {
   const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
+  const keys = document.getElementById('wdKeys'); if (keys) keys.replaceChildren(...wildsKeys(D));
   const view = wildsView(D), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
   box.replaceChildren(
     h('div', { class: 'wd-msg', 'aria-live': 'polite' }, D.why ? h('p', { class: 'wd-why', text: D.why }) : null, ...D.log.slice(0, D.why ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
@@ -1008,7 +1024,7 @@ function wildsRender() {
     h('div', { class: 'wd-menu' },
       h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
       wildsCmds(D, view)));
-  wildsStage(D, stage); wildsRefocus(D, fk);
+  wildsStage(D, stage); wildsRefocus(D, fk); wildsSound(D);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }

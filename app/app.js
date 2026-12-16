@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.151';
+const APP_VERSION = '0.99.152';
 const CHANGELOG = [
+  { v: '0.99.152', title: 'Bigger battle text on handhelds, a pointing cursor, and battle sounds', notes: ["BATTLES ON A HANDHELD (such as the Retroid Pocket) are drawn larger, up to one and a half times, so their words are readable on a small screen. The scene and the windows still share the screen and nothing scrolls. Upright phones keep their own layout.", "In a short scene the creatures stand side by side instead of on top of each other.", "WITH A GAME CONTROLLER a bouncing pointer sits beside the card or creature you are on, the way old console RPGs show it, and the top bar lists what the buttons do (A choose, B back, X end turn, Y Potion in the Open World, L1 and R1 lists).", "L1 and R1 switch between the lists in a battle (Spells, Fight and Bag; or Block, Spells and Bag when the enemies attack).", "The first press of a controller in a battle lands on a card or a choice, never on End turn.", "A list with nothing in it keeps the highlight on its command.", "BATTLE SOUNDS: hits, spells, boosts, winning and losing now make sounds in the Wilds and the Open World, and the controller's cursor blips softly as it moves and chooses in the town and the Wilds. Settings, Sound: the new Game menus switch turns the blips off.", "The controller tip now names the buttons as they are printed on the pad."] },
   { v: '0.99.151', title: 'Battles in a command window, and full game-controller play', notes: ["WILDS AND OPEN WORLD BATTLES have a new screen in the way of old console RPGs. A message window at the top says what just happened, the battle scene fills the middle, and at the bottom a small command window holds Spells, Fight (Block when the enemies attack), Bag, Run and End turn.", "Beside the commands, a list shows what you chose: the cards in your hand, your creatures, the enemies to fight, the targets of a spell, the blockers, or your Bag (Potions in the Open World, and your relics). Tapping creatures in the scene still works too.", "The battle now fits any screen without scrolling. The scene takes whatever room is left, and a long list scrolls inside its own window, so the commands always stay in view (on a handheld such as the Retroid Pocket Flip 2, the blockers used to push the screen down).", "GAME CONTROLLERS now work across the whole app: the Library, every menu and window, Settings, the card table, the life tracker, town, the Wilds and the Open World. A handheld's built-in controls (a Retroid, an Ayn, a Steam Deck's browser) or an Xbox, PlayStation or other pad: press any button and it works.", "The D-pad or left stick moves a yellow highlight; A presses; B goes back. On the table: twice A on a card plays or taps it, X opens its menu, Y draws, Start goes to the next phase, Select opens the gear menu, L1 undoes, R1 untaps everything. In a battle: X ends your turn and Y drinks a Potion. In town and on the Open World map the D-pad walks.", "Confirm button on the right (Nintendo-style)? Settings → Accessibility → Nintendo-style buttons swaps A with B and X with Y."] },
   { v: '0.99.150', title: 'Keywords, part 2: Conspire, Demonstrate, Assist, Teamwork, Freerunning, Sneak, Skulk and speed', notes: ["KEYWORDS, part 2: nine more keywords now work by the rules, each checked with real cards.", "Conspire (Ghastly Discovery, Burn Trail): as you cast it you may tap two untapped creatures that share a colour with it, and it is copied.", "Demonstrate (Replication Technique and the other Techniques): when you cast it you may copy it; if you do, your opponent gets a copy too, shown on the stack as their spell.", "Assist (Charging Binox, Huddle Up): another player can pay some of the generic mana. You choose how much with the + and − buttons, and you can cast it even if you can only pay the coloured part.", "Teamwork (Heroic Teamwork, Go Nuts!): tap any of your creatures with enough total power, and \"if this spell was cast using teamwork\" applies.", "Freerunning (Eagle Vision, Petty Larceny): the cheaper cost works once an Assassin or your commander has dealt combat damage this turn.", "Sneak (the Ninja Turtles cards): in the declare blockers step, return an unblocked attacker to cast it for its sneak cost; a creature enters tapped and attacking. A sorcery with sneak can be cast then too.", "Skulk (Fogwalker): the practice opponent can't block it with a bigger creature.", "Start your engines! and Max speed (the Aetherdrift racers): you get speed 1, it goes up once on each of your turns when your opponent loses life, up to 4, shown with a gauge in the game-state icons. \"Max speed\" abilities work only at 4 (before, their triggered abilities worked at any speed).", "Also fixed: \"one or two target creatures\" now lets you choose one (it asked for exactly two)."] },
   { v: '0.99.149', title: 'A new look, part 2: bigger cards, the phase bar at the bottom, a held hand', notes: ["NEW LOOK, part 2: the cards on the battlefield grow to fill the room they have, up to half again their old size, and shrink only when the board gets crowded.", "The phase bar now runs along the bottom edge of the table, just above your hand, so the battlefield is one open space.", "Your hand is held like a real hand: the cards sit close together in a fan, and the one you point at still lifts and straightens.", "Lands always stay grouped: lands that make the same colour share one pile with a count (×3), and each land's name stays readable. Clicking one land still taps just that land.", "Upright phones keep their layout. Card movement and the card preview come in the next part."] },
@@ -9149,7 +9150,8 @@ const SOUND_DEFS = [
   ['resolve', 'A spell or ability resolving', 'A small chime'],
   ['counter', 'A spell being countered', 'A falling tone'],
   ['win', 'Winning', 'A short fanfare when your opponent reaches 0 life'],
-  ['hit', 'Combat damage', 'A thump as attackers hit your opponent']
+  ['hit', 'Combat damage', 'A thump as attackers hit your opponent'],
+  ['menu', 'Game menus', 'Soft blips as a game controller moves and chooses in the town, the Wilds and their battles']
 ];
 let audioCtx = null, reverbNode = null; const lastSnd = {};
 // A shared soft room reverb: a generated impulse (decaying stereo noise), so no audio files are needed.
@@ -9164,9 +9166,10 @@ function reverbIn(ac) {
 function audio() {
   try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); } if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; } catch (e) { return null; }
 }
-function sfx(kind) {
+// any: the side games (town, Wilds, Open World) play their sounds with no game on the table. 'pick' is the menu's choose sound (the Game menus switch)
+function sfx(kind, any) {
   try {
-    const so = settings.sound; if (!so || !so.on || so[kind] === false || !state) return;
+    const so = settings.sound; if (!so || !so.on || so[kind === 'pick' ? 'menu' : kind] === false || (!state && !any)) return;
     const now = performance.now(); if (lastSnd[kind] && now - lastSnd[kind] < 60) return; lastSnd[kind] = now;
     const ac = audio(); if (!ac) return;
     const t0 = ac.currentTime, vol = Math.max(0, Math.min(1, so.vol === undefined ? 0.5 : so.vol));
@@ -9193,6 +9196,8 @@ function sfx(kind) {
     else if (kind === 'resolve') { tone('sine', 880, 880, 0, 0.18, 0.3); tone('sine', 1320, 1320, 0.07, 0.25, 0.25); }
     else if (kind === 'win') { [[523, 0], [659, .12], [784, .24], [1047, .4]].forEach(([f, t]) => { tone('triangle', f, f, t, .7, .28, .02); tone('sine', f * 2, f * 2, t, .4, .06); }); noise(.4, .9, 3000, 8000, .5, .08); }
     else if (kind === 'hit') { tone('sine', 110, 45, 0, .25, .9); noise(0, .1, 1200, 300, .7, .6); }
+    else if (kind === 'menu') { tone('square', 1320, 1320, 0, 0.035, 0.05, 0.004); }
+    else if (kind === 'pick') { tone('square', 990, 990, 0, 0.04, 0.06, 0.004); tone('square', 1480, 1480, 0.045, 0.06, 0.06, 0.004); }
     else if (kind === 'counter') { tone('sawtooth', 520, 90, 0, 0.3, 0.3); noise(0, 0.12, 900, 200, 1, 0.3); }
   } catch (e) { /* sound is never allowed to break the game */ }
 }
@@ -14809,7 +14814,7 @@ function buildA11yTab() {
     sw('announce', 'Read out the game log', 'new log lines are announced by a screen reader as they happen'),
     h('div', { class: 'fhead', text: 'Game controller' }),
     h('div', { class: 'small muted', style: 'margin-bottom:6px', text: 'A controller (a handheld\'s own buttons, or an Xbox, PlayStation or other pad) works as soon as you press a button. The D-pad or left stick moves a yellow highlight; A presses (twice on a card: play it or tap it); B goes back; X opens a card\'s menu; Y draws; Start goes to the next phase; Select opens the gear menu; L1 undoes; R1 untaps everything; the right stick scrolls. In a Wilds or Open World battle X ends your turn and Y drinks a Potion. In Alexandria Town and on the Open World map the D-pad walks and A looks at or uses what is in front of you.' }),
-    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose confirm button is on the right'),
+    sw('padSwap', 'Nintendo-style buttons', 'swaps A with B and X with Y, for a controller whose A button is on the right (if A goes back and B chooses, turn this on)'),
     h('div', { class: 'small muted', style: 'margin-top:10px', text: 'More options are planned: colour-blind markers, full keyboard play and a text view of every zone. Tell us what would help you.' }));
   return box;
 }
@@ -21681,7 +21686,7 @@ function wildsRefocus(D, key) {
   if (turned) key = null;
   if (D.pend) el = q('.wd-row.tgt') || q('.wd-unit.tgt');
   else if (D.phase === 'main' && D.sel) el = q('.wd-row.foe') || q('.wd-unit.foe');
-  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])');
+  else if (into) el = q('.wd-list button:not([disabled]):not(.no)') || q('.wd-list button:not([disabled])') || q('.wd-cmdb[aria-pressed="true"]');   // v0.99.152 an empty list: stay on its command
   if (!el && key) { if (typeof key === 'string') el = q(key); else { const cards = box.querySelectorAll('.wd-card'); el = cards[Math.min(key.hand, cards.length - 1)] || null; } }
   if (!el && D.phase === 'block') el = q('.wd-chip:not([disabled])') || q('#wdDone');
   if (!el) el = q('.wd-card:not(.no)') || q('.wd-list button:not([disabled]):not(.no)') || q('#wdEnd') || q('#wdDone');
@@ -21689,7 +21694,7 @@ function wildsRefocus(D, key) {
 }
 function wildsDuelView() {
   const root = document.getElementById('wildsRoot'), D = wildsDuel; if (!root || !D) return;
-  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
+  root.replaceChildren(h('div', { class: 'town-hud wd-hud' }, h('b', { class: 'town-title', text: wildsStopOf(D.stop).name }), h('p', { class: 'wd-keys', id: 'wdKeys', 'aria-hidden': 'true' }), h('span', { class: 'town-day', id: 'wdTurn' }), h('button', { class: 'town-btn', text: 'Flee', onclick: wildsFlee })), h('div', { class: 'wd', id: 'wdBox' }));
   wildsRender();
 }
 function wildsFlee() { const D = wildsDuel; if (D && D.stop && D.stop.world) { if (D.phase === 'won' || D.phase === 'lost') owView(); else owFlee(); return; } if (!D || D.phase === 'won' || D.phase === 'lost') { wildsMapView(); return; } wildsDialog('Flee?', ['You run back to the trail. Nothing is lost, but this fight starts over next time.'], [{ text: 'Flee', primary: true, fn: wildsMapView }]); }
@@ -21738,7 +21743,8 @@ function wildsDrawScene(cv, stop) {
 // multiple of 16
 function wildsSlots(n, x0, x1, y0, y1, fromRight) {
   if (!n) return [];
-  const rows = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, cols = Math.ceil(n / rows), cw = (x1 - x0) / cols, uh = (y1 - y0) / (rows + (cols > 1 ? 0.5 : 0));
+  // v0.99.152 a short scene (a small screen) stands them side by side: no more rows than fit with the smallest sprite and its name plate (about 64 px)
+  const rows = Math.min(n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, Math.max(1, Math.floor((y1 - y0) / 64))), cols = Math.ceil(n / rows), cw = (x1 - x0) / cols, uh = (y1 - y0) / (rows + (cols > 1 ? 0.5 : 0));
   const k = Math.max(2, Math.min(5, Math.floor(Math.min(uh - 36, cw - 6) / 16))), w = Math.max(16 * k, Math.min(cw - 4, 120)), out = [];
   for (let i = 0; i < n; i++) { const c = Math.floor(i / rows), r = i % rows, inCol = Math.min(rows, n - c * rows);
     out.push({ x: fromRight ? x1 - cw * (c + 0.5) : x0 + cw * (c + 0.5), y: y0 + uh * ((rows - inCol) / 2 + r + 1) + (c % 2 ? uh / 2 : 0), w, s: 16 * k }); }
@@ -21865,9 +21871,24 @@ function wildsCmds(D, view) {
     h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
     h('div', { class: 'wd-grid' }, ...cmds));
 }
+// v0.99.152 what a game controller's buttons do now, in the top bar (shown only while a controller is in use)
+function wildsKeys(D) {
+  const k = (b, t) => [h('b', { class: 'wd-key', text: b }), h('span', { text: t })], live = D.phase === 'main' || D.phase === 'block';
+  return live ? [...k('A', 'choose'), ...k('B', 'back'), ...k('X', D.phase === 'block' ? 'done' : 'end turn'), ...(D.stop && D.stop.world ? k('Y', 'Potion') : []), ...(D.pend ? [] : k('L1 R1', 'lists'))] : [];
+}
+// v0.99.152 a sound for what just happened: the fight's end, a hit, a spell cast, or a boost. Each render plays at most one
+function wildsSound(D) {
+  let k = null; const top = D.log[0] || '';
+  if ((D.phase === 'won' || D.phase === 'lost') && !D.sndEnd) { D.sndEnd = true; k = D.phase === 'won' ? 'win' : 'counter'; }
+  else if (D.hits.some(x => !x.heal)) k = 'hit';
+  else if (top !== D.sndLog && /^You (cast|play) /.test(top)) k = 'cast';
+  else if (D.hits.length) k = 'resolve';
+  D.sndLog = top; if (k) try { sfx(k, true); } catch (e) { /* no sound */ }
+}
 function wildsRender() {
   const D = wildsDuel, box = document.getElementById('wdBox'); if (!D || !box) return; const fk = wildsFocusKey(document.activeElement);   // v0.99.138
   const turn = document.getElementById('wdTurn'); if (turn) turn.textContent = D.phase === 'block' ? `Turn ${D.turn} · enemy attack` : `Turn ${D.turn}`;
+  const keys = document.getElementById('wdKeys'); if (keys) keys.replaceChildren(...wildsKeys(D));
   const view = wildsView(D), stage = h('div', { class: 'wd-stage' + (D.phase === 'block' ? ' attack' : '') });
   box.replaceChildren(
     h('div', { class: 'wd-msg', 'aria-live': 'polite' }, D.why ? h('p', { class: 'wd-why', text: D.why }) : null, ...D.log.slice(0, D.why ? 1 : 2).map(s => h('p', { class: 'wd-log', text: s }))),
@@ -21875,7 +21896,7 @@ function wildsRender() {
     h('div', { class: 'wd-menu' },
       h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
       wildsCmds(D, view)));
-  wildsStage(D, stage); wildsRefocus(D, fk);
+  wildsStage(D, stage); wildsRefocus(D, fk); wildsSound(D);
   D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
@@ -23518,8 +23539,8 @@ function padDo(name, walker) {
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
   else if (name === 'Start') { if (walker) walker.start(); else padTable(' '); }
   else if (name === 'Select') { if (walker) walker.select(); else padSettings(); }
-  else if (name === 'L1') padTable('z', true);
-  else if (name === 'R1') padTable('u');
+  else if (name === 'L1') { if (battle) padBattleList(-1); else padTable('z', true); }
+  else if (name === 'R1') { if (battle) padBattleList(1); else padTable('u'); }
 }
 // One press of a button or a direction, as the loop handles it, starting from what has the focus (the rules suite presses buttons with it)
 function padPress(name) {
@@ -23553,6 +23574,14 @@ function padWalker() {
 function padWalkStop() { if (PAD.walkDir) padSend(PAD_ARROW[PAD.walkDir], 'keyup'); PAD.walkDir = null; }
 // ---- battles: the Wilds' and the Open World's (src/94-wilds.js), while no window is open over them
 function padBattle() { try { return !!(wildsDuel && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .town-dlg')); } catch (e) { return false; } }
+// v0.99.152 L1/R1 in a battle: the previous or next list of the phase's commands (Spells, Fight, Bag; or Block, Spells, Bag), with the highlight in it
+function padBattleList(d) {
+  const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return;
+  const ok = D.phase === 'block' ? ['block', 'spells', 'bag'] : ['spells', 'fight', 'bag'], v = wildsView(D), i = Math.max(0, ok.indexOf(v === 'foe' ? 'fight' : v));
+  D.ui = ok[(i + d + ok.length) % ok.length]; D.sel = null; D.into = true; wildsRender(); padFind(); padBlip('menu');
+}
+// a soft blip as the highlight moves or presses, in the side games only (the card table has its own sounds)
+function padBlip(k) { if (document.getElementById('wildsRoot') || document.getElementById('townRoot')) try { sfx(k, true); } catch (e) { /* no sound */ } }
 function padBattleKey(k) { const a = document.activeElement; (a && a !== document.body ? a : document).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
 // ---- what the highlight can reach
 // one of the element's own points is the topmost thing on screen (a window, a menu or the next card in a fanned hand can hide the rest)
@@ -23608,6 +23637,8 @@ function padBest(cands, from, d) {
 // where the highlight starts: what has the focus, else a window's main button, else whatever is nearest the middle of the screen
 function padFirst(cands) {
   const a = document.activeElement, f = a && cands.find(c => c.el === a); if (f) return f;
+  if (padBattle()) { const w = ['#wdBox .wd-card:not(.no)', '#wdBox .wd-list button:not([disabled]):not(.no)', '#wdBox .wd-chip:not([disabled])', '#wdBox .wd-cmdb[aria-pressed="true"]'];   // v0.99.152 in a battle: something to do, never End turn first
+    for (const s of w) { const c = cands.find(x => x.el.matches(s)); if (c) return c; } }
   const p = cands.find(c => c.el.matches('.primary')); if (p) return p;
   let best = null, bs = Infinity; for (const c of cands) { if (c.off) continue; const dd = Math.hypot(c.r.left + c.r.width / 2 - innerWidth / 2, c.r.top + c.r.height / 2 - innerHeight / 2); if (dd < bs) { bs = dd; best = c; } }
   return best || cands[0];
@@ -23657,7 +23688,7 @@ function padMove(d) {
   PAD.under = null;
   if (cur.el.matches('input[type=range]') && (d === 'left' || d === 'right')) { padRange(cur.el, d === 'right' ? 1 : -1); return; }
   const best = padBest(cands.filter(c => c.el !== cur.el && !c.el.contains(cur.el) && !cur.el.contains(c.el)), cur.r, d);
-  if (best) { padSet(best.el); return; }
+  if (best) { padSet(best.el); padBlip('menu'); return; }
   const se = document.scrollingElement, dy = d === 'down' ? 1 : d === 'up' ? -1 : 0, dx = d === 'right' ? 1 : d === 'left' ? -1 : 0;   // nothing further that way: the page scrolls
   if (se) se.scrollBy(dx * innerWidth * 0.6, dy * innerHeight * 0.6);
 }
@@ -23683,7 +23714,7 @@ function padA() {
     const t = performance.now(), id = el.dataset.id, dbl = PAD.lastA.id === id && t - PAD.lastA.t < 500;
     PAD.lastA = dbl ? { id: null, t: 0 } : { id, t };
     padMouse(el, dbl ? 'dblclick' : 'click');
-  } else el.click();
+  } else { padBlip('pick'); el.click(); }
   PAD.find = !PAD.cur || !PAD.cur.isConnected; PAD.fixT = 0;   // what it did may have drawn the screen again
 }
 function padX() {
@@ -23716,13 +23747,13 @@ function padSettings() {
 function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
-  const sw = padSwapped(), A = sw ? 'B' : 'A', B = sw ? 'A' : 'B', X = sw ? 'Y' : 'X', Y = sw ? 'X' : 'Y';
+  const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
   const what = padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
-    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion`
+    : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
     : `D-pad or stick: move · ${A}: press (twice on a card: play or tap) · ${B}: back · ${X}: card menu · ${Y}: draw · Start: next phase · Select: settings · L1: undo · R1: untap all`;
   const tip = h('div', { id: 'padTip', role: 'status' }, h('b', { text: '🎮 Controller ready' }), h('span', { text: what }),
-    h('span', { class: 'pad-tip-small', text: 'Confirm on the right? Settings → Accessibility → Nintendo-style buttons.' }));
+    h('span', { class: 'pad-tip-small', text: 'A and B the wrong way round? Settings → Accessibility → Nintendo-style buttons.' }));
   host.append(tip); setTimeout(() => tip.classList.add('on'), 20); setTimeout(() => { tip.classList.remove('on'); setTimeout(() => tip.remove(), 400); }, 7000);
 }
 window.addEventListener('gamepadconnected', () => { padStart(); if (!PAD.seen) { PAD.seen = true; padMode(true); padHello(); } });

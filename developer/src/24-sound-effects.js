@@ -8,7 +8,8 @@ const SOUND_DEFS = [
   ['resolve', 'A spell or ability resolving', 'A small chime'],
   ['counter', 'A spell being countered', 'A falling tone'],
   ['win', 'Winning', 'A short fanfare when your opponent reaches 0 life'],
-  ['hit', 'Combat damage', 'A thump as attackers hit your opponent']
+  ['hit', 'Combat damage', 'A thump as attackers hit your opponent'],
+  ['menu', 'Game menus', 'Soft blips as a game controller moves and chooses in the town, the Wilds and their battles']
 ];
 let audioCtx = null, reverbNode = null; const lastSnd = {};
 // A shared soft room reverb: a generated impulse (decaying stereo noise), so no audio files are needed.
@@ -23,9 +24,10 @@ function reverbIn(ac) {
 function audio() {
   try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); } if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; } catch (e) { return null; }
 }
-function sfx(kind) {
+// any: the side games (town, Wilds, Open World) play their sounds with no game on the table. 'pick' is the menu's choose sound (the Game menus switch)
+function sfx(kind, any) {
   try {
-    const so = settings.sound; if (!so || !so.on || so[kind] === false || !state) return;
+    const so = settings.sound; if (!so || !so.on || so[kind === 'pick' ? 'menu' : kind] === false || (!state && !any)) return;
     const now = performance.now(); if (lastSnd[kind] && now - lastSnd[kind] < 60) return; lastSnd[kind] = now;
     const ac = audio(); if (!ac) return;
     const t0 = ac.currentTime, vol = Math.max(0, Math.min(1, so.vol === undefined ? 0.5 : so.vol));
@@ -52,6 +54,8 @@ function sfx(kind) {
     else if (kind === 'resolve') { tone('sine', 880, 880, 0, 0.18, 0.3); tone('sine', 1320, 1320, 0.07, 0.25, 0.25); }
     else if (kind === 'win') { [[523, 0], [659, .12], [784, .24], [1047, .4]].forEach(([f, t]) => { tone('triangle', f, f, t, .7, .28, .02); tone('sine', f * 2, f * 2, t, .4, .06); }); noise(.4, .9, 3000, 8000, .5, .08); }
     else if (kind === 'hit') { tone('sine', 110, 45, 0, .25, .9); noise(0, .1, 1200, 300, .7, .6); }
+    else if (kind === 'menu') { tone('square', 1320, 1320, 0, 0.035, 0.05, 0.004); }
+    else if (kind === 'pick') { tone('square', 990, 990, 0, 0.04, 0.06, 0.004); tone('square', 1480, 1480, 0.045, 0.06, 0.06, 0.004); }
     else if (kind === 'counter') { tone('sawtooth', 520, 90, 0, 0.3, 0.3); noise(0, 0.12, 900, 200, 1, 0.3); }
   } catch (e) { /* sound is never allowed to break the game */ }
 }
