@@ -3490,7 +3490,7 @@ const { setup } = require('./common.js');
       o.supplies = /Potion/.test(dlgText()) && /Elixir/.test(dlgText()); btn(/^Buy a Potion/); await W(40); o.bought = `${d.owState().bag.potion - pp} ${c0 - X('townState')().coins}`;
       X('closeTown')(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
       return o; });
-    return { ok: r.intro === '{"repel":0,"potion":2,"elixir":1}' && r.springs === 'A+ B+ F+ G+ J+ P+ R+ U+ W+ Z+' && r.start === '20/20 1/1 22' && r.won === 'life 14 mana 5 xp 5 used {"Shock":1}' && r.next === '14 5/5 21'
+    return { ok: r.intro === '{"repel":0,"potion":2,"elixir":1,"petal":0}' && r.springs === 'A+ B+ F+ G+ J+ P+ R+ U+ W+ Z+' && r.start === '20/20 1/1 22' && r.won === 'life 14 mana 5 xp 5 used {"Shock":1}' && r.next === '14 5/5 21'
       && r.fled === 'life 9 mana 6 used {"Shock":1,"Grizzly Bears":1}' && r.spring === 'life 9 mana 6 used {} revived G' && r.dry && r.potion === 'life 19 potions 1' && r.elixir === 'used {} elixirs 1'
       && r.rest === 'life 20 mana 1 used {} revived 0' && r.lost === 'life 20 used {} guards 1' && r.levels === '1,1,2,3,10,15 22 36' && r.up === '2 life 17 xp 60' && r.cost === '1,2,3,6'
       && r.over && r.noFight && r.max === '28 false' && r.buyFull === '1 0 28' && r.locked === 0 && r.unlocked && r.supplies && r.bought === '1 20', why: JSON.stringify(r) }; });
@@ -4288,6 +4288,49 @@ const { setup } = require('./common.js');
       d.owClose && d.owClose(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
     return { ok: r.size === '120 80 15 Benalia,Kinsbaile,Sea Gate,-,Thraben,Naktamun' && /The Seven Families Inn/.test(r.inn) && r.rest === '10 20 {} J0' && r.shop === '1 true' && / 1 true$/.test(r.chest) && r.heal === 20 && /^true Thraben/.test(r.out) && r.rooms === 'ok' && r.count >= 20, why: JSON.stringify(r) }; });
+  // v0.99.155 fishing spots, curios, secret characters, mounts and new items (src/95-open-world-wonders.js)
+  await T('UI wilds 14', "Wonders of the Open World (v0.99.155): walking into a fishing spot at the Crossroads opens fishing with its own window, and a catch goes in the town's basket; a curio can be fished up; a curio on the ground is picked up by walking onto it, once; Karn is always there, gives his gear and 150 coins once, then says goodbye; Sorin is there only at night, Teferi only with three emblems, the Wanderer only at night once the other six are met; Benalia's stablemaster wants an emblem, then sells a warhorse for 250; R rides it (faster: 85 ms a step, wild creatures half as often) and gets down again, and nobody rides indoors; the expedition master at Sea Gate pays 100 coins for 6 curios, once; Thraben sells a Lantern and Naktamun a Lotus Petal, which gives +1 mana in a fight", async () => {
+    const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {};
+      const until = async (f, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f()) return true; await W(40); } return false; };
+      const dlg = () => { const e = document.querySelector('#wildsRoot .town-dlg'); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, shut = () => document.querySelectorAll('#wildsRoot .town-dlg').forEach(e => e.remove());
+      const press = re => { const b = [...document.querySelectorAll('#wildsRoot .town-dlg button')].find(x => re.test(x.textContent)); if (b && !b.disabled) { b.click(); return true; } return false; };
+      const put = (x, y, more) => { const s = d.owState(); Object.assign(s, { x, y, room: null, dg: null, safe: 0, repel: 99 }, more || {}); d.owSave(s); d.owView(); };
+      const coins = () => X('townState')().coins, setCoins = n => { const t = X('townState')(); t.coins = n; t.bait = 5; X('townSave')(t); };
+      localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      const ws = X('wildsState')(); ws.cleared = X('WILDS_TRAIL').map(s => s.id); X('wildsSave')(ws); d.openWorld(); await W(200); shut(); setCoins(2000);
+      // fishing at the Crossroads lake (the spot at 40,46)
+      put(42, 47); await W(60); d.owWalkTo(40, 46); o.fish = await until(() => /Fishing in the Crossroads/.test(dlg()));
+      const reel = async fish => { const act = () => document.querySelector('.town-fishact'), F = () => X('townFishRun'); act().click(); F().bite = performance.now() - 1; for (let k = 0; k < 40 && F().phase !== 'bite'; k++) await W(20); act().click(); await W(10); F().fish = fish;
+        for (let n = 0; n < 3; n++) { F().pause = 0; F().zone = X('townNeedle')(F(), performance.now()); act().click(); await W(30); } };
+      const b0 = X('townState')().basket.swordfish || 0; await reel(X('OW_FISH_NEW').find(f => f.id === 'swordfish')); o.fish += ' ' + ((X('townState')().basket.swordfish || 0) - b0);
+      await reel({ id: 'curio', curio: 'conch', name: 'A merfolk’s conch', r: 'treasure', v: 0, col: '#ffd447' }); o.fish += ' ' + d.owState().curios.includes('conch'); shut();
+      // a curio on the ground: the compass, in the Crossroads' corner (32,57)
+      put(33, 57); await W(60); d.owWalkTo(32, 57); await until(() => /A curio/.test(dlg())); o.curio = [/wayfarer/.test(dlg()), d.owState().curios.includes('compass')]; shut();
+      d.owWalkTo(33, 57); await W(400); d.owWalkTo(32, 57); await W(400); o.curio.push(!/A curio/.test(dlg()), d.owState().curios.length); o.curio = o.curio.join(' ');
+      // Karn, in the Iron Barrens' far corner (88,17)
+      put(88, 16); await W(60); const c0 = coins(); d.owWalkTo(88, 17); await until(() => /Karn/.test(dlg())); press(/Thank them/); await W(80);
+      o.karn = [d.owState().secrets.join(','), d.owState().curios.includes('gear'), coins() - c0]; d.owWalkTo(88, 17); await until(() => /Time is long/.test(dlg()), 2000); o.karn.push(/Time is long/.test(dlg()), coins() - c0); o.karn = o.karn.join(' '); shut();
+      // who is there when
+      const at = (id, more) => { const s = Object.assign(d.owState(), more), S = X('OW_SECRETS').find(x => x.id === id), reg = d.WILDS_REGIONS.find(x => x.id === S.land); return !!X('owSecretAt')(s, reg.cell[0] * 30 + S.at[0], reg.cell[1] * 20 + S.at[1]); };
+      const night = Math.floor(X('OW_DAY') * 0.9);
+      o.when = [at('sorin', { clock: 0 }), at('sorin', { clock: night }), at('teferi', { bosses: ['G', 'R'] }), at('teferi', { bosses: ['G', 'R', 'W'] }), at('wanderer', { clock: night }), at('wanderer', { clock: night, secrets: ['danitha', 'nissa', 'sorin', 'karn', 'teferi', 'ashling'] })].map(Number).join('');
+      // the stables in Benalia (J4): an emblem first, then a warhorse
+      const stable = async () => { const s = d.owState(); s.room = 'J4'; [s.x, s.y] = X('owRoomStart')('J4'); d.owSave(s); d.owView(); await W(60); const k = Object.entries(X('owRun').G.npcs).find(([, v]) => v.role === 'stable')[0].split(',').map(Number); d.owWalkTo(...k); await until(() => /stablemaster/i.test(dlg())); };
+      await stable(); o.stable = [/an emblem first/.test(dlg()), press(/^Buy/)]; shut(); { const s = d.owState(); s.bosses = ['G']; d.owSave(s); }
+      await stable(); const c1 = coins(); press(/^Buy/); await W(60); o.stable.push(c1 - coins(), d.owState().mounts.join(',')); X('owRide')(); o.stable.push(d.owState().riding || 'none'); o.stable = o.stable.join(' '); shut();
+      put(44, 49); await W(60); X('owRide')(); o.ride = [d.owState().riding, X('owRun').ms, X('owRideOdds')(d.owState())]; X('owRide')(); o.ride.push(d.owState().riding || 'none', X('owRun').ms); X('owRide')(); o.ride = o.ride.join(' ');
+      // the expedition master at Sea Gate (Q3)
+      { const s = d.owState(); s.curios = X('OW_CURIOS').slice(0, 7).map(c => c.id); s.room = 'Q3'; [s.x, s.y] = X('owRoomStart')('Q3'); d.owSave(s); d.owView(); } await W(60);
+      { const k = Object.entries(X('owRun').G.npcs).find(([, v]) => v.role === 'curio')[0].split(',').map(Number), c2 = coins(); d.owWalkTo(...k); await until(() => /curios!/.test(dlg())); press(/Take the reward/); await W(60); o.master = [coins() - c2, d.owState().cpaid.join(',')];
+        shut(); d.owWalkTo(...k); await until(() => /Bring me 12/.test(dlg()), 3000); o.master.push(/Bring me 12/.test(dlg())); o.master = o.master.join(' '); shut(); }
+      // the shops
+      X('owShopDlg')({ name: 'The apothecary', lines: [] }, 'M'); o.shops = [press(/Lantern/)]; await W(40); X('owShopDlg')({ name: 'A merchant', lines: [] }, 'K'); o.shops.push(press(/Lotus Petal/)); await W(40); shut();
+      o.shops.push(d.owState().lantern, d.owState().bag.petal); o.shops = o.shops.join(' ');
+      d.owEncounter(d.WILDS_REGIONS.find(x => x.id === 'G')); await W(800); const D = X('wildsDuel'), m0 = D && D.mana; X('owBattlePetal')(); o.petal = [m0, X('wildsDuel').mana, d.owState().bag.petal].join(' ');
+      X('wildsEnd')(X('wildsDuel'), true); d.owClose && d.owClose(); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      return o; });
+    return { ok: r.fish === 'true 1 true' && r.curio === 'true true true 2' && r.karn === 'karn true 150 true 150' && r.when === '010101' && r.stable === 'true false 250 horse none' && r.ride === 'horse 85 0.5 none 150'
+      && r.master === '100 6 true' && r.shops === 'true true true 1' && r.petal === '1 2 0', why: JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
