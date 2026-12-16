@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.152';
+const APP_VERSION = '0.99.153';
 const CHANGELOG = [
+  { v: '0.99.153', title: 'A living world: spell effects, moving creatures, birds and cloud shadows', notes: ["BATTLES MOVE. At the start of a fight everyone walks in: the enemies from the left, you and your creatures from the right.", "Creatures shuffle from foot to foot while they wait, one pixel at a time.", "An attacker runs at its enemy and back, and when the enemies attack each one runs at its blocker, or at you.", "SPELLS HAVE EFFECTS in their colour: you raise your hands, a bolt flies from you to the target and bursts there, and its damage shows as it lands.", "A spell that hits every creature sweeps a wave across the field; a boost, a gain of life or a draw rises in sparkles.", "A creature you cast arrives from a flash of light in a ring on the ground, and so do tokens. A creature's own enters ability flies from that creature.", "When you win, you and your creatures jump for joy.", "THE OPEN WORLD has a sky: the shadows of clouds drift over the ground, and flocks of birds cross overhead with their shadows below them (gulls over the isles and the heights, crows in the barrens, bats by night).", "Calm motion (Settings, Accessibility) or your system's reduced motion turns all of it off."] },
   { v: '0.99.152', title: 'Bigger battle text on handhelds, a pointing cursor, and battle sounds', notes: ["BATTLES ON A HANDHELD (such as the Retroid Pocket) are drawn larger, up to one and a half times, so their words are readable on a small screen. The scene and the windows still share the screen and nothing scrolls. Upright phones keep their own layout.", "In a short scene the creatures stand side by side instead of on top of each other.", "WITH A GAME CONTROLLER a bouncing pointer sits beside the card or creature you are on, the way old console RPGs show it, and the top bar lists what the buttons do (A choose, B back, X end turn, Y Potion in the Open World, L1 and R1 lists).", "L1 and R1 switch between the lists in a battle (Spells, Fight and Bag; or Block, Spells and Bag when the enemies attack).", "The first press of a controller in a battle lands on a card or a choice, never on End turn.", "A list with nothing in it keeps the highlight on its command.", "BATTLE SOUNDS: hits, spells, boosts, winning and losing now make sounds in the Wilds and the Open World, and the controller's cursor blips softly as it moves and chooses in the town and the Wilds. Settings, Sound: the new Game menus switch turns the blips off.", "The controller tip now names the buttons as they are printed on the pad."] },
   { v: '0.99.151', title: 'Battles in a command window, and full game-controller play', notes: ["WILDS AND OPEN WORLD BATTLES have a new screen in the way of old console RPGs. A message window at the top says what just happened, the battle scene fills the middle, and at the bottom a small command window holds Spells, Fight (Block when the enemies attack), Bag, Run and End turn.", "Beside the commands, a list shows what you chose: the cards in your hand, your creatures, the enemies to fight, the targets of a spell, the blockers, or your Bag (Potions in the Open World, and your relics). Tapping creatures in the scene still works too.", "The battle now fits any screen without scrolling. The scene takes whatever room is left, and a long list scrolls inside its own window, so the commands always stay in view (on a handheld such as the Retroid Pocket Flip 2, the blockers used to push the screen down).", "GAME CONTROLLERS now work across the whole app: the Library, every menu and window, Settings, the card table, the life tracker, town, the Wilds and the Open World. A handheld's built-in controls (a Retroid, an Ayn, a Steam Deck's browser) or an Xbox, PlayStation or other pad: press any button and it works.", "The D-pad or left stick moves a yellow highlight; A presses; B goes back. On the table: twice A on a card plays or taps it, X opens its menu, Y draws, Start goes to the next phase, Select opens the gear menu, L1 undoes, R1 untaps everything. In a battle: X ends your turn and Y drinks a Potion. In town and on the Open World map the D-pad walks.", "Confirm button on the right (Nintendo-style)? Settings → Accessibility → Nintendo-style buttons swaps A with B and X with Y."] },
   { v: '0.99.150', title: 'Keywords, part 2: Conspire, Demonstrate, Assist, Teamwork, Freerunning, Sneak, Skulk and speed', notes: ["KEYWORDS, part 2: nine more keywords now work by the rules, each checked with real cards.", "Conspire (Ghastly Discovery, Burn Trail): as you cast it you may tap two untapped creatures that share a colour with it, and it is copied.", "Demonstrate (Replication Technique and the other Techniques): when you cast it you may copy it; if you do, your opponent gets a copy too, shown on the stack as their spell.", "Assist (Charging Binox, Huddle Up): another player can pay some of the generic mana. You choose how much with the + and − buttons, and you can cast it even if you can only pay the coloured part.", "Teamwork (Heroic Teamwork, Go Nuts!): tap any of your creatures with enough total power, and \"if this spell was cast using teamwork\" applies.", "Freerunning (Eagle Vision, Petty Larceny): the cheaper cost works once an Assassin or your commander has dealt combat damage this turn.", "Sneak (the Ninja Turtles cards): in the declare blockers step, return an unblocked attacker to cast it for its sneak cost; a creature enters tapped and attacking. A sorcery with sneak can be cast then too.", "Skulk (Fogwalker): the practice opponent can't block it with a bigger creature.", "Start your engines! and Max speed (the Aetherdrift racers): you get speed 1, it goes up once on each of your turns when your opponent loses life, up to 4, shown with a gauge in the game-state icons. \"Max speed\" abilities work only at 4 (before, their triggered abilities worked at any speed).", "Also fixed: \"one or two target creatures\" now lets you choose one (it asked for exactly two)."] },
@@ -21316,7 +21317,7 @@ const wildsStopOf = stop => stop && typeof stop === 'object' ? stop : WILDS_TRAI
 function wildsStart(stop, cards, opts) {
   opts = opts || {}; const S = wildsStopOf(stop); if (!S) return null;
   const D = wildsDuel = { stop, turn: 1, life: 20, max: 1, mana: 1, hand: [], lib: opts.lib ? opts.lib.slice() : wildsShuffle((cards || []).slice()), gy: [], foes: S.foes.map((n, k) => wildsFoeUnit(n, k === 0 ? S.lives : 1)), mine: [],
-    phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], why: '', reward: null, deck: opts.deck || '', relics: [], extra: 0 };
+    phase: 'main', blocks: {}, attackers: [], log: [], sel: null, pend: null, hits: [], lunge: [], fell: [], fx: [], dash: [], why: '', reward: null, deck: opts.deck || '', relics: [], extra: 0 };
   if (opts.life) D.life = opts.life; if (opts.maxLife) D.maxLife = opts.maxLife; if (opts.max) D.max = D.mana = Math.max(1, Math.min(10, opts.max));   // v0.99.138 the Open World's expedition
   if (opts.hand) D.hand = opts.hand.slice(); else for (let i = 0; i < 5 && D.lib.length; i++) D.hand.push(D.lib.shift());
   wildsLog(D, `${S.name}: ${wildsList(S.foes)} block${S.foes.length === 1 ? 's' : ''} the way. Your turn 1.`);
@@ -21346,6 +21347,9 @@ function wildsSweep(D) {
   else if (!D.foes.length) wildsEnd(D, true);
 }
 function wildsDo(D, f, x, src) {
+  // v0.99.153 the scene shows it: a bolt to the target, a wave over everyone, sparkles on a creature that grows, in the colour of the spell or creature
+  const col = typeof src === 'string' ? (D.castCol || '') : ((src && src.col && src.col[0]) || '');
+  (D.fx = D.fx || []).push({ k: f.k, to: x ? x.id : f.tg === 'each' ? 'each' : 'you', from: src && typeof src === 'object' && src.id ? src.id : 'you', col });
   if (f.k === 'dmg') { for (const c of f.tg === 'each' ? D.foes.concat(D.mine) : [x]) if (c && !wDead(c)) wildsDeal(D, src, c, f.n); }
   else if (f.k === 'kill') { if (x && !wDead(x)) { x.dead = true; wildsLog(D, `${typeof src === 'string' ? src : src.name} ${f.exile ? 'exiles' : 'destroys'} ${wildsWho(x)}.`); } }
   else if (f.k === 'pump') { if (x) { x.pp += f.p; x.pt += f.t; D.hits.push({ id: x.id, t: `${wildsSgn(f.p)}/${wildsSgn(f.t)}`, heal: true }); wildsLog(D, `${wildsWho(x).replace(/^./, y => y.toUpperCase())} gets ${wildsSgn(f.p)}/${wildsSgn(f.t)} until end of turn.`); } }
@@ -21373,6 +21377,7 @@ function wildsCast(i, targets) {
   const D = wildsDuel; if (!D || !D.hand[i]) return false; const why = wildsCanCast(D, i); if (why) { D.why = why; return false; }
   const name = D.hand[i], r = wildsRead(name), need = wildsNeeds(r), tg = (targets || []).map(id => wildsFind(D, id));
   const fits = () => tg.length >= need.length && need.every((f, k) => tg[k] && wildsLegal(D, f).includes(tg[k]));
+  D.castCol = (r.col || [])[0] || ''; (D.fx = D.fx || []).push({ k: 'cast', to: 'you', col: D.castCol });   // v0.99.153 you raise your hands as you cast
   if (r.kind === 'relic') {   // v0.99.136 it floats round you for the rest of the fight
     D.hand.splice(i, 1); (D.relics = D.relics || []).push(name); wildsLog(D, `You play ${name}: it floats round you for the rest of the fight. ${WILDS_RELIC_TEXT[r.relic].replace(/^./, x => x.toUpperCase())}.`);
     if (r.relic === 'lotus') { D.mana += 3; D.hits.push({ id: 'you', t: '+3 mana', heal: true }); } else D.hits.push({ id: 'you', t: name.replace(/^Mox /, ''), heal: true });
@@ -21386,7 +21391,7 @@ function wildsCast(i, targets) {
   }
   D.mana -= r.cost; D.hand.splice(i, 1);
   const u = wildsUnit({ name, p: r.p, t: r.t, kw: r.kw.slice(), ty: r.ty, col: r.col.slice(), mana: r.mana, sick: true });
-  D.mine.push(u); wildsLog(D, `You cast ${name}.`);
+  D.mine.push(u); wildsLog(D, `You cast ${name}.`); D.fx.push({ k: 'summon', to: u.id, col: D.castCol });
   if (r.etb.length) {
     if (!need.length) wildsEtb(D, u, r.etb, []);
     else if (fits()) wildsEtb(D, u, r.etb, tg);
@@ -21422,7 +21427,7 @@ function wildsCanFight(D, c) {
 function wildsFight(myId, foeId) {
   const D = wildsDuel, a = D && D.mine.find(c => c.id === myId), b = D && D.foes.find(c => c.id === foeId); if (!a || !b) return false;
   const why = wildsCanFight(D, a); if (why) { D.why = why; return false; }
-  if (!wHas(a, 'vigilance')) a.tapped = true; D.lunge.push(a.id);
+  if (!wHas(a, 'vigilance')) a.tapped = true; D.lunge.push(a.id); (D.dash = D.dash || []).push({ id: a.id, to: b.id });   // v0.99.153 it runs at its enemy
   const back = !(wHas(a, 'flying') && !wHas(b, 'flying') && !wHas(b, 'reach'));
   wildsLog(D, `Your ${a.name} attacks ${b.name}${back ? '' : ' from the air (it can’t strike back)'}.`);
   for (const s of wildsSteps([a, b])) {
@@ -21466,7 +21471,7 @@ function wildsDoneBlocking() {
   const att = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(c => c && !wDead(c));
   const by = new Map(att.map(a => [a.id, (D.blocks[a.id] || []).map(id => D.mine.find(c => c.id === id)).filter(c => c && !c.tapped)]));
   for (const a of att) if (wHas(a, 'menace') && by.get(a.id).length === 1) { D.why = `${a.name} has menace: block it with two or more creatures, or with none`; return false; }
-  D.lunge.push(...att.map(c => c.id));
+  D.lunge.push(...att.map(c => c.id)); D.dash = (D.dash || []).concat(att.map(a => ({ id: a.id, to: by.get(a.id).length ? by.get(a.id)[0].id : 'you' })));   // v0.99.153 each attacker runs at its blocker, or at you
   for (const s of wildsSteps(att.concat(...by.values()))) {
     const ev = [], toYou = [];
     for (const a of att) {
@@ -21766,7 +21771,7 @@ function wildsUnitEl(D, c, at, ghost) {
   const full = c.foe ? (D.attackers.includes(c.id) ? (blockers.length ? 'blocked by ' + blockers.map(id => (D.mine.find(x => x.id === id) || {}).name).join(', ') : 'attacking you') : '')
     : blk ? 'blocks ' + (D.foes.find(x => x.id === blk) || {}).name : c.tapped ? 'tapped' : sick ? 'just arrived' : 'ready';
   const label = `${c.foe ? '' : 'Your '}${c.name} ${wP(c)}/${wT(c)}, HP ${hp} of ${hpMax}${c.kw.length ? ', ' + c.kw.join(', ') : ''}${c.boss ? `, ${c.lives} li${c.lives === 1 ? 'fe' : 'ves'}` : ''}${full ? ', ' + full : ''}`;
-  return h('div', { class: cls.join(' '), 'data-id': ghost ? null : c.id, role: ghost ? null : 'button', tabindex: ghost ? null : '0', 'aria-label': ghost ? null : label, 'aria-hidden': ghost ? 'true' : null, title: ghost ? null : label,
+  return h('div', { class: cls.join(' '), 'data-id': ghost ? null : c.id, 'data-gid': ghost ? c.id : null, role: ghost ? null : 'button', tabindex: ghost ? null : '0', 'aria-label': ghost ? null : label, 'aria-hidden': ghost ? 'true' : null, title: ghost ? null : label,
       style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.13}s`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
     st ? h('span', { class: 'wd-st', text: st }) : null,
     h('span', { class: 'wd-body' }, wildsSpriteCv(c)),
@@ -21799,7 +21804,42 @@ function wildsStage(D, stage) {
   else kids.push(h('span', { class: 'wd-empty', style: `left:${Math.round(W * 0.655)}px;top:${Math.round(H * 0.62)}px`, text: 'Your creatures stand here' }));
   const hk = Math.max(3, Math.min(6, Math.floor(Math.min(H * 0.32, W * 0.13) / 12)));
   kids.push(wildsHeroEl(D, { x: W * 0.905, y: H * 0.86, w: Math.max(12 * hk, W * 0.16), s: 12 * hk }));
-  stage.replaceChildren(...kids);
+  stage.replaceChildren(...kids); wildsMotion(D, stage);
+}
+// ---- v0.99.153 the scene moves: everyone walks in at the start of a fight, an attacker runs at its enemy and back, a spell flies from you to its
+// target and bursts there (its numbers show as it lands), a creature you cast arrives in a ring of light, and the winners jump for joy.
+const WILDS_FX_COL = { W: '#fff1a8', U: '#5fb8ff', B: '#b77cff', R: '#ff6a2a', G: '#5fdc5a', '': '#d8d8ec' };
+function wildsMotion(D, stage) {
+  if (document.body.classList.contains('a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const sr = stage.getBoundingClientRect(), z = sr.width / (stage.offsetWidth || 1) || 1;
+  const unitEl = id => id === 'you' ? stage.querySelector('.wd-hero') : stage.querySelector(`[data-id="${id}"]`) || stage.querySelector(`[data-gid="${id}"]`);
+  const at = el => { const b = (el.querySelector('.wd-body') || el).getBoundingClientRect(); return [(b.left + b.width / 2 - sr.left) / z - stage.clientLeft, (b.top + b.height / 2 - sr.top) / z - stage.clientTop, b.width / z]; };
+  const fx = (cls, x, y, c, extra) => { const e = h('span', Object.assign({ class: 'wd-fx ' + cls, 'aria-hidden': 'true', style: `left:${Math.round(x)}px;top:${Math.round(y)}px;--c:${c}` }, extra || {})); stage.append(e); return e; };
+  let hd = 0; const prev = D.lastIds; D.lastIds = new Set(D.mine.concat(D.foes).map(c => c.id));   // who was here before (for tokens that just arrived)
+  if (!D.entered) { D.entered = true; stage.querySelectorAll('.wd-unit, .wd-hero').forEach(el => el.classList.add('enter')); }
+  for (const d of D.dash || []) {   // it runs at its enemy (most of the way) and back
+    const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) continue; const [x0, y0] = at(a), [x1, y1] = at(b);
+    a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.classList.remove('lunge'); a.classList.add('dash'); hd = Math.max(hd, 0.2);
+  }
+  const hero = unitEl('you'), [hx, hy] = hero ? at(hero) : [stage.clientWidth * 0.9, stage.clientHeight * 0.7];
+  for (const f of D.fx || []) {
+    const c = WILDS_FX_COL[f.col] || WILDS_FX_COL[''], to = f.to === 'each' || f.to === 'you' ? null : unitEl(f.to);
+    const from = f.from && f.from !== 'you' ? unitEl(f.from) : null, [sx, sy] = from ? at(from) : [hx, hy];
+    if (f.k === 'cast') { if (hero) hero.classList.add('cast'); fx('glow', hx, hy, c); }
+    else if (f.k === 'summon') { const u = unitEl(f.to); if (u) { const [x, y, w] = at(u); u.classList.add('arrive'); fx('ring', x, y + w / 2, c); } }
+    else if ((f.k === 'dmg' || f.k === 'kill') && to) {   // a bolt from you (or the creature whose ability it is) to the target, and a burst where it lands
+      const [x, y] = at(to), dx = Math.round(x - sx), dy = Math.round(y - sy);
+      for (let k = 0; k < 3; k++) fx('bolt', sx, sy, c, { style: `left:${Math.round(sx)}px;top:${Math.round(sy)}px;--c:${c};--dx:${dx}px;--dy:${dy}px;--k:${k}` });
+      fx(f.k === 'kill' ? 'burst doom' : 'burst', x, y, c); hd = Math.max(hd, 0.32);
+    }
+    else if (f.k === 'dmg' && f.to === 'each') { fx('wave', stage.clientWidth / 2, stage.clientHeight * 0.75, c); hd = Math.max(hd, 0.3); }
+    else if (f.k === 'pump' || f.k === 'ctr' || f.k === 'gain' || f.k === 'draw' || f.k === 'extra' || f.k === 'twister') {   // sparkles rising round it
+      const [x, y] = to ? at(to) : [hx, hy]; const e = fx('rise', x, y, c); for (let k = 0; k < 6; k++) e.append(h('i', { style: `--k:${k}` }));
+    }
+    else if (f.k === 'token' && prev) stage.querySelectorAll('.wd-unit.mine[data-id]').forEach(u => { if (!prev.has(+u.dataset.id)) { u.classList.add('arrive'); const [x, y, w] = at(u); fx('ring', x, y + w / 2, c); } });
+  }
+  if (D.phase === 'won') stage.querySelectorAll('.wd-unit.mine, .wd-hero').forEach(el => el.classList.add('cheer'));
+  if (hd) stage.style.setProperty('--hd', hd + 's');
 }
 // a new window size lays the scene out again (with no numbers or steps replayed)
 let wildsResizeT = 0;
@@ -21897,7 +21937,7 @@ function wildsRender() {
       h('div', { class: 'wd-win', 'data-view': view }, h('p', { class: 'wd-prompt', text: wildsPrompt(D) }), h('div', { class: 'wd-list' + (view === 'spells' ? ' cards' : '') }, ...wildsItems(D, view))),
       wildsCmds(D, view)));
   wildsStage(D, stage); wildsRefocus(D, fk); wildsSound(D);
-  D.hits = []; D.why = ''; D.lunge = []; D.fell = [];
+  D.hits = []; D.why = ''; D.lunge = []; D.fell = []; D.fx = []; D.dash = [];
   if ((D.phase === 'won' || D.phase === 'lost') && !document.querySelector('#wildsRoot .town-dlg')) wildsEndDlg();
 }
 function wildsEndDlg() {
@@ -22675,6 +22715,53 @@ function owNightScene(cv) {
   for (let k = 0; k < W * hz / 90; k++) { ctx.fillStyle = wwHash(k, 3, 51) < 0.75 ? '#fff4d6' : '#9fd3ff'; ctx.fillRect(Math.floor(wwHash(k, 1, 52) * W), Math.floor(wwHash(k, 2, 53) * hz * 0.5), 1, 1); }
   const mx = Math.round(W * 0.8), my = Math.round(hz * 0.16); ctx.fillStyle = '#f4ecd8'; ctx.fillRect(mx + 1, my, 5, 7); ctx.fillRect(mx, my + 1, 7, 5); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(mx + 2, my + 2, 2, 1); ctx.fillRect(mx + 4, my + 4, 1, 2);
 }
+// ---- v0.99.153 The sky over the Open World: the shadows of clouds drifting over the ground, and birds crossing overhead (bats by night).
+// Drawn on the map after you and before the dark of the night (owDraw), never in a dungeon or indoors. Calm motion (Settings, Accessibility) or a
+// system's reduced motion leaves the birds out and holds the clouds still.
+const OW_CLOUD_W = 320, OW_CLOUD_H = 240, OW_WIND = [0.006, 0.0025];   // a cloud to each 20 x 15 tiles (or none), and the wind in pixels a millisecond
+const OW_CLOUDS = new Map();
+// one cloud's shadow, drawn once at a quarter of its size (so its edge is in big pixels, like the rest of the map): a few overlapping round blobs
+function owCloudShape(i, j) {
+  const key = i + ',' + j; if (OW_CLOUDS.has(key)) return OW_CLOUDS.get(key); if (OW_CLOUDS.size > 200) OW_CLOUDS.clear();
+  const R = k => wwHash(i * 7 + 3, j * 13 + 5, k), cv = document.createElement('canvas'), w = 34 + Math.floor(R(1) * 18), hh = 16 + Math.floor(R(2) * 8);
+  cv.width = w; cv.height = hh; const ctx = cv.getContext('2d'); ctx.fillStyle = '#000';
+  const blob = (cx, cy, rx, ry) => { for (let y = -ry; y <= ry; y++) { const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry)))); ctx.fillRect(Math.round(cx - half), Math.round(cy + y), half * 2, 1); } };
+  const n = 3 + Math.floor(R(3) * 3);
+  for (let k = 0; k < n; k++) { const rx = 6 + Math.floor(R(10 + k) * 7), ry = 4 + Math.floor(R(20 + k) * 3); blob(rx + 1 + (w - 2 * rx - 2) * (k / Math.max(1, n - 1)), hh / 2 + (R(30 + k) - 0.5) * (hh - 2 * ry - 1), rx, ry); }
+  OW_CLOUDS.set(key, cv); return cv;
+}
+const owStill = () => document.body.classList.contains('a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function owDrawSky(ctx, r, st, ox, oy, ts) {
+  if (r.G.dg || r.G.inside) return;
+  const W = r.vw * TS, H = r.vh * TS, still = owStill(), t = still ? 0 : ts, dark = owDark(st.clock), dX = t * OW_WIND[0], dY = t * OW_WIND[1];
+  // the clouds: their shadows pass over everything on the ground, you included
+  const a = 0.17 * (1 - dark * 0.85); if (a > 0.01) {
+    ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false;
+    const i0 = Math.floor((ox - dX - 4 * 60) / OW_CLOUD_W), i1 = Math.floor((ox - dX + W) / OW_CLOUD_W), j0 = Math.floor((oy - dY - 4 * 30) / OW_CLOUD_H), j1 = Math.floor((oy - dY + H) / OW_CLOUD_H);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      if (wwHash(i, j, 91) > 0.62) continue; const cv = owCloudShape(i, j);
+      const x = Math.round(i * OW_CLOUD_W + wwHash(i, j, 92) * (OW_CLOUD_W - cv.width * 4) + dX - ox), y = Math.round(j * OW_CLOUD_H + wwHash(i, j, 93) * (OW_CLOUD_H - cv.height * 4) + dY - oy);
+      if (x > W || y > H || x + cv.width * 4 < 0 || y + cv.height * 4 < 0) continue; ctx.drawImage(cv, x, y, cv.width * 4, cv.height * 4);
+    }
+    ctx.restore();
+  }
+  if (still) return;
+  // the birds: a flock now and then, crossing the view high up (so they don't move with you), with their shadows on the ground below them
+  const n = Math.floor(ts / 16000), R = k => wwHash(n, 77, k); if (R(1) > 0.6) return;
+  const id = wwRegionAt(r.x, r.y).id, night = dark > 0.6; if (id === 'Z' && !night) return;   // nothing flies in the Rift by day
+  const p = (ts % 16000) / 9000; if (p > 1) return;   // 9 seconds to cross, then the sky is empty until the next flock
+  const fromLeft = R(2) < 0.5, y0 = H * (0.1 + R(3) * 0.6), y1 = y0 + (R(4) - 0.5) * H * 0.6, count = night ? 2 + Math.floor(R(5) * 3) : 3 + Math.floor(R(5) * 3);
+  const col = night ? '#2a1a3a' : id === 'U' || id === 'F' ? '#f4f8ff' : id === 'A' ? '#1a1a1a' : '#3a2a24';
+  const bird = (x, y, f, c) => { ctx.fillStyle = c; if (f) { ctx.fillRect(x - 2, y - 1, 1, 1); ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1); } else { ctx.fillRect(x - 2, y, 2, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 2, 1); } };
+  for (let k = 0; k < count; k++) {
+    const lag = k * 0.035, q = Math.max(0, Math.min(1, p - lag * 0.4)), side = (k % 2 ? 1 : -1) * Math.ceil(k / 2);   // a V, the leader first
+    let x = (fromLeft ? -20 + (W + 40) * q : W + 20 - (W + 40) * q) - (fromLeft ? 1 : -1) * Math.abs(side) * 7, y = y0 + (y1 - y0) * q + side * 5;
+    if (night) { x += Math.sin(ts / 140 + k * 2) * 3; y += Math.cos(ts / 110 + k) * 3; }   // bats flutter
+    const f = Math.floor(ts / (night ? 70 : 140) + k) % 2;
+    bird(Math.round(x + 14), Math.round(y + 30), f, 'rgba(0,0,0,0.22)');   // its shadow, further down and to the side
+    bird(Math.round(x), Math.round(y), f, col);
+  }
+}
 // ---- v0.99.136 The Open World, past the north gate of Alexandria Town, which opens once the Wilds (the training grounds, src/94-wilds.js) are cleared.
 // Built on the draft of 3 December (branch claude/blissful-hamilton-bp8gl8). The duel, the cards and the deck stay in src/94-wilds.js. The world:
 //  - Nine lands in a 3 x 3 grid (v0.99.140; their maps, people, chests and legends are in src/95-open-world-lands.js), 30 x 20 tiles each:
@@ -23066,6 +23153,7 @@ function owDraw(ts) {
   ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3);
   townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left');
   if (!G.dg && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
+  owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
   owDrawDark(ctx, r, st, ox, oy, ts); owDrawHunts(ctx, r, st, ox, oy, ts, true);
 }
 // owDrawTile, which draws a tile of the map, is in src/95-open-world-map.js (v0.99.140)

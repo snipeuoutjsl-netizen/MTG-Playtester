@@ -3107,7 +3107,9 @@ html.portrait-ui .wd, html.portrait-ui .wd-hud { zoom: 1; }
 .wd-unit:focus-visible { outline: 2px solid #ffd447; outline-offset: 1px; }
 .wd-body { position: relative; display: block; flex: none; width: var(--s); height: var(--s); }
 .wd-body::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -2px; height: 5px; border-radius: 50%; background: #00000059; z-index: -1; }
-.wd-spr { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; animation: wd-bob 1.1s steps(2) infinite; animation-delay: var(--d, 0s); }
+.wd-spr { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; animation: wd-idle 1.2s steps(1) infinite; animation-delay: var(--d, 0s); }
+/* v0.99.153 standing in place: a little step from foot to foot, one sprite pixel at a time (--s is the sprite's size, so --s / 16 is one of its pixels) */
+@keyframes wd-idle { 0% { transform: none; } 25% { transform: translate(calc(var(--s, 32px) / 16), calc(var(--s, 32px) / -16)); } 50% { transform: translateY(calc(var(--s, 32px) / -8)); } 75% { transform: translate(calc(var(--s, 32px) / -16), calc(var(--s, 32px) / -16)); } }
 @keyframes wd-bob { 50% { transform: translateY(-2px); } }
 .wd-plate { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 1px 3px 2px; border: 2px solid #000; background: #1c1830e6; box-shadow: inset 0 0 0 1px #f4ecd8; }
 .wd-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; line-height: 1.2; color: #fff4d6; }
@@ -3139,6 +3141,44 @@ html.portrait-ui .wd, html.portrait-ui .wd-hud { zoom: 1; }
 @keyframes wd-fade { 60% { opacity: 1; } 100% { opacity: 0; } }
 .wd-pop { position: absolute; left: 50%; top: calc(var(--s) * .15 - var(--k, 0) * 15px); z-index: 3; color: #fff4d6; font: bold 17px/1 ui-monospace, monospace; white-space: nowrap; text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000; pointer-events: none; animation: wd-pop 1.2s steps(8) forwards; }
 .wd-pop.heal { color: #3fd47a; }
+/* v0.99.153 a spell's numbers show as it lands (--hd: how long it flies, set on the scene) */
+.wd-pop { opacity: 0; animation-delay: var(--hd, 0s); animation-fill-mode: forwards; }   /* hidden until its spell lands */
+.wd-unit.hit .wd-body, .wd-unit.hit .wd-spr, .wd-hero.hit .wd-spr { animation-delay: var(--hd, 0s); }
+.wd-ghost { animation-delay: var(--hd, 0s); }
+/* walking in at the start of a fight: the enemies from the left, you and yours from the right, with a hop at each step */
+.wd-unit.enter .wd-body, .wd-hero.enter .wd-body { animation: wd-in 1s steps(10) both; animation-delay: calc(var(--d, 0s) * .5); }
+.wd-unit.foe.enter .wd-body { --way: -1; } .wd-unit.mine.enter .wd-body, .wd-hero.enter .wd-body { --way: 1; }
+@keyframes wd-in { 0% { transform: translateX(calc(var(--s, 32px) * 3 * var(--way, 1))); opacity: 0; } 10% { opacity: 1; } 20% { transform: translate(calc(var(--s, 32px) * 2.4 * var(--way, 1)), -8%); } 40% { transform: translateX(calc(var(--s, 32px) * 1.7 * var(--way, 1))); } 60% { transform: translate(calc(var(--s, 32px) * 1 * var(--way, 1)), -8%); } 80% { transform: translateX(calc(var(--s, 32px) * .4 * var(--way, 1))); } 100% { transform: none; } }
+/* an attacker runs at its enemy and back (--dx, --dy: most of the way there) */
+.wd-unit.dash { z-index: 900 !important; }
+.wd-unit.dash .wd-body, .wd-ghost.dash .wd-body { animation: wd-dash .6s steps(8); }
+@keyframes wd-dash { 15% { transform: translate(calc(var(--dx) * .25), calc(var(--dy) * .25 - 10%)); } 35%, 50% { transform: translate(var(--dx), var(--dy)); } 75% { transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4 - 6%)); } }
+/* a creature you cast arrives from a flash of light, in a ring on the ground */
+.wd-unit.arrive .wd-body { animation: wd-arrive .7s steps(7) both; }
+@keyframes wd-arrive { 0% { transform: translateY(-60%) scale(.3); opacity: 0; filter: brightness(3); } 50% { transform: translateY(6%) scale(1.05); opacity: 1; filter: brightness(1.8); } 70% { transform: translateY(-4%); } 100% { transform: none; filter: none; } }
+/* the winners jump for joy */
+.wd-unit.cheer .wd-body, .wd-hero.cheer .wd-body { animation: wd-cheer .6s steps(2) infinite; animation-delay: calc(var(--d, 0s) * .3); }
+@keyframes wd-cheer { 50% { transform: translateY(-22%); } }
+/* you raise your hands as you cast */
+.wd-hero.cast .wd-body { animation: wd-cast .5s steps(5); }
+@keyframes wd-cast { 30%, 60% { transform: translateY(-14%); filter: brightness(1.5); } }
+/* the spell effects, in the spell's colour (--c) */
+.wd-fx { position: absolute; z-index: 950; width: 0; height: 0; pointer-events: none; }
+.wd-fx.bolt::before { content: ''; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; background: var(--c); box-shadow: 0 0 0 2px #fff8, 0 0 10px 4px var(--c); transform: rotate(45deg); animation: wd-fly .32s steps(6) forwards; animation-delay: calc(var(--k, 0) * .04s); opacity: 0; }
+.wd-fx.bolt[style*="--k:1"]::before { width: 8px; height: 8px; left: -4px; top: -4px; } .wd-fx.bolt[style*="--k:2"]::before { width: 5px; height: 5px; left: -2px; top: -2px; }
+@keyframes wd-fly { 0% { opacity: 1; transform: translate(0, 0) rotate(45deg); } 50% { transform: translate(calc(var(--dx) * .5), calc(var(--dy) * .5 - 18px)) rotate(225deg); } 95% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(405deg); } }
+.wd-fx.burst::before, .wd-fx.burst::after { content: ''; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border: 4px solid var(--c); box-shadow: 0 0 12px var(--c); opacity: 0; animation: wd-burst .45s steps(5) forwards; animation-delay: .3s; }
+.wd-fx.burst::after { transform: rotate(45deg); border-width: 3px; animation-delay: .36s; }
+.wd-fx.burst.doom::before, .wd-fx.burst.doom::after { border-color: #2a1438; background: radial-gradient(var(--c), transparent 70%); }
+@keyframes wd-burst { 0% { opacity: 1; transform: scale(.4) rotate(var(--r, 0deg)); } 100% { opacity: 0; transform: scale(3.2) rotate(var(--r, 0deg)); } }
+.wd-fx.wave::before { content: ''; position: absolute; left: -50vw; top: -20px; width: 100vw; height: 40px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: 0; animation: wd-wave .5s steps(6) forwards; }
+@keyframes wd-wave { 0% { opacity: .9; transform: translateX(45%) scaleX(.3); } 100% { opacity: 0; transform: translateX(-45%) scaleX(1); } }
+.wd-fx.ring::before { content: ''; position: absolute; left: -30px; top: -9px; width: 60px; height: 18px; border: 3px solid var(--c); border-radius: 50%; box-shadow: 0 0 12px var(--c), inset 0 0 8px var(--c); opacity: 0; animation: wd-ring .8s steps(6) forwards; }
+@keyframes wd-ring { 0% { opacity: 1; transform: scale(.2); } 60% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1.5); } }
+.wd-fx.glow::before { content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(var(--c), transparent 65%); opacity: 0; animation: wd-glow .5s steps(4) forwards; }
+@keyframes wd-glow { 0% { opacity: 0; transform: scale(.4); } 40% { opacity: .9; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1.6); } }
+.wd-fx.rise i { position: absolute; left: calc((var(--k) - 2.5) * 7px); top: 0; width: 4px; height: 4px; background: var(--c); box-shadow: 0 0 6px var(--c); opacity: 0; animation: wd-rise .8s steps(6) forwards; animation-delay: calc(var(--k) * .06s); }
+@keyframes wd-rise { 0% { opacity: 1; transform: translateY(16px); } 100% { opacity: 0; transform: translateY(-34px); } }
 @keyframes wd-pop { 0% { transform: translate(-50%, 6px); opacity: 1; } 25% { transform: translate(-50%, -10px); } 70% { opacity: 1; } 100% { transform: translate(-50%, -22px); opacity: 0; } }
 .wd-hero { pointer-events: none; }
 .wd-hero .wd-spr { animation-duration: 1.4s; }
@@ -3179,6 +3219,7 @@ html.portrait-ui .wd, html.portrait-ui .wd-hud { zoom: 1; }
 body.pad-on .wd-list .wd-row.pad-cur::before, body.pad-on .wd-list .wd-card.pad-cur::before { content: '\25B6'; position: absolute; left: -14px; top: 50%; transform: translateY(-50%); z-index: 2; font-size: 11px; line-height: 1; color: #ffd447; text-shadow: 1px 1px 0 #000; animation: wd-nudge .5s steps(2) infinite; }
 @keyframes wd-nudge { 50% { margin-left: -3px; } }
 body.a11y-calm .wd-list .pad-cur::before { animation: none; }
+body.a11y-calm .wd-fx { display: none; } body.a11y-calm .wd-spr { animation: none; } body.a11y-calm .wd-pop { opacity: 1; transform: translate(-50%, -12px); }
 .wd-keys { display: none; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 5px; margin: 0 0 0 auto; font-size: 11px; color: #c9c2e0; }
 body.pad-on .wd-keys { display: flex; }
 .wd-key { min-width: 17px; padding: 0 4px; border: 1px solid #c9c2e0; border-radius: 9px; color: #fff4d6; font-size: 10px; line-height: 15px; text-align: center; }
@@ -3220,7 +3261,8 @@ body.pad-on .wd-keys { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .wd-spr, .wd-unit .wd-body, .wd-unit .wd-body::before, .wd-stage.attack::after, .wd-ghost, .wd-pop { animation: none !important; }
   .wd-list .pad-cur::before { animation: none !important; }
-  .wd-ghost { opacity: .3; } .wd-pop { transform: translate(-50%, -12px); }
+  .wd-fx { display: none; } .wd-unit .wd-body, .wd-hero .wd-body { animation: none !important; }
+  .wd-ghost { opacity: .3; } .wd-pop { transform: translate(-50%, -12px); opacity: 1; }
 }
 /* v0.99.129 your Wilds cards: the deck builder, the Wilds counter at the Card Shop, and the outfit rack */
 .town-dlg-big .town-box { max-height: min(90vh, calc(100% - 4vh)); overflow-y: auto; }
