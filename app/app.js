@@ -22544,12 +22544,14 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
 }
 // ---- v0.99.166 The new hero and people (the owner, 17 December 2026: "better sprites" in the new HD look, idle and walking animations, walking in
 // all 8 directions, and a lantern like a traveller's: drawn at dusk with a little animation, the night's light coming from it in your hand, put
-// away in the morning). After the first try the owner pointed to HD-2D games for the look: taller figures, finely shaded and softly lit.
+// away in the morning).
 // - Each figure is built from simple rounded shapes in three dimensions (a head with its hair, a scarf, a body with a belt and a trim, a skirt,
 //   a cape, arms with hands, legs with boots, and the lantern), lit from the upper left like the map's sun, and turned into pixels: each pixel
 //   takes one of four shades of its colour, then the edge gets a dark line in a shade of what it borders, and a step inside the figure (an arm
 //   in front of the body) a softer one. So every direction of the eight is the same figure turned, and the walk swings real legs and arms.
-// - About 26 pixels tall on the map's 16-pixel tiles (the feet on the tile's foot, the head over the tile above), in a 22 x 32 frame.
+// - 18 to 20 pixels tall on the map's 16-pixel tiles, so they fit the world (the owner: not too tall); the feet on the tile's foot, in a 22 x 26 frame.
+// - The owner's second steer: Adventures of Elliot as the reference (its general look only): big heads with big eyes, strong shapes from hair, hoods
+//   and hats, soft shading. FIG_STYLES holds the four looks offered (A hooded, B wide-brim hat, C bold ink outline, D storybook); FIG_STYLE is the one in use.
 // - The palette letters are the outfits' own (h hair, f skin, k eyes, r clothes, R trim, b boots); the trousers, the cape and the shades are
 //   worked out from them, so every outfit and every townsperson gets them.
 // - Standing still you breathe (the body dips a pixel and rises) and blink now and then; walking is an eight-frame cycle: a stride, passing,
@@ -22558,36 +22560,54 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
 //   from then on your light is the lantern's, where your hand is, swaying as you walk. In the morning you lift it, blow it out (a puff of
 //   smoke) and hang it back. The Lantern from Thraben's shop is brass and lights further (as before: 86 against 50). Calm motion skips the
 //   animation. Indoors it stays at your belt.
-const HERO2_W = 22, HERO2_H = 32, HERO2_FOOT = 30, HERO2_DX = 8 - 11, HERO2_DY = 15 - 31;   // the frame, and where it sits on your tile
+const HERO2_W = 22, HERO2_H = 26, HERO2_FOOT = 24, HERO2_DX = 8 - 11, HERO2_DY = 15 - 25;   // the frame (a figure is 18 to 20 pixels tall), and where it sits on your tile
 const FIG_YAW = { s: 0, se: 45, e: 90, ne: 135, n: 180, nw: 225, w: 270, sw: 315 };
-const FIG_LIGHT = (() => { const v = [-0.55, 0.7, 0.55], n = Math.hypot(...v); return v.map(x => x / n); })(), FIG_TILT = 0.22;   // the light from the upper left; the camera looks down a little
+const FIG_LIGHT = (() => { const v = [-0.55, 0.7, 0.55], n = Math.hypot(...v); return v.map(x => x / n); })(), FIG_TILT = 0.2;   // the light from the upper left; the camera looks down a little
+// the looks to choose from (the owner's pick decides): proportions in pixels, eyes, hair, what is on the head, shading and outline
+const FIG_STYLES = {
+  A: { name: 'Hooded wanderer', leg: 4.2, torso: 4.6, head: 4.7, tw: 2.7, eyes: 'big', hair: 'tufts', top: 'hood', shades: 4, dither: false, line: -0.62, inner: true, scarf: false },
+  B: { name: 'Wide-brim traveller', leg: 4.0, torso: 4.4, head: 4.6, tw: 2.6, eyes: 'big', hair: 'tufts', top: 'hat', shades: 5, dither: true, line: -0.6, inner: true, scarf: true },
+  C: { name: 'Bold adventurer', leg: 4.4, torso: 4.6, head: 4.9, tw: 2.8, eyes: 'big', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: true },
+  D: { name: 'Storybook', leg: 4.6, torso: 5.0, head: 4.4, tw: 2.6, eyes: 'soft', hair: 'tufts', top: null, shades: 5, dither: true, line: -0.4, inner: false, scarf: true, longcape: true },
+};
+let FIG_STYLE = 'A';
 // the frame: o = { pose 'walk' (ph 0-7) or standing (low: breathing out, blink), lamp: { at 'hip' | 'chest' | 'hold', lit, spark, puff 1-2 }, long }
 const HERO2_CV = new Map();
 function hero2Frame(pal, face, o) {
   o = o || {}; const L = o.lamp;
-  const key = [pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0].join('|');
-  let cv = HERO2_CV.get(key); if (!cv) { cv = figRender(pal, face, o); if (HERO2_CV.size > 2000) HERO2_CV.clear(); HERO2_CV.set(key, cv); } return cv;
+  const key = [FIG_STYLE, pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0, o.top || ''].join('|');
+  let cv = HERO2_CV.get(key); if (!cv) { cv = figRender(pal, face, o, FIG_STYLES[FIG_STYLE] || FIG_STYLES.A); if (HERO2_CV.size > 2000) HERO2_CV.clear(); HERO2_CV.set(key, cv); } return cv;
 }
-function figRender(pal, face, o) {
+function figRender(pal, face, o, S) {
   const W = HERO2_W, H = HERO2_H, sh = townShade, yaw = (FIG_YAW[face] || 0) * Math.PI / 180, walk = o.pose === 'walk', cyc = walk ? (o.ph % 8) / 8 : 0, a = walk ? Math.sin(cyc * Math.PI * 2) : 0;
-  const B = walk ? -Math.abs(Math.sin(cyc * Math.PI * 2)) * 0.8 : o.low ? -0.5 : 0, Lm = o.lamp;
+  const B = walk ? -Math.abs(Math.sin(cyc * Math.PI * 2)) * 0.6 : o.low ? -0.45 : 0, Lm = o.lamp, top = o.top !== undefined ? o.top : S.top;
   const C = { h: pal.h || '#5a3a24', f: pal.f || '#f1c9a0', r: pal.r || '#3d5ea8', R: pal.R || '#e3b95c', b: pal.b || '#4a2f1b', k: pal.k || '#1a1424', m: pal.m || '#b5615a' };
-  Object.assign(C, { p: sh(C.b, 0.3), c: sh(C.r, -0.35), l: '#5a3a20', L: '#d8b050', n: pal.brass ? '#b08030' : '#45404e', glass: '#8fa4b4' });
+  Object.assign(C, { p: sh(C.b, 0.3), c: sh(C.r, -0.35), l: '#5a3a20', L: '#d8b050', n: pal.brass ? '#b08030' : '#45404e', glass: '#8fa4b4', w: '#ffffff', i: pal.i || '#3a5a9a', blush: '#e8988a', hat: pal.hat || sh(C.b, 0.12) });
   const P = [], add = (c, r, mat, rot) => P.push({ c, r, mat, rot });
   const rotX = (v, ang, piv) => { const y = v[1] - piv[1], z = v[2] - piv[2], cs = Math.cos(ang), sn = Math.sin(ang); return [v[0], piv[1] + y * cs - z * sn, piv[2] + y * sn + z * cs]; };
-  for (const sd of [-1, 1]) { const rot = walk ? { ang: sd * a * 0.55, piv: [sd * 1.55, 9.6 + B, 0] } : null;   // the legs swing from the hips
-    add([sd * 1.55, 6.0 + B, 0], [1.35, 3.9, 1.45], 'p', rot); add([sd * 1.55, 1.6 + B, 0.55], [1.55, 1.45, 2.05], 'b', rot); }
-  add([0, 9.4 + B, 0], [3.5, 2.3, 2.6], 'hem'); add([0, 13.2 + B, 0], [3.3, 4.2, 2.35], 'torso'); add([0, 13.6 + B, -2.2], [3.9, 5.6, 0.9], 'cape');
+  const hip = S.leg + 1.2, neck = hip + S.torso, HR = S.head, hc = [0, neck + HR * 0.82 + B, 0.2], tw = S.tw;
+  for (const sd of [-1, 1]) { const rot = walk ? { ang: sd * a * 0.6, piv: [sd * 1.2, hip + B, 0] } : null;   // the legs swing from the hips
+    add([sd * 1.2, hip * 0.55 + B, 0], [1.05, hip * 0.5, 1.15], 'p', rot); add([sd * 1.2, 1.15 + B, 0.4], [1.25, 1.15, 1.6], 'b', rot); }
+  add([0, hip + 0.3 + B, 0], [tw + 0.3, 1.7, tw * 0.8], 'hem'); add([0, hip + S.torso * 0.5 + B, 0], [tw, S.torso * 0.55, tw * 0.72], 'torso');
+  add([0, hip + S.torso * 0.5 + (S.longcape ? -1 : 0.2) + B, -tw * 0.62], [tw + 0.5, S.torso * (S.longcape ? 0.95 : 0.7), 0.7], 'cape');
+  if (S.scarf) add([0, neck - 0.2 + B, 0.1], [tw * 0.8, 0.85, tw * 0.75], 'R');
   const holds = Lm && Lm.at !== 'hip';
-  for (const sd of [-1, 1]) { const ang = (walk && !(holds && sd === 1) ? -sd * a * 0.5 : 0) + (holds && sd === 1 ? (Lm.at === 'chest' ? -1.25 : -0.35) : 0), rot = ang ? { ang, piv: [sd * 3.9, 16.2 + B, 0] } : null;   // the arms swing against the legs
-    add([sd * 3.95, 13.4 + B, 0], [1.15, 3.1, 1.2], 'r', rot); add([sd * 4.05, 10.0 + B, 0.1], [1.05, 1.05, 1.05], 'f', rot); }
-  add([0, 21.0 + B, 0.2], [4.1, 4.3, 3.9], 'head'); add([0, 17.0 + B, 0.1], [2.7, 1.0, 2.3], 'R'); add([0, 22.3 + B, -0.9], [4.45, 4.0, 4.2], 'hair');
-  if (o.long) add([0, 18.5 + B, -1.6], [3.9, 4.2, 1.6], 'hairback');
-  if (Lm) { const at = Lm.at === 'hold' ? [4.4, 7.6 + (walk ? a * 0.5 : 0), 2.6] : Lm.at === 'chest' ? [2.2, 13.2, 4.6] : [3.3, 8.0, 0.9];   // in your hand, held up before you, or at your belt
-    add([at[0], at[1] + 1.6 + B, at[2]], [1.5, 1.9, 1.5], Lm.lit ? 'glow' : 'glass'); add([at[0], at[1] + 3.7 + B, at[2]], [1.4, 0.5, 1.4], 'n'); add([at[0], at[1] - 0.45 + B, at[2]], [1.35, 0.45, 1.35], 'n'); }
+  for (const sd of [-1, 1]) { const ang = (walk && !(holds && sd === 1) ? -sd * a * 0.55 : 0) + (holds && sd === 1 ? (Lm.at === 'chest' ? -1.25 : -0.35) : 0), piv = [sd * (tw + 0.7), neck - 0.6 + B, 0], rot = ang ? { ang, piv } : null;   // the arms swing against the legs
+    add([sd * (tw + 0.75), neck - S.torso * 0.42 + B, 0], [0.95, S.torso * 0.42, 1.0], 'r', rot); add([sd * (tw + 0.8), neck - S.torso * 0.85 + B, 0.1], [0.9, 0.9, 0.9], 'f', rot); }
+  add(hc, [HR, HR * 0.98, HR * 0.92], 'head');
+  const T = (x, y, z, r, m) => add([hc[0] + x * HR, hc[1] + y * HR, hc[2] + z * HR], [r * HR, r * HR, r * HR], m || 'h');
+  if (top !== 'hood') add([hc[0], hc[1] + HR * 0.22, hc[2] - HR * 0.18], [HR * 1.06, HR * 0.95, HR * 1.02], 'hair');
+  if (S.hair === 'tufts' && top !== 'hood') { for (const [x, y, z, r] of [[-0.55, 0.5, 0.72, 0.3], [-0.12, 0.62, 0.8, 0.3], [0.32, 0.56, 0.78, 0.28], [0.66, 0.38, 0.62, 0.26], [0.0, 1.0, -0.15, 0.3], [-0.55, 0.2, -0.85, 0.32], [0.55, 0.2, -0.85, 0.32], [0, 0.05, -1.0, 0.3], [-0.95, 0.0, -0.1, 0.26], [0.95, 0.0, -0.1, 0.26]]) T(x, y, z, r); }
+  if (S.hair === 'spiky') { for (const [x, y, z, r] of [[-0.5, 0.55, 0.72, 0.28], [0, 0.66, 0.8, 0.3], [0.45, 0.55, 0.72, 0.28], [-0.35, 1.08, 0.1, 0.3], [0.35, 1.1, -0.05, 0.3], [0, 1.2, -0.4, 0.3], [-0.7, 0.75, -0.5, 0.3], [0.7, 0.75, -0.5, 0.3], [-0.6, 0.2, -0.9, 0.3], [0.6, 0.2, -0.9, 0.3], [0, 0.4, -1.05, 0.32]]) T(x, y, z, r); }
+  if (o.long) add([hc[0], hc[1] - HR * 0.5, hc[2] - HR * 0.4], [HR * 0.95, HR * 0.9, HR * 0.5], 'hairback');
+  if (top === 'hood') { add([hc[0], hc[1] + HR * 0.12, hc[2] - HR * 0.12], [HR * 1.17, HR * 1.12, HR * 1.12], 'hood'); for (const [x, y, z, r] of [[-0.4, 0.42, 0.78, 0.3], [0.05, 0.5, 0.84, 0.3], [0.45, 0.4, 0.76, 0.28]]) T(x, y, z, r); }
+  if (top === 'hat') { add([hc[0], hc[1] + HR * 0.55, hc[2]], [HR * 1.7, HR * 0.16, HR * 1.7], 'hat'); add([hc[0], hc[1] + HR * 0.86, hc[2] - HR * 0.05], [HR * 0.92, HR * 0.68, HR * 0.92], 'crown'); }
+  if (Lm) { const at = Lm.at === 'hold' ? [tw + 1.9, hip - 1.8 + (walk ? a * 0.4 : 0), 2.0] : Lm.at === 'chest' ? [1.6, neck - 2.2, 3.4] : [tw + 0.6, hip - 0.6, 0.8];   // in your hand, held up before you, or at your belt
+    add([at[0], at[1] + 1.2 + B, at[2]], [1.15, 1.45, 1.15], Lm.lit ? 'glow' : 'glass'); add([at[0], at[1] + 2.8 + B, at[2]], [1.05, 0.4, 1.05], 'n'); add([at[0], at[1] - 0.35 + B, at[2]], [1.0, 0.35, 1.0], 'n'); }
   const up = [0, Math.cos(FIG_TILT), -Math.sin(FIG_TILT)], dir = [0, -Math.sin(FIG_TILT), -Math.cos(FIG_TILT)], cy = Math.cos(yaw), sy = Math.sin(yaw);
   const toLocal = v => [v[0] * cy - v[2] * sy, v[1], v[0] * sy + v[2] * cy], rdW = toLocal(dir);
   const buf = new Array(W * H).fill(null), dep = new Float32Array(W * H).fill(1e9); let gx = 0, gy = 0, gn = 0;
+  const K = S.shades, ramp = K === 3 ? [-0.38, 0, 0.18] : K === 4 ? [-0.42, -0.2, 0, 0.2] : [-0.45, -0.28, -0.1, 0.06, 0.22];
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const sx = px + 0.5 - W / 2, sv = HERO2_FOOT - (py + 0.5), o0 = toLocal([sx - dir[0] * 40, sv * up[1] - dir[1] * 40, sv * up[2] - dir[2] * 40]);
     let best = 1e9, hit = null;
@@ -22597,43 +22617,49 @@ function figRender(pal, face, o) {
       const A = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], Bq = 2 * (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]), D = Bq * Bq - 4 * A * (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1);
       if (D < 0) continue;
       for (const t of [(-Bq - Math.sqrt(D)) / (2 * A), (-Bq + Math.sqrt(D)) / (2 * A)]) { if (t <= 0 || t >= best) continue;
-        const u = [q[0] + d[0] * t, q[1] + d[1] * t, q[2] + d[2] * t], mat = figMat(p.mat, u, o); if (!mat) continue;
+        const u = [q[0] + d[0] * t, q[1] + d[1] * t, q[2] + d[2] * t], mat = figMat(p.mat, u, o, S); if (!mat) continue;
         let n = [u[0] / p.r[0], u[1] / p.r[1], u[2] / p.r[2]]; if (p.rot) n = rotX(n, p.rot.ang, [0, 0, 0]);
         n = [n[0] * cy + n[2] * sy, n[1], -n[0] * sy + n[2] * cy]; const nn = Math.hypot(n[0], n[1], n[2]);
         best = t; hit = { mat, n: [n[0] / nn, n[1] / nn, n[2] / nn] }; break; } }
     if (!hit) continue; const i = py * W + px; dep[i] = best;
     if (hit.mat === 'glow') { buf[i] = Math.abs(hit.n[2]) > 0.5 ? '#fff6c8' : '#ffc860'; gx += px; gy += py; gn++; continue; }
-    const n = hit.n, lam = Math.max(0, n[0] * FIG_LIGHT[0] + n[1] * FIG_LIGHT[1] + n[2] * FIG_LIGHT[2]), rim = (1 - Math.max(0, -(n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2]))) ** 3, v = lam * 0.8 + 0.25 + rim * 0.15;
-    buf[i] = sh(C[hit.mat] || hit.mat, v < 0.38 ? -0.42 : v < 0.62 ? -0.2 : v < 0.88 ? 0 : 0.2);
+    if (hit.mat === 'w' || hit.mat === 'k' || hit.mat === 'i' || hit.mat === 'blush' || hit.mat === 'm') { buf[i] = C[hit.mat]; continue; }   // the face's marks are flat
+    const n = hit.n, lam = Math.max(0, n[0] * FIG_LIGHT[0] + n[1] * FIG_LIGHT[1] + n[2] * FIG_LIGHT[2]), rim = (1 - Math.max(0, -(n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2]))) ** 3;
+    const v = Math.max(0, Math.min(0.999, (lam * 0.8 + 0.25 + rim * 0.15 - 0.2) / 0.85)), f = v * K, j = S.dither ? Math.min(K - 1, Math.floor(f + ((px + py) % 2 ? 0.25 : -0.25))) : Math.floor(f);
+    buf[i] = sh(C[hit.mat] || hit.mat, ramp[Math.max(0, j)]);
   }
-  const out = buf.slice();   // the outline, and a soft line where one part stands in front of another
+  const out = buf.slice();   // the outline, and (some looks) a soft line where one part stands in front of another
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x;
-    if (!buf[i]) { for (const [a2, b2] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && X < W && Y < H && buf[Y * W + X]) { out[i] = sh(buf[Y * W + X], -0.62); break; } } continue; }
-    for (const [a2, b2] of [[0, -1], [-1, 0]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && buf[Y * W + X] && dep[Y * W + X] < dep[i] - 2.2) { out[i] = sh(buf[i], -0.3); break; } } }
+    if (!buf[i]) { for (const [a2, b2] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && X < W && Y < H && buf[Y * W + X]) { out[i] = S.line === 'ink' ? '#1c1626' : sh(buf[Y * W + X], S.line); break; } } continue; }
+    if (S.inner) for (const [a2, b2] of [[0, -1], [-1, 0]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && buf[Y * W + X] && dep[Y * W + X] < dep[i] - 2) { out[i] = sh(buf[i], -0.3); break; } } }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
   for (let i = 0; i < out.length; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, Math.floor(i / W), 1, 1); }
-  if (Lm && Lm.at !== 'hip') { const g = gn ? [gx / gn + 0.5, gy / gn + 0.5] : [W / 2 + 4, 20], px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  if (Lm && Lm.at !== 'hip') { const g = gn ? [gx / gn + 0.5, gy / gn + 0.5] : [W / 2 + 3, 16], px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
     if (Lm.spark) for (const [a2, b2] of [[0, -3], [0, 3], [-3, 0], [3, 0], [-2, -2], [2, 2]]) px(g[0] - 0.5 + a2, g[1] - 0.5 + b2, '#fff6c8');   // the spark
-    if (Lm.puff) { px(g[0] - 0.5, g[1] - 4 - Lm.puff, '#c4ccd4'); if (Lm.puff > 1) { px(g[0] + 0.5, g[1] - 7, '#a8b0b8'); px(g[0] - 1.5, g[1] - 8, '#8a9098'); } }   // a puff of smoke
+    if (Lm.puff) { px(g[0] - 0.5, g[1] - 3 - Lm.puff, '#c4ccd4'); if (Lm.puff > 1) { px(g[0] + 0.5, g[1] - 6, '#a8b0b8'); px(g[0] - 1.5, g[1] - 7, '#8a9098'); } }   // a puff of smoke
     cv.lampXY = g; }
   return cv;
 }
 // what a part shows where the ray meets it (u: the point on its unit sphere, in its own space; +z its front, +y up)
-function figMat(m, u, o) {
-  if (m === 'head') { const ey = o.blink ? 0.04 : 0.17;
-    for (const sx of [-0.38, 0.38]) if (u[2] > 0.45 && Math.abs(u[0] - sx) < 0.17 && u[1] < ey - 0.02 && u[1] > -0.1 - ey) return 'k';   // the eyes
-    if (u[1] > 0.42 - Math.max(0, -u[2]) * 1.3 - (Math.abs(u[0]) > 0.62 && u[2] < 0.15 ? 0.25 : 0)) return 'h';   // the hairline: lower at the back and the sides
-    if (u[2] > 0.75 && Math.abs(u[0]) < 0.09 && u[1] < -0.46 && u[1] > -0.56) return 'm';
+function figMat(m, u, o, S) {
+  if (m === 'head') {
+    for (const sx of [-0.4, 0.4]) { const ex = (u[0] - sx) / (S.eyes === 'soft' ? 0.15 : 0.19), ey = (u[1] + 0.08) / (o.blink ? 0.06 : S.eyes === 'soft' ? 0.2 : 0.27);
+      if (u[2] > 0.4 && Math.abs(ex) <= 1 && Math.abs(ey) <= 1) { if (o.blink || S.eyes === 'soft') return 'k'; return ey > 0.35 ? 'k' : ex * (sx < 0 ? 1 : -1) < -0.1 && ey > -0.3 ? 'w' : 'i'; } }   // the eyes: a dark lid, the iris and a glint
+    if (u[2] > 0.4 && Math.abs(Math.abs(u[0]) - 0.6) < 0.13 && u[1] < -0.3 && u[1] > -0.48 && S.eyes !== 'soft') return 'blush';
+    if (u[1] > 0.5 - Math.max(0, -u[2]) * 1.3 - (Math.abs(u[0]) > 0.62 && u[2] < 0.15 ? 0.25 : 0)) return 'h';   // the hairline: lower at the back and the sides
+    if (u[2] > 0.78 && Math.abs(u[0]) < 0.08 && u[1] < -0.5 && u[1] > -0.62) return 'm';
     return 'f'; }
-  if (m === 'hair') return u[1] > 0.2 || u[2] < -0.35 ? 'h' : null;
+  if (m === 'hair') return u[1] > 0.25 || u[2] < -0.35 ? 'h' : null;
   if (m === 'hairback') return u[2] < 0.2 ? 'h' : null;
-  if (m === 'torso') { if (u[1] < -0.62 && u[1] > -0.92) return u[2] > 0.5 && Math.abs(u[0]) < 0.25 ? 'L' : 'l'; return u[2] > 0.3 && Math.abs(u[0]) < 0.2 ? 'R' : 'r'; }   // the belt and its buckle, the trim
+  if (m === 'hood') return u[2] < 0.42 - Math.max(0, -u[1]) * 0.3 && u[1] > -0.85 ? 'c' : null;
+  if (m === 'crown') return u[1] > -0.35 ? (u[1] < -0.1 ? 'R' : 'hat') : null;
+  if (m === 'torso') { if (u[1] < -0.55 && u[1] > -0.88) return u[2] > 0.5 && Math.abs(u[0]) < 0.28 ? 'L' : 'l'; return u[2] > 0.3 && Math.abs(u[0]) < 0.22 ? 'R' : 'r'; }   // the belt and its buckle, the trim
   if (m === 'hem') return u[1] < 0.3 ? (u[1] < -0.55 ? 'R' : 'r') : null;
   if (m === 'cape') return u[2] < 0.1 && u[1] > -0.85 ? (u[1] < -0.68 ? 'R' : 'c') : null;
   return m;
 }
 // a figure in a square canvas, for a portrait (the menu, the wardrobe, a secret character's window)
-function hero2Portrait(pal, k, face) { k = k || 1; const s = 32, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', {}), 5 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
+function hero2Portrait(pal, k, face) { k = k || 1; const s = 26, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', {}), 2 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
 // ---- walking in 8 directions
 const OW_DIR8 = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], 'up-left': [-1, -1], 'up-right': [1, -1], 'down-left': [-1, 1], 'down-right': [1, 1] };
 const OW_FACE = { up: 'n', down: 's', left: 'w', right: 'e', 'up-left': 'nw', 'up-right': 'ne', 'down-left': 'sw', 'down-right': 'se' };
