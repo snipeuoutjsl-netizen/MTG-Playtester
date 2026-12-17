@@ -3526,7 +3526,7 @@ const { setup } = require('./common.js');
       window.__pad = { axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }; navigator.getGamepads = () => [window.__pad]; window.dispatchEvent(new Event('gamepadconnected'));
       const run = X('owRun'), p0 = run.x + ',' + run.y; window.__pad.buttons[12] = { pressed: true }; for (let k = 0; k < 200 && p0 === run.x + ',' + run.y; k++) await W(25);   /* up to 5 s: a busy machine draws no frames for a while */ window.__pad.buttons[12] = { pressed: false }; await W(250);
       o.padWalk = p0 !== X('owRun').x + ',' + X('owRun').y;
-      navigator.getGamepads = gp0; delete window.__pad; d.owClose(false); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
+      delete navigator.getGamepads; if (navigator.getGamepads !== gp0) navigator.getGamepads = gp0; delete window.__pad;   /* the stand-in was set on navigator itself: removing it shows the real one again (assigning the real one back left a copy that hid later checks' stand-ins) */ d.owClose(false); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
     return { ok: r.panel === 'block rows 2 chips 4' && r.flyer === 'false true true' && r.b1 && r.b2 === 0 && r.b3 === '0 true' && r.onePress && r.twoChoices && r.arrow && r.turn2 === 'main 2 wd-card' && r.pend && r.shock === 'true gone' && r.back === 'spells' && r.flee === 'Flee?' && r.fleeClosed && r.padWalk, why: JSON.stringify(r) }; });
   // v0.99.139 found by the card-behaviour sweep (behaviour.js); the sweep's sample runs with these checks, so these are the rules behind it and what it can't judge
@@ -4542,6 +4542,8 @@ const { setup } = require('./common.js');
       const press = async i => { pad.buttons[i] = { pressed: true, value: 1 }; await W(70); pad.buttons[i] = { pressed: false, value: 0 }; await W(90); };
       const at = sel => { const e = P().cur; return !!e && e.isConnected && e.matches(sel); };
       const seek = async (sel, dirs, n) => { for (let k = 0; k < n && !at(sel); k++) await press(dirs[k % dirs.length]); return at(sel); };
+      const shut = () => { for (const f of ['closeWilds', 'closeTown', 'closeLifeTracker']) { try { if (document.getElementById({ closeWilds: 'wildsRoot', closeTown: 'townRoot', closeLifeTracker: 'ltRoot' }[f])) window.__live(f + '()'); } catch (e) {} } window.__live('padForget()'); };
+      shut(); await W(1500); shut(); await W(100);   // its own state: an earlier check may have left a side game open or on its way in (the tip there names its own buttons) and the highlight on one of its rows
       P().seen = false; window.dispatchEvent(new Event('gamepadconnected')); await W(150);
       out.tip = !!document.querySelector('#padTip') && /A: press/.test(document.querySelector('#padTip').textContent);
       window.__get('Forest', 'hand'); window.__get('Grizzly Bears', 'hand'); d.render(); await W(100);
