@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.161';
+const APP_VERSION = '0.99.162';
 const CHANGELOG = [
+  { v: '0.99.162', title: 'The Wilds keeps it simple', notes: ["THE WILDS has rules of its own, a simpler Magic: it now leaves out a creature's upkeep cost (\"sacrifice it unless you pay\"). Palladia-Mors, the legend's reward, is a 7/7 with flying and trample there, and its Wilds text says it has no upkeep cost.", "FIXED: Markov Patrician in the Open World is a 3/1 with lifelink, as on the real card (it was a 0/1).", "FIXED: birds and bats flying over the Open World keep their place over the map as you walk; before, they moved along with the view when it scrolled."] },
   { v: '0.99.161', title: 'One look for the whole app', notes: ["ONE LOOK: every screen now shares the same style, a game table in a dim room: warm walnut panels, brass-framed windows, parchment for reading and gold as the one highlight colour. The old blue highlights are gone.", "TEXT: one set of text sizes everywhere (nothing smaller than 11 px), titles and headings in a book face, and buttons and labels in one clean face.", "WINDOWS AND MENUS: every pop-up, menu and note has the same frame, corners and shadow. The chosen tab in Settings is marked in gold instead of a filled block.", "THE LIBRARY AND THE LIFE TRACKER match the table: warm grounds instead of purple and blue-grey.", "Your interface theme (Obsidian, Forest, Parchment, Light and the rest) still applies. Card faces, the 3D cards and their effects, and the pixel look of the Town, the Wilds and the Open World are unchanged."] },
   { v: '0.99.160', title: 'Into battle with a flash and a sting, and battles that tell you what will happen', notes: ["INTO BATTLE: a fight now opens the way the old handheld RPGs did: the screen flashes twice, black bars sweep across it while a rising sting plays, and they slide away to show the battle as everyone walks in. A boss, a legend or a great beast gets a darker, heavier one. The battle music starts as the sting ends. With calm mode or reduced motion there are no flashes.", "WHAT A FIGHT WILL DO: choose one of your creatures to fight and each enemy says what would happen: it defeats it and yours lives, both fall, yours falls, or how much health it keeps. The best choice is starred. A ready creature also says which enemy it can beat.", "WHAT THE ENEMIES WILL DO: in your turn each enemy that will attack shows a red mark with its power, and under the prompt you see what they will hit you for next. While they attack, what gets through your blocks shows on you and under the prompt, in red when it would be your last life.", "BEST BLOCKS: while the enemies attack, Best blocks (Start on a controller, B on a keyboard) chooses blockers for you: ones that win first, then ones that hold, then even trades, and a small creature in front only when the hits would be your last life. You can change any before Done blocking. Each blocker button also says how that block goes: wins, trade, holds or falls.", "Spells say what they will do to each target (defeats it, or how much health it keeps).", "The screen shakes and flashes red when you are hit, KO! shows as an enemy falls, and End turn glows (and the cursor goes to it) when nothing is left to do.", "THE BATTLE LOG: tap the message window (Select on a controller, L on a keyboard) to read the whole battle so far."] },
   { v: '0.99.159', title: 'Duelists, a hound, great beasts, renown and companions in the Open World', notes: ["DUELISTS: a wandering duelist stands by a road in every land. Step into their sight and they spot you (a ! over their head), walk up and challenge you to a duel with their best creatures. Beat one for coins and renown; each will duel you again the next day, for half the coins.", "A HOUND: a stray hound waits near the camp. Whistle to it and it follows you everywhere, taking the tile you just left. Each land has treasure buried each day: walk your hound over it and it digs up coins, Potions, Elixirs, Lotus Petals, Bait, or now and then a hoard. It barks when it smells something close.", "GREAT BEASTS: once you hold an emblem, a great beast may roam one of the lands you have walked: a Colossal Dreadmaw, a Brimstone Dragon, a Goliath Sphinx and more, a different one by land. Its shadow sweeps over you as you come into its land. Its fight has two lives and pays coins, a card and a pack, and another may roam the next day.", "RENOWN: every fight you win, quest you finish, duelist and beast you beat makes you better known. Your title on the menu card grows from Wanderer to Adventurer, Hero, Champion and Legend, each rank pays a purse, townsfolk greet you by it, and from Hero on the inns give you your room for free.", "COMPANIONS: hire a companion at an inn (an Elvish Archer, a Benalish Sellsword, a Kor Skyscout or a Knight-Errant). They start every Open World fight on your side, give you a tip about the strongest enemy, and grow into a Veteran and a Champion as you win together. If they fall in a fight, they go home.", "A TIDIER MAP: signs now stand beside the roads they name, waystones by the paths, a road that ran into the trees now goes somewhere, a corner you could see but never reach is gone, and the road in the Crossroads now reaches the campfire.", "On a handheld (or any small screen shown large), the Open World's corner buttons, the menu and its windows are drawn bigger, so their words are as easy to read as a battle's.", "The Sunlit Plains no longer snow half the year: they get the odd light rain."] },
@@ -21045,7 +21046,7 @@ const WILDS_FOES = {
   'Shatterskull Giant': { p: 4, t: 3, kw: [], ty: 'Creature — Giant Warrior', col: ['R'] },
   'Leatherback Baloth': { p: 4, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
   'Chapel Geist': { p: 2, t: 3, kw: ['flying'], ty: 'Creature — Spirit', col: ['W'] },
-  'Markov Patrician': { p: 0, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Markov Patrician': { p: 3, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
   'Abbey Griffin': { p: 2, t: 2, kw: ['flying', 'vigilance'], ty: 'Creature — Griffin', col: ['W'] },
   'Thraben Purebloods': { p: 3, t: 5, kw: [], ty: 'Creature — Dog', col: ['W'] },
   'Kindercatch': { p: 6, t: 6, kw: [], ty: 'Creature — Spirit', col: ['G'] },
@@ -21219,7 +21220,7 @@ const WILDS_CARDS = {
   'Torsten Von Ursus': { t: 'Legendary Creature — Human Soldier', mc: '{3}{G}{G}{W}', cmc: 6, pt: '5/5', tx: '', col: ['W', 'G'] },
   'Lady Orca': { t: 'Legendary Creature — Demon', mc: '{5}{B}{R}', cmc: 7, pt: '7/4', tx: '', col: ['B', 'R'] },
   'Jerrard of the Closed Fist': { t: 'Legendary Creature — Human Knight', mc: '{3}{R}{G}{G}', cmc: 6, pt: '6/5', tx: '', col: ['R', 'G'] },
-  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample', col: ['W', 'R', 'G'] },
+  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample\nAt the beginning of your upkeep, sacrifice Palladia-Mors unless you pay {R}{G}{W}.', col: ['W', 'R', 'G'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -21258,6 +21259,8 @@ const WILDS_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six
 const wildsN = s => /^\d+$/.test(s) ? +s : (WILDS_NUM[String(s).toLowerCase()] || 0);
 const WILDS_TG = { 'any target': 'any', 'target creature': 'creature', 'target creature or planeswalker': 'creature', 'target creature you control': 'mine', "target creature you don't control": 'foe' };
 const WILDS_COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+// v0.99.162 a creature's line the Wilds leaves out by its own rules: an upkeep cost paid in mana, or the creature is sacrificed
+const WILDS_LEFT_OUT = /^At the beginning of your upkeep, sacrifice (?:~|this creature) unless you pay (?:\{(?:\d+|[WUBRGC])\})+\.$/;
 // one sentence of an effect (without its full stop), or null when the Wilds doesn't read it
 function wildsSentence(s) {
   let m;
@@ -21292,7 +21295,7 @@ function wildsRead(name) {
   const kind = /\bCreature\b/.test(t) ? 'creature' : /\bInstant\b/.test(t) ? 'instant' : /\bSorcery\b/.test(t) ? 'sorcery' : '';
   if (!kind) return no('only creatures, instants and sorceries are used');
   if (/\{X\}/.test(c.mc || '')) return no('X costs are not used');
-  const r = { ok: true, name: nm, kind, cost: Math.max(0, Math.round(+c.cmc || 0)), kw: [], fx: [], etb: [], mana: 0, ty: t, col: Array.isArray(c.col) ? c.col.slice() : [] };
+  const r = { ok: true, name: nm, kind, cost: Math.max(0, Math.round(+c.cmc || 0)), kw: [], fx: [], etb: [], mana: 0, left: [], ty: t, col: Array.isArray(c.col) ? c.col.slice() : [] };
   if (kind === 'creature') { const m = /^(\d+)\/(\d+)$/.exec(c.pt || ''); if (!m) return no('its power or toughness is not a plain number'); r.p = +m[1]; r.t = +m[2]; }
   let text = String(c.tx || '').replace(/\s*\([^)]*\)/g, '');
   try { text = text.replace(selfNameRe(nm), '~'); } catch (e) { /* the name stays */ }
@@ -21309,6 +21312,9 @@ function wildsRead(name) {
     if (kind === 'creature') {
       let m = /^\{T\}: Add ((?:\{[WUBRGC]\})+)\.$/.exec(line); if (m) { r.mana += m[1].length / 3; continue; }
       if (/^\{T\}: Add \{[WUBRGC]\}(?:, \{[WUBRGC]\})*,? or \{[WUBRGC]\}\.$/.test(line) || /^\{T\}: Add one mana of any color\.$/.test(line)) { r.mana += 1; continue; }
+      // v0.99.162 the Wilds has rules of its own and leaves out an upkeep cost ("sacrifice ~ unless you pay {R}{G}{W}"): the card is used without it,
+      // and its text in the Wilds says so (the owner, 17 December 2026)
+      if (WILDS_LEFT_OUT.test(line)) { r.left.push('upkeep cost'); continue; }
       m = /^When ~ enters(?: the battlefield)?, (.+)$/.exec(line);
       if (m) { let rest = m[1].replace(/^it deals /, '~ deals '); if (rest.charAt(0) !== '~') rest = rest.charAt(0).toUpperCase() + rest.slice(1); const fx = wildsSentences(rest); if (!fx) return nope(line); r.etb.push(...fx); continue; }
       return nope(line);
@@ -21336,7 +21342,7 @@ function wildsFxText(f) {
 function wildsCardText(r) {
   if (!r.ok) return r.why;
   if (r.kind === 'relic') return `Relic: ${WILDS_RELIC_TEXT[r.relic]}`;
-  if (r.kind === 'creature') return [`${r.p}/${r.t}`, r.kw.join(', '), r.mana ? `{T}: +${r.mana} mana` : '', r.etb.length ? 'enters: ' + r.etb.map(wildsFxText).join(', ') : ''].filter(Boolean).join(' · ');
+  if (r.kind === 'creature') return [`${r.p}/${r.t}`, r.kw.join(', '), r.mana ? `{T}: +${r.mana} mana` : '', r.etb.length ? 'enters: ' + r.etb.map(wildsFxText).join(', ') : '', (r.left || []).length ? `no ${r.left.join(', ')} in the Wilds` : ''].filter(Boolean).join(' · ');
   return (r.kind === 'instant' ? 'Instant: ' : 'Sorcery: ') + r.fx.map(wildsFxText).join(', ');
 }
 // ---- your Wilds cards and deck (v0.99.129: its own cards, bought at the Card Shop; your saved decks are not used)
@@ -23745,10 +23751,12 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
     ctx.restore();
   }
   if (still) return;
-  // the birds: a flock now and then, crossing the view high up (so they don't move with you), with their shadows on the ground below them
+  // the birds: a flock now and then, crossing the view, with their shadows on the ground below them. v0.99.162 a flock's way is fixed over the ground
+  // where it set off, so when the view scrolls as you walk the birds keep their place over the map instead of riding along with the view (the owner)
   const n = Math.floor(ts / 16000), R = k => wwHash(n, 77, k); if (R(1) > 0.6) return;
   const id = wwRegionAt(r.x, r.y).id, night = dark > 0.6; if (id === 'Z' && !night) return;   // nothing flies in the Rift by day
   const p = (ts % 16000) / 9000; if (p > 1) return;   // 9 seconds to cross, then the sky is empty until the next flock
+  const F = r.flock && r.flock.n === n && r.flock.G === r.G ? r.flock : (r.flock = { n, G: r.G, ox, oy }), sx = F.ox - ox, sy = F.oy - oy;   // how far the view has moved since
   const fromLeft = R(2) < 0.5, y0 = H * (0.1 + R(3) * 0.6), y1 = y0 + (R(4) - 0.5) * H * 0.6, count = night ? 2 + Math.floor(R(5) * 3) : 3 + Math.floor(R(5) * 3);
   const col = night ? '#2a1a3a' : id === 'U' || id === 'F' ? '#f4f8ff' : id === 'A' ? '#1a1a1a' : '#3a2a24';
   const bird = (x, y, f, c) => { ctx.fillStyle = c; if (f) { ctx.fillRect(x - 2, y - 1, 1, 1); ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1); } else { ctx.fillRect(x - 2, y, 2, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 2, 1); } };
@@ -23756,6 +23764,7 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
     const lag = k * 0.035, q = Math.max(0, Math.min(1, p - lag * 0.4)), side = (k % 2 ? 1 : -1) * Math.ceil(k / 2);   // a V, the leader first
     let x = (fromLeft ? -20 + (W + 40) * q : W + 20 - (W + 40) * q) - (fromLeft ? 1 : -1) * Math.abs(side) * 7, y = y0 + (y1 - y0) * q + side * 5;
     if (night) { x += Math.sin(ts / 140 + k * 2) * 3; y += Math.cos(ts / 110 + k) * 3; }   // bats flutter
+    x += sx; y += sy; if (x < -40 || x > W + 40 || y < -40 || y > H + 50) continue;
     const f = Math.floor(ts / (night ? 70 : 140) + k) % 2;
     bird(Math.round(x + 14), Math.round(y + 30), f, 'rgba(0,0,0,0.22)');   // its shadow, further down and to the side
     bird(Math.round(x), Math.round(y), f, col);

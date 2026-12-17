@@ -158,7 +158,7 @@ const WILDS_FOES = {
   'Shatterskull Giant': { p: 4, t: 3, kw: [], ty: 'Creature — Giant Warrior', col: ['R'] },
   'Leatherback Baloth': { p: 4, t: 5, kw: [], ty: 'Creature — Beast', col: ['G'] },
   'Chapel Geist': { p: 2, t: 3, kw: ['flying'], ty: 'Creature — Spirit', col: ['W'] },
-  'Markov Patrician': { p: 0, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
+  'Markov Patrician': { p: 3, t: 1, kw: ['lifelink'], ty: 'Creature — Vampire', col: ['B'] },
   'Abbey Griffin': { p: 2, t: 2, kw: ['flying', 'vigilance'], ty: 'Creature — Griffin', col: ['W'] },
   'Thraben Purebloods': { p: 3, t: 5, kw: [], ty: 'Creature — Dog', col: ['W'] },
   'Kindercatch': { p: 6, t: 6, kw: [], ty: 'Creature — Spirit', col: ['G'] },
@@ -332,7 +332,7 @@ const WILDS_CARDS = {
   'Torsten Von Ursus': { t: 'Legendary Creature — Human Soldier', mc: '{3}{G}{G}{W}', cmc: 6, pt: '5/5', tx: '', col: ['W', 'G'] },
   'Lady Orca': { t: 'Legendary Creature — Demon', mc: '{5}{B}{R}', cmc: 7, pt: '7/4', tx: '', col: ['B', 'R'] },
   'Jerrard of the Closed Fist': { t: 'Legendary Creature — Human Knight', mc: '{3}{R}{G}{G}', cmc: 6, pt: '6/5', tx: '', col: ['R', 'G'] },
-  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample', col: ['W', 'R', 'G'] },
+  'Palladia-Mors': { t: 'Legendary Creature — Elder Dragon', mc: '{2}{R}{R}{G}{G}{W}{W}', cmc: 8, pt: '7/7', tx: 'Flying, trample\nAt the beginning of your upkeep, sacrifice Palladia-Mors unless you pay {R}{G}{W}.', col: ['W', 'R', 'G'] },
 };
 // The cards sold for the Wilds at the Card Shop in town, with their price in coins, by colour (white, blue, black, red, green, then two colours and
 // colourless). A Wilds card is only for the Wilds: it never goes in your decks or the Archive.
@@ -371,6 +371,8 @@ const WILDS_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six
 const wildsN = s => /^\d+$/.test(s) ? +s : (WILDS_NUM[String(s).toLowerCase()] || 0);
 const WILDS_TG = { 'any target': 'any', 'target creature': 'creature', 'target creature or planeswalker': 'creature', 'target creature you control': 'mine', "target creature you don't control": 'foe' };
 const WILDS_COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+// v0.99.162 a creature's line the Wilds leaves out by its own rules: an upkeep cost paid in mana, or the creature is sacrificed
+const WILDS_LEFT_OUT = /^At the beginning of your upkeep, sacrifice (?:~|this creature) unless you pay (?:\{(?:\d+|[WUBRGC])\})+\.$/;
 // one sentence of an effect (without its full stop), or null when the Wilds doesn't read it
 function wildsSentence(s) {
   let m;
@@ -405,7 +407,7 @@ function wildsRead(name) {
   const kind = /\bCreature\b/.test(t) ? 'creature' : /\bInstant\b/.test(t) ? 'instant' : /\bSorcery\b/.test(t) ? 'sorcery' : '';
   if (!kind) return no('only creatures, instants and sorceries are used');
   if (/\{X\}/.test(c.mc || '')) return no('X costs are not used');
-  const r = { ok: true, name: nm, kind, cost: Math.max(0, Math.round(+c.cmc || 0)), kw: [], fx: [], etb: [], mana: 0, ty: t, col: Array.isArray(c.col) ? c.col.slice() : [] };
+  const r = { ok: true, name: nm, kind, cost: Math.max(0, Math.round(+c.cmc || 0)), kw: [], fx: [], etb: [], mana: 0, left: [], ty: t, col: Array.isArray(c.col) ? c.col.slice() : [] };
   if (kind === 'creature') { const m = /^(\d+)\/(\d+)$/.exec(c.pt || ''); if (!m) return no('its power or toughness is not a plain number'); r.p = +m[1]; r.t = +m[2]; }
   let text = String(c.tx || '').replace(/\s*\([^)]*\)/g, '');
   try { text = text.replace(selfNameRe(nm), '~'); } catch (e) { /* the name stays */ }
@@ -422,6 +424,9 @@ function wildsRead(name) {
     if (kind === 'creature') {
       let m = /^\{T\}: Add ((?:\{[WUBRGC]\})+)\.$/.exec(line); if (m) { r.mana += m[1].length / 3; continue; }
       if (/^\{T\}: Add \{[WUBRGC]\}(?:, \{[WUBRGC]\})*,? or \{[WUBRGC]\}\.$/.test(line) || /^\{T\}: Add one mana of any color\.$/.test(line)) { r.mana += 1; continue; }
+      // v0.99.162 the Wilds has rules of its own and leaves out an upkeep cost ("sacrifice ~ unless you pay {R}{G}{W}"): the card is used without it,
+      // and its text in the Wilds says so (the owner, 17 December 2026)
+      if (WILDS_LEFT_OUT.test(line)) { r.left.push('upkeep cost'); continue; }
       m = /^When ~ enters(?: the battlefield)?, (.+)$/.exec(line);
       if (m) { let rest = m[1].replace(/^it deals /, '~ deals '); if (rest.charAt(0) !== '~') rest = rest.charAt(0).toUpperCase() + rest.slice(1); const fx = wildsSentences(rest); if (!fx) return nope(line); r.etb.push(...fx); continue; }
       return nope(line);
@@ -449,7 +454,7 @@ function wildsFxText(f) {
 function wildsCardText(r) {
   if (!r.ok) return r.why;
   if (r.kind === 'relic') return `Relic: ${WILDS_RELIC_TEXT[r.relic]}`;
-  if (r.kind === 'creature') return [`${r.p}/${r.t}`, r.kw.join(', '), r.mana ? `{T}: +${r.mana} mana` : '', r.etb.length ? 'enters: ' + r.etb.map(wildsFxText).join(', ') : ''].filter(Boolean).join(' · ');
+  if (r.kind === 'creature') return [`${r.p}/${r.t}`, r.kw.join(', '), r.mana ? `{T}: +${r.mana} mana` : '', r.etb.length ? 'enters: ' + r.etb.map(wildsFxText).join(', ') : '', (r.left || []).length ? `no ${r.left.join(', ')} in the Wilds` : ''].filter(Boolean).join(' · ');
   return (r.kind === 'instant' ? 'Instant: ' : 'Sorcery: ') + r.fx.map(wildsFxText).join(', ');
 }
 // ---- your Wilds cards and deck (v0.99.129: its own cards, bought at the Card Shop; your saved decks are not used)
