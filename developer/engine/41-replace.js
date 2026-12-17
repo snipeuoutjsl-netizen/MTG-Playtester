@@ -69,7 +69,7 @@
     g.leftTogether = leaving.map(id => ({ id, abilities: E.chars(g, id).abilities, controller: g.obj[id].controller }));
     const out = [];
     for (const p of plans) {
-      const extra = p.to === 'battlefield' ? { copy: p.copy || null, attachTo: p.attachTo || opts.attachTo || null } : { copy: null, attachTo: null };
+      const extra = p.to === 'battlefield' ? { copy: p.copy || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
       const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
       out.push(nid);
     }
@@ -91,6 +91,14 @@
         const pick = E.checkPick(yield { who, type: 'chooseCards', from: choices, min: 1, max: 1, why: 'the creature to copy' }, choices, 1, 1);
         ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except);
       }
+    }
+    // 614.1c, 614.12: "enters tapped", "enters tapped unless ...", "As ~ enters, you may pay 2 life. If you don't, it enters tapped."
+    // The condition is checked and the choice made as it is about to enter, by the player who will control it.
+    for (const a of (ev.copy ? ev.copy.abilities : base.abilities)) if (a.kind === 'static' && a.entersTapped) {
+      const r = a.entersTapped; let tapped = true;
+      if (r.unless) tapped = !E.condition(g, { src: ev.id, controller: who, bound: {}, entering: true }, r.unless);
+      if (r.unlessPayLife != null && E.canPayLife(g, who, r.unlessPayLife) && (yield { who, type: 'yesNo', why: 'pay ' + r.unlessPayLife + ' life so it enters untapped', id: ev.id })) { E.payLife(g, who, r.unlessPayLife); tapped = false; }
+      if (tapped) ev.tapped = true;
     }
     const kinds = ev.copy ? ev.copy.subtypes : base.subtypes;
     if (kinds.includes('Aura') && !opts.attachTo) {
