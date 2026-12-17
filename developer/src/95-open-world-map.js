@@ -8,7 +8,8 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
   if (G.dg) return owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect);
   if (G.inside) return owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect);   // v0.99.154 inside a building (src/95-open-world-towns.js)
-  const reg = wwRegionAt(x, y), id = reg.id, P = OW_PAL[id] || OW_PAL.X, nb = (a, b) => owTile(G, x + a, y + b), sh = townShade, odd = (x + y) % 2;
+  const reg = G.regAt ? { id: G.regAt(x, y) } : wwRegionAt(x, y), id = reg.id,   // v0.99.164 G.regAt: a map of its own (Alexandria Town, the Wilds trail) picks its land's look
+    P = OW_PAL[id] || OW_PAL.X, nb = (a, b) => owTile(G, x + a, y + b), sh = townShade, odd = (x + y) % 2;
   const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
   const edge = (same, c, d, top) => sides.forEach(([a, b], k) => { if (same.includes(nb(a, b))) return; const n = k === 0 && top ? top : d; if (k === 0) rect(c, 0, 0, 16, n); else if (k === 1) rect(c, 16 - n, 0, n, 16); else if (k === 2) rect(c, 0, 16 - n, 16, n); else rect(c, 0, 0, n, 16); });

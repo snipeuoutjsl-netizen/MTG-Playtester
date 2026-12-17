@@ -4569,15 +4569,31 @@ const { setup } = require('./common.js');
       X('owDrawHeroShadow')(c, r, st, 24, 16, X('TOWN_HERO').down[0], r.pal || X('TOWN_HERO_PAL'), false); const d = c.getImageData(0, 0, 64, 48).data; let hs = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) hs++; o.hero = hs > 6;
       // the Lighting command and what each setting draws
       const order = []; for (let i = 0; i < 3; i++) order.push(X('owLightCycle')()); o.cycle = order.join() + ' ' + X('settings').owLight;   // full -> simple -> off -> full
-      const frames = async n => { for (let i = 0; i < n; i++) { X('owDraw')(performance.now()); await W(16); } };
-      X('settings').owLight = 'off'; X('OW_HD').parts = []; await frames(3); const hd = document.querySelector('#wildsRoot .ow-hd');
+      const np = () => Object.values(X('OW_HD').pools).reduce((a, q) => a + q.parts.length, 0), frames = async n => { for (let i = 0; i < n; i++) { X('owDraw')(performance.now()); await W(16); } };
+      X('settings').owLight = 'off'; X('OW_HD').pools = {}; await frames(3); const hd = document.querySelector('#wildsRoot .ow-hd');
       const before = (() => { const c2 = document.createElement('canvas'); c2.width = 64; c2.height = 64; X('owDrawShadows')(c2.getContext('2d'), r, st, 0, 0); return c2.getContext('2d').getImageData(0, 0, 64, 64).data.some(v => v); })();
       o.off = !before && (!hd || hd.style.display === 'none');
-      X('settings').owLight = 'simple'; X('OW_HD').parts = []; await frames(4); o.simple = X('OW_HD').parts.length === 0 && !!document.querySelector('#wildsRoot .ow-hd') && document.querySelector('#wildsRoot .ow-hd').style.display === 'block';
-      X('settings').owLight = 'full'; X('OW_HD').eased = false; X('OW_HD').slow = 0; await frames(4); o.full = calm || X('OW_HD').parts.length > 0;
-      document.body.classList.add('a11y-calm'); X('OW_HD').parts = []; await frames(4); o.calm = X('OW_HD').parts.length === 0; if (!calm) document.body.classList.remove('a11y-calm');
+      X('settings').owLight = 'simple'; X('OW_HD').pools = {}; await frames(4); o.simple = np() === 0 && !!document.querySelector('#wildsRoot .ow-hd') && document.querySelector('#wildsRoot .ow-hd').style.display === 'block';
+      X('settings').owLight = 'full'; X('OW_HD').eased = false; X('OW_HD').slow = 0; await frames(4); o.full = calm || np() > 0;
+      document.body.classList.add('a11y-calm'); X('OW_HD').pools = {}; await frames(4); o.calm = np() === 0; if (!calm) document.body.classList.remove('a11y-calm');
       X('settings').owLight = keep; return o; });
     return { ok: r.well === true && r.morning === true && r.dusk === true && r.noon === true && r.hero === true && r.cycle === 'simple,off,full full' && r.off === true && r.simple === true && r.full === true && r.calm === true, why: JSON.stringify(r) }; });
+  // v0.99.164 the light stays on the map as the view moves, and Alexandria Town and the Wilds trail are drawn with the Open World's tiles, shadows and light
+  await T('UI wilds 23', "The light layer's motes and fireflies stay where they are on the map when the view moves (they moved with the screen before); leaves fall only from trees; Alexandria Town is drawn with the Open World's tiles: its houses cast shadows, lamps stand by the roads (you can't walk through them), and the light layer lies over the town; the Wilds trail has its shadows and light too, and you still stand at your stop in your outfit", async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); const keep = X('settings').owLight, calm = document.body.classList.contains('a11y-calm'); X('settings').owLight = 'full'; document.body.classList.remove('a11y-calm');
+      X('openWorld')(); await W(200); shut(); const R = X('owRun'), H = X('OW_HD'); H.eased = false; H.slow = 0; const t1 = performance.now();
+      for (let i = 0; i < 4; i++) { X('owDraw')(t1 + i * 16); await W(16); } const pool = H.pools['ow:out'], before = pool ? pool.parts.map(q => q.x.toFixed(2) + ',' + q.y.toFixed(2)) : [];
+      R.fx += 2; R.fy += 1; X('owDraw')(t1 + 48);   // the view moves, no time passes: the motes stay where they were on the map
+      const after = new Set(pool ? pool.parts.map(q => q.x.toFixed(2) + ',' + q.y.toFixed(2)) : []); o.stay = before.length > 10 && before.filter(k => after.has(k)).length / before.length > 0.6;
+      R.fx -= 2; R.fy -= 1; for (let i = 0; i < 90; i++) X('owDraw')(t1 + 64 + i * 50);
+      const G = R.G; o.leaves = (pool.leaves || []).every(l => ['T', 'h'].includes(X('owTile')(G, Math.floor(l.x / 16), Math.floor((l.y - 30) / 16))) || ['T', 'h'].some(t => [0, 1, 2].some(d => X('owTile')(G, Math.floor(l.x / 16), Math.floor(l.y / 16) - d) === t)));
+      X('owClose')(true); await W(250); shut(); X('townDraw')(performance.now()); await W(50);
+      const sc = [...X('OW_SH').scene.keys()]; o.town = !!document.querySelector('#townRoot .ow-hd') && sc.some(k => /^town\|/.test(k)) && X('OW_SH').scene.get(sc.find(k => /^town\|/.test(k))).m.M.some(v => v);
+      o.lamps = X('TOWN_LAMPS').every(([x, y]) => X('townSolid')(x, y)) && X('townOwGrid')().g[6][9] === 'l';
+      X('closeTown')(); X('openWilds')(); await W(150); shut(); o.trail = !!document.querySelector('#wildsRoot .wm-stage .ow-hd') && [...X('OW_SH').scene.keys()].some(k => /^trail\|/.test(k));
+      X('settings').owLight = keep; if (calm) document.body.classList.add('a11y-calm'); return o; });
+    return owCheck(r, { stay: true, leaves: true, town: true, lamps: true, trail: true }); });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
