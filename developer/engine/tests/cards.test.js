@@ -6,9 +6,10 @@ const DESIGN_TEST = ['Lightning Bolt', 'Llanowar Elves', 'Counterspell', 'Though
   'Bonecrusher Giant // Stomp', 'Tarmogoyf', 'Blood Moon', 'Phantasmal Image', 'Rest in Peace', 'Doubling Season', 'Oko, Thief of Crowns', 'Snapcaster Mage',
   'Delver of Secrets // Insectile Aberration', 'Ragavan, Nimble Pilferer', 'Orcish Bowmasters', 'Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', 'Solitude', 'Murktide Regent',
   'Chalice of the Void', 'Teferi\'s Protection', 'Mana Drain', 'Leyline of the Void', 'Rhystic Study', 'Thassa\'s Oracle', 'Rancor', 'Palace Jailer', 'Opalescence'];
-// The cards the rules core plays in full so far. Every other card in the list must be refused.
-const PLAYS = ['Lightning Bolt', 'Llanowar Elves', 'Counterspell', 'Thoughtseize', 'Swords to Plowshares', 'Brainstorm', 'Wrath of God', 'Cryptic Command', 'Fire // Ice', 'Tarmogoyf',
-  'Blood Moon', 'Rest in Peace', 'Doubling Season', 'Chalice of the Void', 'Mana Drain', 'Leyline of the Void', 'Rhystic Study', 'Opalescence'];
+// The cards the rules core plays in full so far (all 32 since part 2). Every other card in the list must be refused.
+const PLAYS = DESIGN_TEST.slice();
+// Real cards whose wording the translator can't read yet: each must be refused, never half-played (a keyword not built: cascade; a clause: scry).
+const REFUSED = ['Bloodbraid Elf', 'Opt'];
 
 const both = (a = {}, b = {}) => ({ 0: player(a), 1: player(b) });
 const lands = (land, n) => Array(n).fill(land);
@@ -22,10 +23,11 @@ module.exports = async () => {
       if (!should && d.playable) throw new Error(n + ' plays, but the rules core doesn\'t carry it out yet');
       if (!should && !d.unread.length) throw new Error(n + ' is refused without saying which words');
     }
+    for (const n of REFUSED) { const d = def(n); if (d.playable || !d.unread.length) throw new Error(n + ' should be refused with its unread words'); }
   });
   await T('design test', 'a refused card can\'t be cast (never half-played)', () => {
-    const g = game({ p0: { hand: ['Solitude'], battlefield: lands('Plains', 5) } });
-    ok(!E.actions(g, 0).some(a => a.act === 'cast'), 'Solitude offered');
+    const g = game({ p0: { hand: ['Bloodbraid Elf', 'Opt'], battlefield: lands('Mountain', 2).concat(lands('Forest', 2), ['Island']) } });
+    ok(!E.actions(g, 0).some(a => a.act === 'cast'), 'a refused card was offered');
   });
 
   // Lightning Bolt: 3 damage to any target (115.4).

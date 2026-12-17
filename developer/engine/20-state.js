@@ -7,7 +7,7 @@
   // players: [{ name, deck: [card names] }], defs: { name: card definition from E.cardDef }.
   E.newGame = ({ players, defs, seed = 1, life = 20, shuffle = true }) => {
     const g = {
-      seed, nextId: 1, ts: 0, seq: 0, cards: {}, obj: {}, lki: {}, log: [], effects: [], delayed: [], pending: [], permissions: [], replacementsUsed: [],
+      seed, nextId: 1, ts: 0, seq: 0, cards: {}, obj: {}, lki: {}, log: [], effects: [], delayed: [], pending: [], permissions: [], replacementsUsed: [], untils: [], monarch: null,
       zones: { battlefield: [], stack: [], exile: [], command: [] },
       players: players.map((p, i) => ({ id: i, name: p.name || 'Player ' + (i + 1), life, poison: 0, zones: { library: [], hand: [], graveyard: [] },
         pool: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, landsThisTurn: 0, lastTurnStart: 0, lost: false, drewFromEmpty: false, maxHand: 7, mulligans: 0 })),
@@ -53,7 +53,10 @@
       position: opts.position === 'top' ? 'top' : opts.position === 'bottom' ? undefined : opts.position, face: opts.face != null ? opts.face : 0 });
     const n = g.obj[nid];
     if (to === 'battlefield' && opts.tapped) n.tapped = true;
-    if (opts.copyOf) n.copyOf = opts.copyOf;
+    if (opts.copy) n.copy = E.clone(opts.copy);   // entering as a copy (707.5)
+    if (opts.cast && (to === 'stack' || to === 'battlefield')) n.cast = E.clone(opts.cast);   // what was paid to cast it, which the permanent can know (400.7d)
+    if (to === 'battlefield' && opts.attachTo) n.attachedTo = opts.attachTo;   // an Aura enters attached (303.4)
+    if (opts.x != null && (to === 'stack' || to === 'battlefield')) n.x = opts.x;
     E.logEvent(g, { type: 'move', from, to, oldId: id, newId: nid, card: o.card, token: !!o.token, owner: o.owner, controller: o.controller, cause: opts.cause || null });
     return nid;
   };
@@ -62,11 +65,13 @@
   E.remember = (g, id) => {
     const o = g.obj[id];
     g.lki[id] = { id, card: o.card, token: o.token, owner: o.owner, controller: o.controller, zone: o.zone, counters: Object.assign({}, o.counters), tapped: o.tapped,
-      chars: E.chars(g, id), turn: g.turn.n, x: o.x, castFace: o.castFace };
+      chars: E.chars(g, id), turn: g.turn.n, x: o.x, castFace: o.castFace, face: o.face, cast: o.cast ? E.clone(o.cast) : null,
+      attachedTo: o.attachedTo, phasedOut: o.phasedOut };
   };
 
   // An object now, or how it last was if it has left its zone.
   E.lookup = (g, id) => (g.obj[id] ? Object.assign({}, g.obj[id], { chars: E.chars(g, id), gone: false }) : g.lki[id] ? Object.assign({}, g.lki[id], { gone: true }) : null);
 
+  // Permanents that exist for the game: a phased-out permanent is treated as though it doesn't exist (702.26b).
   E.permanents = g => g.zones.battlefield.map(id => g.obj[id]).filter(o => !o.phasedOut);
 })(ENGINE);

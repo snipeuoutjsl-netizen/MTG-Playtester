@@ -35,7 +35,7 @@
 
   E.playTurn = function* (g) {
     g.turn.n++;
-    if (g.turn.n > 1) g.turn.active = next(g, g.turn.active);
+    if (g.turn.n > 1) { const prev = g.turn.active; g.turn.active = next(g, g.turn.active); E.endEffectsAtTurnStart(g, prev, g.turn.active); }
     const ap = g.players[g.turn.active];
     ap.lastTurnStart = g.turn.n; for (const p of g.players) p.landsThisTurn = 0;
     E.logEvent(g, { type: 'turn', player: g.turn.active });
@@ -53,11 +53,15 @@
     const ap = g.turn.active;
     if (step === 'untap') {   // 502: no player gets priority
       E.logEvent(g, { type: 'step', step, phase, stepIndex: i });
+      E.phaseInFor(g, ap);   // 502.1 (no permanent has the phasing keyword yet, so nothing phases out here)
       for (const o of E.permanents(g)) if (o.controller === ap && o.tapped) { o.tapped = false; E.logEvent(g, { type: 'untap', id: o.id }); }
       return;
     }
     if (step === 'cleanup') return yield* cleanup(g, i);
     E.logEvent(g, { type: 'step', step, phase, stepIndex: i });
+    if (phase === 'main1') {   // 703.4f, 715.3c: a lore counter on each Saga with chapter abilities the active player controls (a turn-based action, not an effect)
+      for (const o of E.permanents(g)) { const c = E.chars(g, o.id); if (o.controller === ap && c.subtypes.includes('Saga') && c.abilities.some(a => a.kind === 'triggered' && a.trigger.on === 'chapter')) yield* E.putCounters(g, o.id, 'lore', 1, ap, false, { notEffect: true }); }
+    }
     if (step === 'draw') { if (!(g.turn.n === 1 && g.players.length === 2)) yield* E.draw(g, ap, 1); }   // 504.1, 103.8a
     if (step === 'declare attackers') yield* declareAttackers(g);
     if (step === 'declare blockers') yield* declareBlockers(g);
@@ -78,7 +82,7 @@
         const hand = ap.zones.hand.slice(), pick = E.checkPick(yield { who: ap.id, type: 'chooseCards', from: hand, min: over, max: over, why: 'discard down to ' + ap.maxHand }, hand, over, over);
         for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: 'cleanup' }); E.logEvent(g, { type: 'discard', player: ap.id, newId: nid, card }); }
       }
-      for (const o of E.permanents(g)) { o.damage = 0; o.deathtouched = false; }   // 514.2
+      for (const id of g.zones.battlefield) { const o = g.obj[id]; o.damage = 0; o.deathtouched = false; }   // 514.2, phased-out permanents too
       g.effects = g.effects.filter(e => e.duration !== 'eot'); g.permissions = g.permissions.filter(e => e.duration !== 'eot');
       // 514.3a: if state-based actions or triggers happen now, players get priority and there's another cleanup step
       const sba = yield* E.stateBasedActions(g); if (g.over) return;
@@ -104,7 +108,7 @@
         g.turn.priority = next(g, p); continue;
       }
       let r = { ok: true };
-      if (ch.act === 'cast') r = yield* E.cast(g, p, ch.id, ch.face || 0);
+      if (ch.act === 'cast') r = yield* E.cast(g, p, ch.id, ch.face || 0, ch.alt || null);
       else if (ch.act === 'activate' || ch.act === 'mana') r = yield* E.activate(g, p, ch.id, ch.idx);
       else if (ch.act === 'land') { const snap = E.clone(g); try { yield* E.playLand(g, p, ch.id); } catch (e) { if (!e.engine) throw e; E.restore(g, snap); r = { ok: false, why: e.message }; } }
       else r = { ok: false, why: 'unknown action' };
@@ -115,7 +119,7 @@
 
   // ---- combat ----
   const firstish = (g, id) => { const c = E.chars(g, id); return c && (E.hasKeyword(c, 'first strike') || E.hasKeyword(c, 'double strike')); };
-  const combatants = g => (g.combat ? g.combat.attackers.map(a => a.id).concat(g.combat.blockers.map(b => b.id)) : []).filter(id => g.obj[id]);
+  const combatants = g => (g.combat ? g.combat.attackers.map(a => a.id).concat(g.combat.blockers.map(b => b.id)) : []).filter(id => g.obj[id] && !g.obj[id].phasedOut);
 
   // 302.6: a creature can attack only if its controller has controlled it since their most recent turn began, or it has haste.
   E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };

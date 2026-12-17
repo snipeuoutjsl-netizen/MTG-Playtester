@@ -13,7 +13,9 @@ const E = loadEngine();
 
 const cardFile = process.env.CARDS || path.join(dir, '..', 'tests', 'behaviour-cards.json');
 if (!fs.existsSync(cardFile)) { console.log('Card data is missing: ' + cardFile + '\nRun build-behaviour.py (see developer/tests/README.md), or set CARDS.'); process.exit(1); }
-const RAW = new Map(JSON.parse(fs.readFileSync(cardFile, 'utf8')).map(c => [c.name, c]));
+// A name can appear twice: the card and a token printing of it (e.g. Llanowar Elves). The card itself wins.
+const RAW = new Map();
+for (const c of JSON.parse(fs.readFileSync(cardFile, 'utf8'))) if (!RAW.has(c.name) || (RAW.get(c.name).layout === 'token' && c.layout !== 'token')) RAW.set(c.name, c);
 const DEFS = {};
 const def = name => { if (!DEFS[name]) { const raw = RAW.get(name); if (!raw) throw new Error('not a real card in the data: ' + name); DEFS[name] = E.cardDef(raw); } return DEFS[name]; };
 
@@ -33,6 +35,7 @@ function game(spec = {}) {
     if (ps.life != null) g.players[i].life = ps.life;
     for (const z of ['library', 'hand', 'graveyard', 'exile', 'battlefield']) for (const n of ps[z] || []) {
       const id = E.makeObject(g, { card: n, owner: i, zone: z }); g.obj[id].controlSince = 0;
+      if (z === 'battlefield' && E.baseChars(g, g.obj[id]).loyalty != null) g.obj[id].counters.loyalty = E.baseChars(g, g.obj[id]).loyalty;   // as if it had entered (306.5b)
       if (z === 'battlefield') for (const a of E.baseChars(g, g.obj[id]).abilities) if (a.kind === 'static' && a.entersWith && a.entersWith.n && typeof a.entersWith.n === 'number') g.obj[id].counters[a.entersWith.kind] = a.entersWith.n;
     }
   }
@@ -59,6 +62,7 @@ function player(answers = {}) {
     if (q.type === 'declareAttackers' || q.type === 'declareBlockers') return [];
     if (q.type === 'chooseCards') return q.from.slice(0, q.min);
     if (q.type === 'chooseReplacement') return q.options[0];
+    if (q.type === 'chooseColor') return q.options[0];
     throw new Error('the script has no answer for ' + q.type + ' (player ' + q.who + ')');
   };
 }
@@ -66,13 +70,26 @@ function player(answers = {}) {
 // Records every request made, for checks on who was asked.
 function recorder(deciders, log) { const out = {}; for (const k in deciders) out[k] = (g, q) => { log.push(q); return deciders[k](g, q); }; return out; }
 
-// Casts a card from hand (the first face unless given) and lets every player pass until the stack is empty.
-function castAndResolve(g, p, name, d, face = 0) {
+// Casts a card from hand (the first face unless given; alt = an alternative cost such as 'evoke') and lets every player pass until the stack is empty.
+function castAndResolve(g, p, name, d, face = 0, alt = null, zone = 'hand') {
+  return castId(g, p, find(g, name, p, zone), d, face, alt);
+}
+function castId(g, p, id, d, face = 0, alt = null) {
   g.turn.priority = p;   // as if the player holds priority now
-  const r = E.run(g, E.cast(g, p, find(g, name, p, 'hand'), face), d);
+  const r = E.run(g, E.cast(g, p, id, face, alt), d);
   if (!r.ok) throw new Error('cast refused: ' + r.why);
   E.run(g, E.priority(g), d);
   return r;
+}
+// Runs the steps of the current turn from index `from` to `to` (E.STEPS), as playTurn does.
+function steps(g, from, to, d) {
+  for (let k = from; k <= to && !g.over; k++) {
+    const [phase, step] = E.STEPS[k];
+    g.turn.phase = phase; g.turn.step = step; g.turn.stepIndex = k;
+    if ((step === 'declare blockers' || step === 'combat damage') && (!g.combat || !g.combat.attackers.length)) continue;
+    E.run(g, E.runStep(g, phase, step, k), d); E.emptyPools(g);
+  }
+  if (to >= E.STEPS.length - 1) g.combat = null;
 }
 
 let pass = 0, fail = 0; const failures = [];
@@ -84,4 +101,4 @@ const eq = (a, b, what) => { const x = JSON.stringify(a), y = JSON.stringify(b);
 const ok = (v, what) => { if (!v) throw new Error(what || 'expected true'); };
 const done = () => ({ pass, fail, failures });
 
-module.exports = { E, def, game, find, ids, names, player, recorder, castAndResolve, T, eq, ok, done, RAW };
+module.exports = { E, def, game, find, ids, names, player, recorder, castAndResolve, castId, steps, T, eq, ok, done, RAW };

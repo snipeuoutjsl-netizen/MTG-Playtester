@@ -29,6 +29,25 @@
       if (c.types.includes('planeswalker') && !(o.counters.loyalty > 0)) pwDies.push(o.id);   // 704.5i
       if (c.supertypes.includes('legendary')) { const k = o.controller + '|' + c.name; (legends[k] = legends[k] || []).push(o.id); }
     }
+    // 704.5m: an Aura attached to an illegal object or player, or to nothing, goes to its owner's graveyard (303.4c-d)
+    for (const o of E.permanents(g)) {
+      const c = all[o.id]; if (!c.subtypes.includes('Aura') || !c.types.includes('enchantment')) continue;
+      const enchant = c.abilities.find(a => a.kind === 'keyword' && a.name === 'enchant');
+      const at = o.attachedTo;
+      let legal = !!(at && enchant) && !c.types.includes('creature');
+      if (legal && at.obj != null) { const t = g.obj[at.obj]; legal = !!t && t.zone === 'battlefield' && t.id !== o.id && E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.obj === t.id); }
+      if (legal && at.player != null) legal = E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.player === at.player);
+      if (!legal) dies.push(o.id);
+    }
+    // 704.5s: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of it waiting or on the stack, is sacrificed
+    const sagas = [];
+    for (const o of E.permanents(g)) {
+      const c = all[o.id], chapters = c.abilities.filter(a => a.kind === 'triggered' && a.trigger.on === 'chapter');
+      if (!c.subtypes.includes('Saga') || !chapters.length) continue;
+      const final = Math.max(...[].concat(...chapters.map(a => a.trigger.n)));   // 715.2d
+      const waiting = g.pending.some(w => w.src === o.id && w.ability.trigger && w.ability.trigger.on === 'chapter') || g.zones.stack.some(id => g.obj[id].ability && g.obj[id].ability.chapter && g.obj[id].ability.src === o.id);
+      if ((o.counters.lore || 0) >= final && !waiting) sagas.push(o.id);
+    }
     // 704.5q: +1/+1 and -1/-1 counters on the same permanent cancel out
     for (const o of E.permanents(g)) { const a = o.counters['+1/+1'] || 0, b = o.counters['-1/-1'] || 0; if (a && b) { const n = Math.min(a, b); o.counters['+1/+1'] -= n; o.counters['-1/-1'] -= n; did = true; } }
     const toGrave = [...new Set(dies.concat(pwDies))];
@@ -38,7 +57,12 @@
       const ids = E.checkPick(keep, legends[k], 1, 1);
       for (const id of legends[k]) if (id !== ids[0] && !toGrave.includes(id)) toGrave.push(id);
     }
-    if (toGrave.length) { yield* E.moveTogether(g, toGrave, 'graveyard', { cause: 'sba' }); did = true; }
+    if (toGrave.length || sagas.length) {
+      // all at once (704.3); a sacrificed Saga is still put into the graveyard at the same time
+      yield* E.moveTogether(g, toGrave.concat(sagas.filter(id => !toGrave.includes(id))), 'graveyard', { cause: 'sba' });
+      for (const id of sagas) E.logEvent(g, { type: 'sacrifice', oldId: id, sba: true });
+      did = true;
+    }
     return did;
   }
 
@@ -46,6 +70,7 @@
   E.playerLoses = (g, p, why) => {
     const pl = g.players[p]; if (pl.lost) return;
     pl.lost = true; E.logEvent(g, { type: 'lose', player: p, why });
+    if (g.monarch === p) E.monarchLeft(g);   // 726.4
     if (g.players.length > 2) {   // 800.4a: their objects leave the game
       for (const id of g.zones.battlefield.slice()) if (g.obj[id].owner === p) { g.zones.battlefield.splice(g.zones.battlefield.indexOf(id), 1); delete g.obj[id]; }
       for (const id of g.zones.stack.slice()) if (g.obj[id].owner === p) { g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; }
