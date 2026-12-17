@@ -148,7 +148,8 @@ const OW_SECRET_CV = new Map();
 function owSecretCv(s, k) {
   const key = s.id + k; if (OW_SECRET_CV.has(key)) return OW_SECRET_CV.get(key);
   const cv = document.createElement('canvas'); cv.width = cv.height = 16 * (k || 1); const ctx = cv.getContext('2d'), pal = Object.assign({ k: '#1a1424', m: '#b5615a' }, s.pal);
-  townSprite(ctx, TOWN_HERO.down[0], pal, 2 * (k || 1), 3 * (k || 1), k || 1, false); if (k > 1) cv.className = 'ow-secret-art'; OW_SECRET_CV.set(key, cv); return cv;
+  if (k > 1) { const p = hero2Portrait(pal, k); p.className = 'ow-secret-art'; OW_SECRET_CV.set(key, p); return p; }   // v0.99.166 the new figure (on the map it stays the size of a tile)
+  townSprite(ctx, TOWN_HERO.down[0], pal, 2, 3, 1, false); OW_SECRET_CV.set(key, cv); return cv;
 }
 // ---- mounts
 const OW_MOUNTS = {

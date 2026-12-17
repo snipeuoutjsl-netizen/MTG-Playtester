@@ -192,7 +192,7 @@ function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
   if (t === 'E') { rect(night ? '#1a2048' : '#f4e8c0', 3, 0, 10, 16); rect(S.wood, 2, 0, 1, 16); rect(S.wood, 13, 0, 1, 16); rect(sh(S.rug, -0.15), 4, 0, 8, 4); return; }
   floor();
   if (t === 'r') { rect(S.rug, 1, 0, 14, 16); rect(sh(S.rug, 0.25), 3, 0, 1, 16); rect(sh(S.rug, 0.25), 12, 0, 1, 16); if (at(0, -1) !== 'r') rect(sh(S.rug, 0.25), 1, 1, 14, 1); if (at(0, 1) !== 'r') rect(sh(S.rug, 0.25), 1, 14, 14, 1); return; }
-  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); ctx.drawImage(owFolk(p.name, G.inside[0]), px, py - 1 - bob, 16, 16); owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); { const cv = owFolk(p.name, G.inside[0], ts, x, y); if (cv.width === HERO2_W) ctx.drawImage(cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1 - bob, 16, 16); } owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
   if (t === 'k') { rect(S.wood, 0, 3, 16, 12); rect(sh(S.wood, 0.3), 0, 3, 16, 3); rect(sh(S.wood, -0.2), 0, 14, 16, 1); if (at(-1, 0) !== 'k') rect(sh(S.wood, -0.3), 0, 3, 1, 12); if (at(1, 0) !== 'k') rect(sh(S.wood, -0.3), 15, 3, 1, 12); if (R(4) < 0.3) { rect('#e8e0d0', 6, 1, 3, 3); rect('#c8a060', 7, 2, 1, 1); } return; }
   if (t === 'b') { rect(S.wood, 2, 0, 12, 16); rect('#f4ecd8', 3, 2, 10, 12); rect('#ffffff', 4, 2, 8, 3); rect(S.rug, 3, 7, 10, 8); rect(sh(S.rug, 0.2), 3, 7, 10, 1); return; }
   if (t === 't') { rect('#00000030', 2, 13, 12, 2); rect(S.wood, 2, 4, 12, 8); rect(sh(S.wood, 0.25), 2, 4, 12, 2); rect(sh(S.wood, -0.25), 3, 12, 2, 3); rect(sh(S.wood, -0.25), 11, 12, 2, 3); if (R(5) < 0.5) { rect('#e8e0d0', 6, 5, 3, 3); } else { rect('#fff4d6', 9, 2, 1, 3); if (!owStill()) rect('#ffd447', 9, 1 - (Math.floor(ts / 200) % 2), 1, 1); } return; }
@@ -207,11 +207,19 @@ function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
 // the people of the Open World: drawn like you (the hero's sprite), each with their own hair, skin and clothes from their name; a knight, a
 // priest or a cathar dresses for it, a geist is pale and see-through, and a boggart is a goblin
 const OW_FOLK_CV = new Map();
-function owFolk(name, land) {
-  const key = name + '|' + land; if (OW_FOLK_CV.has(key)) return OW_FOLK_CV.get(key);
+// v0.99.166 drawn with the new figure (src/95-open-world-hero.js): some have long hair; each breathes and blinks in their own time and turns to
+// look at you when you come near (ts, x, y: this frame, and where they stand). A boggart is still a goblin.
+function owFolk(name, land, ts, x, y) {
+  const key = name + '|' + land; let F = OW_FOLK_CV.get(key);
+  if (!F) { F = owFolkMake(name, land, key); OW_FOLK_CV.set(key, F); } if (F.cv) return F.cv;
+  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long }));
+  if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
+}
+const OW_FOLK_GHOST = new WeakMap();
+function owFolkMake(name, land, key) {
   let hsh = 7; for (const ch of name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   const cv = document.createElement('canvas'); cv.width = cv.height = 16; const ctx = cv.getContext('2d');
-  if (/boggart/i.test(name)) { townSprite(ctx, WILDS_SPRITES.goblin, { o: '#141020', b: '#7a5a2a', d: '#4a3418', l: '#a88a4a', k: '#101018', w: '#f8f4ff', y: '#ffd447', r: '#d23a3a', f: '#8ab04a' }, 0, 0, 1, false); OW_FOLK_CV.set(key, cv); return cv; }
+  if (/boggart/i.test(name)) { townSprite(ctx, WILDS_SPRITES.goblin, { o: '#141020', b: '#7a5a2a', d: '#4a3418', l: '#a88a4a', k: '#101018', w: '#f8f4ff', y: '#ffd447', r: '#d23a3a', f: '#8ab04a' }, 0, 0, 1, false); return { cv }; }
   const pick = (L, k) => L[(hsh >>> k) % L.length];
   const pal = { h: pick(['#5a3a24', '#2a1a10', '#c8a060', '#8a3a1a', '#e8e0d0', '#1a1424'], 0), f: pick(['#f1c9a0', '#e0b088', '#b88058', '#8a5a38'], 3), k: '#1a1424', m: '#b5615a',
     r: pick(['#3a5a9a', '#8a3a3a', '#3a7a4a', '#7a5a2a', '#5a3a7a', '#2f8a9a', '#a07a2a', '#4a4a5a'], 6), R: pick(['#e3b95c', '#e8e0d0', '#c8c8d4', '#d8a878'], 9), b: '#4a2f1b' };
@@ -220,5 +228,5 @@ function owFolk(name, land) {
   else if (/initiate/i.test(name)) Object.assign(pal, { r: '#e8d8a8', R: '#3a6ab0', h: '#1a1424' });
   else if (/kithkin/i.test(name)) Object.assign(pal, { h: '#c8a060', r: '#6a8a3a' });
   const ghost = /geist|voice/i.test(name); if (ghost) Object.assign(pal, { h: '#c8d8f0', f: '#e8f0ff', r: '#a8c0e8', R: '#e8f0ff', b: '#a8c0e8', m: '#8aa0c8' });
-  if (ghost) ctx.globalAlpha = 0.72; townSprite(ctx, TOWN_HERO.down[0], pal, 2, 3, 1, false); ctx.globalAlpha = 1; OW_FOLK_CV.set(key, cv); return cv;
+  return { pal, ghost, long: (hsh >>> 12) % 3 === 0, seed: hsh % 97 };
 }

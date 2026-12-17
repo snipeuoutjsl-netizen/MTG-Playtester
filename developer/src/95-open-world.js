@@ -227,15 +227,18 @@ function owView() {
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it
 function owTry(dir) {
   const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
-  r.dir = dir; const [ax, ay] = TOWN_DIRS[dir], nx = r.x + ax, ny = r.y + ay, st = owState();
-  if (owSolid(r.G, st, nx, ny)) { r.held = null; owBump(nx, ny); return false; }
-  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; owDogStep(r, st); r.x = nx; r.y = ny; return true;
+  const st = owState(), plan = owPlanStep((x, y) => owSolid(r.G, st, x, y), r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
+  r.face = OW_FACE[dir]; r.dir = owDir4(dir);
+  if (plan.bump) { r.held = null; owBump(plan.bump[0], plan.bump[1]); return false; }
+  if (!plan.to) return false;
+  const [nx, ny] = plan.to; if (!plan.diag) { r.face = OW_FACE[plan.dir]; r.dir = plan.dir; }
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: (r.ms || 150) * (plan.diag ? 1.41 : 1) }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.x = nx; r.y = ny; return true;
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
     if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
-  if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; owBump(ax, ay); } else if (r.held) owTry(r.held); }
+  if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = owDirOf(Math.sign(nx - r.x), Math.sign(ny - r.y)); if (!dir || !owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; r.face = OW_FACE[r.dir]; owBump(ax, ay); } else if (r.held) owTry(r.held); }
 }
 function owHold(btn, dir) {
   const start = e => { e.preventDefault(); if (!owRun) return; owRun.path = []; owRun.after = null; owRun.held = dir; owTry(dir); };
@@ -247,10 +250,10 @@ function owWalkTo(tx, ty) {
   const r = owRun; if (!r || r.moving && r.path.length > 40) return; const st = owState(), G = r.G, key = (x, y) => y * G.w + x;
   let goal = [tx, ty], use = null;
   if (owSolid(G, st, tx, ty)) { use = [tx, ty]; goal = null; }
-  const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]]; let found = null, n = 0;
+  const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]], sol = (a, b) => a < 0 || b < 0 || a >= G.w || b >= G.h || owSolid(G, st, a, b); let found = null, n = 0;
   while (q.length && n++ < 4000) { const [x, y] = q.shift();
     if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
-    for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+    for (const [nx, ny] of owPathNext(sol, x, y)) { const k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
   r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwjz').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && (owHuntAt(st, use[0], use[1]) || owSecretAt(st, use[0], use[1])))) ? use : null;
@@ -436,8 +439,8 @@ function owDraw(ts) {
   owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
   owDrawHeroes(ctx, r, st, ox, oy, ts);   // v0.99.159 duelists, the hound, a great beast, buried treasure (src/95-open-world-heroes.js)
-  if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) { if (owLightLive()) owDrawHeroShadow(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL, r.dir === 'left'); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
-    townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, hx + 2, hy + 2, 1, r.dir === 'left'); }
+  if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) owDrawHero2(ctx, r, st, hx, hy, ts, r.pal || TOWN_HERO_PAL, !!G.inside);   // v0.99.166 the new sprite, its animations and the lantern
+  else { r.lampAt = null; r.lampOff = false; }
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
@@ -464,7 +467,8 @@ document.addEventListener('keydown', e => {
   const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || !owRun || wildsDuel) return;
   if (root.querySelector('.town-dlg')) return;
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
-  if (map[e.key]) { e.preventDefault(); owRun.path = []; owRun.after = null; owRun.held = map[e.key]; owTry(map[e.key]); return; }
+  if (map[e.key]) { e.preventDefault(); const r = owRun; r.path = []; r.after = null; r.keys = (r.keys || []).filter(k => k !== map[e.key]).concat(map[e.key]); r.held = owHeldDir(r.keys); if (r.held) owTry(r.held); return; }   // v0.99.166 two keys together: a diagonal
   if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); owUse(); }
 }, true);
-document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && owRun.held === map[e.key]) owRun.held = null; }, true);
+document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { owRun.keys = (owRun.keys || []).filter(k => k !== map[e.key]); owRun.held = owHeldDir(owRun.keys); } }, true);
+window.addEventListener('blur', () => { for (const r of [owRun, townRun]) if (r) { r.keys = []; r.held = null; } });   // v0.99.166 no key stays held while the window is away

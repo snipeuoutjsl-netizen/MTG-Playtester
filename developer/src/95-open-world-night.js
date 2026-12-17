@@ -36,7 +36,7 @@ function owWake(st, night) { if (!night || owIsNight(st)) st.day++; st.clock = n
 // ---- drawing the dark: over the finished map, in blocks of 4 pixels with rings of light, so it stays pixel art
 const OW_LIGHT = { F: 66, V: 30, Y: 30, H: 34, D: 26, l: 44, d: 22, m: 18 };   // v0.99.154 the towns' lamps, doors and stalls
 function owLights(r, st, ox, oy) {
-  const L = [[Math.round(r.fx * TS) - ox + 8, Math.round(r.fy * TS) - oy + 8, st.lantern ? 86 : 50]],   // v0.99.155 the Lantern
+  const R0 = st.lantern ? 86 : 50, L = r.lampAt ? [[r.lampAt[0], r.lampAt[1], R0 * Math.min(1.3, r.lampAt[2])]] : r.lampOff ? [] : [[Math.round(r.fx * TS) - ox + 8, Math.round(r.fy * TS) - oy + 8, R0]],   // v0.99.155 the Lantern; v0.99.166 its light is where it is, in your hand (none while it hangs dark at your belt)
     x0 = Math.floor(ox / TS) - 4, y0 = Math.floor(oy / TS) - 4;
   for (let y = y0; y <= y0 + r.vh + 9; y++) for (let x = x0; x <= x0 + r.vw + 9; x++) { const t = owTile(r.G, x, y), R = OW_LIGHT[t]; if (!R || x < 0 || y < 0) continue;
     const id = wwRegionAt(x, y).id; if ((t === 'V' && st.revived.includes(id)) || (t === 'Y' && !owWays(st).includes(id)) || (t === 'H' && owEmblems(st) < 5)) continue; L.push([x * TS - ox + 8, y * TS - oy + 8, R]); }

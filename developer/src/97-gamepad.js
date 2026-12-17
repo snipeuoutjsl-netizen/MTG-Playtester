@@ -39,6 +39,12 @@ function padDirOf(s) {
   const x = s.ax[0] || 0, y = s.ax[1] || 0; if (Math.max(Math.abs(x), Math.abs(y)) < PAD_DEAD) return null;
   return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down');
 }
+// v0.99.166 walking: the D-pad's two arrows together, or the stick in one of eight directions, walk diagonally
+function padDir8Of(s) {
+  const v = (s.b[13] ? 1 : 0) - (s.b[12] ? 1 : 0), u = (s.b[15] ? 1 : 0) - (s.b[14] ? 1 : 0); if (u || v) return owDirOf(u, v);
+  const x = s.ax[0] || 0, y = s.ax[1] || 0; if (Math.max(Math.abs(x), Math.abs(y)) < PAD_DEAD) return null;
+  const a = Math.round(Math.atan2(y, x) / (Math.PI / 4)), D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]][(a + 8) % 8]; return owDirOf(D[0], D[1]);
+}
 // ---- the loop: runs while a pad is connected (it stops by itself when none is)
 function padStart() {
   if (PAD.raf) return;
@@ -52,7 +58,7 @@ function padPoll(ts) {
   // the first press after a touch only brings the highlight back (it could be on something you can no longer see); walking just walks
   if (!PAD.on && any) { padMode(true); if (!walker) { if (!PAD.cur || !PAD.cur.isConnected || !padReach(PAD.cur, PAD.cur.getBoundingClientRect())) padFind(); PAD.dir = d; PAD.dirT = ts + PAD_FIRST; return; } }
   if (walker !== PAD.walker) { padWalkStop(); PAD.walker = walker; }
-  if (walker) { if (d !== PAD.walkDir) { walker.walk(d, PAD.walkDir); PAD.walkDir = d; } PAD.dir = null; if (!PAD.walked) { PAD.walked = true; padForget(); } }
+  if (walker) { const d8 = padDir8Of(s); if (d8 !== PAD.walkDir) { walker.walk(d8, PAD.walkDir); PAD.walkDir = d8; } PAD.dir = null; if (!PAD.walked) { PAD.walked = true; padForget(); } }
   else {
     if (PAD.walked) { PAD.walked = false; PAD.find = true; PAD.fixT = ts + 80; PAD.dir = d; PAD.dirT = ts + PAD_FIRST; }   // a window opened over the walking screen: highlight its main button (a direction still held from walking doesn't move it)
     if (d !== PAD.dir) { PAD.dir = d; if (d) { padMove(d); PAD.dirT = ts + PAD_FIRST; } }
@@ -99,7 +105,8 @@ function padUnmark() { for (const e of document.querySelectorAll('.pad-cur')) e.
 // and Escape, so the pad sends those.
 const PAD_ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 'keydown', { key, bubbles: true, cancelable: true }));
-const PAD_WALK = { walk(d, was) { if (was) padSend(PAD_ARROW[was], 'keyup'); if (d) padSend(PAD_ARROW[d]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
+const padKeys = d => d ? d.split('-') : [];   // v0.99.166 a diagonal is two arrows held
+const PAD_WALK = { walk(d, was) { const A = padKeys(was), B = padKeys(d); for (const k of A) if (!B.includes(k)) padSend(PAD_ARROW[k], 'keyup'); for (const k of B) if (!A.includes(k)) padSend(PAD_ARROW[k]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
 const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
@@ -110,7 +117,7 @@ function padWalker() {
   } catch (e) { /* not loaded */ }
   return null;
 }
-function padWalkStop() { if (PAD.walkDir) padSend(PAD_ARROW[PAD.walkDir], 'keyup'); PAD.walkDir = null; }
+function padWalkStop() { for (const k of padKeys(PAD.walkDir)) padSend(PAD_ARROW[k], 'keyup'); PAD.walkDir = null; }
 // ---- battles: the Wilds' and the Open World's (src/94-wilds.js), while no window is open over them
 function padBattle() { try { return !!(wildsDuel && document.getElementById('wdBox') && !document.querySelector('#wildsRoot .town-dlg')); } catch (e) { return false; } }
 // v0.99.152 L1/R1 in a battle: the previous or next list of the phase's commands (Spells, Fight, Bag; or Block, Spells, Bag), with the highlight in it
