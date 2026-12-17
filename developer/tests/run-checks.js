@@ -14,9 +14,10 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
   if (!process.env.NO_MOBILE) jobs.push(run(['mobile.js'], {}));
   const need = (f, args, env, how) => (has(f) ? run(args, env) : Promise.resolve({ code: 1, out: `${f} is missing: ${how} (see README.md)` }));
   const res = await Promise.all(jobs); const tR = Date.now(); let bad = 0;
-  const [sw, lords, costs] = await Promise.all([need('behaviour-sample.json', ['behaviour.js'], { SAMPLE: '1', SHARDS: '5', ONLY: '' }, 'run build-behaviour.py, then build-behaviour-sample.js'),
+  const [sw, lords, costs, engine] = await Promise.all([need('behaviour-sample.json', ['behaviour.js'], { SAMPLE: '1', SHARDS: '5', ONLY: '' }, 'run build-behaviour.py, then build-behaviour-sample.js'),
     need('lords-cards.json', ['lords.js'], {}, 'run build-behaviour.py, then FULL=1 node lords.js'),   // every card that gives a group a bonus (v0.99.140)
-    need('costs-jobs.json', ['costs.js'], { SAMPLE: '1', FAM: '', CARD: '' }, 'run build-behaviour.py, then FULL=1 node costs.js')]);   // what cards cost to cast (v0.99.141)
+    need('costs-jobs.json', ['costs.js'], { SAMPLE: '1', FAM: '', CARD: '' }, 'run build-behaviour.py, then FULL=1 node costs.js'),   // what cards cost to cast (v0.99.141)
+    need('behaviour-cards.json', [path.join('..', 'engine', 'tests', 'run.js')], {}, 'run build-behaviour.py')]);   // the new rules engine (developer/engine), not in app.js yet
   const tests = [];
   res.slice(0, G).forEach((r, i) => { const m = r.out.match(/^SHARDJSON (.*)$/m); if (!m) { bad++; console.log('Group ' + i + ' of the rules checks stopped:\n' + r.out.slice(-3000)); return; } tests.push(...JSON.parse(m[1])); for (const l of r.out.split('\n')) if (/PAGEERROR/.test(l)) console.log('group ' + i + ': ' + l); });
   tests.sort((a, b) => a.k - b.k);
@@ -31,6 +32,7 @@ const run = (args, env) => new Promise(res => { const p = spawn(process.execPath
   { const l = sw.out.split('\n').filter(x => x.trim()); console.log('\nCARD BEHAVIOUR (sample)\n' + (sw.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (sw.code) bad++; }
   { const l = lords.out.split('\n').filter(x => x.trim()); console.log('\nGROUP BONUSES\n' + (lords.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (lords.code) bad++; }
   { const l = costs.out.split('\n').filter(x => x.trim()); console.log('\nWHAT SPELLS COST\n' + (costs.code ? l.slice(-40) : l.slice(-1)).join('\n')); if (costs.code) bad++; }
+  { const l = engine.out.split('\n').filter(x => x.trim()); console.log('\nNEW ENGINE\n' + (engine.code ? l.filter(x => /^FAIL|->|pass \(/.test(x)).slice(-40) : l.slice(-1)).join('\n')); if (engine.code) bad++; }
   if (!process.env.ONLY && tests.length) { try { fs.writeFileSync(TIMES, JSON.stringify(Object.fromEntries(tests.map(t => [t.k + ' ' + t.rule, t.ms])))); } catch (e) { /* only the timing */ } }
   console.log('\nWall time ' + Math.round((Date.now() - t0) / 1000) + 's (rules ' + Math.round((tR - t0) / 1000) + 's, ' + G + ' groups' + (process.env.NO_MOBILE ? '' : ' and the phone checks') + ' side by side)');
   process.exitCode = bad ? 1 : 0;

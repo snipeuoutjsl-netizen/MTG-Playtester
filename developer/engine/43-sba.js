@@ -1,0 +1,58 @@
+// State-based actions (704): checked whenever a player would receive priority, all at once, again until none happen (704.3).
+(function (E) {
+  'use strict';
+
+  E.stateBasedActions = function* (g) {
+    let any = false;
+    for (;;) {
+      const did = yield* once(g);
+      if (!did) return any;
+      any = true;
+      if (g.over) return any;
+    }
+  };
+
+  function* once(g) {
+    let did = false;
+    // 704.5a life 0 or less, 704.5b drew from an empty library, 704.5c ten poison counters
+    for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10)) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : 'poison'); did = true; }
+    if (g.over) return true;
+    // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
+    for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield') { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
+    const all = E.allChars(g), dies = [], pwDies = [], legends = {};
+    for (const o of E.permanents(g)) {
+      const c = all[o.id];
+      if (c.types.includes('creature')) {
+        if (c.toughness != null && c.toughness <= 0) dies.push(o.id);   // 704.5f
+        else if (c.toughness != null && (o.damage >= c.toughness && o.damage > 0 || o.deathtouched && o.damage > 0) && !E.hasKeyword(c, 'indestructible')) dies.push(o.id);   // 704.5g, 704.5h (destroyed)
+      }
+      if (c.types.includes('planeswalker') && !(o.counters.loyalty > 0)) pwDies.push(o.id);   // 704.5i
+      if (c.supertypes.includes('legendary')) { const k = o.controller + '|' + c.name; (legends[k] = legends[k] || []).push(o.id); }
+    }
+    // 704.5q: +1/+1 and -1/-1 counters on the same permanent cancel out
+    for (const o of E.permanents(g)) { const a = o.counters['+1/+1'] || 0, b = o.counters['-1/-1'] || 0; if (a && b) { const n = Math.min(a, b); o.counters['+1/+1'] -= n; o.counters['-1/-1'] -= n; did = true; } }
+    const toGrave = [...new Set(dies.concat(pwDies))];
+    // 704.5j legend rule: the controller keeps one of each name
+    for (const k in legends) if (legends[k].length > 1) {
+      const p = +k.split('|')[0], keep = yield { who: p, type: 'chooseCards', from: legends[k], min: 1, max: 1, why: 'legend rule: keep one' };
+      const ids = E.checkPick(keep, legends[k], 1, 1);
+      for (const id of legends[k]) if (id !== ids[0] && !toGrave.includes(id)) toGrave.push(id);
+    }
+    if (toGrave.length) { yield* E.moveTogether(g, toGrave, 'graveyard', { cause: 'sba' }); did = true; }
+    return did;
+  }
+
+  // A player who loses leaves the game (104.3, 800.4a). With one player left, that player wins (104.2a).
+  E.playerLoses = (g, p, why) => {
+    const pl = g.players[p]; if (pl.lost) return;
+    pl.lost = true; E.logEvent(g, { type: 'lose', player: p, why });
+    if (g.players.length > 2) {   // 800.4a: their objects leave the game
+      for (const id of g.zones.battlefield.slice()) if (g.obj[id].owner === p) { g.zones.battlefield.splice(g.zones.battlefield.indexOf(id), 1); delete g.obj[id]; }
+      for (const id of g.zones.stack.slice()) if (g.obj[id].owner === p) { g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; }
+      for (const id of g.zones.battlefield) if (g.obj[id].controller === p) g.obj[id].controller = g.obj[id].owner;
+    }
+    const left = E.livePlayers(g);
+    if (left.length <= 1) { g.over = true; g.winner = left.length ? left[0] : null; E.logEvent(g, { type: 'gameOver', winner: g.winner }); }
+  };
+  E.playerWins = (g, p) => { for (const q of g.players) if (q.id !== p && !q.lost) E.playerLoses(g, q.id, 'another player won'); };
+})(ENGINE);

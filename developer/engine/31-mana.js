@@ -1,0 +1,96 @@
+// Mana: pools (106), mana abilities (605) and paying a mana cost (601.2g-h, 118).
+(function (E) {
+  'use strict';
+  const KEYS = ['W', 'U', 'B', 'R', 'G', 'C'];
+
+  E.addMana = (g, p, symbols, src) => { for (const s of symbols) g.players[p].pool[s]++; E.logEvent(g, { type: 'mana', player: p, mana: symbols.slice(), src }); };
+  E.emptyPools = g => { for (const p of g.players) for (const k of KEYS) p.pool[k] = 0; };   // 106.4
+  E.poolTotal = pool => KEYS.reduce((a, k) => a + pool[k], 0);
+
+  // Does `spend` (amounts of each kind of mana) pay exactly these symbols? Colored symbols need their color, {C} colorless mana,
+  // a hybrid symbol either of its halves, generic symbols any mana (107.4, 118.3).
+  E.costSatisfied = (symbols, spend) => {
+    const left = Object.assign({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, spend);
+    let generic = 0; const hybrid = [];
+    for (const s of symbols || []) {
+      if (/^\d+$/.test(s)) generic += +s;
+      else if (s === 'X') continue;
+      else if (KEYS.includes(s)) { if (left[s] <= 0) return false; left[s]--; }
+      else if (s.includes('/')) hybrid.push(s.split('/'));
+      else return false;   // a symbol not built yet (snow, Phyrexian): never paid by guessing
+    }
+    const tryHybrid = (i, l) => {
+      if (i === hybrid.length) return E.poolTotal(l) === generic;
+      for (const h of hybrid[i]) {
+        if (/^\d+$/.test(h)) { const t = +h; /* {2/W}: two generic */ const l2 = Object.assign({}, l); let need = t, ok = true; for (const k of KEYS) { const u = Math.min(need, l2[k]); l2[k] -= u; need -= u; } if (need) ok = false; if (ok && tryHybrid(i + 1, l2)) return true; continue; }
+        if (l[h] > 0) { const l2 = Object.assign({}, l); l2[h]--; if (tryHybrid(i + 1, l2)) return true; }
+      }
+      return false;
+    };
+    return tryHybrid(0, left);
+  };
+
+  // The total cost with X as a number (107.3a): {X} becomes that much generic mana.
+  E.withX = (symbols, x) => [].concat(...(symbols || []).map(s => (s === 'X' ? (x ? [String(x)] : []) : [s])));
+
+  // Mana abilities a player could activate now: activated abilities that add mana, have no target and aren't loyalty abilities (605.1a).
+  E.manaAbilities = (g, p) => {
+    const out = [], all = E.allChars(g);
+    for (const o of E.permanents(g)) {
+      if (o.controller !== p) continue;
+      const c = all[o.id];
+      c.abilities.forEach(a => { if (a.kind === 'activated' && a.mana && E.canPayNonMana(g, o, c, a.cost)) out.push({ id: o.id, idx: a.idx, ability: a }); });
+    }
+    return out;
+  };
+
+  // A mana ability is activated and resolves at once, without the stack (605.3).
+  E.activateManaAbility = function* (g, p, id, idx) {
+    const o = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
+    if (!o || o.controller !== p || !a || !a.mana) throw E.fail('not a mana ability you can activate');
+    if (!E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');
+    yield* E.payNonMana(g, p, o, a.cost);
+    yield* E.doEffect(g, { src: id, controller: p, srcLki: E.lookup(g, id), targets: {} }, a.effect);
+  };
+
+  // {T} and other costs that aren't mana. A creature's {T} ability needs it to have been under its controller's control since their turn began (302.6).
+  E.canPayNonMana = (g, o, c, cost) => {
+    if (cost.tap && (o.tapped || (c.types.includes('creature') && !E.hasKeyword(c, 'haste') && !(o.controlSince < g.players[o.controller].lastTurnStart)))) return false;
+    return true;
+  };
+  E.payNonMana = function* (g, p, o, cost) {
+    if (cost.tap) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id, cost: true }); }
+  };
+
+  // Pays mana symbols from a player's pool with the amounts the player chose to spend.
+  E.spendMana = (g, p, symbols, spend) => {
+    const pool = g.players[p].pool;
+    for (const k of KEYS) if ((spend[k] || 0) > pool[k]) return false;
+    if (!E.costSatisfied(symbols, spend)) return false;
+    for (const k of KEYS) pool[k] -= spend[k] || 0;
+    return true;
+  };
+
+  // A simple payment plan, used by test players and the computer opponent: which mana abilities to activate and what to spend.
+  // It only uses abilities that add one fixed mana symbol.
+  E.planPayment = (g, p, symbols) => {
+    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && m.ability.cost.tap && !m.ability.cost.mana);
+    const used = new Set(), activate = [], spend = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+    const take = want => {
+      if (pool[want] > 0) { pool[want]--; spend[want]++; return true; }
+      const s = sources.find(m => !used.has(m.id) && m.ability.effect[0].mana[0] === want);
+      if (!s) return false; used.add(s.id); activate.push({ id: s.id, idx: s.idx }); spend[want]++; return true;
+    };
+    let generic = 0;
+    for (const sym of symbols || []) { if (/^\d+$/.test(sym)) generic += +sym; else if (KEYS.includes(sym)) { if (!take(sym)) return null; } else if (sym.includes('/')) { if (!sym.split('/').some(h => KEYS.includes(h) && take(h))) return null; } else if (sym !== 'X') return null; }
+    for (let i = 0; i < generic; i++) {
+      const k = KEYS.find(k2 => pool[k2] > 0);
+      if (k) { pool[k]--; spend[k]++; continue; }
+      const s = sources.find(m => !used.has(m.id)); if (!s) return null;
+      used.add(s.id); activate.push({ id: s.id, idx: s.idx }); spend[s.ability.effect[0].mana[0]]++;
+    }
+    return { activate, spend };
+  };
+
+  E.hasKeyword = (c, k) => c.abilities.some(a => a.kind === 'keyword' && a.name === k);
+})(ENGINE);
