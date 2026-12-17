@@ -29,10 +29,12 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
     ctx.restore();
   }
   if (still) return;
-  // the birds: a flock now and then, crossing the view high up (so they don't move with you), with their shadows on the ground below them
+  // the birds: a flock now and then, crossing the view, with their shadows on the ground below them. v0.99.162 a flock's way is fixed over the ground
+  // where it set off, so when the view scrolls as you walk the birds keep their place over the map instead of riding along with the view (the owner)
   const n = Math.floor(ts / 16000), R = k => wwHash(n, 77, k); if (R(1) > 0.6) return;
   const id = wwRegionAt(r.x, r.y).id, night = dark > 0.6; if (id === 'Z' && !night) return;   // nothing flies in the Rift by day
   const p = (ts % 16000) / 9000; if (p > 1) return;   // 9 seconds to cross, then the sky is empty until the next flock
+  const F = r.flock && r.flock.n === n && r.flock.G === r.G ? r.flock : (r.flock = { n, G: r.G, ox, oy }), sx = F.ox - ox, sy = F.oy - oy;   // how far the view has moved since
   const fromLeft = R(2) < 0.5, y0 = H * (0.1 + R(3) * 0.6), y1 = y0 + (R(4) - 0.5) * H * 0.6, count = night ? 2 + Math.floor(R(5) * 3) : 3 + Math.floor(R(5) * 3);
   const col = night ? '#2a1a3a' : id === 'U' || id === 'F' ? '#f4f8ff' : id === 'A' ? '#1a1a1a' : '#3a2a24';
   const bird = (x, y, f, c) => { ctx.fillStyle = c; if (f) { ctx.fillRect(x - 2, y - 1, 1, 1); ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1); } else { ctx.fillRect(x - 2, y, 2, 1); ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y, 2, 1); } };
@@ -40,6 +42,7 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
     const lag = k * 0.035, q = Math.max(0, Math.min(1, p - lag * 0.4)), side = (k % 2 ? 1 : -1) * Math.ceil(k / 2);   // a V, the leader first
     let x = (fromLeft ? -20 + (W + 40) * q : W + 20 - (W + 40) * q) - (fromLeft ? 1 : -1) * Math.abs(side) * 7, y = y0 + (y1 - y0) * q + side * 5;
     if (night) { x += Math.sin(ts / 140 + k * 2) * 3; y += Math.cos(ts / 110 + k) * 3; }   // bats flutter
+    x += sx; y += sy; if (x < -40 || x > W + 40 || y < -40 || y > H + 50) continue;
     const f = Math.floor(ts / (night ? 70 : 140) + k) % 2;
     bird(Math.round(x + 14), Math.round(y + 30), f, 'rgba(0,0,0,0.22)');   // its shadow, further down and to the side
     bird(Math.round(x), Math.round(y), f, col);
