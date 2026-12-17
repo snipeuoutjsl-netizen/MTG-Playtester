@@ -33,7 +33,7 @@ The game state is plain data, so a game can be copied, saved or sent. Every deci
 
 `top-cards.js` lists the 100 most played cards in Standard and in Modern, with the source and the date they were read (MTGGoldfish Format Staples, from tournament decklists). `tests/top-cards.test.js` plays each card and prints how many of each list are proven. A card counts only once a test plays it and the result matches its text and the rules.
 
-Wordings learned for them so far: entering tapped (614.1c), with "unless you control ..." and "As ~ enters, you may pay 2 life" (614.12); paying life as a cost (119.4); "Add {U} or {B}"; "Activate only if you control ..." (602.5b); surveil (701.25); searching a library for a card with a land type and shuffling (701.23, 701.24).
+Wordings learned for them so far: entering tapped (614.1c), with "unless you control ..." and "As ~ enters, you may pay 2 life" (614.12); paying life as a cost (119.4); "Add {U} or {B}"; "Activate only if you control ..." (602.5b); surveil (701.25); searching a library for a card with a land type and shuffling (701.23, 701.24). Then: targets that are spells of a kind ("noncreature spell", "red or green spell", "spell with mana value 4 or greater"); "can't be countered" (101.2); a countered spell exiled instead (614.1a); scry (701.22); looking at the top cards and putting some into your hand and the rest on the bottom; "noncreature, nonland card" and "with mana value 3 or less"; "black or red permanent"; another player's "may" ("Its controller may search their library ..."); a player exiling a creature of their choice; "each artifact with mana value X or less"; counters on each creature you control.
 
 ## Not built yet
 
