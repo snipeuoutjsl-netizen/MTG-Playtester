@@ -192,7 +192,7 @@ function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
   if (t === 'E') { rect(night ? '#1a2048' : '#f4e8c0', 3, 0, 10, 16); rect(S.wood, 2, 0, 1, 16); rect(S.wood, 13, 0, 1, 16); rect(sh(S.rug, -0.15), 4, 0, 8, 4); return; }
   floor();
   if (t === 'r') { rect(S.rug, 1, 0, 14, 16); rect(sh(S.rug, 0.25), 3, 0, 1, 16); rect(sh(S.rug, 0.25), 12, 0, 1, 16); if (at(0, -1) !== 'r') rect(sh(S.rug, 0.25), 1, 1, 14, 1); if (at(0, 1) !== 'r') rect(sh(S.rug, 0.25), 1, 14, 14, 1); return; }
-  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); { const cv = owFolk(p.name, G.inside[0], ts, x, y); if (cv.width === HERO2_W) ctx.drawImage(cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1 - bob, 16, 16); } owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); { const cv = owFolk(p.name, G.inside[0], ts, x, y); if (cv.ss) hero2Put(ctx, cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1 - bob, 16, 16); } owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
   if (t === 'k') { rect(S.wood, 0, 3, 16, 12); rect(sh(S.wood, 0.3), 0, 3, 16, 3); rect(sh(S.wood, -0.2), 0, 14, 16, 1); if (at(-1, 0) !== 'k') rect(sh(S.wood, -0.3), 0, 3, 1, 12); if (at(1, 0) !== 'k') rect(sh(S.wood, -0.3), 15, 3, 1, 12); if (R(4) < 0.3) { rect('#e8e0d0', 6, 1, 3, 3); rect('#c8a060', 7, 2, 1, 1); } return; }
   if (t === 'b') { rect(S.wood, 2, 0, 12, 16); rect('#f4ecd8', 3, 2, 10, 12); rect('#ffffff', 4, 2, 8, 3); rect(S.rug, 3, 7, 10, 8); rect(sh(S.rug, 0.2), 3, 7, 10, 1); return; }
   if (t === 't') { rect('#00000030', 2, 13, 12, 2); rect(S.wood, 2, 4, 12, 8); rect(sh(S.wood, 0.25), 2, 4, 12, 2); rect(sh(S.wood, -0.25), 3, 12, 2, 3); rect(sh(S.wood, -0.25), 11, 12, 2, 3); if (R(5) < 0.5) { rect('#e8e0d0', 6, 5, 3, 3); } else { rect('#fff4d6', 9, 2, 1, 3); if (!owStill()) rect('#ffd447', 9, 1 - (Math.floor(ts / 200) % 2), 1, 1); } return; }
@@ -212,8 +212,8 @@ const OW_FOLK_CV = new Map();
 function owFolk(name, land, ts, x, y) {
   const key = name + '|' + land; let F = OW_FOLK_CV.get(key);
   if (!F) { F = owFolkMake(name, land, key); OW_FOLK_CV.set(key, F); } if (F.cv) return F.cv;
-  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long }));
-  if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
+  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair }));
+  if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; g.ss = cv.ss; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
 }
 const OW_FOLK_GHOST = new WeakMap();
 function owFolkMake(name, land, key) {
@@ -228,5 +228,6 @@ function owFolkMake(name, land, key) {
   else if (/initiate/i.test(name)) Object.assign(pal, { r: '#e8d8a8', R: '#3a6ab0', h: '#1a1424' });
   else if (/kithkin/i.test(name)) Object.assign(pal, { h: '#c8a060', r: '#6a8a3a' });
   const ghost = /geist|voice/i.test(name); if (ghost) Object.assign(pal, { h: '#c8d8f0', f: '#e8f0ff', r: '#a8c0e8', R: '#e8f0ff', b: '#a8c0e8', m: '#8aa0c8' });
-  return { pal, ghost, long: (hsh >>> 12) % 3 === 0, seed: hsh % 97 };
+  const top = /knight|squire|guard|borderguard/i.test(name) ? 'helm' : /farmer|fisher|ferry/i.test(name) ? 'straw' : /trapper|forester|explorer|cathar|hunter/i.test(name) ? 'hood' : undefined;   // headwear by trade
+  return { pal, ghost, long: (hsh >>> 12) % 3 === 0, seed: hsh % 97, top, hair: pick(['tufts', 'tufts', 'spiky'], 15) };
 }

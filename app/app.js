@@ -20485,7 +20485,7 @@ function openTown() {
   if (t.lastDay !== today) { t.lastDay = today; t.days++; t.coins += 25; t.log.unshift({ at: Date.now(), text: `+25 coins: your visit on day ${t.days}` }); }
   if (townSolid(t.x, t.y)) { t.x = 13; t.y = 7; }
   townSave(t);
-  const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS, height: TOWN_H * TS, 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
+  const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS * owSS(), height: TOWN_H * TS * owSS(), 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
   const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.north ? p.y + 1.05 : p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
     h('button', { class: 'town-lab', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
   const stage = h('div', { class: 'town-stage' }, cv, labels);
@@ -20548,6 +20548,7 @@ function townStep(ts) {
 }
 function townDraw(ts) {
   const r = townRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = townClock(), G = r.G; ctx.imageSmoothingEnabled = false;
+  r.cv.ss = r.cv.width / (TOWN_W * TS); ctx.setTransform(r.cv.ss, 0, 0, r.cv.ss, 0, 0);   // v0.99.166 drawn in map pixels at the canvas's density
   ctx.drawImage(townBackground(st), 0, 0);
   // what moves: the water and the chimneys' smoke (v0.99.164 drawn with the Open World's tiles), the fountain's spray
   for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) { const t = G.g[y][x]; if (t === '~' || (t === 'R' && G.g[y - 1] && !'Rd'.includes(G.g[y - 1][x]))) owDrawTile(ctx, G, st, x, y, x * TS, y * TS, ts); }
@@ -21708,7 +21709,7 @@ function wildsDrawMap(cv, st, at) {
   });
   const [hx, hy] = at, r = { G, dir: 'down', moving: null, step: 0 }, fr = TOWN_HERO.down[0], pal = townHeroPal();
   if (owLightLive()) owDrawHeroShadow(ctx, r, clk, hx * TS, hy * TS, fr, pal, false); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx * TS + 3, hy * TS + 13, 10, 3); }
-  void fr; ctx.drawImage(hero2Frame(pal, 's', {}), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
+  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', {})), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
   // the light layer, while the trail is on screen
   const run = { cv, G }, V = { key: 'trail', ox: 0, oy: 0, out: true, clock: clk.clock, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T', lights: () => [[hx * TS + 8, hy * TS + 8, clk.lantern ? 86 : 50]], lantern: [hx * TS + 8, hy * TS + 8] };
   const frame = ts => { if (!cv.isConnected) { if (run.hd) run.hd.remove(); return; } const o = owHdCanvas(run); if (o) owLightLayer(o, cv, Object.assign(V, { ts }), ts); requestAnimationFrame(frame); };
@@ -22568,40 +22569,60 @@ const FIG_STYLES = {
   A: { name: 'Hooded wanderer', leg: 4.2, torso: 4.6, head: 4.7, tw: 2.7, eyes: 'big', hair: 'tufts', top: 'hood', shades: 4, dither: false, line: -0.62, inner: true, scarf: false },
   B: { name: 'Wide-brim traveller', leg: 4.0, torso: 4.4, head: 4.6, tw: 2.6, eyes: 'big', hair: 'tufts', top: 'hat', shades: 5, dither: true, line: -0.6, inner: true, scarf: true },
   C: { name: 'Bold adventurer', leg: 4.4, torso: 4.6, head: 4.9, tw: 2.8, eyes: 'big', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: true },
+  E: { name: 'Bold adventurer, kitted out', leg: 4.4, torso: 4.6, head: 4.6, tw: 2.8, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: false, collar: true, gear: true, hue: true, hairTex: true },
+  F: { name: 'Bold adventurer, taller and kitted out', leg: 5.2, torso: 5.0, head: 4.1, tw: 2.7, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: false, collar: true, gear: true, hue: true, hairTex: true },
+  G: { name: 'HD adventurer', ss: 2, leg: 6.2, torso: 5.6, head: 3.55, tw: 2.55, eyes: 'hd', hair: 'spiky', top: null, shades: 5, dither: false, line: -0.72, inner: true, scarf: true, collar: false, gear: true, hue: true, hairTex: true, coat: true },
+  H: { name: 'Fits the world', leg: 4.3, torso: 4.5, head: 4.2, tw: 2.6, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: -0.5, inner: false, scarf: true, collar: false, gear: true, hue: true, hairTex: true, coat: true },
+  I: { name: 'One tile tall, clean', leg: 3.4, torso: 3.9, head: 3.9, tw: 2.45, eyes: 'small', hair: 'tufts', top: null, shades: 3, dither: false, line: -0.5, inner: false, scarf: true, collar: false, gear: false, hue: true, hairTex: false, coat: false },
   D: { name: 'Storybook', leg: 4.6, torso: 5.0, head: 4.4, tw: 2.6, eyes: 'soft', hair: 'tufts', top: null, shades: 5, dither: true, line: -0.4, inner: false, scarf: true, longcape: true },
 };
-let FIG_STYLE = 'A';
+let FIG_STYLE = 'I';
 // the frame: o = { pose 'walk' (ph 0-7) or standing (low: breathing out, blink), lamp: { at 'hip' | 'chest' | 'hold', lit, spark, puff 1-2 }, long }
 const HERO2_CV = new Map();
+// v0.99.166 HD figures: the Open World and Alexandria draw their maps at OW_SS canvas pixels a map pixel (the tiles look the same, each drawn
+// OW_SS times as big), so a figure drawn at map size keeps its finer pixels: about 19 map pixels tall, with twice the detail each way. Only for a look with ss.
+const owSS = () => (FIG_STYLES[FIG_STYLE] || {}).ss || 1;   // only the double-density look needs it
+const hero2Put = (ctx, cv, x, y) => ctx.drawImage(cv, x, y, HERO2_W, HERO2_H);
+function hero2Lo(cv) { if (!(cv.ss > 1)) return cv; if (!cv.lo) { const c = document.createElement('canvas'); c.width = HERO2_W; c.height = HERO2_H; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, HERO2_W, HERO2_H); cv.lo = c; } return cv.lo; }
 function hero2Frame(pal, face, o) {
   o = o || {}; const L = o.lamp;
-  const key = [FIG_STYLE, pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0, o.top || ''].join('|');
+  const key = [FIG_STYLE, pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0, o.top === undefined ? '-' : o.top || '', o.hair || ''].join('|');
   let cv = HERO2_CV.get(key); if (!cv) { cv = figRender(pal, face, o, FIG_STYLES[FIG_STYLE] || FIG_STYLES.A); if (HERO2_CV.size > 2000) HERO2_CV.clear(); HERO2_CV.set(key, cv); } return cv;
 }
+function figTone(hex, k) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], to = k < 0 ? [34, 26, 64] : [255, 238, 190], t = Math.min(1, Math.abs(k) * (k < 0 ? 1.12 : 1.0));
+  return '#' + c.map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
 function figRender(pal, face, o, S) {
-  const W = HERO2_W, H = HERO2_H, sh = townShade, yaw = (FIG_YAW[face] || 0) * Math.PI / 180, walk = o.pose === 'walk', cyc = walk ? (o.ph % 8) / 8 : 0, a = walk ? Math.sin(cyc * Math.PI * 2) : 0;
+  const ss = S.ss || 1, W = HERO2_W * ss, H = HERO2_H * ss, sh = S.hue ? figTone : townShade, yaw = (FIG_YAW[face] || 0) * Math.PI / 180, walk = o.pose === 'walk', cyc = walk ? (o.ph % 8) / 8 : 0, a = walk ? Math.sin(cyc * Math.PI * 2) : 0;
   const B = walk ? -Math.abs(Math.sin(cyc * Math.PI * 2)) * 0.6 : o.low ? -0.45 : 0, Lm = o.lamp, top = o.top !== undefined ? o.top : S.top;
+  if (o.hair) S = Object.assign({}, S, { hair: o.hair });   // a townsperson's own hairstyle
   const C = { h: pal.h || '#5a3a24', f: pal.f || '#f1c9a0', r: pal.r || '#3d5ea8', R: pal.R || '#e3b95c', b: pal.b || '#4a2f1b', k: pal.k || '#1a1424', m: pal.m || '#b5615a' };
-  Object.assign(C, { p: sh(C.b, 0.3), c: sh(C.r, -0.35), l: '#5a3a20', L: '#d8b050', n: pal.brass ? '#b08030' : '#45404e', glass: '#8fa4b4', w: '#ffffff', i: pal.i || '#3a5a9a', blush: '#e8988a', hat: pal.hat || sh(C.b, 0.12) });
+  Object.assign(C, { p: sh(C.b, 0.3), c: sh(C.r, -0.35), l: '#5a3a20', L: '#d8b050', n: pal.brass ? '#b08030' : '#45404e', glass: '#8fa4b4', w: '#ffffff', i: pal.i || '#3a5a9a', blush: '#e8988a', hat: o.top === 'straw' ? '#d0ac5a' : pal.hat || sh(C.b, 0.12), gl: '#5e4028', cuff: sh(C.b, 0.22), sat: '#7a5232', scab: '#8a6038', st: '#a8b0ba', hilt: '#3a2a1e', H: sh(C.h, -0.24), Hl: sh(C.h, 0.22), sh: pal.sh || '#e6dcc4' });
   const P = [], add = (c, r, mat, rot) => P.push({ c, r, mat, rot });
+  const rotA = (v, ang, piv, ax) => { if (ax !== 'z') return rotX(v, ang, piv); const x = v[0] - piv[0], y = v[1] - piv[1], cs = Math.cos(ang), sn = Math.sin(ang); return [piv[0] + x * cs - y * sn, piv[1] + x * sn + y * cs, v[2]]; };
   const rotX = (v, ang, piv) => { const y = v[1] - piv[1], z = v[2] - piv[2], cs = Math.cos(ang), sn = Math.sin(ang); return [v[0], piv[1] + y * cs - z * sn, piv[2] + y * sn + z * cs]; };
   const hip = S.leg + 1.2, neck = hip + S.torso, HR = S.head, hc = [0, neck + HR * 0.82 + B, 0.2], tw = S.tw;
   for (const sd of [-1, 1]) { const rot = walk ? { ang: sd * a * 0.6, piv: [sd * 1.2, hip + B, 0] } : null;   // the legs swing from the hips
-    add([sd * 1.2, hip * 0.55 + B, 0], [1.05, hip * 0.5, 1.15], 'p', rot); add([sd * 1.2, 1.15 + B, 0.4], [1.25, 1.15, 1.6], 'b', rot); }
-  add([0, hip + 0.3 + B, 0], [tw + 0.3, 1.7, tw * 0.8], 'hem'); add([0, hip + S.torso * 0.5 + B, 0], [tw, S.torso * 0.55, tw * 0.72], 'torso');
+    add([sd * 1.2, hip * 0.55 + B, 0], [1.05, hip * 0.5, 1.15], 'p', rot); add([sd * 1.2, 1.15 + B, 0.4], [1.25, 1.15, 1.6], 'b', rot); if (S.gear) add([sd * 1.2, 2.5 + B, 0.12], [1.32, 0.42, 1.3], 'cuff', rot); }
+  add([0, hip + 0.3 - (S.coat ? 0.9 : 0) + B, 0], [tw + 0.3, S.coat ? 2.4 : 1.7, tw * 0.8], 'hem');
+  if (S.coat) add([tw * 0.55, hip + 0.9 + B, tw * 0.62], [0.75, 0.7, 0.55], 'sat'); add([0, hip + S.torso * 0.5 + B, 0], [tw, S.torso * 0.55, tw * 0.72], 'torso');
   add([0, hip + S.torso * 0.5 + (S.longcape ? -1 : 0.2) + B, -tw * 0.62], [tw + 0.5, S.torso * (S.longcape ? 0.95 : 0.7), 0.7], 'cape');
   if (S.scarf) add([0, neck - 0.2 + B, 0.1], [tw * 0.8, 0.85, tw * 0.75], 'R');
   const holds = Lm && Lm.at !== 'hip';
   for (const sd of [-1, 1]) { const ang = (walk && !(holds && sd === 1) ? -sd * a * 0.55 : 0) + (holds && sd === 1 ? (Lm.at === 'chest' ? -1.25 : -0.35) : 0), piv = [sd * (tw + 0.7), neck - 0.6 + B, 0], rot = ang ? { ang, piv } : null;   // the arms swing against the legs
-    add([sd * (tw + 0.75), neck - S.torso * 0.42 + B, 0], [0.95, S.torso * 0.42, 1.0], 'r', rot); add([sd * (tw + 0.8), neck - S.torso * 0.85 + B, 0.1], [0.9, 0.9, 0.9], 'f', rot); }
+    add([sd * (tw + 0.75), neck - S.torso * 0.42 + B, 0], [0.95, S.torso * 0.42, 1.0], 'r', rot); add([sd * (tw + 0.8), neck - S.torso * 0.85 + B, 0.1], [0.9, 0.9, 0.9], S.gear ? 'gl' : 'f', rot); }
+  if (S.collar) add([0, neck + 0.35 + B, -1.1], [tw * 0.95, 1.0, tw * 0.8], 'collar');   // the hood, folded down at the back of the neck
+  if (S.gear) { add([-(tw + 0.55), hip + 0.5 + B, 0.35], [0.8, 1.05, 1.15], 'sat');
+    const sa = 0.7, sc = [0.3, hip + S.torso * 0.45 + B, -tw * 0.72 - 0.55], at = k => [sc[0] - Math.sin(sa) * k, sc[1] + Math.cos(sa) * k, sc[2]], zr = c => ({ ang: sa, piv: c, ax: 'z' });   // the sword on your back, hilt over the right shoulder
+    add(sc, [0.5, 4.3, 0.45], 'scab', zr(sc)); const g = at(4.1); add(g, [1.25, 0.32, 0.42], 'st', zr(g)); const h = at(5.2); add(h, [0.4, 1.0, 0.4], 'hilt', zr(h)); const pm = at(6.3); add(pm, [0.45, 0.45, 0.45], 'st'); }
   add(hc, [HR, HR * 0.98, HR * 0.92], 'head');
   const T = (x, y, z, r, m) => add([hc[0] + x * HR, hc[1] + y * HR, hc[2] + z * HR], [r * HR, r * HR, r * HR], m || 'h');
-  if (top !== 'hood') add([hc[0], hc[1] + HR * 0.22, hc[2] - HR * 0.18], [HR * 1.06, HR * 0.95, HR * 1.02], 'hair');
+  if (top !== 'hood' && top !== 'helm') add([hc[0], hc[1] + HR * 0.22, hc[2] - HR * 0.18], [HR * 1.06, HR * 0.95, HR * 1.02], 'hair');
   if (S.hair === 'tufts' && top !== 'hood') { for (const [x, y, z, r] of [[-0.55, 0.5, 0.72, 0.3], [-0.12, 0.62, 0.8, 0.3], [0.32, 0.56, 0.78, 0.28], [0.66, 0.38, 0.62, 0.26], [0.0, 1.0, -0.15, 0.3], [-0.55, 0.2, -0.85, 0.32], [0.55, 0.2, -0.85, 0.32], [0, 0.05, -1.0, 0.3], [-0.95, 0.0, -0.1, 0.26], [0.95, 0.0, -0.1, 0.26]]) T(x, y, z, r); }
-  if (S.hair === 'spiky') { for (const [x, y, z, r] of [[-0.5, 0.55, 0.72, 0.28], [0, 0.66, 0.8, 0.3], [0.45, 0.55, 0.72, 0.28], [-0.35, 1.08, 0.1, 0.3], [0.35, 1.1, -0.05, 0.3], [0, 1.2, -0.4, 0.3], [-0.7, 0.75, -0.5, 0.3], [0.7, 0.75, -0.5, 0.3], [-0.6, 0.2, -0.9, 0.3], [0.6, 0.2, -0.9, 0.3], [0, 0.4, -1.05, 0.32]]) T(x, y, z, r); }
+  if (S.hair === 'spiky' && top !== 'helm' && top !== 'hood') { for (const [x, y, z, r] of [[-0.5, 0.55, 0.72, 0.28], [0, 0.66, 0.8, 0.3], [0.45, 0.55, 0.72, 0.28], [-0.35, 1.08, 0.1, 0.3], [0.35, 1.1, -0.05, 0.3], [0, 1.2, -0.4, 0.3], [-0.7, 0.75, -0.5, 0.3], [0.7, 0.75, -0.5, 0.3], [-0.6, 0.2, -0.9, 0.3], [0.6, 0.2, -0.9, 0.3], [0, 0.4, -1.05, 0.32]]) T(x, y, z, r); }
   if (o.long) add([hc[0], hc[1] - HR * 0.5, hc[2] - HR * 0.4], [HR * 0.95, HR * 0.9, HR * 0.5], 'hairback');
   if (top === 'hood') { add([hc[0], hc[1] + HR * 0.12, hc[2] - HR * 0.12], [HR * 1.17, HR * 1.12, HR * 1.12], 'hood'); for (const [x, y, z, r] of [[-0.4, 0.42, 0.78, 0.3], [0.05, 0.5, 0.84, 0.3], [0.45, 0.4, 0.76, 0.28]]) T(x, y, z, r); }
-  if (top === 'hat') { add([hc[0], hc[1] + HR * 0.55, hc[2]], [HR * 1.7, HR * 0.16, HR * 1.7], 'hat'); add([hc[0], hc[1] + HR * 0.86, hc[2] - HR * 0.05], [HR * 0.92, HR * 0.68, HR * 0.92], 'crown'); }
+  if (top === 'helm') add([hc[0], hc[1] + HR * 0.1, hc[2]], [HR * 1.1, HR * 1.04, HR * 1.08], 'helm');
+  if (top === 'hat' || top === 'straw') { add([hc[0], hc[1] + HR * 0.55, hc[2]], [HR * 1.7, HR * 0.16, HR * 1.7], 'hat'); add([hc[0], hc[1] + HR * 0.86, hc[2] - HR * 0.05], [HR * 0.92, HR * 0.68, HR * 0.92], 'crown'); }
   if (Lm) { const at = Lm.at === 'hold' ? [tw + 1.9, hip - 1.8 + (walk ? a * 0.4 : 0), 2.0] : Lm.at === 'chest' ? [1.6, neck - 2.2, 3.4] : [tw + 0.6, hip - 0.6, 0.8];   // in your hand, held up before you, or at your belt
     add([at[0], at[1] + 1.2 + B, at[2]], [1.15, 1.45, 1.15], Lm.lit ? 'glow' : 'glass'); add([at[0], at[1] + 2.8 + B, at[2]], [1.05, 0.4, 1.05], 'n'); add([at[0], at[1] - 0.35 + B, at[2]], [1.0, 0.35, 1.0], 'n'); }
   const up = [0, Math.cos(FIG_TILT), -Math.sin(FIG_TILT)], dir = [0, -Math.sin(FIG_TILT), -Math.cos(FIG_TILT)], cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -22609,57 +22630,62 @@ function figRender(pal, face, o, S) {
   const buf = new Array(W * H).fill(null), dep = new Float32Array(W * H).fill(1e9); let gx = 0, gy = 0, gn = 0;
   const K = S.shades, ramp = K === 3 ? [-0.38, 0, 0.18] : K === 4 ? [-0.42, -0.2, 0, 0.2] : [-0.45, -0.28, -0.1, 0.06, 0.22];
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
-    const sx = px + 0.5 - W / 2, sv = HERO2_FOOT - (py + 0.5), o0 = toLocal([sx - dir[0] * 40, sv * up[1] - dir[1] * 40, sv * up[2] - dir[2] * 40]);
+    const sx = (px + 0.5) / ss - HERO2_W / 2, sv = HERO2_FOOT - (py + 0.5) / ss, o0 = toLocal([sx - dir[0] * 40, sv * up[1] - dir[1] * 40, sv * up[2] - dir[2] * 40]);
     let best = 1e9, hit = null;
     for (const p of P) {
-      let ro = o0, rd = rdW; if (p.rot) { ro = rotX(ro, -p.rot.ang, p.rot.piv); rd = rotX(rd, -p.rot.ang, [0, 0, 0]); }
+      let ro = o0, rd = rdW; if (p.rot) { ro = rotA(ro, -p.rot.ang, p.rot.piv, p.rot.ax); rd = rotA(rd, -p.rot.ang, [0, 0, 0], p.rot.ax); }
       const q = [(ro[0] - p.c[0]) / p.r[0], (ro[1] - p.c[1]) / p.r[1], (ro[2] - p.c[2]) / p.r[2]], d = [rd[0] / p.r[0], rd[1] / p.r[1], rd[2] / p.r[2]];
       const A = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], Bq = 2 * (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]), D = Bq * Bq - 4 * A * (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1);
       if (D < 0) continue;
       for (const t of [(-Bq - Math.sqrt(D)) / (2 * A), (-Bq + Math.sqrt(D)) / (2 * A)]) { if (t <= 0 || t >= best) continue;
         const u = [q[0] + d[0] * t, q[1] + d[1] * t, q[2] + d[2] * t], mat = figMat(p.mat, u, o, S); if (!mat) continue;
-        let n = [u[0] / p.r[0], u[1] / p.r[1], u[2] / p.r[2]]; if (p.rot) n = rotX(n, p.rot.ang, [0, 0, 0]);
+        let n = [u[0] / p.r[0], u[1] / p.r[1], u[2] / p.r[2]]; if (p.rot) n = rotA(n, p.rot.ang, [0, 0, 0], p.rot.ax);
         n = [n[0] * cy + n[2] * sy, n[1], -n[0] * sy + n[2] * cy]; const nn = Math.hypot(n[0], n[1], n[2]);
         best = t; hit = { mat, n: [n[0] / nn, n[1] / nn, n[2] / nn] }; break; } }
     if (!hit) continue; const i = py * W + px; dep[i] = best;
     if (hit.mat === 'glow') { buf[i] = Math.abs(hit.n[2]) > 0.5 ? '#fff6c8' : '#ffc860'; gx += px; gy += py; gn++; continue; }
     if (hit.mat === 'w' || hit.mat === 'k' || hit.mat === 'i' || hit.mat === 'blush' || hit.mat === 'm') { buf[i] = C[hit.mat]; continue; }   // the face's marks are flat
     const n = hit.n, lam = Math.max(0, n[0] * FIG_LIGHT[0] + n[1] * FIG_LIGHT[1] + n[2] * FIG_LIGHT[2]), rim = (1 - Math.max(0, -(n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2]))) ** 3;
-    const v = Math.max(0, Math.min(0.999, (lam * 0.8 + 0.25 + rim * 0.15 - 0.2) / 0.85)), f = v * K, j = S.dither ? Math.min(K - 1, Math.floor(f + ((px + py) % 2 ? 0.25 : -0.25))) : Math.floor(f);
-    buf[i] = sh(C[hit.mat] || hit.mat, ramp[Math.max(0, j)]);
+    const v = Math.max(0, Math.min(0.999, ((S.ss ? lam * 1.0 + 0.12 : lam * 0.8 + 0.25) + rim * 0.15 - 0.2) / 0.85)), f = v * K, j = S.dither ? Math.min(K - 1, Math.floor(f + ((px + py) % 2 ? 0.25 : -0.25))) : Math.floor(f);
+    buf[i] = sh(C[hit.mat] || hit.mat, ramp[Math.max(0, j)] * (hit.mat === 'f' && S.hue ? 0.5 : 1));   // skin keeps its warmth in the shade
   }
   const out = buf.slice();   // the outline, and (some looks) a soft line where one part stands in front of another
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x;
     if (!buf[i]) { for (const [a2, b2] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && X < W && Y < H && buf[Y * W + X]) { out[i] = S.line === 'ink' ? '#1c1626' : sh(buf[Y * W + X], S.line); break; } } continue; }
-    if (S.inner) for (const [a2, b2] of [[0, -1], [-1, 0]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && buf[Y * W + X] && dep[Y * W + X] < dep[i] - 2) { out[i] = sh(buf[i], -0.3); break; } } }
+    if (S.inner) for (const [a2, b2] of [[0, -1], [-1, 0]]) { const X = x + a2, Y = y + b2; if (X >= 0 && Y >= 0 && buf[Y * W + X] && dep[Y * W + X] < dep[i] - 2 / ss) { out[i] = sh(buf[i], -0.3); break; } } }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
   for (let i = 0; i < out.length; i++) if (out[i]) { ctx.fillStyle = out[i]; ctx.fillRect(i % W, Math.floor(i / W), 1, 1); }
   if (Lm && Lm.at !== 'hip') { const g = gn ? [gx / gn + 0.5, gy / gn + 0.5] : [W / 2 + 3, 16], px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
-    if (Lm.spark) for (const [a2, b2] of [[0, -3], [0, 3], [-3, 0], [3, 0], [-2, -2], [2, 2]]) px(g[0] - 0.5 + a2, g[1] - 0.5 + b2, '#fff6c8');   // the spark
+    if (Lm.spark) for (const [a2, b2] of [[0, -3], [0, 3], [-3, 0], [3, 0], [-2, -2], [2, 2]]) px(g[0] - 0.5 + a2 * ss, g[1] - 0.5 + b2 * ss, '#fff6c8');   // the spark
     if (Lm.puff) { px(g[0] - 0.5, g[1] - 3 - Lm.puff, '#c4ccd4'); if (Lm.puff > 1) { px(g[0] + 0.5, g[1] - 6, '#a8b0b8'); px(g[0] - 1.5, g[1] - 7, '#8a9098'); } }   // a puff of smoke
-    cv.lampXY = g; }
-  return cv;
+    cv.lampXY = [g[0] / ss, g[1] / ss]; }
+  cv.ss = ss; return cv;
 }
 // what a part shows where the ray meets it (u: the point on its unit sphere, in its own space; +z its front, +y up)
 function figMat(m, u, o, S) {
   if (m === 'head') {
-    for (const sx of [-0.4, 0.4]) { const ex = (u[0] - sx) / (S.eyes === 'soft' ? 0.15 : 0.19), ey = (u[1] + 0.08) / (o.blink ? 0.06 : S.eyes === 'soft' ? 0.2 : 0.27);
-      if (u[2] > 0.4 && Math.abs(ex) <= 1 && Math.abs(ey) <= 1) { if (o.blink || S.eyes === 'soft') return 'k'; return ey > 0.35 ? 'k' : ex * (sx < 0 ? 1 : -1) < -0.1 && ey > -0.3 ? 'w' : 'i'; } }   // the eyes: a dark lid, the iris and a glint
-    if (u[2] > 0.4 && Math.abs(Math.abs(u[0]) - 0.6) < 0.13 && u[1] < -0.3 && u[1] > -0.48 && S.eyes !== 'soft') return 'blush';
+    for (const sx of [-0.4, 0.4]) { const ex = (u[0] - sx) / (S.eyes === 'soft' ? 0.15 : S.eyes === 'small' ? 0.1 : S.eyes === 'hd' ? 0.085 : 0.19), ey = (u[1] + 0.08) / (o.blink ? 0.06 : S.eyes === 'soft' ? 0.2 : S.eyes === 'small' ? 0.2 : S.eyes === 'hd' ? 0.18 : 0.27);
+      if (u[2] > 0.4 && Math.abs(ex) <= 1 && Math.abs(ey) <= 1) { if (o.blink || S.eyes !== 'big') return 'k'; return ey > 0.35 ? 'k' : ex * (sx < 0 ? 1 : -1) < -0.1 && ey > -0.3 ? 'w' : 'i'; } }   // the eyes: a dark lid, the iris and a glint
+    if (u[2] > 0.4 && Math.abs(Math.abs(u[0]) - 0.6) < 0.13 && u[1] < -0.3 && u[1] > -0.48 && S.eyes === 'big') return 'blush';
     if (u[1] > 0.5 - Math.max(0, -u[2]) * 1.3 - (Math.abs(u[0]) > 0.62 && u[2] < 0.15 ? 0.25 : 0)) return 'h';   // the hairline: lower at the back and the sides
-    if (u[2] > 0.78 && Math.abs(u[0]) < 0.08 && u[1] < -0.5 && u[1] > -0.62) return 'm';
+    if (S.eyes !== 'hd' && u[2] > 0.78 && Math.abs(u[0]) < 0.08 && u[1] < -0.5 && u[1] > -0.62) return 'm';
     return 'f'; }
-  if (m === 'hair') return u[1] > 0.25 || u[2] < -0.35 ? 'h' : null;
+  const sw = S.hairTex ? Math.sin(u[0] * 11 + u[2] * 4 + u[1] * 3) : 0, strand = () => sw > 0.6 ? 'H' : S.ss && sw < -0.8 && u[1] > 0.1 ? 'Hl' : 'h';   // hair in locks
+  if (m === 'h') return strand();
+  if (m === 'hair') return u[1] > 0.25 || u[2] < -0.35 ? strand() : null;
+  if (m === 'helm') return u[1] > -0.2 || u[2] < 0.3 ? (u[1] > -0.2 && u[1] < 0.02 && u[2] > 0 ? 'hilt' : 'st') : null;
   if (m === 'hairback') return u[2] < 0.2 ? 'h' : null;
   if (m === 'hood') return u[2] < 0.42 - Math.max(0, -u[1]) * 0.3 && u[1] > -0.85 ? 'c' : null;
   if (m === 'crown') return u[1] > -0.35 ? (u[1] < -0.1 ? 'R' : 'hat') : null;
-  if (m === 'torso') { if (u[1] < -0.55 && u[1] > -0.88) return u[2] > 0.5 && Math.abs(u[0]) < 0.28 ? 'L' : 'l'; return u[2] > 0.3 && Math.abs(u[0]) < 0.22 ? 'R' : 'r'; }   // the belt and its buckle, the trim
+  if (m === 'torso') { if (u[1] < -0.55 && u[1] > -0.88) return u[2] > 0.5 && Math.abs(u[0]) < 0.28 ? 'L' : 'l'; if (S.gear && Math.abs(u[1] - u[0] * (u[2] > 0 ? 0.9 : -0.9)) < 0.16) return 'sat'; if (S.coat && u[2] > 0.3 && u[1] > -0.55) { const a = Math.abs(u[0]), w = 0.2 + (u[1] + 0.55) * 0.12; if (a < w) return 'sh'; if (a < w + 0.13) return 'R'; }   // the coat open over a shirt, with its lapels
+    return u[2] > 0.3 && Math.abs(u[0]) < 0.22 ? 'R' : 'r'; }   // the belt and its buckle, the trim
   if (m === 'hem') return u[1] < 0.3 ? (u[1] < -0.55 ? 'R' : 'r') : null;
+  if (m === 'collar') return u[2] < -0.1 ? 'c' : null;
   if (m === 'cape') return u[2] < 0.1 && u[1] > -0.85 ? (u[1] < -0.68 ? 'R' : 'c') : null;
   return m;
 }
 // a figure in a square canvas, for a portrait (the menu, the wardrobe, a secret character's window)
-function hero2Portrait(pal, k, face) { k = k || 1; const s = 26, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', {}), 2 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
+function hero2Portrait(pal, k, face) { k = (k || 1) * (FIG_STYLES[FIG_STYLE].ss || 1); const s = 26, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', {}), 2 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
 // ---- walking in 8 directions
 const OW_DIR8 = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], 'up-left': [-1, -1], 'up-right': [1, -1], 'down-left': [-1, 1], 'down-right': [1, 1] };
 const OW_FACE = { up: 'n', down: 's', left: 'w', right: 'e', 'up-left': 'nw', 'up-right': 'ne', 'down-left': 'sw', 'down-right': 'se' };
@@ -22703,13 +22729,13 @@ const OW_SH_FIG = new WeakMap();
 function owDrawHero2(ctx, r, st, hx, hy, ts, pal, indoors) {
   const { face, o, light } = owHeroLook(r, st, ts, indoors), p = st.lantern ? Object.assign({}, pal, { brass: 1 }) : pal, cv = hero2Frame(p, face, o), dx = hx + HERO2_DX, dy = hy + HERO2_DY;
   if (owLightLive()) owDrawFigureShadow(ctx, st, r.G, cv, dx, dy); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
-  ctx.drawImage(cv, dx, dy);
+  hero2Put(ctx, cv, dx, dy);
   if (light > 0.04 && cv.lampXY) { const [lx, ly] = cv.lampXY; r.lampAt = [dx + lx, dy + ly, light]; } else r.lampAt = null; r.lampOff = !r.lampAt;
   return cv;
 }
 // a figure's own shadow, cast from its frame by the sun (as the hero's always was: src/95-open-world-light.js), kept for each frame and sun step
 function owDrawFigureShadow(ctx, st, G, cv, dx, dy) {
-  if (!owLightLive()) return; const a = G ? owShadowAlpha(st, G) : 1 - owDark(st.clock) * 0.78; if (a <= 0.02) return; const sun = owSun(st.clock);
+  if (!owLightLive()) return; const a = G ? owShadowAlpha(st, G) : 1 - owDark(st.clock) * 0.78; if (a <= 0.02) return; const sun = owSun(st.clock); cv = hero2Lo(cv);
   let m = OW_SH_FIG.get(cv); if (!m) OW_SH_FIG.set(cv, m = new Map()); let s = m.get(sun.step);
   if (s === undefined) { const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, M = new Uint8Array(W * H), hgt = new Int16Array(W * H).fill(-1);
     for (let i = 0; i < M.length; i++) M[i] = d[i * 4 + 3] > 0 ? 1 : 0;
@@ -23031,7 +23057,7 @@ function owDrawHeroes(ctx, r, st, ox, oy, ts) {
     if (!inView(x, y)) continue;
     const px = Math.round(x * TS) - ox, py = Math.round(y * TS) - oy, dir = P.dir, frames = TOWN_HERO[dir === 'left' || dir === 'right' ? 'side' : dir], fr = frames[walking ? Math.floor(ts / 120) % 2 : 0];
     { const o = walking ? { pose: 'walk', ph: Math.floor(ts / 60) % 8 } : owPersonLook(P.R.id.length, x, y, ts).o, cv = hero2Frame(Object.assign({ k: '#1a1424', m: '#b5615a' }, P.R.pal), OW_FACE[dir] || 's', o); void fr;   // v0.99.166 the new figure
-      ctx.fillStyle = '#00000040'; ctx.fillRect(px + 3, py + 13, 10, 3); ctx.drawImage(cv, px + HERO2_DX, py + HERO2_DY); }
+      ctx.fillStyle = '#00000040'; ctx.fillRect(px + 3, py + 13, 10, 3); hero2Put(ctx, cv, px + HERO2_DX, py + HERO2_DY); }
     if (sp && !sp.done) { const pop = still ? 1 : Math.min(1, (ts - sp.t0) / 120); ctx.fillStyle = '#ffffff'; ctx.fillRect(px + 4, py - 12 + Math.round((1 - pop) * 4), 8, 10); ctx.fillStyle = '#e03a3a'; ctx.fillRect(px + 7, py - 10 + Math.round((1 - pop) * 4), 2, 4); ctx.fillRect(px + 7, py - 5 + Math.round((1 - pop) * 4), 2, 2); }
     else if (!st.rivals.includes(P.R.id)) { ctx.fillStyle = '#ffd44799'; ctx.fillRect(px + 6, py - 3, 4, 1); }   // a little gold band: a duelist you haven't beaten
   }
@@ -23727,7 +23753,7 @@ function owDrawLight(r, st, ts) {
   owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
     water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
     lights: () => owLights(r, st, ox, oy), lantern: owLampCut(r, [r.fx * TS - ox + 8, r.fy * TS - oy + 8]), grey: out && ['rain', 'snow', 'fog', 'sand', 'ash'].includes(owWeatherHere(st)) }, ts);
-  owDrawChatHd(o, o.width / r.cv.width, o.width);
+  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width);
 }
 // what a person says, written sharp over the light layer (in the map's pixels it was too small to read under the light): a storybook serif on
 // parchment, in a brown frame, with a tail down to whoever speaks (the owner's pick, 17 December 2026)
@@ -23750,7 +23776,7 @@ function owDrawChatHd(o, S, vw) {
 // Everything here is placed on the map, not on the screen: motes, fireflies, leaves, shafts of light, cloud shadows and glints stay where they
 // are as the view moves past them (the owner: they moved with the screen, as the birds did)
 function owLightLayer(o, base, V, ts) {
-  const t0 = performance.now(), W = o.width, H = o.height, S = W / base.width, Wb = base.width, Hb = base.height, T = TS * S, { ox, oy, out } = V;
+  const t0 = performance.now(), W = o.width, H = o.height, Wb = base.width / (base.ss || 1), Hb = base.height / (base.ss || 1), S = W / Wb, T = TS * S, { ox, oy, out } = V;
   const k = out ? owDark(V.clock) : 0, day = 1 - k, sun = owSun(V.clock), still = owStill(), full = owLightFull(), grey = !!V.grey;   // grey: rain, snow, fog, sand or ash: no sun to speak of
   const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, W, H); c.imageSmoothingEnabled = true;
   const P = (x, y) => [(x - ox) * S, (y - oy) * S], x0 = Math.floor(ox / TS) - 1, y0 = Math.floor(oy / TS) - 1, x1 = Math.ceil((ox + Wb) / TS) + 1, y1 = Math.ceil((oy + Hb) / TS) + 1;
@@ -23853,7 +23879,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const road = () => { rect(P.road, 0, 0, 16, 16); rect(sh(P.road, -0.13), odd ? 3 : 10, 5, 2, 1); rect(sh(P.road, 0.12), odd ? 10 : 4, 11, 2, 1); edge(OW_ROADY + 'D', sh(P.road, -0.22), 1); };
   const stone = (c, a, b, w, hh) => { rect(c, a, b, w, hh); rect(sh(c, 0.25), a, b, w, 1); rect(sh(c, -0.3), a, b + hh - 1, w, 1); };
   const open = 'vioxgsbIr'.includes(t) && wwOpen(st, t);
-  const sprite = (cv, big) => { const bob = Math.floor(Math.abs(Math.sin(ts / 400 + x)) * 2); rect('#00000040', 3, 13, 10, 3); if (big) ctx.drawImage(cv, px - 4, py - 8 - bob, 24, 24); else if (cv.width === HERO2_W) ctx.drawImage(cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1, 16, 16); };   // v0.99.166 the new figure: 18 x 21, feet on the tile's foot
+  const sprite = (cv, big) => { const bob = Math.floor(Math.abs(Math.sin(ts / 400 + x)) * 2); rect('#00000040', 3, 13, 10, 3); if (big) ctx.drawImage(cv, px - 4, py - 8 - bob, 24, 24); else if (cv.ss) hero2Put(ctx, cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1, 16, 16); };   // v0.99.166 the new figure: 18 x 21, feet on the tile's foot
   switch (t) {
     case '.': ground(); return;
     case '*': ground(); for (const [a, b, c] of [[3, 3, '#ffd447'], [11, 4, '#ff8ab8'], [6, 10, '#fff4d6'], [12, 12, '#b48aff']]) { rect(c, a - 1, b, 3, 1); rect(c, a, b - 1, 1, 3); rect('#3a7a2a', a, b + 2, 1, 2); } return;
@@ -24490,7 +24516,7 @@ function owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
   if (t === 'E') { rect(night ? '#1a2048' : '#f4e8c0', 3, 0, 10, 16); rect(S.wood, 2, 0, 1, 16); rect(S.wood, 13, 0, 1, 16); rect(sh(S.rug, -0.15), 4, 0, 8, 4); return; }
   floor();
   if (t === 'r') { rect(S.rug, 1, 0, 14, 16); rect(sh(S.rug, 0.25), 3, 0, 1, 16); rect(sh(S.rug, 0.25), 12, 0, 1, 16); if (at(0, -1) !== 'r') rect(sh(S.rug, 0.25), 1, 1, 14, 1); if (at(0, 1) !== 'r') rect(sh(S.rug, 0.25), 1, 14, 14, 1); return; }
-  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); { const cv = owFolk(p.name, G.inside[0], ts, x, y); if (cv.width === HERO2_W) ctx.drawImage(cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1 - bob, 16, 16); } owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
+  if (t === 'N') { const p = G.npcs[x + ',' + y]; if (p) { const bob = owStill() ? 0 : Math.floor(Math.abs(Math.sin(ts / 500 + x)) * 1.5); rect('#00000040', 3, 13, 10, 3); { const cv = owFolk(p.name, G.inside[0], ts, x, y); if (cv.ss) hero2Put(ctx, cv, px + HERO2_DX, py + HERO2_DY); else ctx.drawImage(cv, px, py - 1 - bob, 16, 16); } owDrawQuestMark(ctx, px, py, owQuestMark(p, G.inside[0], st), ts); } return; }
   if (t === 'k') { rect(S.wood, 0, 3, 16, 12); rect(sh(S.wood, 0.3), 0, 3, 16, 3); rect(sh(S.wood, -0.2), 0, 14, 16, 1); if (at(-1, 0) !== 'k') rect(sh(S.wood, -0.3), 0, 3, 1, 12); if (at(1, 0) !== 'k') rect(sh(S.wood, -0.3), 15, 3, 1, 12); if (R(4) < 0.3) { rect('#e8e0d0', 6, 1, 3, 3); rect('#c8a060', 7, 2, 1, 1); } return; }
   if (t === 'b') { rect(S.wood, 2, 0, 12, 16); rect('#f4ecd8', 3, 2, 10, 12); rect('#ffffff', 4, 2, 8, 3); rect(S.rug, 3, 7, 10, 8); rect(sh(S.rug, 0.2), 3, 7, 10, 1); return; }
   if (t === 't') { rect('#00000030', 2, 13, 12, 2); rect(S.wood, 2, 4, 12, 8); rect(sh(S.wood, 0.25), 2, 4, 12, 2); rect(sh(S.wood, -0.25), 3, 12, 2, 3); rect(sh(S.wood, -0.25), 11, 12, 2, 3); if (R(5) < 0.5) { rect('#e8e0d0', 6, 5, 3, 3); } else { rect('#fff4d6', 9, 2, 1, 3); if (!owStill()) rect('#ffd447', 9, 1 - (Math.floor(ts / 200) % 2), 1, 1); } return; }
@@ -24510,8 +24536,8 @@ const OW_FOLK_CV = new Map();
 function owFolk(name, land, ts, x, y) {
   const key = name + '|' + land; let F = OW_FOLK_CV.get(key);
   if (!F) { F = owFolkMake(name, land, key); OW_FOLK_CV.set(key, F); } if (F.cv) return F.cv;
-  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long }));
-  if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
+  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair }));
+  if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; g.ss = cv.ss; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
 }
 const OW_FOLK_GHOST = new WeakMap();
 function owFolkMake(name, land, key) {
@@ -24526,7 +24552,8 @@ function owFolkMake(name, land, key) {
   else if (/initiate/i.test(name)) Object.assign(pal, { r: '#e8d8a8', R: '#3a6ab0', h: '#1a1424' });
   else if (/kithkin/i.test(name)) Object.assign(pal, { h: '#c8a060', r: '#6a8a3a' });
   const ghost = /geist|voice/i.test(name); if (ghost) Object.assign(pal, { h: '#c8d8f0', f: '#e8f0ff', r: '#a8c0e8', R: '#e8f0ff', b: '#a8c0e8', m: '#8aa0c8' });
-  return { pal, ghost, long: (hsh >>> 12) % 3 === 0, seed: hsh % 97 };
+  const top = /knight|squire|guard|borderguard/i.test(name) ? 'helm' : /farmer|fisher|ferry/i.test(name) ? 'straw' : /trapper|forester|explorer|cathar|hunter/i.test(name) ? 'hood' : undefined;   // headwear by trade
+  return { pal, ghost, long: (hsh >>> 12) % 3 === 0, seed: hsh % 97, top, hair: pick(['tufts', 'tufts', 'spiky'], 15) };
 }
 // ---- v0.99.158 Weather, foil creatures and boss banners (the owner: "make it better").
 // - Weather: each land has its own (rain, snow, a sandstorm, fog, falling leaves, petals on the wind, ash), chosen afresh each day, so the
@@ -25037,7 +25064,7 @@ function owView() {
   const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
   const up = owUp(), [vw, vh] = owViewSize(up);
   const st = owState(), k = Math.max(innerWidth / (vw * TS), innerHeight / (vh * TS));   // v0.99.158 the canvas covers the screen (a sliver of a tile may fall off an edge)
-  const cv = h('canvas', { class: 'ow-cv', width: vw * TS, height: vh * TS, style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys; Start or Esc for the menu' });
+  const cv = h('canvas', { class: 'ow-cv', width: vw * TS * owSS(), height: vh * TS * owSS(), style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys; Start or Esc for the menu' });
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(h('div', { class: 'ow-full' + (up ? ' up' : '') }, cv,
@@ -25259,6 +25286,7 @@ const OW_SPR = new Map();
 function owSprite(name) { if (!OW_SPR.has(name)) { const f = WILDS_FOES[name] || { col: [], ty: 'Creature' }; OW_SPR.set(name, wildsSpriteCv({ name, foe: true, col: f.col, ty: f.ty })); } return OW_SPR.get(name); }
 function owDraw(ts) {
   const r = owRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = owState(), G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS);
+  r.cv.ss = r.cv.width / (r.vw * TS); ctx.setTransform(r.cv.ss, 0, 0, r.cv.ss, 0, 0);   // v0.99.166 drawn in map pixels at the canvas's density
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.vw * TS, r.vh * TS);
   for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
   owDrawShadows(ctx, r, st, ox, oy);   // v0.99.163 the shadows of everything standing on the ground (src/95-open-world-light.js)

@@ -767,7 +767,7 @@ function wildsDrawMap(cv, st, at) {
   });
   const [hx, hy] = at, r = { G, dir: 'down', moving: null, step: 0 }, fr = TOWN_HERO.down[0], pal = townHeroPal();
   if (owLightLive()) owDrawHeroShadow(ctx, r, clk, hx * TS, hy * TS, fr, pal, false); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx * TS + 3, hy * TS + 13, 10, 3); }
-  void fr; ctx.drawImage(hero2Frame(pal, 's', {}), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
+  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', {})), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
   // the light layer, while the trail is on screen
   const run = { cv, G }, V = { key: 'trail', ox: 0, oy: 0, out: true, clock: clk.clock, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T', lights: () => [[hx * TS + 8, hy * TS + 8, clk.lantern ? 86 : 50]], lantern: [hx * TS + 8, hy * TS + 8] };
   const frame = ts => { if (!cv.isConnected) { if (run.hd) run.hd.remove(); return; } const o = owHdCanvas(run); if (o) owLightLayer(o, cv, Object.assign(V, { ts }), ts); requestAnimationFrame(frame); };

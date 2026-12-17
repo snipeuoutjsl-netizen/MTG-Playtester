@@ -163,7 +163,7 @@ function owDrawLight(r, st, ts) {
   owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
     water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
     lights: () => owLights(r, st, ox, oy), lantern: owLampCut(r, [r.fx * TS - ox + 8, r.fy * TS - oy + 8]), grey: out && ['rain', 'snow', 'fog', 'sand', 'ash'].includes(owWeatherHere(st)) }, ts);
-  owDrawChatHd(o, o.width / r.cv.width, o.width);
+  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width);
 }
 // what a person says, written sharp over the light layer (in the map's pixels it was too small to read under the light): a storybook serif on
 // parchment, in a brown frame, with a tail down to whoever speaks (the owner's pick, 17 December 2026)
@@ -186,7 +186,7 @@ function owDrawChatHd(o, S, vw) {
 // Everything here is placed on the map, not on the screen: motes, fireflies, leaves, shafts of light, cloud shadows and glints stay where they
 // are as the view moves past them (the owner: they moved with the screen, as the birds did)
 function owLightLayer(o, base, V, ts) {
-  const t0 = performance.now(), W = o.width, H = o.height, S = W / base.width, Wb = base.width, Hb = base.height, T = TS * S, { ox, oy, out } = V;
+  const t0 = performance.now(), W = o.width, H = o.height, Wb = base.width / (base.ss || 1), Hb = base.height / (base.ss || 1), S = W / Wb, T = TS * S, { ox, oy, out } = V;
   const k = out ? owDark(V.clock) : 0, day = 1 - k, sun = owSun(V.clock), still = owStill(), full = owLightFull(), grey = !!V.grey;   // grey: rain, snow, fog, sand or ash: no sun to speak of
   const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, W, H); c.imageSmoothingEnabled = true;
   const P = (x, y) => [(x - ox) * S, (y - oy) * S], x0 = Math.floor(ox / TS) - 1, y0 = Math.floor(oy / TS) - 1, x1 = Math.ceil((ox + Wb) / TS) + 1, y1 = Math.ceil((oy + Hb) / TS) + 1;
