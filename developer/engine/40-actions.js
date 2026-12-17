@@ -18,7 +18,11 @@
     if (r.target) return (ctx.legal || ctx.targets || {})[r.target] || [];
     if (r.bound) return ctx.bound && ctx.bound[r.bound] ? ctx.bound[r.bound] : [];
     if (r.controllerOf) return E.refs(g, ctx, r.controllerOf).map(x => { const l = x.obj != null ? E.lookup(g, x.obj) : null; return l ? { player: l.controller } : x; });
-    if (r.all) { const all = E.allChars(g); return E.permanents(g).filter(o => E.inGroup(g, all[o.id], r.all, { src: ctx.src, controller: ctx.controller }, all)).map(o => ({ obj: o.id })); }
+    if (r.all) {   // a group; an amount in it such as "mana value X or less" is fixed now (608.2h)
+      const all = E.allChars(g), grp = Object.assign({}, r.all);
+      for (const k of ['manaValueMax', 'manaValueMin', 'manaValueEq']) if (grp[k] != null && typeof grp[k] === 'object') grp[k] = E.quantity(g, ctx, grp[k]);
+      return E.permanents(g).filter(o => E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), grp, { src: ctx.src, controller: ctx.controller }, all)).map(o => ({ obj: o.id }));
+    }
     throw E.fail('unknown reference ' + JSON.stringify(r));
   };
   E.players = (g, ctx, r) => E.refs(g, ctx, r).filter(x => x.player != null).map(x => x.player);
@@ -81,7 +85,7 @@
     if (o.zone === 'battlefield' && o.controller !== ctx.controller && E.hasKeyword(c, 'hexproof')) return false;   // 702.11b
     if (o.zone === 'battlefield' && E.hasKeyword(c, 'shroud')) return false;   // 702.18a
     if (f.kind === 'any') return o.zone === 'battlefield' && (c.types.includes('creature') || c.types.includes('planeswalker') || c.types.includes('battle'));   // 115.4
-    if (f.kind === 'spell') return o.zone === 'stack' && !o.ability;
+    if (f.kind === 'spell') return o.zone === 'stack' && !o.ability && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
     if (f.kind === 'permanent') return o.zone === 'battlefield' && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
     if (f.kind === 'card') return o.zone === f.zone && !o.token && (!f.owner || (f.owner === 'you' ? o.owner === ctx.controller : o.owner !== ctx.controller)) && (!f.group || E.inGroup(g, c, f.group, ctx));
     return false;
@@ -101,7 +105,7 @@
       if (s.divided) { const split = (ctx.divide || {})[s.to.target] || []; for (const d of split) if (E.refs(g, ctx, s.to).some(r => same(r, d.ref))) yield* E.dealDamage(g, from, d.ref, d.n, {}); return; }
       for (const r of E.refs(g, ctx, s.to)) yield* E.dealDamage(g, from, r, n, {});
     },
-    counter: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) yield* E.counterSpell(g, r.obj, ctx); },
+    counter: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) yield* E.counterSpell(g, r.obj, ctx, { exileInstead: !!s.exileInstead }); },
     bounce: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) if (['battlefield', 'graveyard', 'exile', 'stack'].includes(g.obj[id].zone)) yield* E.move(g, id, 'hand', { cause: ctx.src }); },
     tap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) { const o = g.obj[r.obj]; if (o && !o.tapped) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id }); } } },
     untap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) { const o = g.obj[r.obj]; if (o && o.tapped) { o.tapped = false; E.logEvent(g, { type: 'untap', id: o.id }); } } },
@@ -290,6 +294,39 @@
         yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0, tapped: !!s.tapped });
       }
     },
+    // Scry N (701.22a): look at the top N cards, put any number of them on the bottom in any order and the rest on top in any order.
+    scry: function* (g, ctx, s) {
+      for (const p of E.players(g, ctx, s.who)) {
+        const lib = g.players[p].zones.library, ids = lib.slice(0, Math.max(0, E.quantity(g, ctx, s.n))); if (!ids.length) continue;
+        E.lookAt(g, p, ids);
+        const bottom = checkPick(yield { who: p, type: 'chooseCards', from: ids, min: 0, max: ids.length, ordered: true, why: 'scry: put on the bottom, in this order (the last one lowest)' }, ids, 0, ids.length);
+        const rest = ids.filter(id => !bottom.includes(id));
+        const top = rest.length > 1 ? checkPick(yield { who: p, type: 'chooseCards', from: rest, min: rest.length, max: rest.length, ordered: true, why: 'scry: the rest go on top, the first one on top' }, rest, rest.length, rest.length) : rest;
+        for (const id of ids) lib.splice(lib.indexOf(id), 1);
+        lib.unshift(...top); lib.push(...bottom);
+        E.logEvent(g, { type: 'scry', player: p, n: ids.length, bottom: bottom.length });
+      }
+    },
+    // "Put one of them into your hand and the other on the bottom of your library": the player picks; the rest go to the bottom in the order they choose (401.4).
+    putLookedHand: function* (g, ctx, s) {
+      const p = ctx.controller, lib = g.players[p].zones.library;
+      const looked = (ctx.bound[s.from] || []).map(r => r.obj).filter(id => lib.includes(id)); if (!looked.length) return;
+      const n = Math.min(s.toHand, looked.length);
+      const hand = checkPick(yield { who: p, type: 'chooseCards', from: looked, min: n, max: n, why: 'put into your hand' }, looked, n, n);
+      const rest = looked.filter(id => !hand.includes(id));
+      const order = rest.length > 1 ? checkPick(yield { who: p, type: 'chooseCards', from: rest, min: rest.length, max: rest.length, ordered: true, why: 'the order on the bottom (the last one lowest)' }, rest, rest.length, rest.length) : rest;
+      for (const id of hand) yield* E.move(g, id, 'hand', { cause: ctx.src });
+      for (const id of order) { lib.splice(lib.indexOf(id), 1); lib.push(id); }
+      if (order.length) E.logEvent(g, { type: 'arrangeLibrary', player: p, top: 0, bottom: order.length });
+    },
+    // "Target opponent exiles a creature they control and their graveyard": that player chooses the creature (not targeted); all of it is exiled at once.
+    playerExiles: function* (g, ctx, s) {
+      for (const p of E.players(g, ctx, s.who)) {
+        const all = E.allChars(g), pool = E.permanents(g).filter(o => o.controller === p && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), s.group, { src: ctx.src, controller: p }, all)).map(o => o.id);
+        const pick = pool.length ? checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'exile one you control' }, pool, 1, 1) : [];
+        yield* E.moveTogether(g, pick.concat(s.graveyard ? g.players[p].zones.graveyard.slice() : []), 'exile', { cause: ctx.src });
+      }
+    },
     // Surveil N (701.25a): look at the top N cards, put any number of them into the graveyard and the rest back on top in any order.
     surveil: function* (g, ctx, s) {
       for (const p of E.players(g, ctx, s.who)) {
@@ -406,11 +443,13 @@
   };
 
   // Countering (701.6): a spell goes to its owner's graveyard, an ability just stops existing.
-  E.counterSpell = function* (g, id, ctx) {
+  // "If that spell is countered this way, exile it instead ..." (opts.exileInstead). A spell that "can't be countered" stays on the stack (101.2).
+  E.counterSpell = function* (g, id, ctx, opts = {}) {
     const o = g.obj[id]; if (!o || o.zone !== 'stack') return;
+    if (!o.ability && E.chars(g, id).abilities.some(a => a.kind === 'static' && a.cantBeCountered)) { E.logEvent(g, { type: 'notCountered', id, by: ctx && ctx.src }); return; }
     E.logEvent(g, { type: 'countered', id, card: o.card, by: ctx && ctx.src });
     if (o.ability) { E.remember(g, id); g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; return; }
-    yield* E.move(g, id, 'graveyard', { cause: ctx && ctx.src });
+    yield* E.move(g, id, opts.exileInstead ? 'exile' : 'graveyard', { cause: ctx && ctx.src });
   };
 
   // Counters (122). Each kind is a name: '+1/+1', 'loyalty', 'charge' ...

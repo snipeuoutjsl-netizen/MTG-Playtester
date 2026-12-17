@@ -176,6 +176,138 @@ module.exports = async () => {
     eq(colorsFrom(g, 0, find(g, 'Mountain', 0, 'battlefield')), ['R']);
   });
 
+  // ---------- batch 2: spells ----------
+  // Player 1 casts each spell in turn; player 0 answers with a counterspell. Returns { g, ids: spell ids by name, offered: names offered as targets }.
+  const vsSpells = (counter, spells, opts = {}) => {
+    const g = game({ active: 1, p0: { hand: [counter], battlefield: lands('Island', 3).concat(lands('Plains', 2)) }, p1: { hand: spells, battlefield: lands('Mountain', 4).concat(lands('Forest', 4), lands('Plains', 4), lands('Island', 4)), library: ['Opt'] } });
+    const ids = {};
+    for (const n of spells) { g.turn.priority = 1; const r = E.run(g, E.cast(g, 1, find(g, n, 1, 'hand')), both({}, { chooseTargets: [{ player: 0 }], chooseModes: [2, 3], chooseX: 1 })); ok(r.ok, n + ' cast refused: ' + r.why); ids[n] = r.id; }
+    let offered;
+    g.turn.priority = 0;
+    const r = E.run(g, E.cast(g, 0, find(g, counter, 0, 'hand')), both({ chooseTargets: (g2, q) => { offered = q.options.map(x => g2.obj[x.obj].card).sort(); return [{ obj: ids[opts.target || spells[spells.length - 1]] }]; } }));
+    ok(r.ok, counter + ' cast refused: ' + r.why);
+    return { g, ids, offered, resolve: (d1 = {}) => E.run(g, E.priority(g), both({}, d1)) };
+  };
+  // Can a counterspell target this spell? Player 1 casts it alone (so sorcery-speed spells can be cast); the counter's target spec is checked against it.
+  const canTarget = (counter, spell) => {
+    const g = game({ active: 1, p1: { hand: [spell], battlefield: lands('Mountain', 4).concat(lands('Forest', 4), lands('Plains', 4), lands('Island', 4)) } });
+    g.turn.priority = 1; const r = E.run(g, E.cast(g, 1, find(g, spell, 1, 'hand')), both({}, { chooseTargets: [{ player: 0 }], chooseModes: [2, 3], chooseX: 1 })); ok(r.ok, spell + ' cast refused: ' + r.why);
+    return E.targetLegal(g, def(counter).faces[0].abilities[0].targets[0], { obj: r.id }, { controller: 0, src: -1 });
+  };
+  const COUNTERS = [
+    ['Annul', ['Rest in Peace'], ['Lightning Bolt', 'Tarmogoyf'], 'an artifact or enchantment spell'],
+    ['Negate', ['Lightning Bolt', 'Rest in Peace', 'Wrath of God'], ['Tarmogoyf'], 'a noncreature spell'],
+    ['Flashfreeze', ['Lightning Bolt', 'Tarmogoyf'], ['Brainstorm', 'Wrath of God'], 'a red or green spell'],
+    ['Disdainful Stroke', ['Cryptic Command', 'Wrath of God'], ['Lightning Bolt', 'Tarmogoyf'], 'a spell with mana value 4 or greater'],
+    ['Spell Snare', ['Tarmogoyf', 'Rest in Peace'], ['Lightning Bolt', 'Wrath of God', 'Cryptic Command'], 'a spell with mana value exactly 2']
+  ];
+  for (const [counter, legal, illegal, what] of COUNTERS) {
+    await C(counter, 'targets ' + what + ' and nothing else (115.1), and counters it into its owner\'s graveyard (701.6)', () => {
+      for (const sp of legal) ok(canTarget(counter, sp), counter + ' can\'t target ' + sp);
+      for (const sp of illegal) ok(!canTarget(counter, sp), counter + ' could target ' + sp);
+      const inst = legal.find(x => ['Lightning Bolt', 'Cryptic Command'].includes(x));
+      if (inst) { const v = vsSpells(counter, [inst]); eq(v.offered, [inst]); v.resolve(); ok(names(v.g, 'graveyard', 1).includes(inst), inst + ' wasn\'t countered'); return; }
+      // a sorcery-speed spell: player 1 casts it, player 0 counters it
+      const t = legal[0], g = game({ active: 1, p0: { hand: [counter], battlefield: lands('Island', 2) }, p1: { hand: [t], battlefield: lands('Plains', 2).concat(lands('Forest', 2)) } });
+      g.turn.priority = 1; const r = E.run(g, E.cast(g, 1, find(g, t, 1, 'hand')), both()); ok(r.ok, r.why);
+      g.turn.priority = 0; const r2 = E.run(g, E.cast(g, 0, find(g, counter, 0, 'hand')), both({ chooseTargets: [{ obj: r.id }] })); ok(r2.ok, r2.why);
+      E.run(g, E.priority(g), both()); eq(names(g, 'graveyard', 1), [t]); eq(onField(g, 1), lands('Forest', 2).concat(lands('Plains', 2)));
+    });
+  }
+  await C('Spell Pierce', 'counters a noncreature spell unless its controller pays {2}; paid, the spell resolves (118.12)', () => {
+    const v = vsSpells('Spell Pierce', ['Lightning Bolt']); v.resolve(); eq(names(v.g, 'graveyard', 1), ['Lightning Bolt']); eq(v.g.players[0].life, 20);
+    const v2 = vsSpells('Spell Pierce', ['Lightning Bolt']);
+    v2.resolve({ payOptional: (g2, q) => Object.assign({ pay: true }, E.planPayment(g2, 1, q.cost)) }); eq(v2.g.players[0].life, 17, 'paid, Bolt resolved');
+  });
+  await C('No More Lies', 'unless its controller pays {3}, the spell is countered and exiled instead of going to the graveyard (614.1a)', () => {
+    const v = vsSpells('No More Lies', ['Lightning Bolt']); v.resolve(); eq(names(v.g, 'exile', 1), ['Lightning Bolt']); eq(names(v.g, 'graveyard', 1), []);
+    const v2 = vsSpells('No More Lies', ['Lightning Bolt']); v2.resolve({ payOptional: (g2, q) => Object.assign({ pay: true }, E.planPayment(g2, 1, q.cost)) }); eq(v2.g.players[0].life, 17);
+  });
+  await C('Inevitable Defeat', 'can\'t be countered (Counterspell does nothing to it); exiles a nonland permanent, its controller loses 3 and you gain 3', () => {
+    const g = game({ p0: { hand: ['Inevitable Defeat'], battlefield: ['Mountain', 'Plains', 'Swamp', 'Island'] }, p1: { hand: ['Counterspell'], battlefield: lands('Island', 2).concat(['Tarmogoyf']) } });
+    let offered;
+    g.turn.priority = 0;
+    const r = E.run(g, E.cast(g, 0, find(g, 'Inevitable Defeat', 0, 'hand')), both({ chooseTargets: (g2, q) => { offered = q.options.map(x => g2.obj[x.obj].card).sort(); return [{ obj: find(g2, 'Tarmogoyf', 1, 'battlefield') }]; } }));
+    ok(r.ok, r.why); eq(offered, ['Tarmogoyf'], 'nonland permanents only');
+    let once = false;
+    E.run(g, E.priority(g), both({}, { priority: (g2, q) => { if (once) return { act: 'pass' }; once = true; return { act: 'cast', id: find(g2, 'Counterspell', 1, 'hand') }; }, chooseTargets: [{ obj: r.id }] }));
+    eq(names(g, 'exile', 1), ['Tarmogoyf']); eq(g.players[1].life, 17); eq(g.players[0].life, 23); eq(names(g, 'graveyard', 1), ['Counterspell']);
+  });
+  await C('Opt', 'scry 1, then draw: a card put on the bottom isn\'t drawn (701.22)', () => {
+    const g = game({ p0: { hand: ['Opt'], battlefield: ['Island'], library: ['Tarmogoyf', 'Lightning Bolt', 'Counterspell'] } });
+    castAndResolve(g, 0, 'Opt', both({ chooseCards: (g2, q) => q.from.slice() }));
+    eq(names(g, 'hand', 0), ['Lightning Bolt']); eq(names(g, 'library', 0), ['Counterspell', 'Tarmogoyf']);
+    const g2 = game({ p0: { hand: ['Opt'], battlefield: ['Island'], library: ['Tarmogoyf', 'Lightning Bolt'] } });
+    castAndResolve(g2, 0, 'Opt', both({ chooseCards: [] })); eq(names(g2, 'hand', 0), ['Tarmogoyf']);
+  });
+  await C('Preordain', 'scry 2 (any number to the bottom, the rest on top in any order), then draw', () => {
+    const g = game({ p0: { hand: ['Preordain'], battlefield: ['Island'], library: ['Tarmogoyf', 'Lightning Bolt', 'Counterspell'] } });
+    let step = 0;
+    castAndResolve(g, 0, 'Preordain', both({ chooseCards: (g2, q) => { step++; if (step === 1) { eq(q.from.map(x => g2.obj[x].card), ['Tarmogoyf', 'Lightning Bolt'], 'looks at the top two'); return []; } return q.from.slice().reverse(); } }));
+    eq(names(g, 'hand', 0), ['Lightning Bolt'], 'the order was chosen'); eq(names(g, 'library', 0), ['Tarmogoyf', 'Counterspell']);
+  });
+  await C('Sleight of Hand', 'look at the top two: one into your hand, the other on the bottom', () => {
+    const g = game({ p0: { hand: ['Sleight of Hand'], battlefield: ['Island'], library: ['Tarmogoyf', 'Lightning Bolt', 'Counterspell'] } });
+    castAndResolve(g, 0, 'Sleight of Hand', both({ chooseCards: (g2, q) => [q.from.find(x => g2.obj[x].card === 'Lightning Bolt')] }));
+    eq(names(g, 'hand', 0), ['Lightning Bolt']); eq(names(g, 'library', 0), ['Counterspell', 'Tarmogoyf']);
+  });
+  await C('Stock Up', 'look at the top five: two into your hand, the rest on the bottom in any order', () => {
+    const lib = ['Tarmogoyf', 'Lightning Bolt', 'Counterspell', 'Brainstorm', 'Opt', 'Negate'];
+    const g = game({ p0: { hand: ['Stock Up'], battlefield: lands('Island', 3), library: lib } });
+    let step = 0;
+    castAndResolve(g, 0, 'Stock Up', both({ chooseCards: (g2, q) => { step++; if (step === 1) { eq(q.from.length, 5); return q.from.filter(x => ['Brainstorm', 'Opt'].includes(g2.obj[x].card)); } return q.from.slice().reverse(); } }));
+    eq(names(g, 'hand', 0).sort(), ['Brainstorm', 'Opt']); eq(names(g, 'library', 0), ['Negate', 'Counterspell', 'Lightning Bolt', 'Tarmogoyf']);
+  });
+  await C('Duress', 'target opponent reveals their hand; you choose a noncreature, nonland card; they discard it', () => {
+    const g = game({ p0: { hand: ['Duress'], battlefield: ['Swamp'] }, p1: { hand: ['Forest', 'Tarmogoyf', 'Counterspell', 'Rest in Peace'] } });
+    let offered, tg;
+    castAndResolve(g, 0, 'Duress', both({ chooseTargets: (g2, q) => { tg = q.options; return [{ player: 1 }]; }, chooseCards: (g2, q) => { offered = q.from.map(x => g2.obj[x].card).sort(); return [find(g2, 'Counterspell', 1, 'hand')]; } }));
+    eq(tg, [{ player: 1 }], 'only an opponent'); eq(offered, ['Counterspell', 'Rest in Peace']); eq(names(g, 'graveyard', 1), ['Counterspell']);
+  });
+  await C('Inquisition of Kozilek', 'you choose a nonland card with mana value 3 or less', () => {
+    const g = game({ p0: { hand: ['Inquisition of Kozilek'], battlefield: ['Swamp'] }, p1: { hand: ['Forest', 'Tarmogoyf', 'Cryptic Command', 'Oko, Thief of Crowns'] } });
+    let offered;
+    castAndResolve(g, 0, 'Inquisition of Kozilek', both({ chooseTargets: [{ player: 1 }], chooseCards: (g2, q) => { offered = q.from.map(x => g2.obj[x].card).sort(); return [find(g2, 'Oko, Thief of Crowns', 1, 'hand')]; } }));
+    eq(offered, ['Oko, Thief of Crowns', 'Tarmogoyf']); eq(names(g, 'graveyard', 1), ['Oko, Thief of Crowns']);
+  });
+  await C('Celestial Purge', 'exiles a black or red permanent only', () => {
+    const g = game({ p0: { hand: ['Celestial Purge'], battlefield: lands('Plains', 2) }, p1: { battlefield: ['Tarmogoyf', 'Orcish Bowmasters', 'Ragavan, Nimble Pilferer', 'Swamp'] } });
+    let offered;
+    castAndResolve(g, 0, 'Celestial Purge', both({ chooseTargets: (g2, q) => { offered = q.options.map(x => g2.obj[x.obj].card).sort(); return [{ obj: find(g2, 'Ragavan, Nimble Pilferer', 1, 'battlefield') }]; } }));
+    eq(offered, ['Orcish Bowmasters', 'Ragavan, Nimble Pilferer'], 'a land has no color'); eq(names(g, 'exile', 1), ['Ragavan, Nimble Pilferer']);
+  });
+  await C('Erode', 'destroys a creature or planeswalker; its controller may find a basic land, tapped, then shuffle; if they don\'t search, no shuffle', () => {
+    const g = game({ p0: { hand: ['Erode'], battlefield: ['Plains'] }, p1: { battlefield: ['Tarmogoyf'], library: ['Stomping Ground', 'Forest', 'Opt'] } });
+    let who, offered;
+    castAndResolve(g, 0, 'Erode', both({ chooseTargets: [{ obj: find(g, 'Tarmogoyf', 1, 'battlefield') }] }, { yesNo: (g2, q) => { who = q.who; return true; }, chooseCards: (g2, q) => { offered = q.from.map(x => g2.obj[x].card); return q.from.slice(0, 1); } }));
+    eq(who, 1, 'its controller decides'); eq(offered, ['Forest'], 'basic lands only'); eq(names(g, 'graveyard', 1), ['Tarmogoyf']);
+    const f = find(g, 'Forest', 1, 'battlefield'); ok(g.obj[f].tapped && g.obj[f].controller === 1, 'the land'); eq(E.events(g, 'shuffle').length, 1);
+    const g2 = game({ p0: { hand: ['Erode'], battlefield: ['Plains'] }, p1: { battlefield: ['Tarmogoyf'], library: ['Forest'] } });
+    castAndResolve(g2, 0, 'Erode', both({ chooseTargets: [{ obj: find(g2, 'Tarmogoyf', 1, 'battlefield') }] }, { yesNo: false }));
+    eq(E.events(g2, 'shuffle').length, 0); eq(names(g2, 'library', 1), ['Forest']);
+  });
+  await C('Strategic Betrayal', 'the opponent chooses a creature they control (not targeted, so hexproof doesn\'t stop it) and exiles it with their graveyard', () => {
+    const g = game({ p0: { hand: ['Strategic Betrayal'], battlefield: lands('Swamp', 2) }, p1: { battlefield: ['Tarmogoyf', 'Orcish Bowmasters'], graveyard: ['Lightning Bolt', 'Forest'] } });
+    g.effects.push({ layer: '6', ids: [find(g, 'Tarmogoyf', 1, 'battlefield')], op: { addAbilities: [{ kind: 'keyword', name: 'hexproof' }] }, ts: ++g.ts });
+    let who;
+    castAndResolve(g, 0, 'Strategic Betrayal', both({ chooseTargets: [{ player: 1 }] }, { chooseCards: (g2, q) => { who = q.who; return [find(g2, 'Tarmogoyf', 1, 'battlefield')]; } }));
+    eq(who, 1); eq(names(g, 'exile', 1).sort(), ['Forest', 'Lightning Bolt', 'Tarmogoyf']); eq(onField(g, 1), ['Orcish Bowmasters']);
+  });
+  await C('Meltdown', 'destroys each artifact with mana value X or less (X fixed as it resolves), and only artifacts', () => {
+    const g = game({ p0: { hand: ['Meltdown'], battlefield: lands('Mountain', 3) }, p1: { battlefield: ['Trinisphere', 'Damping Sphere', 'Tormod\'s Crypt', 'Tarmogoyf'] } });
+    castAndResolve(g, 0, 'Meltdown', both({ chooseX: 2 }));
+    eq(names(g, 'graveyard', 1).sort(), ['Damping Sphere', 'Tormod\'s Crypt']); eq(onField(g, 1), ['Tarmogoyf', 'Trinisphere']);
+  });
+  await C('Abandoned Air Temple', 'enters tapped unless you control a basic land; {3}{W},{T}: a +1/+1 counter on each creature you control, not on others', () => {
+    const g = game({ p0: { hand: ['Abandoned Air Temple'], battlefield: ['Stomping Ground'] } });
+    ok(g.obj[playLand(g, 0, 'Abandoned Air Temple', both())].tapped, 'untapped without a basic land');
+    const g2 = game({ p0: { hand: ['Abandoned Air Temple'], battlefield: lands('Plains', 4).concat(['Tarmogoyf', 'Llanowar Elves']) }, p1: { battlefield: ['Orcish Bowmasters'] } });
+    const t = playLand(g2, 0, 'Abandoned Air Temple', both()); ok(!g2.obj[t].tapped, 'tapped with a basic land');
+    g2.turn.priority = 0; const r = E.run(g2, E.activate(g2, 0, t, 2), both()); ok(r.ok, r.why); E.run(g2, E.priority(g2), both());
+    eq(g2.obj[find(g2, 'Tarmogoyf', 0, 'battlefield')].counters['+1/+1'], 1); eq(g2.obj[find(g2, 'Llanowar Elves', 0, 'battlefield')].counters['+1/+1'], 1);
+    eq(g2.obj[find(g2, 'Orcish Bowmasters', 1, 'battlefield')].counters['+1/+1'] || 0, 0);
+  });
+
   // ---------- the count ----------
   await T('top cards', 'every card counted as proven reads in full and was played by a test', () => {
     for (const n of PROVEN_ELSEWHERE) ok(def(n).playable, n + ' no longer reads in full');

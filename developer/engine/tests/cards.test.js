@@ -8,8 +8,9 @@ const DESIGN_TEST = ['Lightning Bolt', 'Llanowar Elves', 'Counterspell', 'Though
   'Chalice of the Void', 'Teferi\'s Protection', 'Mana Drain', 'Leyline of the Void', 'Rhystic Study', 'Thassa\'s Oracle', 'Rancor', 'Palace Jailer', 'Opalescence'];
 // The cards the rules core plays in full so far (all 32 since part 2). Every other card in the list must be refused.
 const PLAYS = DESIGN_TEST.slice();
-// Real cards whose wording the translator can't read yet: each must be refused, never half-played (a keyword not built: cascade; a clause: scry).
-const REFUSED = ['Bloodbraid Elf', 'Opt'];
+// Real cards whose wording the translator can't read yet: each must be refused, never half-played (a keyword not built: cascade; a clause: extra turns).
+// (Opt was the second example until scry was built for the most played cards.)
+const REFUSED = ['Bloodbraid Elf', 'Time Walk'];
 
 const both = (a = {}, b = {}) => ({ 0: player(a), 1: player(b) });
 const lands = (land, n) => Array(n).fill(land);
@@ -26,7 +27,7 @@ module.exports = async () => {
     for (const n of REFUSED) { const d = def(n); if (d.playable || !d.unread.length) throw new Error(n + ' should be refused with its unread words'); }
   });
   await T('design test', 'a refused card can\'t be cast (never half-played)', () => {
-    const g = game({ p0: { hand: ['Bloodbraid Elf', 'Opt'], battlefield: lands('Mountain', 2).concat(lands('Forest', 2), ['Island']) } });
+    const g = game({ p0: { hand: ['Bloodbraid Elf', 'Time Walk'], battlefield: lands('Mountain', 2).concat(lands('Forest', 2), ['Island']) } });
     ok(!E.actions(g, 0).some(a => a.act === 'cast'), 'a refused card was offered');
   });
 

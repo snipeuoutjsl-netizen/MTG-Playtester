@@ -179,6 +179,8 @@
     if (grp.controller === 'opponent' && (c.controller === ctx.controller)) return false;
     if (grp.zone && c.zone !== grp.zone) return false;
     if (grp.manaValueMax != null && c.manaValue > grp.manaValueMax) return false;
+    if (grp.manaValueMin != null && c.manaValue < grp.manaValueMin) return false;
+    if (grp.manaValueEq != null && c.manaValue !== grp.manaValueEq) return false;
     if (grp.colors && !grp.colors.some(k => c.colors.includes(k))) return false;
     if (grp.notColors && grp.notColors.some(k => c.colors.includes(k))) return false;
     if (grp.notToken) { const o = c.id != null ? g.obj[c.id] || (g.lki[c.id] || null) : null; if (!o || o.token) return false; }
