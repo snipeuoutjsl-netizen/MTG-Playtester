@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.164';
+const APP_VERSION = '0.99.165';
 const CHANGELOG = [
+  { v: '0.99.165', title: 'Elixirs in fights, softer light and easy-to-read speech', notes: ["SPEECH YOU CAN READ: what people in the Open World say now appears on a parchment bubble in a storybook serif, written sharp at your screen's own resolution over the light (it was tiny pixel text, smeared by the light layer).", "SOFTER LIGHT: the shafts of light are soft-edged, fainter and fewer, and there are none in rain, snow, fog, a sandstorm or ash, when the motes stop too and the warm sunlight fades. The light layer is shown pixel-sharp, and the night is drawn at half size to use less memory.", "ELIXIRS IN FIGHTS: in an Open World fight the Bag now holds your Elixirs too. Choose one and pick a card you have used on this expedition, before this fight or in it: every used copy is shuffled back into your library and no longer counts as used. Like a Potion, it costs no mana and no turn."] },
   { v: '0.99.164', title: 'Light in Alexandria and on the Wilds trail', notes: ["THE LIGHT STAYS PUT: motes, fireflies, falling leaves and shafts of light now stay where they are on the map as you walk, the way the birds do, instead of sliding along with the screen. Leaves fall from the trees around you and lie a moment before they fade; fireflies wander; shafts of light stand on the ground and brighten and fade as clouds pass.", "ALEXANDRIA TOWN, REBUILT: the town is now drawn the way the Open World is: its houses are built in the Open World's style in each place's colours, a paved square holds a new fountain, lamps stand along the roads, and the pier is planked. Everything casts the same pixel shadows, and the light layer lies over the town. The town keeps the Open World's time of day: come back at night and the windows, doors and lamps are lit.", "THE WILDS TRAIL, REBUILT: the trail's seven lands are drawn as lands of the Open World (the forest's trees, the goblins' tents, the bog's dead trees and pools, the hills, the grey crags, the wurm's rocky den and the snowy firs of Dragon peak), meeting raggedly, with shadows and the light layer."] },
   { v: '0.99.163', title: 'Light over the Open World', notes: ["SHADOWS: everything standing in the Open World casts a shadow of its own shape, in the map's own pixels: houses, trees, wells, waystones, lamps, signs, stalls, statues and the people, and you too. The sun moves through the day: shadows fall to the west in the morning, short at noon and long to the east at dusk, and only faintly under the moon. Houses, walls, cliffs and trees stand there in three dimensions: their sides and backs, though out of sight, cast shadow too, so a house in the morning shades the whole of its west side, and a building's shadow falls across the well beside it. Smoke and flames cast none.", "LIGHT: soft cloud shadows drift over the ground, bright things glow a little, the morning and evening light is warm, soft shafts of light lean with the sun, the water glints, motes drift by day and fireflies and embers by night, leaves fall, and the top and bottom of the view soften like a lens. At night the lamps, fires and doors and your lantern light the dark smoothly.", "LIGHTING in the Start menu: Full, Simple (shadows and the light of lamps at night) or Off (the map as before). If Full is too slow on a device it eases to Simple by itself. Calm motion (Settings, Accessibility) keeps the light still."] },
   { v: '0.99.162', title: 'The Wilds keeps it simple', notes: ["THE WILDS has rules of its own, a simpler Magic: it now leaves out a creature's upkeep cost (\"sacrifice it unless you pay\"). Palladia-Mors, the legend's reward, is a 7/7 with flying and trample there, and its Wilds text says it has no upkeep cost.", "FIXED: Markov Patrician in the Open World is a 3/1 with lifelink, as on the real card (it was a 0/1).", "FIXED: birds and bats flying over the Open World keep their place over the map as you walk; before, they moved along with the view when it scrolled."] },
@@ -22062,7 +22063,13 @@ function wildsItems(D, view) {
       out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPotion', disabled: !np || D.life >= max, title: !np ? 'You have no Potions (buy them at the Card Shop, Supplies)' : D.life >= max ? 'Your life is full' : null, onclick: owBattlePotion },
         h('b', { class: 'wd-rname', text: 'Potion' }), h('span', { class: 'wd-rpt', text: `×${np}` }), h('span', { class: 'wd-rnote', text: !np ? 'none left: buy them at the Card Shop (Supplies)' : D.life >= max ? 'your life is full' : `+${OW_POTION_LIFE} life, up to ${max}` })));
       const pp = owState().bag.petal, ok = D.phase === 'main' || D.phase === 'block';   // v0.99.155 a Lotus Petal: +1 mana this turn
-      if (pp) out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPetal', disabled: !ok, onclick: owBattlePetal }, h('b', { class: 'wd-rname', text: 'Lotus Petal' }), h('span', { class: 'wd-rpt', text: `×${pp}` }), h('span', { class: 'wd-rnote', text: `+1 mana this turn (you have ${D.mana})` }))); }
+      if (pp) out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdPetal', disabled: !ok, onclick: owBattlePetal }, h('b', { class: 'wd-rname', text: 'Lotus Petal' }), h('span', { class: 'wd-rpt', text: `×${pp}` }), h('span', { class: 'wd-rnote', text: `+1 mana this turn (you have ${D.mana})` })));
+      const ne = owState().bag.elixir, picks = owElixirPicks(D), live = D.phase !== 'won' && D.phase !== 'lost';   // v0.99.165 an Elixir: a card's uses back
+      if (D.elixirPick && ne && picks.length) return [h('button', { type: 'button', class: 'wd-row bag', id: 'wdElixirBack', onclick: () => { D.elixirPick = false; wildsRender(); } }, h('b', { class: 'wd-rname', text: '\u2190 Back' }), h('span', { class: 'wd-rpt', text: '' }), h('span', { class: 'wd-rnote', text: 'choose a card: all of its uses come back to your library' }))]
+        .concat(picks.map(([n, k]) => h('button', { type: 'button', class: 'wd-row bag', 'data-elixir': n, onclick: () => owBattleElixir(n) }, h('b', { class: 'wd-rname', text: n }), h('span', { class: 'wd-rpt', text: `${k} used` }), h('span', { class: 'wd-rnote', text: `${k === 1 ? 'it goes' : 'they go'} back into your library` }))));
+      D.elixirPick = false;
+      if (ne) out.push(h('button', { type: 'button', class: 'wd-row bag', id: 'wdElixir', disabled: !live || !picks.length, onclick: () => { D.elixirPick = true; wildsRender(); } }, h('b', { class: 'wd-rname', text: 'Elixir' }), h('span', { class: 'wd-rpt', text: `×${ne}` }), h('span', { class: 'wd-rnote', text: picks.length ? "a used card's uses back to your library" : 'no card used yet' })));
+    }
     for (const n of D.relics || []) out.push(h('div', { class: 'wd-row bag relic' }, h('b', { class: 'wd-rname', text: n }), h('span', { class: 'wd-rpt', text: 'relic' }), h('span', { class: 'wd-rnote', text: WILDS_RELIC_TEXT[WILDS_RELICS[n]] })));
     return out.length ? out : [none(D.stop && D.stop.world ? 'Your bag is empty.' : 'Your bag is empty. Potions work in the Open World.')];
   }
@@ -22530,6 +22537,7 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
       const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState())); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
   if (!owChat) return;
   const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
+  if (owLightLive()) { owChat.hd = { px, py, k }; return; }   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
@@ -23533,7 +23541,23 @@ function owDrawLight(r, st, ts) {
   const o = owHdCanvas(r); if (!o) return; const G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS), out = !G.dg && !G.inside;
   owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
     water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
-    lights: () => owLights(r, st, ox, oy), lantern: [r.fx * TS - ox + 8, r.fy * TS - oy + 8] }, ts);
+    lights: () => owLights(r, st, ox, oy), lantern: [r.fx * TS - ox + 8, r.fy * TS - oy + 8], grey: out && ['rain', 'snow', 'fog', 'sand', 'ash'].includes(owWeatherHere(st)) }, ts);
+  owDrawChatHd(o, o.width / r.cv.width, o.width);
+}
+// what a person says, written sharp over the light layer (in the map's pixels it was too small to read under the light): a storybook serif on
+// parchment, in a brown frame, with a tail down to whoever speaks (the owner's pick, 17 December 2026)
+function owDrawChatHd(o, S, vw) {
+  const C = owChat && owChat.hd; if (!C) return; owChat.hd = null; const c = o.getContext('2d'), f = Math.max(14, Math.round(5.4 * S)), pad = Math.round(f * 0.62), u = Math.max(1, Math.round(f / 13));
+  c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = C.k; c.font = `italic 600 ${f}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; c.textBaseline = 'middle';
+  const w = Math.ceil(c.measureText(owChat.text).width) + pad * 2, hh = Math.round(f * 1.55), px = Math.round(C.px * S), x = Math.max(6 * u, Math.min(vw - w - 6 * u, Math.round(px - w / 2))), y = Math.round(C.py * S - hh - 9 * u - (1 - C.k) * 3 * S);
+  const box = (x0, y0, w0, h0, r0) => { c.beginPath(); c.moveTo(x0 + r0, y0); c.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, r0); c.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, r0); c.arcTo(x0, y0 + h0, x0, y0, r0); c.arcTo(x0, y0, x0 + w0, y0, r0); c.closePath(); };
+  const tail = (d, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(px - 7 * u - d, y + hh - u); c.lineTo(px + 7 * u + d, y + hh - u); c.lineTo(px, y + hh + 8 * u + d * 1.4); c.closePath(); c.fill(); };
+  c.fillStyle = 'rgba(0,0,0,0.32)'; box(x + 3 * u, y + 4 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill();   // its shadow
+  c.fillStyle = '#1c1830'; box(x - 4 * u, y - 4 * u, w + 8 * u, hh + 8 * u, 7 * u); c.fill(); tail(4 * u, '#1c1830');   // the dark outline
+  c.fillStyle = '#6b4a22'; box(x - 2 * u, y - 2 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill(); tail(2 * u, '#6b4a22');   // the brown frame
+  const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, '#fbf1d8'); g.addColorStop(1, '#efdcae'); c.fillStyle = g; box(x, y, w, hh, 4 * u); c.fill(); tail(0, '#efdcae');   // the parchment
+  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 4 * u, y + u, w - 8 * u, u);   // a soft light along its top
+  c.fillStyle = '#2c1d0e'; c.fillText(owChat.text, x + pad, y + hh / 2 + u); c.restore();
 }
 // the light layer over any pixel scene (the Open World, Alexandria Town, the Wilds trail). o: the layer's canvas, laid over base (the scene's
 // canvas, its pixels at TS a tile). V: { key (its own motes and leaves), ox, oy (the corner of base on the map, in pixels), out (outdoors), clock,
@@ -23542,12 +23566,12 @@ function owDrawLight(r, st, ts) {
 // are as the view moves past them (the owner: they moved with the screen, as the birds did)
 function owLightLayer(o, base, V, ts) {
   const t0 = performance.now(), W = o.width, H = o.height, S = W / base.width, Wb = base.width, Hb = base.height, T = TS * S, { ox, oy, out } = V;
-  const k = out ? owDark(V.clock) : 0, day = 1 - k, sun = owSun(V.clock), still = owStill(), full = owLightFull();
+  const k = out ? owDark(V.clock) : 0, day = 1 - k, sun = owSun(V.clock), still = owStill(), full = owLightFull(), grey = !!V.grey;   // grey: rain, snow, fog, sand or ash: no sun to speak of
   const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, W, H); c.imageSmoothingEnabled = true;
   const P = (x, y) => [(x - ox) * S, (y - oy) * S], x0 = Math.floor(ox / TS) - 1, y0 = Math.floor(oy / TS) - 1, x1 = Math.ceil((ox + Wb) / TS) + 1, y1 = Math.ceil((oy + Hb) / TS) + 1;
   const pool = OW_HD.pools[V.key] || (OW_HD.pools[V.key] = { parts: [], leaves: [], t: ts }), dt = Math.min(0.1, Math.max(0, (ts - pool.t) / 1000)); pool.t = ts;
   // the clouds' shadows, soft-edged (in Full the map draws none of its own): drawn small, then scaled up smoothly
-  if (full && out && day > 0.05) { const t = still ? 0 : ts, dX = t * OW_WIND[0], dY = t * OW_WIND[1], q = 1 / 8, C = owHdBuf('cl', Wb * q, Hb * q), cc = C.getContext('2d');
+  if (full && out && !grey && day > 0.05) { const t = still ? 0 : ts, dX = t * OW_WIND[0], dY = t * OW_WIND[1], q = 1 / 8, C = owHdBuf('cl', Wb * q, Hb * q), cc = C.getContext('2d');
     cc.clearRect(0, 0, C.width, C.height); cc.imageSmoothingEnabled = true; cc.fillStyle = '#000';
     const i0 = Math.floor((ox - dX - 240) / OW_CLOUD_W), i1 = Math.floor((ox - dX + Wb) / OW_CLOUD_W), j0 = Math.floor((oy - dY - 120) / OW_CLOUD_H), j1 = Math.floor((oy - dY + Hb) / OW_CLOUD_H);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (wwHash(i, j, 91) > 0.62) continue; const cv = owCloudShape(i, j);
@@ -23559,15 +23583,17 @@ function owLightLayer(o, base, V, ts) {
   // from the sun; each one brightens and fades slowly, as the clouds pass
   if (full && out && day > 0) { const east = sun.sx < 0, sx = east ? W : 0, g = c.createLinearGradient(sx, 0, W - sx, H);
     g.addColorStop(0, `rgba(255,${Math.round(214 - sun.low * 40)},${Math.round(150 - sun.low * 50)},${(0.42 * day).toFixed(3)})`); g.addColorStop(1, `rgba(90,110,170,${(0.18 * day).toFixed(3)})`);
-    c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
-    c.save(); c.globalCompositeOperation = 'screen'; const CW = 112, CH = 96, lean = -sun.sx * 0.55;
-    for (let j = Math.floor(oy / CH) - 1; j <= Math.floor((oy + Hb) / CH) + 2; j++) for (let i = Math.floor(ox / CW) - 2; i <= Math.floor((ox + Wb) / CW) + 2; i++) {
-      if (wwHash(i, j, 201) > 0.42) continue; const fx = i * CW + wwHash(i, j, 202) * CW, fy = j * CH + wwHash(i, j, 203) * CH, len = 70 + wwHash(i, j, 204) * 60, bw = 8 + wwHash(i, j, 205) * 14;
-      const br = still ? 0.8 : 0.55 + 0.45 * Math.sin(ts / 5200 + wwHash(i, j, 206) * 6.3), a = 0.15 * day * br; if (a < 0.01) continue;
-      const [bx, by] = P(fx, fy), [tx, ty] = P(fx + len * lean, fy - len); if (Math.max(bx, tx) + bw * S < 0 || Math.min(bx, tx) - bw * S > W || by < 0 || ty > H) continue;
-      const gg = c.createLinearGradient(tx, ty, bx, by); gg.addColorStop(0, `rgba(255,240,200,${a.toFixed(3)})`); gg.addColorStop(0.75, `rgba(255,240,200,${(a * 0.35).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,240,200,0)');
-      c.fillStyle = gg; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + bw * S, ty); c.lineTo(bx + bw * S * 1.3, by); c.lineTo(bx - bw * S * 0.3, by); c.fill(); }
-    c.restore(); }
+    c.save(); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = grey ? 0.35 : 1; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+    if (!grey) { const q = 1 / 4, B = owHdBuf('sf', W * q, H * q), bc = B.getContext('2d'), Q = q * S, CW = 150, CH = 120, lean = -sun.sx * 0.5; let any = false;   // soft shafts of light: drawn small, then scaled up smoothly, so they have no edges
+      bc.clearRect(0, 0, B.width, B.height);
+      for (let j = Math.floor(oy / CH) - 1; j <= Math.floor((oy + Hb) / CH) + 3; j++) for (let i = Math.floor(ox / CW) - 2; i <= Math.floor((ox + Wb) / CW) + 2; i++) {
+        if (wwHash(i, j, 201) > 0.3) continue; const fx = i * CW + wwHash(i, j, 202) * CW, fy = j * CH + wwHash(i, j, 203) * CH, len = 200 + wwHash(i, j, 204) * 120, bw = 10 + wwHash(i, j, 205) * 10;
+        const br = still ? 0.75 : 0.5 + 0.5 * Math.sin(ts / 6400 + wwHash(i, j, 206) * 6.3), a = 0.11 * day * br; if (a < 0.008) continue;
+        const bx = (fx - ox) * Q, by = (fy - oy) * Q, tx = (fx + len * lean - ox) * Q, ty = (fy - len - oy) * Q, w2 = bw * Q;
+        const gg = bc.createLinearGradient(tx, ty, bx, by); gg.addColorStop(0, `rgba(255,240,205,${a.toFixed(3)})`); gg.addColorStop(0.6, `rgba(255,240,205,${(a * 0.6).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,240,205,0)');
+        bc.fillStyle = gg; bc.beginPath(); bc.moveTo(tx - w2 / 2, ty); bc.lineTo(tx + w2 / 2, ty); bc.lineTo(bx + w2, by); bc.lineTo(bx - w2, by); bc.fill(); any = true; }
+      if (any) { const sm = owSoft('sf2', B, B.width, B.height, 3); c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(sm, 0, 0, W, H); c.restore(); } }
+  }
   // glints on the water: small stars of light that come and go
   if (out && !still) { const gl = owGlowOf('255,255,240'); c.save(); c.globalCompositeOperation = 'lighter';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!V.water(x, y)) continue; const ph = (ts / 1400 + wwHash(x, y, 70) * 9) % 4; if (ph > 1) continue;
@@ -23575,15 +23601,15 @@ function owLightLayer(o, base, V, ts) {
       c.globalAlpha = 0.8 * day + 0.1; c.fillStyle = '#ffffff'; c.fillRect(px - s, py - 0.6 * S, s * 2, 1.2 * S); c.fillRect(px - 0.6 * S, py - s, 1.2 * S, s * 2); }
     c.restore(); }
   // the night: a cool dark, lit smoothly by the lamps, fires and doors and by your lantern
-  if (k > 0) { const D = owHdBuf('d', W, H), d = D.getContext('2d'), cut = owCutGlow(), lamp = owLampGlow();
-    d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(10,16,52,${(0.78 * k).toFixed(3)})`; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
+  if (k > 0) { const D = owHdBuf('d', W / 2, H / 2), d = D.getContext('2d'), cut = owCutGlow(), lamp = owLampGlow();   // at half size: it is soft anyway, and a quarter of the memory
+    d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(10,16,52,${(0.78 * k).toFixed(3)})`; d.fillRect(0, 0, D.width, D.height); d.globalCompositeOperation = 'destination-out'; d.setTransform(D.width / W, 0, 0, D.height / H, 0, 0);
     const L = V.lights().map(([lx, ly, R]) => [lx * S, ly * S, R * S * 1.25]), fl = (x, y) => still ? 1 : 1 + Math.sin(ts / 90 + x) * 0.03 + Math.sin(ts / 37 + y) * 0.02;
     for (const [lx, ly, R] of V.lantern ? L.concat([[V.lantern[0] * S, V.lantern[1] * S, T * 2.2]]) : L) { const R2 = R * fl(lx, ly); d.drawImage(cut, lx - R2, ly - R2, R2 * 2, R2 * 2); }
-    c.drawImage(D, 0, 0); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * k;
+    d.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(D, 0, 0, W, H); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * k;
     for (const [lx, ly, R] of L) c.drawImage(lamp, lx - R * 0.8, ly - R * 0.8, R * 1.6, R * 1.6);
     c.restore(); }
   // motes of pollen by day, fireflies by night: each floats in its own place on the map, drifts on the wind, and fades in and out where it is
-  if (full && out && !still) { const night = k > 0.4, n = night ? 46 : 30, M = 24, wx = OW_WIND[0] * 1000 * 0.5, wy = OW_WIND[1] * 1000 * 0.5, now = ts / 1000;
+  if (full && out && !still && !grey) { const night = k > 0.4, n = night ? 46 : 30, M = 24, wx = OW_WIND[0] * 1000 * 0.5, wy = OW_WIND[1] * 1000 * 0.5, now = ts / 1000;
     const born = q => { q.x = ox - M + Math.random() * (Wb + 2 * M); q.y = oy - M + Math.random() * (Hb + 2 * M); q.age = 0; q.life = 4 + Math.random() * 6; q.p = Math.random() * 9; q.s = 0.5 + Math.random() * 0.9; q.night = night; q.warm = Math.random() < 0.2; return q; };
     while (pool.parts.length < n) { const q = born({}); q.age = Math.random() * q.life; pool.parts.push(q); } pool.parts.length = n;
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -25403,7 +25429,7 @@ function owSpringDlg(id) {
 }
 function owItems() {
   const st = owState(), e = owExp(st), ws = wildsState(), used = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]);
-  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`,
+  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back, here or in a fight). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`,
     `Lotus Petals: ${st.bag.petal} (+1 mana for a turn, in a fight). Bait: ${townState().bait} (for the fishing spots).${st.lantern ? ' A Lantern lights your way at night.' : ''}`,   // v0.99.155
     `Curios: ${st.curios.length} of ${OW_CURIOS.length}.${st.mounts.length ? ` Mounts: ${st.mounts.map(m => OW_MOUNTS[m].short).join(', ')}${owRiding(st) ? ` (riding the ${OW_MOUNTS[st.riding].short})` : ''}.` : ''}`,
     'Buy more at the Card Shop in town (Supplies) and the shops of the towns out here. Enemies drop them too.'];
@@ -25423,6 +25449,23 @@ function owBattlePotion() {
   const D = wildsDuel, st = owState(); if (!D || !D.stop || !D.stop.world || !st.bag.potion || D.phase === 'won' || D.phase === 'lost') return;
   const max = D.maxLife || 20; if (D.life >= max) { D.why = `Your life is full (${D.life}).`; wildsRender(); return; }
   st.bag.potion--; owSave(st); const was = D.life; D.life = Math.min(max, D.life + OW_POTION_LIFE); D.hits.push({ id: 'you', t: '+' + (D.life - was), heal: true }); wildsLog(D, `You drink a Potion: +${D.life - was} life.`); wildsRender();
+}
+// v0.99.165 an Elixir in a fight (Open World fights only; the owner: "in fights too"): no mana, no turn. Choose a card used on this expedition, before
+// this fight or in it (its graveyard); every used copy of it is shuffled back into your library and it no longer counts as used, as an Elixir
+// does out on the map
+function owElixirPicks(D) {
+  const st = owState(), ws = wildsState(), m = new Map();
+  for (const [n, k] of Object.entries(st.used || {})) if (k > 0 && ws.deck[n]) m.set(n, Math.min(k, ws.deck[n]));
+  for (const n of D.gy || []) if (ws.deck[n]) m.set(n, (m.get(n) || 0) + 1);
+  return [...m.entries()];
+}
+function owBattleElixir(n) {
+  const D = wildsDuel, st = owState(), ws = wildsState(); if (!D || !D.stop || !D.stop.world || !st.bag.elixir || D.phase === 'won' || D.phase === 'lost' || !ws.deck[n]) return;
+  const before = Math.min((st.used || {})[n] || 0, ws.deck[n]); let k = 0; for (let i = D.gy.length - 1; i >= 0; i--) if (D.gy[i] === n) { D.gy.splice(i, 1); k++; }
+  if (!before && !k) return;
+  st.bag.elixir--; if (st.used) delete st.used[n]; owSave(st);
+  for (let i = 0; i < before + k; i++) D.lib.push(n); wildsShuffle(D.lib); D.elixirPick = false;
+  D.hits.push({ id: 'you', t: 'Elixir', heal: true }); wildsLog(D, `You drink an Elixir: ${before + k === 1 ? 'a' : before + k} ${n} ${before + k === 1 ? 'is' : 'are'} back in your library.`); wildsRender();
 }
 // ---- after a fight: experience, drops, what was used
 const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300, legend: t => 35 * t, hunt: t => 25 * t, rival: t => 15 * t + 10, beast: t => 40 * t };   // v0.99.159 duelists and great beasts

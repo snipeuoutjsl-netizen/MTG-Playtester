@@ -55,7 +55,7 @@ function owSpringDlg(id) {
 }
 function owItems() {
   const st = owState(), e = owExp(st), ws = wildsState(), used = Object.entries(st.used || {}).filter(([n, k]) => k > 0 && ws.deck[n]);
-  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`,
+  const lines = [`Potions: ${st.bag.potion} (+${OW_POTION_LIFE} life; life ${e.life}/${e.max}). Elixirs: ${st.bag.elixir} (one card's uses back, here or in a fight). Repels: ${st.bag.repel}${st.repel ? ` (one working: ${st.repel} steps left)` : ''}.`,
     `Lotus Petals: ${st.bag.petal} (+1 mana for a turn, in a fight). Bait: ${townState().bait} (for the fishing spots).${st.lantern ? ' A Lantern lights your way at night.' : ''}`,   // v0.99.155
     `Curios: ${st.curios.length} of ${OW_CURIOS.length}.${st.mounts.length ? ` Mounts: ${st.mounts.map(m => OW_MOUNTS[m].short).join(', ')}${owRiding(st) ? ` (riding the ${OW_MOUNTS[st.riding].short})` : ''}.` : ''}`,
     'Buy more at the Card Shop in town (Supplies) and the shops of the towns out here. Enemies drop them too.'];
@@ -75,6 +75,23 @@ function owBattlePotion() {
   const D = wildsDuel, st = owState(); if (!D || !D.stop || !D.stop.world || !st.bag.potion || D.phase === 'won' || D.phase === 'lost') return;
   const max = D.maxLife || 20; if (D.life >= max) { D.why = `Your life is full (${D.life}).`; wildsRender(); return; }
   st.bag.potion--; owSave(st); const was = D.life; D.life = Math.min(max, D.life + OW_POTION_LIFE); D.hits.push({ id: 'you', t: '+' + (D.life - was), heal: true }); wildsLog(D, `You drink a Potion: +${D.life - was} life.`); wildsRender();
+}
+// v0.99.165 an Elixir in a fight (Open World fights only; the owner: "in fights too"): no mana, no turn. Choose a card used on this expedition, before
+// this fight or in it (its graveyard); every used copy of it is shuffled back into your library and it no longer counts as used, as an Elixir
+// does out on the map
+function owElixirPicks(D) {
+  const st = owState(), ws = wildsState(), m = new Map();
+  for (const [n, k] of Object.entries(st.used || {})) if (k > 0 && ws.deck[n]) m.set(n, Math.min(k, ws.deck[n]));
+  for (const n of D.gy || []) if (ws.deck[n]) m.set(n, (m.get(n) || 0) + 1);
+  return [...m.entries()];
+}
+function owBattleElixir(n) {
+  const D = wildsDuel, st = owState(), ws = wildsState(); if (!D || !D.stop || !D.stop.world || !st.bag.elixir || D.phase === 'won' || D.phase === 'lost' || !ws.deck[n]) return;
+  const before = Math.min((st.used || {})[n] || 0, ws.deck[n]); let k = 0; for (let i = D.gy.length - 1; i >= 0; i--) if (D.gy[i] === n) { D.gy.splice(i, 1); k++; }
+  if (!before && !k) return;
+  st.bag.elixir--; if (st.used) delete st.used[n]; owSave(st);
+  for (let i = 0; i < before + k; i++) D.lib.push(n); wildsShuffle(D.lib); D.elixirPick = false;
+  D.hits.push({ id: 'you', t: 'Elixir', heal: true }); wildsLog(D, `You drink an Elixir: ${before + k === 1 ? 'a' : before + k} ${n} ${before + k === 1 ? 'is' : 'are'} back in your library.`); wildsRender();
 }
 // ---- after a fight: experience, drops, what was used
 const OW_XP = { wild: t => 5 * t, guard: t => 12 * t, boss: t => 50 * t, shrine: () => 300, legend: t => 35 * t, hunt: t => 25 * t, rival: t => 15 * t + 10, beast: t => 40 * t };   // v0.99.159 duelists and great beasts

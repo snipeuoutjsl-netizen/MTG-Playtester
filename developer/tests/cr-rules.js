@@ -4594,6 +4594,23 @@ const { setup } = require('./common.js');
       X('closeTown')(); X('openWilds')(); await W(150); shut(); o.trail = !!document.querySelector('#wildsRoot .wm-stage .ow-hd') && [...X('OW_SH').scene.keys()].some(k => /^trail\|/.test(k));
       X('settings').owLight = keep; if (calm) document.body.classList.add('a11y-calm'); return o; });
     return owCheck(r, { stay: true, leaves: true, town: true, lamps: true, trail: true }); });
+  // v0.99.165 an Elixir in a fight: a used card's uses back to the fight's library
+  await T('UI wilds 24', "An Elixir in an Open World fight: the Bag shows it with how many you have; it opens a list of the cards used on this expedition (before this fight and in its graveyard); choosing one shuffles every used copy back into your library, no longer counted as used, and takes one Elixir; with nothing used the Elixir can't be chosen", async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); const ws = X('wildsState')(), names = Object.keys(ws.deck).filter(n => ws.deck[n] >= 2), A = names[0], B = names[1];
+      { const s = X('owState')(); s.bag.elixir = 2; s.used = {}; X('owSave')(s); }
+      X('openWorld')(); await W(200); shut(); X('owEncounter')(X('WILDS_REGIONS').find(x => x.id === 'G')); await W(800);
+      const D = X('wildsDuel'), view = () => { D.uiPhase = D.phase; D.ui = 'bag'; X('wildsRender')(); return document.querySelector('#wdElixir'); };
+      let b = view(); o.none = !!b && b.disabled;
+      { const s = X('owState')(); s.used = { [A]: 1 }; X('owSave')(s); } D.gy.push(B); const lib0 = D.lib.length;
+      b = view(); o.open = !!b && !b.disabled && /×2/.test(b.textContent); b.click(); await W(30);
+      o.list = [...document.querySelectorAll('[data-elixir]')].map(x => x.dataset.elixir).sort().join() === [A, B].sort().join();
+      document.querySelector(`[data-elixir="${B}"]`).click(); await W(30);
+      o.gy = !D.gy.includes(B) && D.lib.length === lib0 + 1 && X('owState')().bag.elixir === 1;
+      view(); document.querySelector('#wdElixir').click(); await W(30); document.querySelector(`[data-elixir="${A}"]`).click(); await W(30);
+      const s2 = X('owState')(); o.used = !s2.used[A] && D.lib.length === lib0 + 2 && s2.bag.elixir === 0 && !document.querySelector('#wdElixir');
+      X('wildsEnd')(D, true); return o; });
+    return owCheck(r, { none: true, open: true, list: true, gy: true, used: true }); });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
