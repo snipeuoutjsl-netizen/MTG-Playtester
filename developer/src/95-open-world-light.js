@@ -1,0 +1,205 @@
+// ---- v0.99.163 Light over the Open World (the owner: "a slightly more detailed almost HD-2D style, with better shadows, particle effects, lighting";
+// after the example: "the shadows need a little more pixilation ... Those shadows look like ovals. Let's put a lot of effort into the shadowing").
+// Two parts, both only outdoors in the Open World (a dungeon or a room gets the glow and colour only):
+// 1. Pixel shadows, drawn into the map's own canvas (so they have its big pixels) after the ground and before anyone walking on it. Every
+//    house, tree, well, waystone, lamp, sign, stall and statue casts the shadow of its own shape: its silhouette is found by drawing its tile and
+//    the bare ground under it and keeping the pixels that differ; each pixel's height is how far it stands above the object's foot in its column;
+//    the shadow is that silhouette laid on the ground, flipped, squashed and leaning away from the sun. The sun moves through the day: shadows fall
+//    to the west in the morning, short at noon, long to the east at dusk, and faint under the moon. A shadow has a lighter rim, a dark contact
+//    line where the object meets the ground, and never darkens the object itself. You cast one too. Computed once for each 16 x 16 tiles and each
+//    step of the sun, then reused.
+// 2. A light layer over the map at the screen's full resolution: soft cloud shadows, a gentle glow on bright things, warm light from the sun's
+//    side and soft shafts of light, glints on water, drifting motes, falling leaves and fireflies, the lamps, fires and your lantern lighting
+//    the night smoothly, a slight blur at the top and bottom of the view, and colour grading.
+// The Start menu's Lighting command picks Full, Simple (shadows, night lights and water glints only) or Off (the old look). Calm motion
+// (Settings, Accessibility) or a system's reduced motion keeps the light still: no particles, flicker or glints. If the light layer is too
+// slow on a device it eases itself to Simple for the session.
+const OW_SH_CHUNK = 16, OW_SH_CAP = 26, OW_SH_TINT = [16, 22, 58];
+const OW_SH = { masks: new Map(), imgs: new Map(), old: new Map(), key: '', hero: new Map() };
+const OW_CASTERS = 'TthKSCHFVYNfn$RwlmqcdLDEp';   // the things standing on the ground (water, boats and fishing spots are left out)
+// the solid things, by their height in pixels: they stand in three dimensions, so their sides and backs, though out of sight, cast shadow too
+// (the owner). Their whole footprint is swept along the sun's way by their height. Everything else (lamps, signs, wells, statues, people) is thin,
+// and casts the shape it shows.
+const OW_VOLUME = { R: 22, d: 22, H: 24, K: 18, D: 18, T: 14, h: 14 };
+const owLightMode = () => { const m = settings.owLight; return m === 'simple' || m === 'off' ? m : 'full'; };
+const owLightLive = () => owLightMode() !== 'off';
+const OW_LIGHT_NAMES = { full: 'Full', simple: 'Simple', off: 'Off' };
+// the sun: f runs from 0 at dawn to 1 at dusk; sx and sy are how far a pixel of height 1 throws its shadow across and down
+function owSun(clock) {
+  let c = clock || 0; if (c >= OW_DAWN) c -= OW_DAY; const f = Math.max(0, Math.min(1, (c + 15) / (OW_NIGHT + 15))), low = Math.abs(f - 0.5) * 2;
+  const step = Math.round(f * 24), g = step / 24, lo = Math.abs(g - 0.5) * 2;   // in 25 steps, so the shadows are reused
+  return { f, step, sx: (g - 0.5) * 1.7, sy: 0.28 + 0.4 * lo, low };
+}
+// is this tile something standing on the ground?
+function owCasts(G, st, x, y) {
+  const t = owTile(G, x, y); if (OW_CASTERS.includes(t)) return true;
+  if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t) && 'vgIx'.includes(t);   // closed gates, vines and barriers; ice and water ways are flat
+  return false;
+}
+// what the shadows depend on besides the map: what has opened, been taken or beaten, and the night (lamps and windows)
+const owShadowKey = (st, G) => [G.dg || '', G.inside ? 'in' : '', (st.ways || []).join(), (st.revived || []).join(), (st.legends || []).join(), (st.bosses || []).join(), (st.caches || []).length, owIsNight(st) ? 1 : 0].join('|');
+// the silhouettes of a chunk of 16 x 16 tiles: a mask of the standing pixels with a margin round it, and each pixel's height above its foot
+function owShadowMask(G, st, ci, cj) {
+  const k = ci + ',' + cj; if (OW_SH.masks.has(k)) return OW_SH.masks.get(k);
+  const N = OW_SH_CHUNK, tx0 = ci * N - 2, ty0 = cj * N - 2, TW = N + 4, TH = N + 6, W = TW * TS, H = TH * TS;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, real = mk(), later = mk(), bare = [mk(), mk(), mk()], ts = 0;
+  const rc = real.getContext('2d'), lc = later.getContext('2d'), bc = bare.map(c => c.getContext('2d')), vol = new Uint8Array(W * H); let any = false;
+  for (let y = ty0; y < ty0 + TH; y++) for (let x = tx0; x < tx0 + TW; x++) {
+    if (x < 0 || y < 0 || x >= G.w || y >= G.h || !owCasts(G, st, x, y)) continue; any = true; const px = (x - tx0) * TS, py = (y - ty0) * TS, row = G.g[y], was = row[x];
+    const vh = OW_VOLUME[owTile(G, x, y)] || 0; if (vh) for (let b = 0; b < TS; b++) vol.fill(vh, (py + b) * W + px, (py + b) * W + px + TS);
+    try { owDrawTile(rc, G, st, x, y, px, py, ts); owDrawTile(lc, G, st, x, y, px, py, 1337); ['.', '_', '='].forEach((g, i) => { row[x] = g; owDrawTile(bc[i], G, st, x, y, px, py, ts); }); } catch (e) { /* drawn as far as it went */ } finally { row[x] = was; }
+  }
+  const M = new Uint8Array(W * H), hgt = new Int16Array(W * H).fill(-1);
+  if (any) {
+    const a = rc.getImageData(0, 0, W, H).data, a2 = lc.getImageData(0, 0, W, H).data, b = bc.map(c => c.getImageData(0, 0, W, H).data);
+    // a standing pixel: drawn the same at two moments (no smoke, flame or glow) and different from every kind of bare ground
+    for (let i = 0, p = 0; i < M.length; i++, p += 4) { if (!a[p + 3] || a2[p] !== a[p] || a2[p + 1] !== a[p + 1] || a2[p + 2] !== a[p + 2]) continue; let same = false; for (const d of b) if (d[p] === a[p] && d[p + 1] === a[p + 1] && d[p + 2] === a[p + 2]) { same = true; break; } if (!same) M[i] = 1; }
+    // from the bottom up: a pixel's height is how far above its foot it stands, the lowest standing pixel below it in its column, across gaps of up
+    // to 6 pixels (a well's roof stands on its posts); a column that runs off the bottom has no foot here
+    for (let x = 0; x < W; x++) { let foot = -1, gap = 0;
+      for (let y = H - 1; y >= 0; y--) { const i = y * W + x; if (!M[i]) { if (foot >= 0 && ++gap > 6) foot = -1; continue; } gap = 0; if (foot < 0) foot = y === H - 1 ? 1e6 : y; const hh = foot - y; if (foot < 1e6 && hh <= OW_SH_CAP) hgt[i] = hh; } }
+  }
+  const m = { M, hgt, vol, W, H, any }; OW_SH.masks.set(k, m); if (OW_SH.masks.size > 48) OW_SH.masks.delete(OW_SH.masks.keys().next().value); return m;
+}
+// lay the shadows on the ground: levels 1 rim, 2 shadow, 3 the contact line under a foot. m: mask, heights and volumes (W x H), into dst (dw x dh),
+// whose (0, 0) is (ox, oy) in the mask. A solid thing's shadow falls on the ground and on thin things beside it, never on solid things (a wood's
+// trees don't shade each other); a thin thing's shadow falls on the ground only
+function owCastInto(m, W, H, sun, dst, dw, dh, ox, oy) {
+  const { M, hgt, vol } = m;
+  const put = (X, Y, lv, solid) => { const dx = X - ox, dy = Y - oy; if (dx < 0 || dy < 0 || dx >= dw || dy >= dh) return;
+    if (X >= 0 && Y >= 0 && X < W && Y < H) { const q = Y * W + X; if (M[q] && (!solid || (vol && vol[q]))) return; } const j = dy * dw + dx; if (dst[j] < lv) dst[j] = lv; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!M[i]) continue; const v = vol ? vol[i] : 0;
+    if (v) { for (let t = 1; t <= v; t++) put(x + Math.round(t * sun.sx), y + Math.round(t * sun.sy), 2, true); if (!(y + 1 < H && M[i + W])) put(x, y + 1, 3, true); continue; }
+    const hh = hgt[i]; if (hh < 0) continue; const foot = y + hh;
+    put(x + Math.round(hh * sun.sx), foot + 1 + Math.round(hh * sun.sy), 2, false);
+    if (hh === 0 && !(foot + 1 < H && M[(foot + 1) * W + x])) put(x, foot + 1, 3, false); }
+  for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) { const j = y * dw + x; if (dst[j] !== 2) continue;   // the rim: a shadow pixel beside bare ground
+    const open = (a, b) => { if (a < 0 || b < 0 || a >= dw || b >= dh) return false; if (dst[b * dw + a]) return false; const X = a + ox, Y = b + oy; return !(X >= 0 && Y >= 0 && X < W && Y < H && M[Y * W + X]); };
+    if (open(x - 1, y) || open(x + 1, y) || open(x, y - 1) || open(x, y + 1)) dst[j] = 1; }
+}
+const OW_SH_ALPHA = [0, 0.72, 1, 1.3];
+function owLevelsCanvas(L, w, h) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), im = ctx.createImageData(w, h), d = im.data;
+  for (let j = 0; j < L.length; j++) if (L[j]) { const p = j * 4; d[p] = OW_SH_TINT[0]; d[p + 1] = OW_SH_TINT[1]; d[p + 2] = OW_SH_TINT[2]; d[p + 3] = Math.min(255, Math.round(OW_SH_ALPHA[L[j]] * 120)); }
+  ctx.putImageData(im, 0, 0); return cv;
+}
+// a chunk's shadows for one step of the sun. budget: how many chunks may still be worked out this frame (one, so walking never stutters); while a
+// chunk waits its turn, its shadows from the nearest step of the sun already worked out stand in
+function owShadowChunk(G, st, ci, cj, sun, budget) {
+  const k = ci + ',' + cj + ',' + sun.step; if (OW_SH.imgs.has(k)) return OW_SH.imgs.get(k);
+  if (budget && budget.n <= 0) { for (const pool of [OW_SH.imgs, OW_SH.old]) for (let d = 0; d <= 24; d++) for (const s2 of d ? [sun.step - d, sun.step + d] : [sun.step]) { const k2 = ci + ',' + cj + ',' + s2; if (pool.has(k2)) return pool.get(k2); } return null; }
+  if (budget) budget.n--;
+  const m = owShadowMask(G, st, ci, cj), n = OW_SH_CHUNK * TS; let cv = null;
+  if (m.any) { const L = new Uint8Array(n * n); owCastInto(m, m.W, m.H, sun, L, n, n, 2 * TS, 2 * TS); if (L.some(v => v)) cv = owLevelsCanvas(L, n, n); }
+  OW_SH.imgs.set(k, cv); if (OW_SH.imgs.size > 96) OW_SH.imgs.delete(OW_SH.imgs.keys().next().value); return cv;
+}
+// how dark the shadows are: full by day, faint under the moon, none in a dungeon or a room
+const owShadowAlpha = (st, G) => G.dg || G.inside ? 0 : 1 - owDark(st.clock) * 0.78;
+// the map's shadows (from owDraw, after the ground and before anyone on it)
+function owDrawShadows(ctx, r, st, ox, oy) {
+  if (!owLightLive()) return; const G = r.G, a = owShadowAlpha(st, G); if (a <= 0.02) return;
+  const key = owShadowKey(st, G); if (key !== OW_SH.key || OW_SH.G !== G) { OW_SH.old = OW_SH.G === G ? OW_SH.imgs : new Map(); OW_SH.key = key; OW_SH.G = G; OW_SH.masks.clear(); OW_SH.imgs = new Map(); }   // what was there stands in while the new shadows are worked out
+  const sun = owSun(st.clock), n = OW_SH_CHUNK * TS, W = r.vw * TS, H = r.vh * TS, budget = { n: OW_SH.imgs.size || OW_SH.old.size ? 1 : 99 };   // the first time, all at once
+  ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false;
+  for (let cj = Math.floor(oy / n); cj <= Math.floor((oy + H) / n); cj++) for (let ci = Math.floor(ox / n); ci <= Math.floor((ox + W) / n); ci++) {
+    if (ci < 0 || cj < 0 || ci * n >= G.w * TS || cj * n >= G.h * TS) continue; const cv = owShadowChunk(G, st, ci, cj, sun, budget); if (cv) ctx.drawImage(cv, ci * n - ox, cj * n - oy); }
+  ctx.restore();
+}
+// your own shadow, from the frame you are drawn with (from owDraw, just before you)
+function owDrawHeroShadow(ctx, r, st, hx, hy, fr, pal, flip) {
+  if (!owLightLive()) return; const a = owShadowAlpha(st, r.G); if (a <= 0.02) return; const sun = owSun(st.clock), k = [r.dir, r.moving ? r.step : 0, flip ? 1 : 0, sun.step].join();
+  let s = OW_SH.hero.get(k);
+  if (s === undefined) { const W = 16, H = 16, c = document.createElement('canvas'); c.width = W; c.height = H; townSprite(c.getContext('2d'), fr, pal, 2, 2, 1, flip);
+    const d = c.getContext('2d').getImageData(0, 0, W, H).data, M = new Uint8Array(W * H), hgt = new Int16Array(W * H).fill(-1); for (let i = 0; i < M.length; i++) M[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+    let foot = -1; for (let y = H - 1; y >= 0 && foot < 0; y--) for (let x = 0; x < W; x++) if (M[y * W + x]) { foot = y; break; }
+    for (let i = 0; i < M.length; i++) if (M[i]) { const hh = foot - Math.floor(i / W); if (hh >= 0) hgt[i] = Math.round(hh * 0.9); }
+    const dw = 48, dh = 32, L = new Uint8Array(dw * dh); owCastInto({ M, hgt }, W, H, sun, L, dw, dh, -16, -8);
+    s = L.some(v => v) ? owLevelsCanvas(L, dw, dh) : null; OW_SH.hero.set(k, s); if (OW_SH.hero.size > 80) OW_SH.hero.clear(); }
+  if (s) { ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false; ctx.drawImage(s, hx - 16, hy - 8); ctx.restore(); }
+}
+// ---- the light layer. Blurs are made by drawing small and scaling up smoothly (fast everywhere, Safari included); glows are drawn once and reused.
+const OW_HD = { parts: [], leaves: [], slow: 0, eased: false, bufs: {}, spr: {} };
+const owLightFull = () => owLightMode() === 'full' && !OW_HD.eased;
+function owHdBuf(k, W, H) { let c = OW_HD.bufs[k]; if (!c) c = OW_HD.bufs[k] = document.createElement('canvas'); W = Math.max(1, Math.round(W)); H = Math.max(1, Math.round(H)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } return c; }
+// a round glow of one colour, or the cut-out a light makes in the dark: 64 pixels across, drawn once
+function owGlow(k, stops) {
+  if (OW_HD.spr[k]) return OW_HD.spr[k]; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, col] of stops) g.addColorStop(at, col); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (OW_HD.spr[k] = c);
+}
+const owGlowOf = rgb => owGlow('g' + rgb, [[0, `rgba(${rgb},1)`], [0.25, `rgba(${rgb},0.45)`], [1, `rgba(${rgb},0)`]]);
+const owCutGlow = () => owGlow('cut', [[0, 'rgba(0,0,0,1)'], [0.45, 'rgba(0,0,0,0.75)'], [1, 'rgba(0,0,0,0)']]);
+const owLampGlow = () => owGlow('lamp', [[0, 'rgba(255,150,60,1)'], [0.5, 'rgba(255,120,50,0.35)'], [1, 'rgba(255,110,40,0)']]);
+// a soft copy of a canvas: drawn at 1/f of its size, then (when it is drawn back up) smoothed
+function owSoft(k, src, W, H, f) { const h1 = owHdBuf(k + '1', W / 2, H / 2), x1 = h1.getContext('2d'); x1.imageSmoothingEnabled = true; x1.globalCompositeOperation = 'copy'; x1.drawImage(src, 0, 0, h1.width, h1.height);
+  const h2 = owHdBuf(k + '2', W / f, H / f), x2 = h2.getContext('2d'); x2.imageSmoothingEnabled = true; x2.globalCompositeOperation = 'copy'; x2.drawImage(h1, 0, 0, h2.width, h2.height); return h2; }
+// the canvas over the map, the size of the map on screen
+function owHdCanvas(r) {
+  let o = r.hd; if (!owLightLive()) { if (o) o.style.display = 'none'; return null; }
+  if (!o || !o.isConnected) { o = r.hd = h('canvas', { class: 'ow-hd', 'aria-hidden': 'true' }); r.cv.after(o); }
+  const b = r.cv.getBoundingClientRect(), pb = r.cv.parentNode.getBoundingClientRect(), touch = matchMedia('(pointer: coarse)').matches, dpr = Math.min(touch ? 1 : 1.5, devicePixelRatio || 1);
+  const W = Math.max(1, Math.round(b.width * dpr)), H = Math.max(1, Math.round(b.height * dpr)); if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  Object.assign(o.style, { display: 'block', left: (b.left - pb.left) + 'px', top: (b.top - pb.top) + 'px', width: b.width + 'px', height: b.height + 'px' }); return o;
+}
+function owDrawLight(r, st, ts) {
+  const o = owHdCanvas(r); if (!o) return; const t0 = performance.now();
+  const W = o.width, H = o.height, S = W / r.cv.width, G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS), T = TS * S;
+  const out = !G.dg && !G.inside, k = out ? owDark(st.clock) : 0, day = 1 - k, sun = owSun(st.clock), still = owStill(), full = owLightFull();
+  const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(r.cv, 0, 0, W, H); c.imageSmoothingEnabled = true;
+  const P = (x, y) => [(x * TS - ox) * S, (y * TS - oy) * S], x0 = Math.floor(cx) - 1, y0 = Math.floor(cy) - 1, x1 = Math.ceil(cx + r.vw) + 1, y1 = Math.ceil(cy + r.vh) + 1;
+  // the clouds' shadows, soft-edged (in Full the map draws none of its own): drawn small, then scaled up smoothly
+  if (full && out && day > 0.05) { const t = still ? 0 : ts, dX = t * OW_WIND[0], dY = t * OW_WIND[1], Wb = r.vw * TS, Hb = r.vh * TS, q = 1 / 8, C = owHdBuf('cl', Wb * q, Hb * q), cc = C.getContext('2d');
+    cc.clearRect(0, 0, C.width, C.height); cc.imageSmoothingEnabled = true; cc.fillStyle = '#000';
+    const i0 = Math.floor((ox - dX - 240) / OW_CLOUD_W), i1 = Math.floor((ox - dX + Wb) / OW_CLOUD_W), j0 = Math.floor((oy - dY - 120) / OW_CLOUD_H), j1 = Math.floor((oy - dY + Hb) / OW_CLOUD_H);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (wwHash(i, j, 91) > 0.62) continue; const cv = owCloudShape(i, j);
+      cc.drawImage(cv, (i * OW_CLOUD_W + wwHash(i, j, 92) * (OW_CLOUD_W - cv.width * 4) + dX - ox) * q, (j * OW_CLOUD_H + wwHash(i, j, 93) * (OW_CLOUD_H - cv.height * 4) + dY - oy) * q, cv.width * 4 * q, cv.height * 4 * q); }
+    c.save(); c.globalAlpha = 0.2 * day; c.drawImage(C, 0, 0, W, H); c.restore(); }
+  // richer colour and contrast (the picture laid over itself in soft light), and a gentle glow on bright things
+  if (full) { const sm = owSoft('bl', o, W, H, 6); c.save(); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = k > 0.5 ? 0.15 : 0.32; c.drawImage(o, 0, 0); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.09 * day + 0.08; c.drawImage(sm, 0, 0, W, H); c.restore(); }
+  // the day's light: warm from the sun's side, cooler away from it, and soft shafts of light
+  if (full && out && day > 0) { const east = sun.sx < 0, sx = east ? W : 0, g = c.createLinearGradient(sx, 0, W - sx, H);
+    g.addColorStop(0, `rgba(255,${Math.round(214 - sun.low * 40)},${Math.round(150 - sun.low * 50)},${(0.42 * day).toFixed(3)})`); g.addColorStop(1, `rgba(90,110,170,${(0.18 * day).toFixed(3)})`);
+    c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+    c.save(); c.globalCompositeOperation = 'screen'; const sw = still ? 0 : Math.sin(ts / 4000), lean = H * 0.45 * (east ? -1 : 1), gg = c.createLinearGradient(0, 0, 0, H);
+    gg.addColorStop(0, `rgba(255,240,200,${(0.13 * day).toFixed(3)})`); gg.addColorStop(0.7, `rgba(255,240,200,${(0.04 * day).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = gg;
+    for (let i = 0; i < 4; i++) { const bx = W * (0.15 + i * 0.27) + sw * T * 0.4, bw = T * (1.2 + (i % 2) * 1.1); c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx + bw, 0); c.lineTo(bx + bw - lean, H); c.lineTo(bx - lean, H); c.fill(); }
+    c.restore(); }
+  // glints on the water: small stars of light that come and go
+  if (out && !still) { const gl = owGlowOf('255,255,240'); c.save(); c.globalCompositeOperation = 'lighter';
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!'~z'.includes(owTile(G, x, y))) continue; const ph = (ts / 1400 + wwHash(x, y, 70) * 9) % 4; if (ph > 1) continue;
+      const [px, py] = P(x + wwHash(x, y, 72), y + wwHash(x, y, 74)), s = Math.sin(ph * Math.PI) * T * 0.09; c.globalAlpha = 0.5 * (day * 0.8 + 0.2); c.drawImage(gl, px - s * 1.6, py - s * 1.6, s * 3.2, s * 3.2);
+      c.globalAlpha = 0.8 * day + 0.1; c.fillStyle = '#ffffff'; c.fillRect(px - s, py - 0.6 * S, s * 2, 1.2 * S); c.fillRect(px - 0.6 * S, py - s, 1.2 * S, s * 2); }
+    c.restore(); }
+  // the night: a cool dark, lit smoothly by the lamps, fires and doors and by your lantern
+  if (k > 0) { const D = owHdBuf('d', W, H), d = D.getContext('2d'), hx = (r.fx * TS - ox) * S + T / 2, hy = (r.fy * TS - oy) * S + T / 2, cut = owCutGlow(), lamp = owLampGlow();
+    d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(10,16,52,${(0.78 * k).toFixed(3)})`; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
+    const L = owLights(r, st, ox, oy).map(([lx, ly, R]) => [lx * S, ly * S, R * S * 1.25]), fl = (x, y) => still ? 1 : 1 + Math.sin(ts / 90 + x) * 0.03 + Math.sin(ts / 37 + y) * 0.02;
+    for (const [lx, ly, R] of L.concat([[hx, hy, T * 2.2]])) { const R2 = R * fl(lx, ly); d.drawImage(cut, lx - R2, ly - R2, R2 * 2, R2 * 2); }
+    c.drawImage(D, 0, 0); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * k;
+    for (const [lx, ly, R] of L) c.drawImage(lamp, lx - R * 0.8, ly - R * 0.8, R * 1.6, R * 1.6);
+    c.restore(); }
+  // motes of pollen by day, fireflies and embers by night, and leaves falling (none indoors, none with calm motion)
+  if (full && out && !still) { const now = ts / 1000, n = k > 0.4 ? 60 : 34;
+    while (OW_HD.parts.length < n) OW_HD.parts.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 1.2, p: Math.random() * 9, s: 0.4 + Math.random() * 0.8 }); OW_HD.parts.length = n;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (const q of OW_HD.parts) { const X = ((((q.x + now * 0.004 * q.z + Math.sin(now * 0.6 + q.p) * 0.01) % 1) * W - (ox * S * 0.15 * q.z)) % W + W) % W, Y = (((q.y - now * 0.006 * q.z) % 1) + 1) % 1 * H;
+      const tw = 0.5 + 0.5 * Math.sin(now * 2 + q.p * 3), rad = T * 0.12 * q.s * q.z * (k > 0.4 ? 1.7 : 1);
+      c.globalAlpha = (k > 0.4 ? 0.9 : 0.45) * tw; c.drawImage(owGlowOf(k > 0.4 ? (q.p > 6 ? '255,150,60' : '200,255,140') : '255,246,210'), X - rad, Y - rad, rad * 2, rad * 2); }
+    c.restore();
+    if (OW_HD.leaves.length < 12) OW_HD.leaves.push({ x: Math.random(), y: -Math.random() * 0.3, v: 0.03 + Math.random() * 0.04, p: Math.random() * 6, c: ['#c8762a', '#e0a040', '#7aa03a', '#a85a2a'][Math.floor(Math.random() * 4)] });
+    for (const l of OW_HD.leaves) { l.y += l.v / 60; if (l.y > 1.05) { l.y = -0.05; l.x = Math.random(); }
+      c.save(); c.translate((l.x + Math.sin(ts / 700 + l.p) * 0.02) * W, l.y * H); c.rotate(Math.sin(ts / 400 + l.p) * 1.2); c.globalAlpha = 0.85 * (day * 0.7 + 0.3); c.fillStyle = l.c; c.fillRect(-T * 0.09, -T * 0.045, T * 0.18, T * 0.09); c.restore(); } }
+  // depth: the top and bottom of the view soften like a lens focused on the middle; then a vignette
+  if (full) { const sm = owSoft('ts', o, W, H, 5), sh = sm.height / H, n = 10, band = H * 0.25;   // the soft copy laid over each band in strips that fade towards the middle
+    c.save(); c.imageSmoothingEnabled = true;
+    for (let i = 0; i < n; i++) { const y = band * i / n, hh = band / n + 1, al = 1 - i / n; c.globalAlpha = al; c.drawImage(sm, 0, y * sh, sm.width, hh * sh, 0, y, W, hh); c.drawImage(sm, 0, (H - y - hh) * sh, sm.width, hh * sh, 0, H - y - hh, W, hh); }
+    c.restore();
+    c.save(); c.globalCompositeOperation = 'multiply'; const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); v.addColorStop(0, '#ffffff'); v.addColorStop(1, k > 0 ? '#3c3c6e' : '#cdbeaf'); c.fillStyle = v; c.fillRect(0, 0, W, H); c.restore(); }
+  // too slow here: ease to Simple for this session (a phone or a small handheld)
+  if (full) { const ms = performance.now() - t0; OW_HD.slow = ms > 14 ? OW_HD.slow + 1 : Math.max(0, OW_HD.slow - 2); if (OW_HD.slow > 90) { OW_HD.eased = true; OW_HD.parts = []; OW_HD.leaves = []; } }
+}
+// the Start menu's Lighting command: Full, Simple, Off, and round again
+function owLightCycle() {
+  const order = ['full', 'simple', 'off'], next = order[(order.indexOf(owLightMode()) + 1) % 3]; settings.owLight = next; saveSettings(); OW_HD.eased = false; OW_HD.slow = 0; OW_SH.masks.clear(); OW_SH.imgs.clear(); OW_SH.old.clear();
+  owSay(next === 'full' ? 'Lighting: Full. Shadows, light, glints, motes and leaves.' : next === 'simple' ? 'Lighting: Simple. Shadows and the light of lamps at night, nothing more.' : 'Lighting: Off. The map as it was drawn first.');
+  return next;
+}

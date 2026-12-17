@@ -4182,7 +4182,7 @@ const { setup } = require('./common.js');
       const door = X('wwDoorAt')('G'); walk(239, door[0], door[1]); o.door = (st().dg || {}).id + ' ' + st().nights; set({ dg: null, x: X('WW_ARRIVE')[0], y: X('WW_ARRIVE')[1] }); X('owView')();
       walk(239); o.first = /Night falls/.test(dlg()) && press(/Go on/) && !dlg(); o.night = bar() + ' ' + st().nights; walk(239); o.second = !dlg() && /Night falls/.test(say());
       set({ fresh: false }); walk(359); o.dawn = `${bar()} ${st().day} ${st().fresh} ${/new bounties/.test(say())}`;
-      const light = c => { set({ clock: c, x: 37, y: 54 }); X('owRun').x = X('owRun').fx = 37; X('owRun').y = X('owRun').fy = 54; X('owDraw')(1000); const cv = q('#wildsRoot .ow-cv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length * 0.75); }, day = light(50), dusk = light(225), dark = light(280); o.dark = dark < dusk && dusk < day && dark < day * 0.75;
+      const light = c => { set({ clock: c, x: 37, y: 54 }); X('owRun').x = X('owRun').fx = 37; X('owRun').y = X('owRun').fy = 54; X('owDraw')(1000); const hd = q('#wildsRoot .ow-hd'), cv = hd && hd.style.display === 'block' ? hd : q('#wildsRoot .ow-cv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length * 0.75); }, day = light(50), dusk = light(225), dark = light(280); o.dark = dark < dusk && dusk < day && dark < day * 0.75;
       // the creatures: owFight is caught, so only who comes is looked at
       const got = []; window.__owCatch = S => got.push(S); X('window.__owFight = owFight; owFight = S => window.__owCatch(S)'); const avg = L => L.reduce((a, p) => a + p[1] * (X('WILDS_FOES')[p[0]].p + X('WILDS_FOES')[p[0]].t), 0) / L.reduce((a, p) => a + p[1], 0);
       o.lands = X('WILDS_REGIONS').filter(g => g.tier).map(g => { const take = c => { got.length = 0; set({ clock: c }); for (let k = 0; k < 60; k++) X('owEncounter')(g); return got.slice(); }, N = take(280), D = take(50), only = X('owNightOnly')(g), names = L => new Set(L.flatMap(S => S.foes)); return `${only.length}${avg(g.night.pool) > avg(g.pool) ? '>' : '?'}${N.every(S => S.night && /, at night$/.test(S.name) && S.foes.every(n => g.night.pool.some(p => p[0] === n))) && only.every(n => names(N).has(n)) ? 'y' : 'n'}${D.every(S => !S.night && S.foes.every(n => g.pool.some(p => p[0] === n))) && !only.some(n => names(D).has(n)) ? 'y' : 'n'}`; }).join(' ');
@@ -4450,7 +4450,7 @@ const { setup } = require('./common.js');
       d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
     const want = { full: 'true true true true', down: 'Items', items: 'true Items', back: true, shut: true, due: 'true quests', btn: true, tap: 'true' };
-    const bad = Object.keys(want).filter(k => r[k] !== want[k]); if (!/^Journal,Items,Gear,Deck,Map,Bestiary,Curios,Save,To town,Close \| Journal \| true true 5$/.test(r.menu)) bad.push('menu'); if (!/^true \S/.test(r.place || '')) bad.push('place');
+    const bad = Object.keys(want).filter(k => r[k] !== want[k]); if (!/^Journal,Items,Gear,Deck,Map,Bestiary,Curios,Lighting: (Full|Simple|Off)( \(eased\))?,Save,To town,Close \| Journal \| true true 5$/.test(r.menu)) bad.push('menu'); if (!/^true \S/.test(r.place || '')) bad.push('place');
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
   await T('UI wilds 19', "Duelists, the hound, great beasts, companions and renown (v0.99.159): a duelist stands by a road in every land; step into their sight and they see you (a !), walk up and challenge you; beating one pays coins and renown, and they will only duel again the next day, for half; a stray hound by the camp follows you once you whistle, takes the tile you leave, and with it you dig up treasure buried that day; with an emblem a great beast stands in a land you have walked, its fight has two lives and pays a pack; a companion hired at an inn starts every fight on your side with a tip about the strongest enemy, counts the wins and leaves if it falls; enough renown gives a new title on the menu card and free inns", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), all = s => [...document.querySelectorAll('#wildsRoot ' + s)];
@@ -4547,6 +4547,37 @@ const { setup } = require('./common.js');
       o.still = X('owStill')(); o.count = a.length > 0; o.kept = b.filter(p => shifted.includes(p)).length === b.length && b.length > 0; o.fresh = JSON.stringify(c) === JSON.stringify(a);
       return o; });
     return { ok: r.still === false && r.count === true && r.kept === true && r.fresh === true, why: JSON.stringify(r) }; });
+  // v0.99.163 light over the Open World (src/95-open-world-light.js): pixel shadows cast from each thing's own shape, and the Lighting command
+  await T('UI wilds 22', "Light over the Open World: a well casts a shadow of its own shape in the map's pixels (more than a few pixels, with a lighter rim and a dark contact line under its foot, never on the well itself), to the west in the morning, to the east at dusk and shorter at noon; you cast one too; the Start menu's Lighting goes Full, Simple, Off and back, and is kept in the settings; Off draws no shadows and hides the light layer; Full draws its motes and leaves, Simple none, and calm motion none", async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); const keep = X('settings').owLight, calm = document.body.classList.contains('a11y-calm'); X('settings').owLight = 'full';
+      X('openWorld')(); await W(200); shut(); const st = X('owState')(), G = X('owGrid')(Object.assign({}, st, { room: null, dg: null })), N = X('OW_SH_CHUNK'), TS = X('TS');
+      let wx = -1, wy = -1; for (let y = 0; y < G.h && wx < 0; y++) for (let x = 0; x < G.w; x++) if (G.g[y][x] === 'w') { wx = x; wy = y; break; }
+      const ci = Math.floor(wx / N), cj = Math.floor(wy / N), m = X('owShadowMask')(G, st, ci, cj), lx = (wx - ci * N + 2) * TS, ly = (wy - cj * N + 2) * TS;
+      let own = 0; for (let y = ly - 16; y < ly + 16; y++) for (let x = lx; x < lx + 16; x++) if (m.M[y * m.W + x]) own++;
+      const only = { M: new Uint8Array(m.M.length), hgt: new Int16Array(m.hgt.length).fill(-1) };   // the well alone, so its neighbours' shadows don't count
+      for (let y = ly - 16; y < ly + 16; y++) for (let x = lx; x < lx + 16; x++) { const i = y * m.W + x; only.M[i] = m.M[i]; only.hgt[i] = m.hgt[i]; }
+      const cast = clock => { const sun = X('owSun')(clock), n = N * TS, L = new Uint8Array(n * n); X('owCastInto')(only, m.W, m.H, sun, L, n, n, 2 * TS, 2 * TS);
+        let k = 0, sx = 0, lo = 1e9, hi = -1, lv = new Set(), onWell = 0; const bx = lx - 2 * TS, by = ly - 2 * TS;
+        for (let y = by - 8; y < by + 40; y++) for (let x = bx - 30; x < bx + 46; x++) { if (x < 0 || y < 0 || x >= n || y >= n) continue; const v = L[y * n + x]; if (!v) continue; k++; sx += x; lo = Math.min(lo, y); hi = Math.max(hi, y); lv.add(v); if (m.M[(y + 2 * TS) * m.W + x + 2 * TS]) onWell++; }
+        return { k, cx: k ? sx / k - (bx + 8) : 0, tall: hi - lo, lv: [...lv].sort().join(''), onWell }; };
+      const am = cast(60), pm = cast(225), noon = cast(110);
+      o.well = wx >= 0 && own > 20; o.morning = am.k > 12 && am.cx < -1 && am.onWell === 0 && am.lv === '123'; o.dusk = pm.k > 12 && pm.cx > 1 && pm.onWell === 0; o.noon = noon.tall < pm.tall;
+      o.amDetail = `${am.k} ${am.cx.toFixed(1)} ${am.lv} / ${pm.k} ${pm.cx.toFixed(1)} / tall ${noon.tall}<${pm.tall}`;
+      // you cast one too: drawn into the map before you
+      const r = X('owRun'); const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const c = cv.getContext('2d');
+      X('owDrawHeroShadow')(c, r, st, 24, 16, X('TOWN_HERO').down[0], r.pal || X('TOWN_HERO_PAL'), false); const d = c.getImageData(0, 0, 64, 48).data; let hs = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) hs++; o.hero = hs > 6;
+      // the Lighting command and what each setting draws
+      const order = []; for (let i = 0; i < 3; i++) order.push(X('owLightCycle')()); o.cycle = order.join() + ' ' + X('settings').owLight;   // full -> simple -> off -> full
+      const frames = async n => { for (let i = 0; i < n; i++) { X('owDraw')(performance.now()); await W(16); } };
+      X('settings').owLight = 'off'; X('OW_HD').parts = []; await frames(3); const hd = document.querySelector('#wildsRoot .ow-hd');
+      const before = (() => { const c2 = document.createElement('canvas'); c2.width = 64; c2.height = 64; X('owDrawShadows')(c2.getContext('2d'), r, st, 0, 0); return c2.getContext('2d').getImageData(0, 0, 64, 64).data.some(v => v); })();
+      o.off = !before && (!hd || hd.style.display === 'none');
+      X('settings').owLight = 'simple'; X('OW_HD').parts = []; await frames(4); o.simple = X('OW_HD').parts.length === 0 && !!document.querySelector('#wildsRoot .ow-hd') && document.querySelector('#wildsRoot .ow-hd').style.display === 'block';
+      X('settings').owLight = 'full'; X('OW_HD').eased = false; X('OW_HD').slow = 0; await frames(4); o.full = calm || X('OW_HD').parts.length > 0;
+      document.body.classList.add('a11y-calm'); X('OW_HD').parts = []; await frames(4); o.calm = X('OW_HD').parts.length === 0; if (!calm) document.body.classList.remove('a11y-calm');
+      X('settings').owLight = keep; return o; });
+    return { ok: r.well === true && r.morning === true && r.dusk === true && r.noon === true && r.hero === true && r.cycle === 'simple,off,full full' && r.off === true && r.simple === true && r.full === true && r.calm === true, why: JSON.stringify(r) }; });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
