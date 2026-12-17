@@ -18,7 +18,7 @@ function owDrawSky(ctx, r, st, ox, oy, ts) {
   if (r.G.dg || r.G.inside) return;
   const W = r.vw * TS, H = r.vh * TS, still = owStill(), t = still ? 0 : ts, dark = owDark(st.clock), dX = t * OW_WIND[0], dY = t * OW_WIND[1];
   // the clouds: their shadows pass over everything on the ground, you included
-  const a = 0.17 * (1 - dark * 0.85); if (a > 0.01) {
+  const a = owLightFull() ? 0 : 0.17 * (1 - dark * 0.85); if (a > 0.01) {   // v0.99.163 with Full lighting the light layer draws them soft-edged
     ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false;
     const i0 = Math.floor((ox - dX - 4 * 60) / OW_CLOUD_W), i1 = Math.floor((ox - dX + W) / OW_CLOUD_W), j0 = Math.floor((oy - dY - 4 * 30) / OW_CLOUD_H), j1 = Math.floor((oy - dY + H) / OW_CLOUD_H);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {

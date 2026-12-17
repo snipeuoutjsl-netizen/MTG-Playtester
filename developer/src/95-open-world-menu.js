@@ -19,6 +19,7 @@ function owMenu() {
     item('Journal', owJournal, { badge: due, title: 'What to do next, your quests and your progress' }), item('Items', owItems), item('Gear', owGearDlg), item('Deck', () => wildsDeckDlg(owDeckLock())),
     item('Map', owMapDlg), item('Bestiary', () => owBook(), { badge: pages }), item('Curios', owCurios),
     ...(st.mounts.length ? [item(owRiding(st) ? 'Get down' : 'Ride', () => owRide(), { stay: true, disabled: !owRiding(st) && !!(st.dg || st.room), title: !owRiding(st) && (st.dg || st.room) ? 'Only outdoors' : '' })] : []),
+    item(`Lighting: ${OW_LIGHT_NAMES[owLightMode()]}${OW_HD.eased && owLightMode() === 'full' ? ' (eased)' : ''}`, () => { owLightCycle(); owMenu(); }, { stay: true, title: 'Full, Simple or Off: the shadows, light and effects over the map' }),
     item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
     item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
   const hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { townSprite(hero.getContext('2d'), TOWN_HERO.down[0], (owRun && owRun.pal) || TOWN_HERO_PAL, 4, 4, 1, false); } catch (err) { /* no sprite */ }

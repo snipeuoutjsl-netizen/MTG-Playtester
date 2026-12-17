@@ -43,7 +43,7 @@ function owLights(r, st, ox, oy) {
   return L;
 }
 function owDrawDark(ctx, r, st, ox, oy, ts) {
-  const k = owDark(st.clock); if (k <= 0 || r.G.dg || r.G.inside) return;
+  const k = owDark(st.clock); if (k <= 0 || r.G.dg || r.G.inside || owLightLive()) return;   // v0.99.163 with the lighting on, the light layer lights the night
   const low = 1 - k, mix = (a, b) => Math.round(a * k + b * low), col = `${mix(8, 120)},${mix(12, 52)},${mix(52, 20)}`;   // a low sun is warm, the night is blue
   const W = r.vw * TS, H = r.vh * TS, q = 4, L = owLights(r, st, ox, oy), base = 0.66 * k, rings = [1, 0.74, 0.42, 0.1].map(a => `rgba(${col},${(base * a).toFixed(3)})`);
   for (let y = 0; y < H; y += q) { let from = 0, was = -1;
