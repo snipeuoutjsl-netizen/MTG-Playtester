@@ -49,17 +49,23 @@ function owShadowMask(G, st, ci, cj) {
     const vh = OW_VOLUME[owTile(G, x, y)] || 0; if (vh) for (let b = 0; b < TS; b++) vol.fill(vh, (py + b) * W + px, (py + b) * W + px + TS);
     try { owDrawTile(rc, G, st, x, y, px, py, ts); owDrawTile(lc, G, st, x, y, px, py, 1337); ['.', '_', '='].forEach((g, i) => { row[x] = g; owDrawTile(bc[i], G, st, x, y, px, py, ts); }); } catch (e) { /* drawn as far as it went */ } finally { row[x] = was; }
   }
+  const m = any ? owMaskFrom(real, later, bare, vol, W, H) : { M: new Uint8Array(W * H), hgt: new Int16Array(W * H).fill(-1), vol, W, H };
+  m.any = any; OW_SH.masks.set(k, m); if (OW_SH.masks.size > 48) OW_SH.masks.delete(OW_SH.masks.keys().next().value); return m;
+}
+// a mask of standing pixels from a picture drawn at two moments and the same place drawn bare (one or more kinds of ground). allow (optional): a
+// Uint8Array of the pixels that may stand (the rest is ground, whatever it looks like)
+function owMaskFrom(real, later, bare, vol, W, H, allow) {
   const M = new Uint8Array(W * H), hgt = new Int16Array(W * H).fill(-1);
-  if (any) {
-    const a = rc.getImageData(0, 0, W, H).data, a2 = lc.getImageData(0, 0, W, H).data, b = bc.map(c => c.getImageData(0, 0, W, H).data);
+  {
+    const a = real.getContext('2d').getImageData(0, 0, W, H).data, a2 = later.getContext('2d').getImageData(0, 0, W, H).data, b = bare.map(c => c.getContext('2d').getImageData(0, 0, W, H).data);
     // a standing pixel: drawn the same at two moments (no smoke, flame or glow) and different from every kind of bare ground
-    for (let i = 0, p = 0; i < M.length; i++, p += 4) { if (!a[p + 3] || a2[p] !== a[p] || a2[p + 1] !== a[p + 1] || a2[p + 2] !== a[p + 2]) continue; let same = false; for (const d of b) if (d[p] === a[p] && d[p + 1] === a[p + 1] && d[p + 2] === a[p + 2]) { same = true; break; } if (!same) M[i] = 1; }
+    for (let i = 0, p = 0; i < M.length; i++, p += 4) { if ((allow && !allow[i]) || !a[p + 3] || a2[p] !== a[p] || a2[p + 1] !== a[p + 1] || a2[p + 2] !== a[p + 2]) continue; let same = false; for (const d of b) if (d[p] === a[p] && d[p + 1] === a[p + 1] && d[p + 2] === a[p + 2]) { same = true; break; } if (!same) M[i] = 1; }
     // from the bottom up: a pixel's height is how far above its foot it stands, the lowest standing pixel below it in its column, across gaps of up
     // to 6 pixels (a well's roof stands on its posts); a column that runs off the bottom has no foot here
     for (let x = 0; x < W; x++) { let foot = -1, gap = 0;
       for (let y = H - 1; y >= 0; y--) { const i = y * W + x; if (!M[i]) { if (foot >= 0 && ++gap > 6) foot = -1; continue; } gap = 0; if (foot < 0) foot = y === H - 1 ? 1e6 : y; const hh = foot - y; if (foot < 1e6 && hh <= OW_SH_CAP) hgt[i] = hh; } }
   }
-  const m = { M, hgt, vol, W, H, any }; OW_SH.masks.set(k, m); if (OW_SH.masks.size > 48) OW_SH.masks.delete(OW_SH.masks.keys().next().value); return m;
+  return { M, hgt, vol, W, H, any: true };
 }
 // lay the shadows on the ground: levels 1 rim, 2 shadow, 3 the contact line under a foot. m: mask, heights and volumes (W x H), into dst (dw x dh),
 // whose (0, 0) is (ox, oy) in the mask. A solid thing's shadow falls on the ground and on thin things beside it, never on solid things (a wood's
@@ -105,9 +111,19 @@ function owDrawShadows(ctx, r, st, ox, oy) {
     if (ci < 0 || cj < 0 || ci * n >= G.w * TS || cj * n >= G.h * TS) continue; const cv = owShadowChunk(G, st, ci, cj, sun, budget); if (cv) ctx.drawImage(cv, ci * n - ox, cj * n - oy); }
   ctx.restore();
 }
+// the shadows of a still scene (Alexandria Town, the Wilds trail), worked out from the whole picture: make() gives { real, later, bare, vol, allow }.
+// The mask is kept per key (what the scene shows), the shadows per key and step of the sun
+function owSceneShadows(ctx, key, clock, make) {
+  if (!owLightLive()) return; const a = 1 - owDark(clock) * 0.78; if (a <= 0.02) return;
+  const S = OW_SH.scene || (OW_SH.scene = new Map()); let e = S.get(key);
+  if (!e) { const q = make(), W = q.real.width, H = q.real.height; e = { m: owMaskFrom(q.real, q.later, q.bare, q.vol, W, H, q.allow), imgs: new Map() }; S.set(key, e); if (S.size > 8) S.delete(S.keys().next().value); }
+  const sun = owSun(clock); let cv = e.imgs.get(sun.step);
+  if (cv === undefined) { const { m } = e, L = new Uint8Array(m.W * m.H); owCastInto(m, m.W, m.H, sun, L, m.W, m.H, 0, 0); cv = L.some(v => v) ? owLevelsCanvas(L, m.W, m.H) : null; e.imgs.set(sun.step, cv); }
+  if (cv) { ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, 0, 0); ctx.restore(); }
+}
 // your own shadow, from the frame you are drawn with (from owDraw, just before you)
 function owDrawHeroShadow(ctx, r, st, hx, hy, fr, pal, flip) {
-  if (!owLightLive()) return; const a = owShadowAlpha(st, r.G); if (a <= 0.02) return; const sun = owSun(st.clock), k = [r.dir, r.moving ? r.step : 0, flip ? 1 : 0, sun.step].join();
+  if (!owLightLive()) return; const a = r.G ? owShadowAlpha(st, r.G) : 1 - owDark(st.clock) * 0.78; if (a <= 0.02) return; const sun = owSun(st.clock), k = [r.dir, r.moving ? r.step : 0, flip ? 1 : 0, sun.step].join();
   let s = OW_SH.hero.get(k);
   if (s === undefined) { const W = 16, H = 16, c = document.createElement('canvas'); c.width = W; c.height = H; townSprite(c.getContext('2d'), fr, pal, 2, 2, 1, flip);
     const d = c.getContext('2d').getImageData(0, 0, W, H).data, M = new Uint8Array(W * H), hgt = new Int16Array(W * H).fill(-1); for (let i = 0; i < M.length; i++) M[i] = d[i * 4 + 3] > 0 ? 1 : 0;
@@ -118,7 +134,7 @@ function owDrawHeroShadow(ctx, r, st, hx, hy, fr, pal, flip) {
   if (s) { ctx.save(); ctx.globalAlpha = a; ctx.imageSmoothingEnabled = false; ctx.drawImage(s, hx - 16, hy - 8); ctx.restore(); }
 }
 // ---- the light layer. Blurs are made by drawing small and scaling up smoothly (fast everywhere, Safari included); glows are drawn once and reused.
-const OW_HD = { parts: [], leaves: [], slow: 0, eased: false, bufs: {}, spr: {} };
+const OW_HD = { pools: {}, slow: 0, eased: false, bufs: {}, spr: {} };   // pools: each scene's motes and leaves, on its own map
 const owLightFull = () => owLightMode() === 'full' && !OW_HD.eased;
 function owHdBuf(k, W, H) { let c = OW_HD.bufs[k]; if (!c) c = OW_HD.bufs[k] = document.createElement('canvas'); W = Math.max(1, Math.round(W)); H = Math.max(1, Math.round(H)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } return c; }
 // a round glow of one colour, or the cut-out a light makes in the dark: 64 pixels across, drawn once
@@ -138,16 +154,29 @@ function owHdCanvas(r) {
   if (!o || !o.isConnected) { o = r.hd = h('canvas', { class: 'ow-hd', 'aria-hidden': 'true' }); r.cv.after(o); }
   const b = r.cv.getBoundingClientRect(), pb = r.cv.parentNode.getBoundingClientRect(), touch = matchMedia('(pointer: coarse)').matches, dpr = Math.min(touch ? 1 : 1.5, devicePixelRatio || 1);
   const W = Math.max(1, Math.round(b.width * dpr)), H = Math.max(1, Math.round(b.height * dpr)); if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
-  Object.assign(o.style, { display: 'block', left: (b.left - pb.left) + 'px', top: (b.top - pb.top) + 'px', width: b.width + 'px', height: b.height + 'px' }); return o;
+  const par = r.cv.parentNode; Object.assign(o.style, { display: 'block', left: (b.left - pb.left - par.clientLeft) + 'px', top: (b.top - pb.top - par.clientTop) + 'px',   // inside the frame's border (the town's and the trail's)
+    width: b.width + 'px', height: b.height + 'px' }); return o;
 }
+// the Open World's light layer: what it lights, in the map's own pixels (ox, oy: the view's corner on the map)
 function owDrawLight(r, st, ts) {
-  const o = owHdCanvas(r); if (!o) return; const t0 = performance.now();
-  const W = o.width, H = o.height, S = W / r.cv.width, G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS), T = TS * S;
-  const out = !G.dg && !G.inside, k = out ? owDark(st.clock) : 0, day = 1 - k, sun = owSun(st.clock), still = owStill(), full = owLightFull();
-  const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(r.cv, 0, 0, W, H); c.imageSmoothingEnabled = true;
-  const P = (x, y) => [(x * TS - ox) * S, (y * TS - oy) * S], x0 = Math.floor(cx) - 1, y0 = Math.floor(cy) - 1, x1 = Math.ceil(cx + r.vw) + 1, y1 = Math.ceil(cy + r.vh) + 1;
+  const o = owHdCanvas(r); if (!o) return; const G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS), out = !G.dg && !G.inside;
+  owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
+    water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
+    lights: () => owLights(r, st, ox, oy), lantern: [r.fx * TS - ox + 8, r.fy * TS - oy + 8] }, ts);
+}
+// the light layer over any pixel scene (the Open World, Alexandria Town, the Wilds trail). o: the layer's canvas, laid over base (the scene's
+// canvas, its pixels at TS a tile). V: { key (its own motes and leaves), ox, oy (the corner of base on the map, in pixels), out (outdoors), clock,
+// ts, water(x, y), tree(x, y) (by tile), lights() ([x, y, R] in base's pixels), lantern ([x, y], or none) }.
+// Everything here is placed on the map, not on the screen: motes, fireflies, leaves, shafts of light, cloud shadows and glints stay where they
+// are as the view moves past them (the owner: they moved with the screen, as the birds did)
+function owLightLayer(o, base, V, ts) {
+  const t0 = performance.now(), W = o.width, H = o.height, S = W / base.width, Wb = base.width, Hb = base.height, T = TS * S, { ox, oy, out } = V;
+  const k = out ? owDark(V.clock) : 0, day = 1 - k, sun = owSun(V.clock), still = owStill(), full = owLightFull();
+  const c = o.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, W, H); c.imageSmoothingEnabled = true;
+  const P = (x, y) => [(x - ox) * S, (y - oy) * S], x0 = Math.floor(ox / TS) - 1, y0 = Math.floor(oy / TS) - 1, x1 = Math.ceil((ox + Wb) / TS) + 1, y1 = Math.ceil((oy + Hb) / TS) + 1;
+  const pool = OW_HD.pools[V.key] || (OW_HD.pools[V.key] = { parts: [], leaves: [], t: ts }), dt = Math.min(0.1, Math.max(0, (ts - pool.t) / 1000)); pool.t = ts;
   // the clouds' shadows, soft-edged (in Full the map draws none of its own): drawn small, then scaled up smoothly
-  if (full && out && day > 0.05) { const t = still ? 0 : ts, dX = t * OW_WIND[0], dY = t * OW_WIND[1], Wb = r.vw * TS, Hb = r.vh * TS, q = 1 / 8, C = owHdBuf('cl', Wb * q, Hb * q), cc = C.getContext('2d');
+  if (full && out && day > 0.05) { const t = still ? 0 : ts, dX = t * OW_WIND[0], dY = t * OW_WIND[1], q = 1 / 8, C = owHdBuf('cl', Wb * q, Hb * q), cc = C.getContext('2d');
     cc.clearRect(0, 0, C.width, C.height); cc.imageSmoothingEnabled = true; cc.fillStyle = '#000';
     const i0 = Math.floor((ox - dX - 240) / OW_CLOUD_W), i1 = Math.floor((ox - dX + Wb) / OW_CLOUD_W), j0 = Math.floor((oy - dY - 120) / OW_CLOUD_H), j1 = Math.floor((oy - dY + Hb) / OW_CLOUD_H);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (wwHash(i, j, 91) > 0.62) continue; const cv = owCloudShape(i, j);
@@ -155,39 +184,53 @@ function owDrawLight(r, st, ts) {
     c.save(); c.globalAlpha = 0.2 * day; c.drawImage(C, 0, 0, W, H); c.restore(); }
   // richer colour and contrast (the picture laid over itself in soft light), and a gentle glow on bright things
   if (full) { const sm = owSoft('bl', o, W, H, 6); c.save(); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = k > 0.5 ? 0.15 : 0.32; c.drawImage(o, 0, 0); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.09 * day + 0.08; c.drawImage(sm, 0, 0, W, H); c.restore(); }
-  // the day's light: warm from the sun's side, cooler away from it, and soft shafts of light
+  // the day's light: warm from the sun's side, cooler away from it, and soft shafts of light standing on the ground here and there, leaning away
+  // from the sun; each one brightens and fades slowly, as the clouds pass
   if (full && out && day > 0) { const east = sun.sx < 0, sx = east ? W : 0, g = c.createLinearGradient(sx, 0, W - sx, H);
     g.addColorStop(0, `rgba(255,${Math.round(214 - sun.low * 40)},${Math.round(150 - sun.low * 50)},${(0.42 * day).toFixed(3)})`); g.addColorStop(1, `rgba(90,110,170,${(0.18 * day).toFixed(3)})`);
     c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
-    c.save(); c.globalCompositeOperation = 'screen'; const sw = still ? 0 : Math.sin(ts / 4000), lean = H * 0.45 * (east ? -1 : 1), gg = c.createLinearGradient(0, 0, 0, H);
-    gg.addColorStop(0, `rgba(255,240,200,${(0.13 * day).toFixed(3)})`); gg.addColorStop(0.7, `rgba(255,240,200,${(0.04 * day).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = gg;
-    for (let i = 0; i < 4; i++) { const bx = W * (0.15 + i * 0.27) + sw * T * 0.4, bw = T * (1.2 + (i % 2) * 1.1); c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx + bw, 0); c.lineTo(bx + bw - lean, H); c.lineTo(bx - lean, H); c.fill(); }
+    c.save(); c.globalCompositeOperation = 'screen'; const CW = 112, CH = 96, lean = -sun.sx * 0.55;
+    for (let j = Math.floor(oy / CH) - 1; j <= Math.floor((oy + Hb) / CH) + 2; j++) for (let i = Math.floor(ox / CW) - 2; i <= Math.floor((ox + Wb) / CW) + 2; i++) {
+      if (wwHash(i, j, 201) > 0.42) continue; const fx = i * CW + wwHash(i, j, 202) * CW, fy = j * CH + wwHash(i, j, 203) * CH, len = 70 + wwHash(i, j, 204) * 60, bw = 8 + wwHash(i, j, 205) * 14;
+      const br = still ? 0.8 : 0.55 + 0.45 * Math.sin(ts / 5200 + wwHash(i, j, 206) * 6.3), a = 0.15 * day * br; if (a < 0.01) continue;
+      const [bx, by] = P(fx, fy), [tx, ty] = P(fx + len * lean, fy - len); if (Math.max(bx, tx) + bw * S < 0 || Math.min(bx, tx) - bw * S > W || by < 0 || ty > H) continue;
+      const gg = c.createLinearGradient(tx, ty, bx, by); gg.addColorStop(0, `rgba(255,240,200,${a.toFixed(3)})`); gg.addColorStop(0.75, `rgba(255,240,200,${(a * 0.35).toFixed(3)})`); gg.addColorStop(1, 'rgba(255,240,200,0)');
+      c.fillStyle = gg; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + bw * S, ty); c.lineTo(bx + bw * S * 1.3, by); c.lineTo(bx - bw * S * 0.3, by); c.fill(); }
     c.restore(); }
   // glints on the water: small stars of light that come and go
   if (out && !still) { const gl = owGlowOf('255,255,240'); c.save(); c.globalCompositeOperation = 'lighter';
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!'~z'.includes(owTile(G, x, y))) continue; const ph = (ts / 1400 + wwHash(x, y, 70) * 9) % 4; if (ph > 1) continue;
-      const [px, py] = P(x + wwHash(x, y, 72), y + wwHash(x, y, 74)), s = Math.sin(ph * Math.PI) * T * 0.09; c.globalAlpha = 0.5 * (day * 0.8 + 0.2); c.drawImage(gl, px - s * 1.6, py - s * 1.6, s * 3.2, s * 3.2);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!V.water(x, y)) continue; const ph = (ts / 1400 + wwHash(x, y, 70) * 9) % 4; if (ph > 1) continue;
+      const [px, py] = P((x + wwHash(x, y, 72)) * TS, (y + wwHash(x, y, 74)) * TS), s = Math.sin(ph * Math.PI) * T * 0.09; c.globalAlpha = 0.5 * (day * 0.8 + 0.2); c.drawImage(gl, px - s * 1.6, py - s * 1.6, s * 3.2, s * 3.2);
       c.globalAlpha = 0.8 * day + 0.1; c.fillStyle = '#ffffff'; c.fillRect(px - s, py - 0.6 * S, s * 2, 1.2 * S); c.fillRect(px - 0.6 * S, py - s, 1.2 * S, s * 2); }
     c.restore(); }
   // the night: a cool dark, lit smoothly by the lamps, fires and doors and by your lantern
-  if (k > 0) { const D = owHdBuf('d', W, H), d = D.getContext('2d'), hx = (r.fx * TS - ox) * S + T / 2, hy = (r.fy * TS - oy) * S + T / 2, cut = owCutGlow(), lamp = owLampGlow();
+  if (k > 0) { const D = owHdBuf('d', W, H), d = D.getContext('2d'), cut = owCutGlow(), lamp = owLampGlow();
     d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(10,16,52,${(0.78 * k).toFixed(3)})`; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
-    const L = owLights(r, st, ox, oy).map(([lx, ly, R]) => [lx * S, ly * S, R * S * 1.25]), fl = (x, y) => still ? 1 : 1 + Math.sin(ts / 90 + x) * 0.03 + Math.sin(ts / 37 + y) * 0.02;
-    for (const [lx, ly, R] of L.concat([[hx, hy, T * 2.2]])) { const R2 = R * fl(lx, ly); d.drawImage(cut, lx - R2, ly - R2, R2 * 2, R2 * 2); }
+    const L = V.lights().map(([lx, ly, R]) => [lx * S, ly * S, R * S * 1.25]), fl = (x, y) => still ? 1 : 1 + Math.sin(ts / 90 + x) * 0.03 + Math.sin(ts / 37 + y) * 0.02;
+    for (const [lx, ly, R] of V.lantern ? L.concat([[V.lantern[0] * S, V.lantern[1] * S, T * 2.2]]) : L) { const R2 = R * fl(lx, ly); d.drawImage(cut, lx - R2, ly - R2, R2 * 2, R2 * 2); }
     c.drawImage(D, 0, 0); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * k;
     for (const [lx, ly, R] of L) c.drawImage(lamp, lx - R * 0.8, ly - R * 0.8, R * 1.6, R * 1.6);
     c.restore(); }
-  // motes of pollen by day, fireflies and embers by night, and leaves falling (none indoors, none with calm motion)
-  if (full && out && !still) { const now = ts / 1000, n = k > 0.4 ? 60 : 34;
-    while (OW_HD.parts.length < n) OW_HD.parts.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 1.2, p: Math.random() * 9, s: 0.4 + Math.random() * 0.8 }); OW_HD.parts.length = n;
+  // motes of pollen by day, fireflies by night: each floats in its own place on the map, drifts on the wind, and fades in and out where it is
+  if (full && out && !still) { const night = k > 0.4, n = night ? 46 : 30, M = 24, wx = OW_WIND[0] * 1000 * 0.5, wy = OW_WIND[1] * 1000 * 0.5, now = ts / 1000;
+    const born = q => { q.x = ox - M + Math.random() * (Wb + 2 * M); q.y = oy - M + Math.random() * (Hb + 2 * M); q.age = 0; q.life = 4 + Math.random() * 6; q.p = Math.random() * 9; q.s = 0.5 + Math.random() * 0.9; q.night = night; q.warm = Math.random() < 0.2; return q; };
+    while (pool.parts.length < n) { const q = born({}); q.age = Math.random() * q.life; pool.parts.push(q); } pool.parts.length = n;
     c.save(); c.globalCompositeOperation = 'lighter';
-    for (const q of OW_HD.parts) { const X = ((((q.x + now * 0.004 * q.z + Math.sin(now * 0.6 + q.p) * 0.01) % 1) * W - (ox * S * 0.15 * q.z)) % W + W) % W, Y = (((q.y - now * 0.006 * q.z) % 1) + 1) % 1 * H;
-      const tw = 0.5 + 0.5 * Math.sin(now * 2 + q.p * 3), rad = T * 0.12 * q.s * q.z * (k > 0.4 ? 1.7 : 1);
-      c.globalAlpha = (k > 0.4 ? 0.9 : 0.45) * tw; c.drawImage(owGlowOf(k > 0.4 ? (q.p > 6 ? '255,150,60' : '200,255,140') : '255,246,210'), X - rad, Y - rad, rad * 2, rad * 2); }
+    for (const q of pool.parts) { q.age += dt;
+      if (q.night) { q.x += (Math.sin(now * 0.7 + q.p) * 7 + wx * 0.3) * dt; q.y += (Math.cos(now * 0.9 + q.p * 2) * 5) * dt; }   // a firefly wanders
+      else { q.x += (wx + Math.sin(now * 0.5 + q.p) * 3) * dt; q.y += (wy - 2.5) * dt; }   // a mote drifts and rises a little
+      if (q.age > q.life || q.night !== night || q.x < ox - M || q.x > ox + Wb + M || q.y < oy - M || q.y > oy + Hb + M) { born(q); continue; }
+      const env = Math.sin(Math.PI * q.age / q.life), tw = q.night ? Math.max(0, Math.sin(now * 2.4 + q.p * 3)) : 0.6 + 0.4 * Math.sin(now * 2 + q.p * 3), rad = T * 0.12 * q.s * (q.night ? 1.8 : 1);
+      const [X, Y] = P(q.x, q.y); c.globalAlpha = (q.night ? 0.95 : 0.5) * env * tw; c.drawImage(owGlowOf(q.night ? (q.warm ? '255,170,70' : '200,255,140') : '255,246,210'), X - rad, Y - rad, rad * 2, rad * 2); }
     c.restore();
-    if (OW_HD.leaves.length < 12) OW_HD.leaves.push({ x: Math.random(), y: -Math.random() * 0.3, v: 0.03 + Math.random() * 0.04, p: Math.random() * 6, c: ['#c8762a', '#e0a040', '#7aa03a', '#a85a2a'][Math.floor(Math.random() * 4)] });
-    for (const l of OW_HD.leaves) { l.y += l.v / 60; if (l.y > 1.05) { l.y = -0.05; l.x = Math.random(); }
-      c.save(); c.translate((l.x + Math.sin(ts / 700 + l.p) * 0.02) * W, l.y * H); c.rotate(Math.sin(ts / 400 + l.p) * 1.2); c.globalAlpha = 0.85 * (day * 0.7 + 0.3); c.fillStyle = l.c; c.fillRect(-T * 0.09, -T * 0.045, T * 0.18, T * 0.09); c.restore(); } }
+    // leaves fall from the trees in view: from a canopy to the ground beside it, swaying and drifting on the wind, then lie a moment and fade
+    if (day > 0.2 && pool.leaves.length < 10 && Math.random() < dt * 3) for (let tries = 0; tries < 6; tries++) { const tx = x0 + Math.floor(Math.random() * (x1 - x0)), ty = y0 + Math.floor(Math.random() * (y1 - y0));
+      if (!V.tree(tx, ty)) continue; pool.leaves.push({ x: tx * TS + 3 + Math.random() * 10, y: ty * TS + 2 + Math.random() * 5, fall: 9 + Math.random() * 14, v: 6 + Math.random() * 5, p: Math.random() * 6, rest: 0,
+        c: ['#c8762a', '#e0a040', '#7aa03a', '#a85a2a', '#5f9a3a'][Math.floor(Math.random() * 5)] }); break; }
+    pool.leaves = pool.leaves.filter(l => l.rest < 1.6 && l.x > ox - 60 && l.x < ox + Wb + 60 && l.y > oy - 60 && l.y < oy + Hb + 60);
+    for (const l of pool.leaves) { if (l.fall > 0) { const d2 = l.v * dt; l.fall -= d2; l.y += d2; l.x += (wx * 0.6 + Math.sin(ts / 600 + l.p) * 7) * dt; } else l.rest += dt;
+      const [X, Y] = P(l.x, l.y); c.save(); c.translate(X, Y); c.rotate(l.fall > 0 ? Math.sin(ts / 380 + l.p) * 1.1 : 0.3); c.globalAlpha = 0.9 * (day * 0.7 + 0.3) * (l.fall > 0 ? 1 : 1 - l.rest / 1.6);
+      c.fillStyle = l.c; c.fillRect(-S * 1.2, -S * 0.6, S * 2.4, S * 1.2); c.restore(); } }
   // depth: the top and bottom of the view soften like a lens focused on the middle; then a vignette
   if (full) { const sm = owSoft('ts', o, W, H, 5), sh = sm.height / H, n = 10, band = H * 0.25;   // the soft copy laid over each band in strips that fade towards the middle
     c.save(); c.imageSmoothingEnabled = true;
@@ -195,7 +238,7 @@ function owDrawLight(r, st, ts) {
     c.restore();
     c.save(); c.globalCompositeOperation = 'multiply'; const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); v.addColorStop(0, '#ffffff'); v.addColorStop(1, k > 0 ? '#3c3c6e' : '#cdbeaf'); c.fillStyle = v; c.fillRect(0, 0, W, H); c.restore(); }
   // too slow here: ease to Simple for this session (a phone or a small handheld)
-  if (full) { const ms = performance.now() - t0; OW_HD.slow = ms > 14 ? OW_HD.slow + 1 : Math.max(0, OW_HD.slow - 2); if (OW_HD.slow > 90) { OW_HD.eased = true; OW_HD.parts = []; OW_HD.leaves = []; } }
+  if (full) { const ms = performance.now() - t0; OW_HD.slow = ms > 14 ? OW_HD.slow + 1 : Math.max(0, OW_HD.slow - 2); if (OW_HD.slow > 90) { OW_HD.eased = true; OW_HD.pools = {}; } }
 }
 // the Start menu's Lighting command: Full, Simple, Off, and round again
 function owLightCycle() {

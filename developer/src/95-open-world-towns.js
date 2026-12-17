@@ -119,7 +119,8 @@ function owTownBump(G, st, x, y, t) {
 }
 // ---- drawing the town tiles on the map (from owDrawTile, src/95-open-world-map.js). k: the helpers there
 function owDrawTownTile(ctx, G, st, t, x, y, px, py, ts, k) {
-  const { rect, ground, water, P, id, nb, sh } = k, B = OW_TOWN[id] || OW_TOWN.J, isB = c => c === 'R' || c === 'd', night = owIsNight(st);
+  const { rect, ground, water, P, id, nb, sh } = k, B = (G.style && G.style(x, y)) || OW_TOWN[id] || OW_TOWN.J,   // v0.99.164 G.style: Alexandria's buildings each have their own colours
+    isB = c => c === 'R' || c === 'd', night = owIsNight(st);
   const pave = () => { const c = sh(P.road, 0.05); rect(c, 0, 0, 16, 16); rect(sh(c, -0.16), 0, 15, 16, 1); rect(sh(c, -0.16), 15, 0, 1, 16); rect(sh(c, 0.14), 0, 0, 15, 1); };
   const under = () => [nb(-1, 0), nb(1, 0), nb(0, -1), nb(0, 1)].filter(c => c === '_').length >= 2 ? pave() : ground();
   const front = (door) => {   // the front wall of a building
@@ -150,7 +151,7 @@ function owDrawTownTile(ctx, G, st, t, x, y, px, py, ts, k) {
   if (t === 'd') {
     front(true); rect(sh(B.door, -0.3), 3, 3, 10, 13); rect(B.door, 4, 4, 8, 12); rect(sh(B.door, 0.18), 5, 5, 2, 10); rect('#ffd447', 10, 10, 1, 2);
     if (night) { rect('#ffd86a', 4, 4, 8, 1); }
-    const kind = (owRoom(wwWorld().doorAt[x + ',' + y]) || {}).kind, icon = { inn: ['#c84a3a', '#ffd447'], shop: ['#3a8a4a', '#8ff0a0'], hall: ['#ffd447', '#fff4d6'], stable: ['#8a5a2a', '#d8d0c0'], archive: ['#3a5a9a', '#f4e8c0'] }[kind];
+    const kind = G.regAt ? null : (owRoom(wwWorld().doorAt[x + ',' + y]) || {}).kind, icon = { inn: ['#c84a3a', '#ffd447'], shop: ['#3a8a4a', '#8ff0a0'], hall: ['#ffd447', '#fff4d6'], stable: ['#8a5a2a', '#d8d0c0'], archive: ['#3a5a9a', '#f4e8c0'] }[kind];
     if (icon) { rect('#3a2a1a', -1, 1, 1, 5); rect(icon[0], -4, 2, 4, 5); rect(icon[1], -3, 3, 2, 2); }   // a hanging sign beside the door
     return true;
   }

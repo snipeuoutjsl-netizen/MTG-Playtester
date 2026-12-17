@@ -739,26 +739,39 @@ function wildsSpriteCv(c) {
 }
 // ---- the trail map: drawn in code on a 20 x 12 grid of 16-pixel tiles
 const WILDS_LANDS = [[4, '#5fa548'], [7, '#7aa548'], [10, '#4f6a3e'], [13, '#8aa050'], [15, '#8a8a96'], [17, '#6a5a48'], [20, '#dfe8f2']];
-function wildsDrawMap(cv, st, at) {
-  const ctx = cv.getContext('2d'), T = 16; ctx.imageSmoothingEnabled = false; townRand = 11;
-  const land = x => WILDS_LANDS.findIndex(([e]) => x < e), path = new Set(), pts = [[0, 10]].concat(WILDS_TRAIL.map(s => s.at));
+// v0.99.164 the trail in the Open World's look: each of its seven lands drawn as a land out there (the Deepwood's trees, the goblins' tents, the
+// bog's dead trees and pools, the hills, the grey crags, the wurm's rocky den, the snowy firs of Dragon peak), with shadows and the light layer
+const WILDS_TRAIL_LOOK = ['G', 'X', 'B', 'W', 'P', 'R', 'F'];
+function wildsTrailGrid() {
+  const land = (x, y) => WILDS_LANDS.findIndex(([e]) => x - (y >= 0 && wwHash(x, y, 321) < 0.4 ? 1 : 0) < e), path = new Set(), pts = [[0, 10]].concat(WILDS_TRAIL.map(s => s.at));
   for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) path.add(x + ',' + y0); for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) path.add(x1 + ',' + y); }
-  for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) {
-    const L = land(x), px = x * T, py = y * T; ctx.fillStyle = WILDS_LANDS[L][1]; ctx.fillRect(px, py, T, T);
-    for (let k = 0; k < 4; k++) { ctx.fillStyle = townShade(WILDS_LANDS[L][1], townR() < 0.5 ? -0.12 : 0.12); ctx.fillRect(px + Math.floor(townR() * 15), py + Math.floor(townR() * 15), 1, 2); }
-    if (path.has(x + ',' + y)) { ctx.fillStyle = L === 6 ? '#b8c4d4' : '#d9b779'; ctx.fillRect(px, py, T, T); ctx.fillStyle = townShade(ctx.fillStyle, -0.12); ctx.fillRect(px + Math.floor(townR() * 13), py + Math.floor(townR() * 13), 2, 1); continue; }
-    const roll = townR();
-    if (L === 0 && roll < 0.6) { ctx.fillStyle = '#6b4423'; ctx.fillRect(px + 6, py + 10, 4, 6); ctx.fillStyle = '#2f6b2a'; ctx.fillRect(px + 2, py + 2, 12, 9); ctx.fillRect(px + 4, py, 8, 12); ctx.fillStyle = '#3f8a35'; ctx.fillRect(px + 4, py + 2, 5, 4); }
-    else if (L === 1 && roll < 0.15) { ctx.fillStyle = '#a83a3a'; for (let k = 0; k < 8; k++) ctx.fillRect(px + 8 - k, py + 4 + k, 2 * k + 1, 1); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px + 7, py + 8, 3, 4); }
-    else if (L === 1 && roll < 0.4) { ctx.fillStyle = '#2f6b2a'; ctx.fillRect(px + 3, py + 8, 10, 6); }
-    else if (L === 2 && roll < 0.45) { ctx.fillStyle = '#2c3f3a'; ctx.fillRect(px + 2, py + 5, 12, 7); ctx.fillStyle = '#3f5a52'; ctx.fillRect(px + 4, py + 6, 5, 1); }
-    else if (L === 3 && roll < 0.4) { ctx.fillStyle = '#6f7f3a'; ctx.fillRect(px + 2, py + 8, 12, 6); ctx.fillRect(px + 4, py + 5, 8, 4); }
-    else if (L === 4 && roll < 0.45) { ctx.fillStyle = '#5a5a66'; ctx.fillRect(px + 2, py + 6, 11, 8); ctx.fillStyle = '#a8a8b8'; ctx.fillRect(px + 4, py + 7, 4, 2); }
-    else if (L === 5 && roll < 0.4) { ctx.fillStyle = '#3a2e24'; ctx.fillRect(px + 2, py + 6, 12, 8); ctx.fillStyle = '#e8dcb8'; ctx.fillRect(px + 5, py + 11, 5, 1); }
-    else if (L === 6 && roll < 0.45) { ctx.fillStyle = '#8a8a96'; for (let k = 0; k < 8; k++) ctx.fillRect(px + 8 - k, py + 6 + k, 2 * k + 1, 1); ctx.fillStyle = '#ffffff'; for (let k = 0; k < 3; k++) ctx.fillRect(px + 8 - k, py + 6 + k, 2 * k + 1, 1); }
-  }
-  const [hx, hy] = at; ctx.fillStyle = '#00000040'; ctx.fillRect(hx * T + 3, hy * T + 13, 10, 3);
-  townSprite(ctx, TOWN_HERO.down[0], townHeroPal(), hx * T + 2, hy * T + 2, 1);
+  const g = []; for (let y = 0; y < 12; y++) { const row = []; for (let x = 0; x < 20; x++) { const L = Math.max(0, land(x, y)), roll = wwHash(x, y, 311); let c = '.';
+    if (path.has(x + ',' + y)) c = '=';
+    else if (L === 0) c = roll < 0.55 ? 'T' : '.';
+    else if (L === 1) c = roll < 0.24 ? 'C' : roll < 0.36 ? 'T' : roll < 0.44 ? '*' : '.';
+    else if (L === 2) c = roll < 0.22 ? '~' : roll < 0.42 ? 'T' : '.';
+    else c = roll < 0.4 ? 'T' : '.';
+    // nothing standing right beside a stop, so its pin and you stay clear
+    if ('TC~'.includes(c) && pts.some(([sx, sy]) => Math.abs(sx - x) + Math.abs(sy - y) <= 1)) c = '.';
+    row.push(c); } g.push(row); }
+  return { g, w: 20, h: 12, dg: null, inside: null, regAt: (x, y) => WILDS_TRAIL_LOOK[Math.max(0, land(x, y))], W: { signs: {}, npcs: {}, caches: {}, legends: {} } };
+}
+function wildsDrawMap(cv, st, at) {
+  const ctx = cv.getContext('2d'), G = wildsTrailGrid(), clk = townClock(), W = cv.width, H = cv.height; ctx.imageSmoothingEnabled = false;
+  const paint = (c, ts, bare) => { const B = bare ? Object.assign({}, G, { g: G.g.map(row => row.map(t => OW_CASTERS.includes(t) ? '.' : t)) }) : G; for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) owDrawTile(c, B, clk, x, y, x * TS, y * TS, ts); };
+  paint(ctx, 0, false);
+  owSceneShadows(ctx, 'trail|' + G.g.map(r => r.join('')).join(''), clk.clock, () => {
+    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, real = mk(), later = mk(), bare = mk(); paint(real.getContext('2d'), 0, false); paint(later.getContext('2d'), 1337, false); paint(bare.getContext('2d'), 0, true);
+    const vol = new Uint8Array(W * H); for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) { const v = OW_VOLUME[G.g[y][x]]; if (v) for (let b = 0; b < TS; b++) vol.fill(v, (y * TS + b) * W + x * TS, (y * TS + b) * W + x * TS + TS); }
+    return { real, later, bare: [bare], vol };
+  });
+  const [hx, hy] = at, r = { G, dir: 'down', moving: null, step: 0 }, fr = TOWN_HERO.down[0], pal = townHeroPal();
+  if (owLightLive()) owDrawHeroShadow(ctx, r, clk, hx * TS, hy * TS, fr, pal, false); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx * TS + 3, hy * TS + 13, 10, 3); }
+  townSprite(ctx, fr, pal, hx * TS + 2, hy * TS + 2, 1);
+  // the light layer, while the trail is on screen
+  const run = { cv, G }, V = { key: 'trail', ox: 0, oy: 0, out: true, clock: clk.clock, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T', lights: () => [[hx * TS + 8, hy * TS + 8, clk.lantern ? 86 : 50]], lantern: [hx * TS + 8, hy * TS + 8] };
+  const frame = ts => { if (!cv.isConnected) { if (run.hd) run.hd.remove(); return; } const o = owHdCanvas(run); if (o) owLightLayer(o, cv, Object.assign(V, { ts }), ts); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
 }
 // ---- the screens
 const wildsOpenAt = (st, i) => i === 0 || st.cleared.includes(WILDS_TRAIL[i].id) || st.cleared.includes(WILDS_TRAIL[i - 1].id);

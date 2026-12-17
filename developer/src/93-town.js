@@ -49,6 +49,7 @@ function townDoorAt(x, y) { return TOWN_PLACES.find(p => p.door[0] === x && p.do
 function townSolid(x, y) {
   if (x < 0 || y < 0 || x >= TOWN_W || y >= TOWN_H) return true;
   const t = TOWN_GRID[y][x]; if (t === 'T' || t === '~' || t === 'F') return true;
+  if (TOWN_LAMPS.some(([a, b]) => a === x && b === y)) return true;   // v0.99.164 the lamps
   const p = townPlaceAt(x, y); return !!p && !(p.door[0] === x && p.door[1] === y);
 }
 // ---- pixel art: sprites are rows of palette letters
@@ -129,16 +130,61 @@ function townDrawBuilding(ctx, p) {
   if (!p.stall) { ctx.fillStyle = '#4a2c14'; ctx.fillRect(dx + 3, dy + 2, 10, 14); ctx.fillStyle = '#6b4423'; ctx.fillRect(dx + 4, dy + 3, 8, 13); ctx.fillStyle = '#ffd447'; ctx.fillRect(dx + 10, dy + 9, 1, 2); }
   const ic = TOWN_ICONS[p.icon]; if (ic) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(dx - 1, dy - 13, 18, 11); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(dx, dy - 12, 16, 9); townSprite(ctx, ic, TOWN_ICON_PAL, dx + 4, dy - 12, 1); }
 }
+// v0.99.164 Alexandria in the Open World's look (the owner: the town is rebuilt with the new code, its shadows, light and nights). The town keeps its
+// own map, places and doors; it is drawn with the Open World's tiles (src/95-open-world-map.js) as a small land of its own: its houses built of
+// roof and wall tiles in each place's colours, lamps along the roads, the pier as planks, the fountain on a paved square. The time of day is the
+// Open World's clock (src/95-open-world-night.js): it moves only out there, so the town shows the hour you came back at.
+const TOWN_LAMPS = [[9, 6], [16, 6], [15, 10], [20, 8], [7, 13]];
+const townIsHouse = p => !p.stall && !p.board && !p.gate;
+let TOWN_OW = null;
+function townOwGrid() {
+  if (TOWN_OW) return TOWN_OW;
+  const g = TOWN_GRID.map(row => row.map(c => ({ ',': '*', P: 'B', F: '_' })[c] || c));
+  for (const p of TOWN_PLACES) if (townIsHouse(p)) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) g[y][x] = p.door[0] === x && p.door[1] === y ? 'd' : 'R';
+  for (const [x, y] of TOWN_LAMPS) g[y][x] = 'l';
+  const style = (x, y) => { const p = townPlaceAt(x, y); return p && townIsHouse(p) ? { wall: p.wall, roof: p.roof, roof2: townShade(p.roof, 0.24), trim: townShade(p.wall, -0.4), door: '#6a4a2a' } : null; };
+  return (TOWN_OW = { g, w: TOWN_W, h: TOWN_H, dg: null, inside: null, regAt: () => 'J', style, W: { signs: {}, npcs: {}, caches: {}, legends: {} } });
+}
+// the town's clock: the Open World's
+const townClock = () => { try { return owState(); } catch (e) { return { clock: 60, ways: [], revived: [], bosses: [], legends: [], caches: [] }; } };
+// the town drawn into ctx. bare: the ground alone (no houses, trees, lamps or anything standing), for the shadows
+function townPaint(ctx, st, ts, bare) {
+  const G = townOwGrid(), g = bare ? G.g.map(row => row.map(c => OW_CASTERS.includes(c) ? '.' : c)) : G.g, B = Object.assign({}, G, { g });
+  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) owDrawTile(ctx, B, st, x, y, x * TS, y * TS, ts);
+  if (bare) return;
+  townFountain(ctx, ts);
+  for (const p of TOWN_PLACES) if (townIsHouse(p)) { const ic = TOWN_ICONS[p.icon], dx = p.door[0] * TS, dy = p.door[1] * TS; if (ic) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(dx - 1, dy - 13, 18, 11); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(dx, dy - 12, 16, 9); townSprite(ctx, ic, TOWN_ICON_PAL, dx + 4, dy - 12, 1); } }
+    else townDrawBuilding(ctx, p);
+  ctx.fillStyle = '#5a3a1a'; ctx.fillRect(19 * TS + 7, 10 * TS - 2, 2, 5); ctx.fillStyle = '#7a5228'; ctx.fillRect(19 * TS + 2, 10 * TS - 7, 12, 7); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(19 * TS + 3, 10 * TS - 6, 10, 5);   // the pier's sign
+}
+// the fountain on the square: a stone basin, a column, and water that rises and falls
+function townFountain(ctx, ts) {
+  const x = 13 * TS, y = 9 * TS, r = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, hh); }, f = owStill() ? 0 : Math.floor(ts / 300) % 2;
+  r('#6a6a78', 2, 4, 28, 26); r('#9a9aa8', 2, 4, 28, 3); r('#b8b8c4', 3, 4, 26, 1); r('#5a5a68', 2, 28, 28, 2);
+  r('#3f7fc5', 5, 8, 22, 18); r('#5a9ae0', 7, 10, 7, 1); r('#5a9ae0', 17, 20, 7, 1); r('#2f6fb5', 5, 24, 22, 2);
+  r('#8a8a96', 14, 6, 4, 18); r('#b8b8c4', 14, 6, 1, 18); r('#a8a8b4', 12, 4, 8, 3);
+  r(f ? '#9fd3ff' : '#cfe9ff', 15, 0 - f, 2, 4); r('#cfe9ff', 12 - f, 4, 1, 2); r('#cfe9ff', 19 + f, 4, 1, 2);
+}
+// the still picture of the town (what is drawn every frame on top of it: the water, the smoke, the fountain's spray and you)
 let townBg = null;
-function townBackground() {
-  { let open = false; try { open = owUnlocked(); } catch (e) { open = false; } if (townBg && townBg._open === open) return townBg; townBg = null; }   // v0.99.136 the north gate is drawn barred or open
-  const c = document.createElement('canvas'); c.width = TOWN_W * TS; c.height = TOWN_H * TS; const ctx = c.getContext('2d'); townRand = 7;
-  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) townTile(ctx, TOWN_GRID[y][x], x, y);
-  ctx.fillStyle = '#9a9aa8'; ctx.fillRect(13 * TS + 2, 9 * TS + 2, 2 * TS - 4, 2 * TS - 4); ctx.fillStyle = '#6fa8e8'; ctx.fillRect(13 * TS + 5, 9 * TS + 5, 2 * TS - 10, 2 * TS - 10); ctx.fillStyle = '#b8b8c4'; ctx.fillRect(13 * TS + 14, 9 * TS + 8, 4, 16);
-  for (const p of TOWN_PLACES) townDrawBuilding(ctx, p);
-  ctx.fillStyle = '#7a5228'; ctx.fillRect(19 * TS + 2, 10 * TS - 6, 12, 8); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(19 * TS + 3, 10 * TS - 5, 10, 6);
-  try { c._open = owUnlocked(); } catch (e) { c._open = false; }
-  return (townBg = c);
+function townBackground(st) {
+  st = st || townClock(); const night = owIsNight(st); let open = false; try { open = owUnlocked(); } catch (e) { open = false; }
+  if (townBg && townBg._open === open && townBg._night === night) return townBg;
+  const c = document.createElement('canvas'); c.width = TOWN_W * TS; c.height = TOWN_H * TS; townPaint(c.getContext('2d'), st, 0, false);
+  c._open = open; c._night = night; return (townBg = c);
+}
+// the town's shadows: everything standing casts its own shape; houses and trees as solid blocks (src/95-open-world-light.js)
+function townShadows(ctx, st) {
+  const G = townOwGrid(), W = TOWN_W * TS, H = TOWN_H * TS, bg = townBackground(st);
+  owSceneShadows(ctx, 'town|' + bg._open + '|' + bg._night, st.clock, () => {
+    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, later = mk(), bare = mk();
+    townPaint(later.getContext('2d'), st, 1337, false); townPaint(bare.getContext('2d'), st, 0, true);
+    const vol = new Uint8Array(W * H), allow = new Uint8Array(W * H), mark = (x, y, v) => { if (x < 0 || y < 0 || x >= TOWN_W || y >= TOWN_H) return; for (let b = 0; b < TS; b++) { const i = (y * TS + b) * W + x * TS; allow.fill(1, i, i + TS); if (v) vol.fill(v, i, i + TS); } };
+    for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) { const t = G.g[y][x]; if (OW_CASTERS.includes(t)) { mark(x, y, OW_VOLUME[t] || 0); mark(x, y - 1, 0); } }
+    for (const p of TOWN_PLACES) if (!townIsHouse(p)) for (let y = p.y - 1; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) mark(x, y, 0);
+    for (const [x, y] of [[13, 9], [14, 9], [13, 10], [14, 10], [19, 9], [19, 10]]) mark(x, y, 0);
+    return { real: bg, later, bare: [bare], vol, allow };
+  });
 }
 // ---- the screen
 let townRun = null;
@@ -160,7 +206,7 @@ function openTown() {
       dkTab(), h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
-  townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal() };
+  townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal(), G: townOwGrid(), vw: TOWN_W, vh: TOWN_H };
   townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
   if (window.ResizeObserver) { townRun.ro = new ResizeObserver(() => townLayout()); townRun.ro.observe(townRun.view, { box: 'border-box' }); }
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
@@ -210,14 +256,18 @@ function townStep(ts) {
   if (!r.moving) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!townTry(dir)) r.path = []; } else if (r.held) townTry(r.held); }
 }
 function townDraw(ts) {
-  const r = townRun; if (!r) return; const ctx = r.cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(townBackground(), 0, 0);
-  const wave = Math.floor(ts / 450) % 4;
-  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) if (TOWN_GRID[y][x] === '~' && (x + y + wave) % 4 === 0) { ctx.fillStyle = '#5a9ae0'; ctx.fillRect(x * TS + 3, y * TS + 6, 6, 1); ctx.fillRect(x * TS + 9, y * TS + 11, 4, 1); }
-  ctx.fillStyle = (Math.floor(ts / 300) % 2) ? '#9fd3ff' : '#cfe9ff'; ctx.fillRect(13 * TS + 15, 9 * TS + 6 - (Math.floor(ts / 300) % 2), 2, 3);
-  const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0];
-  ctx.fillStyle = '#00000040'; ctx.fillRect(Math.round(r.fx * TS) + 3, Math.round(r.fy * TS) + 13, 10, 3);
-  townSprite(ctx, fr, r.pal || TOWN_HERO_PAL, Math.round(r.fx * TS) + 2, Math.round(r.fy * TS) + 2, 1, r.dir === 'left');
+  const r = townRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = townClock(), G = r.G; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(townBackground(st), 0, 0);
+  // what moves: the water and the chimneys' smoke (v0.99.164 drawn with the Open World's tiles), the fountain's spray
+  for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) { const t = G.g[y][x]; if (t === '~' || (t === 'R' && G.g[y - 1] && !'Rd'.includes(G.g[y - 1][x]))) owDrawTile(ctx, G, st, x, y, x * TS, y * TS, ts); }
+  townFountain(ctx, ts);
+  townShadows(ctx, st);
+  const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS), hy = Math.round(r.fy * TS), pal = r.pal || TOWN_HERO_PAL;
+  if (owLightLive()) owDrawHeroShadow(ctx, r, st, hx, hy, fr, pal, r.dir === 'left'); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
+  townSprite(ctx, fr, pal, hx + 2, hy + 2, 1, r.dir === 'left');
+  owDrawDark(ctx, r, st, 0, 0, ts);   // with the lighting off, the night as the Open World draws it
+  const o = owHdCanvas(r); if (o) owLightLayer(o, r.cv, { key: 'town', ox: 0, oy: 0, out: true, clock: st.clock, ts, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T',
+    lights: () => owLights(r, st, 0, 0), lantern: [hx + 8, hy + 8] }, ts);
   if (r.follow) { const sw = r.stage.offsetWidth; r.view.scrollLeft = Math.max(0, Math.min(sw - r.view.clientWidth, (r.fx + 0.5) / TOWN_W * sw - r.view.clientWidth / 2)); }
 }
 function townHold(btn, dir) {
