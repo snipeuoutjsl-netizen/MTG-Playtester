@@ -16,6 +16,20 @@
       }
       case 'step': return ev.type === 'step' && ev.step === t.step && (t.whose !== 'you' || ev.active === you) && (t.whose !== 'opponent' || ev.active !== you);
       case 'mainPhase': return ev.type === 'step' && ev.step === 'main' && ev.active === you;
+      // "becomes the target of a spell (or ability)" (603.2e): once per spell or ability, however many times it targets the object
+      case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell);
+      case 'dealsCombatDamage': return ev.type === 'damage' && ev.combat && ev.src === src && (t.to !== 'player' || ev.to.player != null);
+      // "whenever an opponent draws a card except the first one they draw in each of their draw steps"
+      case 'draws': return ev.type === 'draw' && (t.who !== 'opponent' || (ev.player !== you && E.opponents(g, you).includes(ev.player))) && !(t.exceptFirstInDrawStep && ev.inDrawStep && ev.nthInStep === 1);
+      // "whenever an instant or sorcery card leaves your graveyard": looks back at the card as it was there (603.10a)
+      case 'leavesZone': {
+        if (ev.type !== 'move' || ev.from !== t.from || (t.cardsOnly && ev.token) || (t.owner === 'you' && ev.owner !== you)) return false;
+        const l = g.lki[ev.oldId]; return !t.group || (!!l && E.inGroup(g, l.chars, t.group, { src, controller: you }));
+      }
+      case 'attacks': return ev.type === 'attacks' && (t.self ? ev.id === src : true);
+      // A chapter ability (715.2b): lore counters went from fewer than N to at least N.
+      case 'chapter': return ev.type === 'counters' && ev.kind === 'lore' && ev.id === src && t.n.some(N => ev.before < N && ev.before + ev.n >= N);
+      case 'any': return t.of.some(x => E.triggerMatches(g, x, ev, src, you));
       default: return false;
     }
   };
@@ -30,7 +44,15 @@
     for (const s of sources) for (const a of s.abilities) {
       if (a.kind !== 'triggered' || !E.triggerMatches(g, a.trigger, ev, s.id, s.controller)) continue;
       if (s.gone && a.trigger.on !== 'leaves') continue;
+      if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {} }, a.ifCond)) continue;   // intervening "if" (603.4)
       g.pending.push({ src: s.id, controller: s.controller, ability: a, event: eventFacts(ev), srcLki: E.lookup(g, s.id) });
+    }
+    // The monarch's two triggered abilities have no source and are controlled by the monarch when they trigger (726.2).
+    if (g.monarch != null) {
+      if (ev.type === 'step' && ev.step === 'end' && ev.active === g.monarch)
+        g.pending.push({ src: null, controller: g.monarch, ability: { kind: 'triggered', name: 'the monarch draws', effect: [{ t: 'draw', who: 'you', n: 1 }], targets: [] }, event: eventFacts(ev), srcLki: null });
+      if (ev.type === 'damage' && ev.combat && ev.to.player === g.monarch) { const l = E.lookup(g, ev.src); if (l && l.chars && l.chars.types.includes('creature'))
+        g.pending.push({ src: null, controller: g.monarch, ability: { kind: 'triggered', name: 'a creature\'s controller becomes the monarch', effect: [{ t: 'becomeMonarch', who: { controllerOf: 'eventSource' } }], targets: [] }, event: eventFacts(ev), srcLki: null }); }
     }
     // Delayed triggered abilities trigger only once (603.7b).
     for (const d of g.delayed.slice()) {
@@ -39,7 +61,7 @@
         : E.triggerMatches(g, t, ev, d.src, d.controller);
       if (!ok) continue;
       g.delayed.splice(g.delayed.indexOf(d), 1);
-      g.pending.push({ src: d.src, controller: d.controller, ability: { kind: 'triggered', name: 'delayed', effect: d.effect, trigger: t }, event: eventFacts(ev), srcLki: d.srcLki, targets: d.targets, bound: d.bound });
+      g.pending.push({ src: d.src, controller: d.controller, ability: { kind: 'triggered', name: 'delayed', effect: d.effect, trigger: t, delayed: true }, event: eventFacts(ev), srcLki: d.srcLki, targets: d.targets, bound: d.bound, createdSeq: d.createdSeq });
     }
   };
 
@@ -48,6 +70,8 @@
     if (ev.player != null) f.player = ev.player;
     if (ev.type === 'cast') { f.player = ev.player; f.objRef = { obj: ev.id }; }
     if (ev.newId != null) f.objRef = { obj: ev.newId };
+    if (ev.type === 'damage') { if (ev.to.player != null) f.player = ev.to.player; f.srcRef = { obj: ev.src }; }   // "that player" = the player dealt damage
+    if (ev.type === 'targeted') { f.objRef = { obj: ev.by }; f.player = ev.byController; }   // "that spell" = the spell that targeted
     return f;
   }
 
@@ -70,18 +94,27 @@
     return any;
   };
 
-  function abilityName(g, w) { const l = w.srcLki; return (l && l.chars ? l.chars.name : 'ability') + (w.ability.name ? ' (' + w.ability.name + ')' : ''); }
+  function abilityName(g, w) { const l = w.srcLki; return l && l.chars ? l.chars.name + (w.ability.name ? ' (' + w.ability.name + ')' : '') : w.ability.name || 'ability'; }
 
   E.putTriggerOnStack = function* (g, w) {
     const id = E.makeObject(g, { card: w.srcLki ? w.srcLki.card : null, owner: w.controller, zone: 'stack' });
     const o = g.obj[id];
-    o.ability = { kind: 'triggered', name: abilityName(g, w), src: w.src, effect: w.ability.effect, targets: w.ability.targets, event: w.event, srcLki: w.srcLki };
-    o.bound = w.bound || {};
+    o.ability = { kind: 'triggered', name: abilityName(g, w), src: w.src, effect: w.ability.effect, targets: w.ability.targets, event: w.event, srcLki: w.srcLki,
+      ifCond: w.ability.ifCond || null, chapter: !!(w.ability.trigger && w.ability.trigger.on === 'chapter'), delayed: !!w.ability.delayed, createdSeq: w.createdSeq != null ? w.createdSeq : null };
+    o.bound = E.clone(w.bound || {}); o.madeSeq = g.seq; o.triggeredSeq = w.event && w.event.seq != null ? w.event.seq : g.seq;   // put on the stack (701.27g) / triggered (610.3b)
     if (w.targets) { o.targets = w.targets; o.fixedTargets = true; }
     else {
       const ok = yield* E.chooseModesAndTargets(g, o, w.ability, w.controller, { src: w.src, event: w.event });
       if (!ok) { g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; E.logEvent(g, { type: 'triggerRemoved', why: 'no legal targets', src: w.src }); return; }   // 603.3d
     }
     E.logEvent(g, { type: 'trigger', id, src: w.src, controller: w.controller });
+    if (!o.fixedTargets) E.logTargeted(g, o, false);
+  };
+
+  // "Becomes the target" events (603.2e): one for each different object or player a spell or ability targets, as it is cast, activated or put on the stack.
+  E.logTargeted = (g, o, bySpell) => {
+    const seen = [];
+    for (const k in o.targets || {}) for (const r of o.targets[k]) if (!seen.some(x => E.sameRef(x, r))) seen.push(r);
+    for (const r of seen) E.logEvent(g, { type: 'targeted', target: r, by: o.id, byController: o.controller, bySpell });
   };
 })(ENGINE);

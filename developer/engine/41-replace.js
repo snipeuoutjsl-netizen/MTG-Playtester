@@ -6,6 +6,8 @@
   function candidates(g, ev) {
     const out = [], all = E.allChars(g);
     for (const o of E.permanents(g)) for (const a of all[o.id].abilities) if (a.kind === 'static' && a.replace && fits(g, a.replace, ev, o, all)) out.push({ key: o.id + ':' + a.idx, r: a.replace, src: o.id, controller: o.controller });
+    // Flashback (702.34a): "If the flashback cost was paid, exile this card instead of putting it anywhere else any time it would leave the stack."
+    if (ev.type === 'move' && ev.from === 'stack' && ev.to !== 'exile') { const o = g.obj[ev.id]; if (o && o.cast && o.cast.alt === 'flashback') out.push({ key: 'flashback:' + ev.id, r: { ev: 'move', moveTo: 'exile' }, src: ev.id, controller: o.controller }); }
     return out;
   }
 
@@ -19,7 +21,7 @@
       return true;
     }
     if (ev.type === 'tokens') return !r.yours || ev.player === you;
-    if (ev.type === 'counters') { const c = all[ev.id] || E.chars(g, ev.id); return !!c && (!r.onYourPermanent || (c.controller === you && (g.obj[ev.id].zone === 'battlefield'))); }
+    if (ev.type === 'counters') { if (ev.notEffect) return false; const c = all[ev.id] || E.chars(g, ev.id); return !!c && (!r.onYourPermanent || (c.controller === you && (g.obj[ev.id].zone === 'battlefield'))); }
     if (ev.type === 'damage') return false;
     return false;
   }
@@ -59,13 +61,16 @@
       const o = g.obj[id]; if (!o) continue;
       let ev = { type: 'move', id, from: o.zone, to, token: !!o.token, owner: o.owner, controller: o.controller };
       ev = yield* E.replaceEvent(g, ev);
-      if (ev) plans.push(ev);
+      if (!ev) continue;
+      if (ev.to === 'battlefield') { const ok = yield* asItEnters(g, ev, opts); if (!ok) continue; }
+      plans.push(ev);
     }
     const leaving = plans.filter(p => p.from === 'battlefield').map(p => p.id);
     g.leftTogether = leaving.map(id => ({ id, abilities: E.chars(g, id).abilities, controller: g.obj[id].controller }));
     const out = [];
     for (const p of plans) {
-      const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, { cause: opts.cause }));
+      const extra = p.to === 'battlefield' ? { copy: p.copy || null, attachTo: p.attachTo || opts.attachTo || null } : { copy: null, attachTo: null };
+      const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
       out.push(nid);
     }
     g.leftTogether = null;
@@ -73,9 +78,49 @@
     return out;
   };
 
+  // Choices made as a permanent is about to enter (614.12a): "enter as a copy of" (707.5) and what an Aura will enchant (303.4f-g).
+  // Returns false when the object doesn't move after all.
+  function* asItEnters(g, ev, opts) {
+    const o = g.obj[ev.id], who = opts.controller != null ? opts.controller : o.controller;
+    const probe = Object.assign({}, o, { zone: 'battlefield', face: opts.face || 0, copy: null }), base = E.baseChars(g, probe);
+    const copyAb = base.abilities.find(a => a.kind === 'static' && a.entersAsCopy);
+    if (copyAb) {
+      const c = copyAb.entersAsCopy, all = E.allChars(g);
+      const choices = E.permanents(g).filter(p => E.inGroup(g, all[p.id], c.of, { src: ev.id, controller: who }, all)).map(p => p.id);
+      if (choices.length && (!c.optional || (yield { who, type: 'yesNo', why: 'enter as a copy of a creature', id: ev.id }))) {
+        const pick = E.checkPick(yield { who, type: 'chooseCards', from: choices, min: 1, max: 1, why: 'the creature to copy' }, choices, 1, 1);
+        ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except);
+      }
+    }
+    const kinds = ev.copy ? ev.copy.subtypes : base.subtypes;
+    if (kinds.includes('Aura') && !opts.attachTo) {
+      const enchant = (ev.copy ? ev.copy.abilities : base.abilities).find(a => a.kind === 'keyword' && a.name === 'enchant');
+      const options = enchant ? E.enchantOptions(g, enchant, who, ev.id) : [];
+      if (!options.length) { if (ev.from === 'stack') ev.to = 'graveyard'; else return false; return true; }   // 303.4g
+      const pick = yield { who, type: 'chooseTargets', spec: 'enchant', filter: enchant.filter, min: 1, max: 1, options, why: 'what it will enchant (not targeted)' };
+      const ref = (Array.isArray(pick) ? pick : []).find(r => options.some(x => E.sameRef(x, r)));
+      if (!ref) throw E.fail('choose what the Aura will enchant');
+      ev.attachTo = ref;
+    }
+    return true;
+  }
+
+  // What an Aura could enchant (702.5): objects or players that match its enchant ability; "enchant" isn't targeting, so hexproof doesn't matter.
+  E.enchantOptions = (g, enchant, controller, auraId) => {
+    const out = [], f = enchant.filter;
+    if (f.kind === 'player') { for (const pl of g.players) if (!pl.lost && !E.hasProtection(g, { player: pl.id }, {}) && !(f.opponent && pl.id === controller)) out.push({ player: pl.id }); return out; }
+    const all = E.allChars(g);
+    for (const o of E.permanents(g)) if (o.id !== auraId && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), f.group || {}, { src: auraId, controller }, all) && !E.hasProtection(g, { obj: o.id }, {})) out.push({ obj: o.id });
+    return out;
+  };
+
   // What happens as a permanent enters (614.1c, 614.12): counters it enters with. A planeswalker enters with its printed loyalty (306.5b).
+  // A permanent spell cast for its dash cost makes its delayed triggered ability now (608.3g, 702.109a).
   E.entering = function* (g, id, opts = {}) {
     const o = g.obj[id], c = E.chars(g, id);
+    if (o.cast && o.cast.alt === 'dash' && c.abilities.some(a => a.kind === 'keyword' && a.name === 'dash'))
+      g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: { on: 'step', step: 'end', afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }, effect: [{ t: 'bounce', what: { bound: 'dashed' } }],
+        controller: o.controller, src: id, srcLki: E.lookup(g, id), targets: {}, bound: { dashed: [{ obj: id }] }, madeTurn: g.turn.n });
     if (c.types.includes('planeswalker') && c.loyalty != null) yield* E.putCounters(g, id, 'loyalty', c.loyalty, o.controller, true);
     for (const a of c.abilities) if (a.kind === 'static' && a.entersWith) {
       const n = E.quantity(g, { src: id, controller: o.controller, x: opts.x != null ? opts.x : o.x }, a.entersWith.n);

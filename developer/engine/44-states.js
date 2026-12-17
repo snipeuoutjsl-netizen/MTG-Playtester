@@ -1,0 +1,97 @@
+// Game-wide states and status changes: protection and prevention (702.16, 615), life totals that can't change (119.7-8), control changes,
+// transforming (701.27), phasing (702.26), the monarch (726), "until" effects (610.3) and effects that last until a player's next turn.
+(function (E) {
+  'use strict';
+
+  // Effects on players are kept with the other continuous effects in g.effects, as { player, ... }.
+  const playerEffects = (g, p) => g.effects.filter(e => e.player === p);
+  E.lifeCantChange = (g, p) => playerEffects(g, p).some(e => e.lifeCantChange);
+
+  // Protection (702.16). So far only "protection from everything" exists (702.16j): every object has the quality.
+  // A player or permanent with protection can't be targeted (702.16b) and damage to it is prevented (702.16e).
+  E.protections = (g, ref) => {
+    if (ref.player != null) return playerEffects(g, ref.player).filter(e => e.protection).map(e => e.protection);
+    const o = g.obj[ref.obj]; if (!o || o.zone !== 'battlefield') return [];
+    return E.chars(g, o.id).abilities.filter(a => a.kind === 'keyword' && a.name === 'protection').map(a => a.from);
+  };
+  E.hasProtection = (g, ref, ctx) => E.protections(g, ref).some(q => q === 'everything');
+  E.damageCantBePrevented = g => g.effects.some(e => e.rule === 'noPrevent');   // 615.12
+
+  // A control change (layer 2, 613.1b). The permanent hasn't been under its new controller's control since their turn began (302.6).
+  E.setController = (g, id, p) => {
+    const o = g.obj[id]; if (!o || o.controller === p) return;
+    const from = o.controller; o.controller = p; o.controlSince = g.turn.n; o.ts = ++g.ts;
+    if (g.combat) { g.combat.attackers = g.combat.attackers.filter(a => a.id !== id); g.combat.blockers = g.combat.blockers.filter(b => b.id !== id); }   // 506.4
+    E.logEvent(g, { type: 'control', id, from, to: p });
+  };
+
+  // Transform (701.27): only a double-faced permanent turns over, and not into an instant or sorcery face (701.27d-e). It stays the same object (701.27c).
+  // 701.27g: an ability of the permanent transforms it only if it hasn't transformed since the ability was put on the stack (a delayed
+  // triggered ability: since it was created).
+  E.transform = (g, id, ctx) => {
+    const o = g.obj[id]; if (!o || o.zone !== 'battlefield' || o.phasedOut) return false;
+    const def = E.def(g, o); if (!E.isDoubleFaced(def) || o.copy) return false;
+    const to = o.face ? 0 : 1;
+    if (def.faces[to].types.some(t => t === 'instant' || t === 'sorcery')) return false;
+    const since = ctx && ctx.src === id ? (ctx.delayed ? ctx.createdSeq : ctx.madeSeq) : null;
+    if (since != null && o.transformedSeq != null && o.transformedSeq > since) return false;
+    o.face = to; o.transformedSeq = g.seq + 1;
+    E.logEvent(g, { type: 'transform', id, face: to });
+    return true;
+  };
+
+  // Phasing (702.26). A permanent phases out directly; Auras and Equipment attached to it phase out indirectly with it (702.26g).
+  // Phasing doesn't move anything, so nothing leaves or enters the battlefield (702.26d). A permanent that phases out leaves combat (702.26b).
+  E.phaseOut = (g, id, indirectHost) => {
+    const o = g.obj[id]; if (!o || o.zone !== 'battlefield' || o.phasedOut) return;
+    o.phasedOut = true; o.phasedOutBy = o.controller; o.phasedIndirect = indirectHost || null;
+    if (g.combat) { g.combat.attackers = g.combat.attackers.filter(a => a.id !== id); g.combat.blockers = g.combat.blockers.filter(b => b.id !== id); for (const a of g.combat.attackers) a.blockedBy = a.blockedBy.filter(b => b !== id); }
+    E.logEvent(g, { type: 'phaseOut', id, indirect: !!indirectHost });
+    for (const aid of g.zones.battlefield) { const a = g.obj[aid]; if (!a.phasedOut && a.attachedTo && a.attachedTo.obj === id) E.phaseOut(g, aid, id); }
+  };
+  // 502.1: in the untap step, the permanents that phased out under the active player's control phase in, and with them what phased out indirectly (702.26g-i).
+  E.phaseInFor = (g, p) => {
+    const direct = g.zones.battlefield.filter(id => { const o = g.obj[id]; return o.phasedOut && !o.phasedIndirect && o.phasedOutBy === p; });
+    const back = new Set(direct);
+    let grew = true;
+    while (grew) { grew = false; for (const id of g.zones.battlefield) { const o = g.obj[id]; if (o.phasedOut && o.phasedIndirect && back.has(o.phasedIndirect) && !back.has(id)) { back.add(id); grew = true; } } }
+    for (const id of back) { const o = g.obj[id]; o.phasedOut = false; o.phasedOutBy = null; o.phasedIndirect = null; E.logEvent(g, { type: 'phaseIn', id }); }
+  };
+
+  // The monarch (726). One player at a time (726.3); becoming the monarch can return cards exiled "until an opponent becomes the monarch" (610.3).
+  E.becomeMonarch = function* (g, p) {
+    if (g.players[p].lost || g.monarch === p) return;
+    g.monarch = p;
+    E.logEvent(g, { type: 'monarch', player: p });
+    yield* E.checkUntils(g, { monarch: p });
+  };
+  // 726.4: if the monarch leaves the game, the active player becomes the monarch, or the next player in turn order who can.
+  E.monarchLeft = g => {
+    const n = g.players.length;
+    for (let i = 0; i < n; i++) { const q = (g.turn.active + i) % n; if (!g.players[q].lost) { g.monarch = q; E.logEvent(g, { type: 'monarch', player: q }); return; } }
+    g.monarch = null;
+  };
+
+  // "until <event>" (610.3): when the event happens, the object returns to the zone it came from, under its owner's control (610.3c).
+  // This is a one-shot effect right after the event, not a triggered ability. An object that has left exile since stays where it is (400.7).
+  const untilMatches = (g, u, ev) => !!(u.event.monarch === 'opponent' && ev.monarch != null && ev.monarch !== u.controller);
+  E.checkUntils = function* (g, ev) {
+    for (const u of g.untils.slice()) {
+      if (!untilMatches(g, u, ev)) continue;
+      g.untils.splice(g.untils.indexOf(u), 1);
+      const o = g.obj[u.id];
+      if (o && o.zone === 'exile') yield* E.move(g, u.id, u.returnTo, { cause: 'until', controller: o.owner });
+    }
+    g.untils = g.untils.filter(u => g.obj[u.id] && g.obj[u.id].zone === 'exile');
+  };
+  // 610.3a-b: if the event already happened after the spell was put on the stack or the ability triggered, the object isn't exiled at all.
+  E.untilAlreadyHappened = (g, ctx, until) => g.log.some(e => e.seq > (ctx.triggeredSeq != null ? ctx.triggeredSeq : ctx.madeSeq || 0) && e.type === 'monarch' && until.monarch === 'opponent' && e.player !== ctx.controller);
+
+  // Effects that last "until your next turn" end as that player's next turn begins. A player who has left the game: as their turn would have begun (800.4m).
+  E.endEffectsAtTurnStart = (g, prevActive, active) => {
+    const n = g.players.length, ending = new Set();
+    for (let i = 1; i <= n; i++) { const q = (prevActive + i) % n; ending.add(q); if (q === active) break; }
+    const keep = e => !(e.duration && e.duration.untilTurnOf != null && ending.has(e.duration.untilTurnOf));
+    g.effects = g.effects.filter(keep); g.permissions = g.permissions.filter(keep);
+  };
+})(ENGINE);

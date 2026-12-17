@@ -49,17 +49,26 @@
     const o = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
     if (!o || o.controller !== p || !a || !a.mana) throw E.fail('not a mana ability you can activate');
     if (!E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');
+    const srcLki = E.lookup(g, id);
+    if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
     yield* E.payNonMana(g, p, o, a.cost);
-    yield* E.doEffect(g, { src: id, controller: p, srcLki: E.lookup(g, id), targets: {} }, a.effect);
+    yield* E.doEffect(g, { src: id, controller: p, srcLki, targets: {}, bound: {} }, a.effect);
   };
 
   // {T} and other costs that aren't mana. A creature's {T} ability needs it to have been under its controller's control since their turn began (302.6).
+  // Sacrificing the source as a cost needs it on the battlefield (701.21a). A negative loyalty cost needs that many loyalty counters (606.6).
   E.canPayNonMana = (g, o, c, cost) => {
     if (cost.tap && (o.tapped || (c.types.includes('creature') && !E.hasKeyword(c, 'haste') && !(o.controlSince < g.players[o.controller].lastTurnStart)))) return false;
+    if (cost.sacrificeSelf && (o.zone !== 'battlefield' || o.phasedOut)) return false;
+    if (cost.loyalty != null && cost.loyalty < 0 && (o.counters.loyalty || 0) < -cost.loyalty) return false;
     return true;
   };
   E.payNonMana = function* (g, p, o, cost) {
     if (cost.tap) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id, cost: true }); }
+    // 606.4: put on or remove loyalty counters. They are a cost, not an effect, so effects that change what an effect puts don't apply (Doubling Season's ruling).
+    if (cost.loyalty != null && cost.loyalty > 0) yield* E.putCounters(g, o.id, 'loyalty', cost.loyalty, p, false, { notEffect: true });
+    if (cost.loyalty != null && cost.loyalty < 0) E.removeCounters(g, o.id, 'loyalty', -cost.loyalty);
+    if (cost.sacrificeSelf) yield* E.sacrifice(g, p, o.id, { cost: true });
   };
 
   // Pays mana symbols from a player's pool with the amounts the player chose to spend.

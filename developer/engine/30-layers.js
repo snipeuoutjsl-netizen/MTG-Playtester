@@ -3,20 +3,41 @@
   'use strict';
   const num = v => (v == null || v === '' || /\*/.test(String(v)) ? null : +v);
 
-  // What a card says before any effect (the copiable values, 707.2). A split card outside the stack has both halves' characteristics (709.4);
-  // on the stack only the half being cast (709.3).
+  // Which face of its card an object has now. A split card outside the stack has both halves (709.4); on the stack only the half
+  // being cast (709.3). An adventurer card has only its normal characteristics except on the stack as an Adventure (716.3b, 716.4).
+  // A double-faced card has its front face except on the battlefield or stack, where the face that's up counts (712.6).
+  E.faceIndex = (g, o) => {
+    const def = E.def(g, o);
+    if (def.layout === 'split') return o.zone === 'stack' && o.castFace != null ? o.castFace : 'both';
+    if (def.layout === 'adventure') return o.zone === 'stack' && o.castFace === 1 ? 1 : 0;
+    if (E.isDoubleFaced(def)) return o.zone === 'battlefield' ? o.face || 0 : o.zone === 'stack' ? o.castFace || 0 : 0;
+    return 0;
+  };
+
+  // The copiable values of an object (707.2): what is printed on the face it has now (the face that's up, 707.8), or, for a copy,
+  // what it copied together with the exceptions of that copy effect (707.9). A token's printed values are those it was made with (111.3).
+  E.copiableFace = (g, o) => {
+    if (o.copy) return E.clone(o.copy);
+    const def = E.def(g, o), fi = E.faceIndex(g, o), f = def.faces[fi === 'both' ? 0 : fi];
+    return { name: f.name, cost: f.cost ? f.cost.slice() : null, supertypes: f.supertypes.slice(), types: f.types.slice(), subtypes: f.subtypes.slice(), colors: f.colors.slice(),
+      power: f.power, toughness: f.toughness, loyalty: f.loyalty, abilities: E.clone(f.abilities || []) };
+  };
+
+  // What an object is before any continuous effect (613.1): its copiable values, with layer 1 (copy effects) already in them.
   E.baseChars = (g, o) => {
     if (o.ability) return { name: o.ability.name, names: [], cost: null, manaValue: 0, colors: [], types: [], supertypes: [], subtypes: [], power: null, toughness: null, loyalty: null, abilities: [] };   // 113.7
     const def = E.def(g, o);
-    if (def.layout === 'split' && o.zone !== 'stack') {
+    if (!o.copy && def.layout === 'split' && E.faceIndex(g, o) === 'both') {
       const fs = def.faces, cost = [].concat(...fs.map(f => f.cost || []));
       return { name: fs.map(f => f.name).join(' // '), names: fs.map(f => f.name), cost, manaValue: E.manaValue(cost), colors: E.COLORS.filter(c => fs.some(f => f.colors.includes(c))),
         types: [...new Set([].concat(...fs.map(f => f.types)))], supertypes: [], subtypes: [...new Set([].concat(...fs.map(f => f.subtypes)))], power: null, toughness: null, loyalty: null, abilities: [] };
     }
-    const f = def.faces[o.zone === 'stack' && o.castFace != null ? o.castFace : o.face || 0];
-    return { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(f.cost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
+    const f = o.copy ? o.copy : def.faces[E.faceIndex(g, o)];
+    // 712.6d: a double-faced card with its back face up has the mana value of its front face.
+    const mvCost = !o.copy && E.isDoubleFaced(def) && E.faceIndex(g, o) === 1 ? def.faces[0].cost : f.cost;
+    return { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(mvCost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
       supertypes: f.supertypes.slice(), subtypes: f.subtypes.slice(), power: num(f.power), toughness: num(f.toughness), loyalty: num(f.loyalty),
-      abilities: f.abilities.map((a, i) => Object.assign({ idx: i }, a)) };
+      abilities: (f.abilities || []).map((a, i) => Object.assign({}, a, { idx: i })) };
   };
 
   const LAYERS = ['1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '7d'];
@@ -27,6 +48,9 @@
     for (const o of E.permanents(g)) {
       const abs = E.baseChars(g, o).abilities;
       for (const a of abs) if (a.kind === 'static' && a.layers) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: o.ts, cda: !!a.cda }, L));
+      // Dash (702.109a): "As long as this permanent's dash cost was paid, it has haste." What was paid stays with the permanent, not with its copies.
+      if (o.cast && o.cast.alt === 'dash' && abs.some(a => a.kind === 'keyword' && a.name === 'dash'))
+        out.push({ src: o.id, controller: o.controller, ts: o.ts, self: true, layer: '6', op: { addAbilities: [{ kind: 'keyword', name: 'haste' }] } });
     }
     for (const e of g.effects) out.push(e);
     return out;
@@ -36,7 +60,8 @@
   // when it starts to apply (613.6). A characteristic-defining ability works in every zone (604.3).
   E.chars = (g, id) => {
     const o = g.obj[id]; if (!o) return g.lki[id] ? g.lki[id].chars : null;
-    if (o.zone !== 'battlefield' || o.phasedOut) return applyLayers(g, [o], E.ownCdas(g, o))[o.id];
+    // Off the battlefield: its own characteristic-defining abilities, and effects that name this very object (e.g. a card in a graveyard that gains flashback).
+    if (o.zone !== 'battlefield' || o.phasedOut) return applyLayers(g, [o], E.ownCdas(g, o).concat(g.effects.filter(e => e.layer && e.ids && e.ids.includes(o.id))))[o.id];
     return applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p))))[o.id];
   };
   E.allChars = g => applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p))));
@@ -69,7 +94,16 @@
 
   function applyOp(g, c, e, w) {
     const op = e.op;
-    if (op.addTypes) for (const t of op.addTypes) if (!c.types.includes(t)) c.types.push(t);
+    // 205.1a: an effect that sets card types replaces them (an instant or sorcery keeps that type); subtypes of a type the object no longer has go.
+    // Supertypes stay. Subtypes it sets replace the old ones of the same set only (creature types, artifact types ...).
+    if (op.setTypes) {
+      c.types = op.setTypes.concat(c.types.filter(t => (t === 'instant' || t === 'sorcery') && !op.setTypes.includes(t)));
+      c.subtypes = c.subtypes.filter(s => E.subtypeTypes(s).some(t => c.types.includes(t)));
+    }
+    if (op.setSubtypes && op.setSubtypes.length) { const sets = op.setSubtypes.map(E.subtypeSet); c.subtypes = c.subtypes.filter(s => !sets.includes(E.subtypeSet(s))).concat(op.setSubtypes); }
+    if (op.addTypes) for (const t of op.addTypes) if (!c.types.includes(t)) c.types.push(t);   // 205.1b "in addition to its other types"
+    if (op.addSubtypes) for (const t of op.addSubtypes) if (!c.subtypes.includes(t)) c.subtypes.push(t);
+    if (op.setColors) c.colors = op.setColors.slice();   // layer 5
     if (op.setLandTypes) {   // 305.7: the old land types and the abilities from the land's rules text go; the new types' mana abilities come with them
       c.subtypes = c.subtypes.filter(s => !E.LAND_TYPES.includes(s)).concat(op.setLandTypes);
       c.abilities = [];
@@ -83,6 +117,52 @@
   }
 
   E.LAND_TYPES = ['Cave', 'Desert', 'Forest', 'Gate', 'Island', 'Lair', 'Locus', 'Mine', 'Mountain', 'Plains', 'Planet', 'Power-Plant', 'Sphere', 'Swamp', 'Tower', 'Town', 'Urza’s'];   // 205.3i
+  // The subtype sets (205.3g-m, q), from the Comprehensive Rules.
+  E.SUBTYPE_SETS = {
+    artifact: ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
+      'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium'],
+    enchantment: ['Aura', 'Background', 'Cartouche', 'Case', 'Class', 'Curse', 'Plan', 'Role', 'Room', 'Rune', 'Saga', 'Shard', 'Shrine'],
+    land: E.LAND_TYPES,
+    planeswalker: ['Ajani', 'Aminatou', 'Angrath', 'Arlinn', 'Arzakon', 'Ashiok', 'Bahamut', 'Basri', 'Bolas', 'Calix', 'Chandra', 'Comet', 'Dack', 'Dakkon', 'Daretti', 'Davriel', 'Dellian', 'Dihada',
+      'Domri', 'Dovin', 'Dyfed', 'Ellywick', 'Elminster', 'Elspeth', 'Estrid', 'Feroz', 'Freyalise', 'Garruk', 'Gideon', 'Greensleeves', 'Grist', 'Guff', 'Huatli', 'Jace', 'Jared', 'Jaya', 'Jeska',
+      'Kaito', 'Karn', 'Kasmina', 'Kaya', 'Kiora', 'Koth', 'Liliana', 'Lolth', 'Lukka', 'Minsc', 'Mordenkainen', 'Nahiri', 'Narset', 'Niko', 'Nissa', 'Nixilis', 'Oko', 'Quintorius', 'Ral', 'Rowan',
+      'Saheeli', 'Samut', 'Sarkhan', 'Serra', 'Sifa', 'Sivitri', 'Sorin', 'Szat', 'Tamiyo', 'Tasha', 'Teferi', 'Teyo', 'Tezzeret', 'Thomil', 'Tibalt', 'Tyvar', 'Ugin', 'Urza', 'Venser', 'Vivien',
+      'Vraska', 'Vronos', 'Will', 'Windgrace', 'Worzel', 'Wrenn', 'Xenagos', 'Yanggu', 'Yanling', 'Zariel'],
+    spell: ['Adventure', 'Arcane', 'Lesson', 'Omen', 'Trap'],
+    battle: ['Siege'],
+    // 205.3m: creatures and kindreds share the creature types
+    creature: [
+      "Advisor", "Aenar", "Aetherborn", "Alien", "Ally", "Andorian", "Android", "Angel", "Antelope", "Ape", "Archer", "Archon", "Armadillo", "Army",
+      "Artificer", "Assassin", "Assembly-Worker", "Astartes", "Atog", "Aurochs", "Avatar", "Azra", "Badger", "Bajoran", "Balloon", "Barbarian", "Bard",
+      "Basilisk", "Bat", "Bear", "Beast", "Beaver", "Beeble", "Beholder", "Berserker", "Betazoid", "Bird", "Bison", "Blinkmoth", "Boar", "Bolian", "Borg",
+      "Brikar", "Bringer", "Brushwagg", "Caitian", "Camarid", "Camel", "Capybara", "Cardassian", "Caribou", "Carrier", "Cat", "Centaur", "Child",
+      "Chimera", "Citizen", "Cleric", "Clown", "Cockatrice", "Construct", "Coward", "Coyote", "Crab", "Crocodile", "C’tan", "Custodes", "Cyberman",
+      "Cyclops", "Dalek", "Dauthi", "Demigod", "Demon", "Denobulan", "Deserter", "Detective", "Devil", "Dinosaur", "Djinn", "Doctor", "Dog", "Dragon",
+      "Drake", "Dreadnought", "Drix", "Drone", "Druid", "Dryad", "Dwarf", "Echidna", "Edosian", "Efreet", "Egg", "El-Aurian", "Elder", "Eldrazi",
+      "Elemental", "Elephant", "Elf", "Elk", "Employee", "Eternal", "Excalbian", "Eye", "Faerie", "Ferengi", "Ferret", "Fish", "Flagbearer", "Fox",
+      "Fractal", "Frog", "Fungus", "Gamer", "Gamma", "Gargoyle", "Germ", "Giant", "Giraffe", "Gith", "Glimmer", "Gnoll", "Gnome", "Goat", "Goblin", "God",
+      "Golem", "Gorgon", "Gorn", "Graveborn", "Gremlin", "Griffin", "Guest", "Hag", "Halfling", "Hamster", "Harpy", "Hedgehog", "Hellion", "Hero", "Hippo",
+      "Hippogriff", "Hirogen", "Homarid", "Homunculus", "Horror", "Horse", "Human", "Hydra", "Hyena", "Illusion", "Illyrian", "Imp", "Incarnation",
+      "Inhuman", "Inkling", "Inquisitor", "Insect", "Jackal", "Jellyfish", "Jem’Hadar", "Juggernaut", "Kangaroo", "Kavu", "Kelpien", "Kirin", "Kithkin",
+      "Klingon", "Knight", "Kobold", "Kor", "Kraken", "Kree", "Kwejian", "Llama", "Lamia", "Lammasu", "Lanthanite", "Leech", "Lemur", "Leviathan",
+      "Lhurgoyf", "Licid", "Lizard", "Lobster", "Manticore", "Masticore", "Medusan", "Melkotian", "Mercenary", "Merfolk", "Metathran", "Minion",
+      "Minotaur", "Mite", "Mole", "Monger", "Mongoose", "Monk", "Monkey", "Moogle", "Moonfolk", "Mount", "Mouse", "Mutant", "Myr", "Mystic", "Na’kuhl",
+      "Nautilus", "Necron", "Nephilim", "Nightmare", "Nightstalker", "Ninja", "Noble", "Noggle", "Nomad", "Nymph", "Ocampa", "Octopus", "Officer", "Ogre",
+      "Ooze", "Orb", "Orc", "Orgg", "Orion", "Otter", "Ouphe", "Ox", "Oyster", "Pangolin", "Peasant", "Pegasus", "Pentavite", "Performer", "Pest",
+      "Phelddagrif", "Phoenix", "Phyrexian", "Pilot", "Pincher", "Pirate", "Plant", "Platypus", "Porcupine", "Possum", "Praetor", "Primarch", "Prism",
+      "Processor", "Q", "Qu", "Rabbit", "Raccoon", "Ranger", "Rat", "Rebel", "Reflection", "Rhino", "Rigger", "Robot", "Rogue", "Romulan", "Sable",
+      "Salamander", "Samurai", "Sand", "Saproling", "Satyr", "Scarecrow", "Scientist", "Scion", "Scorpion", "Scout", "Sculpture", "Seal", "Serf",
+      "Serpent", "Servo", "Shade", "Shaman", "Shapeshifter", "Shark", "Sheep", "Shi’ar", "Siren", "Skeleton", "Skrull", "Skunk", "Slith", "Sliver",
+      "Sloth", "Slug", "Snail", "Snake", "Soldier", "Soltari", "Sorcerer", "Spawn", "Specter", "Spellshaper", "Sphinx", "Spider", "Spike", "Spirit",
+      "Splinter", "Sponge", "Spy", "Squid", "Squirrel", "Starfish", "Surrakar", "Survivor", "Symbiote", "Synth", "Talaxian", "Talosian", "Tamarian",
+      "Tellarite", "Tentacle", "Tetravite", "Thalakos", "Tholian", "Thopter", "Thrull", "Tiefling", "Tosk", "Toy", "Treefolk", "Tribble", "Trill",
+      "Trilobite", "Triskelavite", "Troll", "Turtle", "Tyranid", "Unicorn", "Utrom", "Vampire", "Varmint", "Vau-N’Akat", "Vedalken", "Villain", "Volver",
+      "Vorta", "Vulcan", "Wall", "Walrus", "Warlock", "Warrior", "Weasel", "Weird", "Werewolf", "Whale", "Wizard", "Wolf", "Wolverine", "Wombat", "Worm",
+      "Wraith", "Wurm", "Xindi", "Yeti", "Zombie", "Zubera", "Time Lord"],
+  };
+  E.subtypeSet = s => { for (const k in E.SUBTYPE_SETS) if (E.SUBTYPE_SETS[k].includes(s)) return k; return null; };   // null: not a subtype
+  // The card types a subtype goes with (205.1a): creature types with creature and kindred, spell types with instant and sorcery.
+  E.subtypeTypes = s => { const k = E.subtypeSet(s); return k === 'creature' ? ['creature', 'kindred'] : k === 'spell' ? ['instant', 'sorcery'] : k ? [k] : []; };
 
   // Does an object (its characteristics c) belong to a group such as { types: ['creature'], controller: 'opponent' }?
   E.inGroup = (g, c, grp, ctx, w) => {
@@ -99,6 +179,12 @@
     if (grp.controller === 'opponent' && (c.controller === ctx.controller)) return false;
     if (grp.zone && c.zone !== grp.zone) return false;
     if (grp.manaValueMax != null && c.manaValue > grp.manaValueMax) return false;
+    if (grp.colors && !grp.colors.some(k => c.colors.includes(k))) return false;
+    if (grp.notColors && grp.notColors.some(k => c.colors.includes(k))) return false;
+    if (grp.notToken) { const o = c.id != null ? g.obj[c.id] || (g.lki[c.id] || null) : null; if (!o || o.token) return false; }
+    if (grp.subtypes && !grp.subtypes.every(t => c.subtypes.includes(t))) return false;
+    // "enchanted creature": the object the source Aura is attached to (303.4b)
+    if (grp.attachedBySrc) { const src = g.obj[ctx.src]; if (!src || !src.attachedTo || src.attachedTo.obj !== c.id) return false; }
     if (grp.powerMax != null && (c.power == null || c.power > grp.powerMax)) return false;
     return true;
   };

@@ -12,6 +12,7 @@
     if (r === 'you') return [{ player: ctx.controller }];
     if (r === 'eventPlayer') return ctx.event && ctx.event.player != null ? [{ player: ctx.event.player }] : [];
     if (r === 'eventObject') return ctx.event && ctx.event.objRef ? [ctx.event.objRef] : [];
+    if (r === 'eventSource') return ctx.event && ctx.event.srcRef ? [ctx.event.srcRef] : [];
     if (r === 'each opponent') return E.opponents(g, ctx.controller).map(p => ({ player: p }));
     if (r === 'each player') return E.apnap(g).map(p => ({ player: p }));
     if (r.target) return (ctx.legal || ctx.targets || {})[r.target] || [];
@@ -23,6 +24,19 @@
   E.players = (g, ctx, r) => E.refs(g, ctx, r).filter(x => x.player != null).map(x => x.player);
   // For "that spell's" or "its" when the object may have moved: the object now, or its last known information (608.2h).
   E.refsKnown = (g, ctx, r) => { if (r && r.target) return ((ctx.targets || {})[r.target] || []); return E.refs(g, ctx, r); };
+
+  // 400.7j: when an effect moves an object to a public zone, later parts of the same effect can find the new object.
+  // (Information such as "its power" still comes from the object as it last was, 608.2h.)
+  E.follow = (g, ctx, id) => {
+    for (let n = 0; n < 20 && !g.obj[id]; n++) {
+      let found = null;
+      for (let k = g.log.length - 1; k >= 0 && g.log[k].seq > (ctx.startSeq || 0); k--) { const e = g.log[k]; if (e.type === 'move' && e.oldId === id) { found = e; break; } }
+      if (!found || !E.PUBLIC_ZONES.includes(found.to)) return id;
+      id = found.newId;
+    }
+    return id;
+  };
+  const objIds = (g, ctx, r) => E.refs(g, ctx, r).filter(x => x.obj != null).map(x => E.follow(g, ctx, x.obj)).filter(id => g.obj[id]);
 
   // ---- quantities ----
   E.quantity = (g, ctx, q) => {
@@ -43,6 +57,11 @@
     }
     if (q.countersOnSelf) { const o = g.obj[ctx.src]; return o ? o.counters[q.countersOnSelf] || 0 : 0; }
     if (q.count) return E.refs(g, ctx, q.count).length;
+    // Devotion (700.5): mana symbols of the color among the mana costs of permanents the player controls; hybrid and Phyrexian symbols count.
+    if (q.devotion) { let n = 0; const all = E.allChars(g); for (const o of E.permanents(g)) if (o.controller === ctx.controller) for (const sym of all[o.id].cost || []) if (q.devotion.some(c => sym.split('/').includes(c))) n++; return n; }
+    if (q.librarySize) { const p = E.players(g, ctx, q.librarySize)[0]; return p == null ? 0 : g.players[p].zones.library.length; }
+    // "for each instant and sorcery card exiled with it": the cards exiled to pay for the spell this permanent was (400.7d, 400.7j), still in exile
+    if (q.exiledWith) { const o = g.obj[ctx.src]; return ((o && o.cast && o.cast.exiled) || []).filter(id => g.obj[id] && g.obj[id].zone === 'exile' && E.inGroup(g, E.chars(g, id), q.exiledWith, ctx)).length; }
     throw E.fail('unknown quantity ' + JSON.stringify(q));
   };
 
@@ -52,17 +71,19 @@
     const f = spec.filter;
     if (ref.player != null) {
       const p = g.players[ref.player]; if (!p || p.lost) return false;
+      if (E.hasProtection(g, ref, ctx)) return false;   // 702.16b
       if (f.kind === 'any' || f.kind === 'player') return !(f.opponent && ref.player === ctx.controller);
       return false;
     }
-    const o = g.obj[ref.obj]; if (!o) return false;
+    const o = g.obj[ref.obj]; if (!o || o.phasedOut) return false;   // 702.26b
     const c = E.chars(g, o.id);
+    if (o.zone === 'battlefield' && E.hasProtection(g, ref, ctx)) return false;   // 702.16b
     if (o.zone === 'battlefield' && o.controller !== ctx.controller && E.hasKeyword(c, 'hexproof')) return false;   // 702.11b
     if (o.zone === 'battlefield' && E.hasKeyword(c, 'shroud')) return false;   // 702.18a
     if (f.kind === 'any') return o.zone === 'battlefield' && (c.types.includes('creature') || c.types.includes('planeswalker') || c.types.includes('battle'));   // 115.4
     if (f.kind === 'spell') return o.zone === 'stack' && !o.ability;
     if (f.kind === 'permanent') return o.zone === 'battlefield' && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
-    if (f.kind === 'card') return o.zone === f.zone && (!f.owner || (f.owner === 'you' ? o.owner === ctx.controller : o.owner !== ctx.controller)) && (!f.group || E.inGroup(g, c, f.group, ctx));
+    if (f.kind === 'card') return o.zone === f.zone && !o.token && (!f.owner || (f.owner === 'you' ? o.owner === ctx.controller : o.owner !== ctx.controller)) && (!f.group || E.inGroup(g, c, f.group, ctx));
     return false;
   };
 
@@ -81,7 +102,7 @@
       for (const r of E.refs(g, ctx, s.to)) yield* E.dealDamage(g, from, r, n, {});
     },
     counter: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) yield* E.counterSpell(g, r.obj, ctx); },
-    bounce: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) if (r.obj != null && g.obj[r.obj]) yield* E.move(g, r.obj, 'hand', { cause: ctx.src }); },
+    bounce: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) if (['battlefield', 'graveyard', 'exile', 'stack'].includes(g.obj[id].zone)) yield* E.move(g, id, 'hand', { cause: ctx.src }); },
     tap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) { const o = g.obj[r.obj]; if (o && !o.tapped) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id }); } } },
     untap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) { const o = g.obj[r.obj]; if (o && o.tapped) { o.tapped = false; E.logEvent(g, { type: 'untap', id: o.id }); } } },
     draw: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) yield* E.draw(g, p, E.quantity(g, ctx, s.n)); },
@@ -91,7 +112,14 @@
       const moved = yield* E.moveTogether(g, ids, 'graveyard', { cause: ctx.src, destroy: true, noRegen: !!s.noRegen });   // 701.8; "can't be regenerated" (701.19)
       if (s.bind) ctx.bound[s.bind] = moved.map(id => ({ obj: id }));
     },
-    exile: function* (g, ctx, s) { const ids = E.refs(g, ctx, s.what).map(r => r.obj).filter(id => id != null && g.obj[id]); yield* E.moveTogether(g, ids, 'exile', { cause: ctx.src }); },
+    exile: function* (g, ctx, s) {
+      let ids = objIds(g, ctx, s.what);
+      // 610.3a-b: "exile ... until <event>": if the event already happened after this was cast or triggered, the object doesn't move.
+      if (s.until && E.untilAlreadyHappened(g, ctx, s.until)) ids = [];
+      const moved = yield* E.moveTogether(g, ids, 'exile', { cause: ctx.src });
+      if (s.until) for (const id of moved) if (g.obj[id] && g.obj[id].zone === 'exile') g.untils.push({ id, event: s.until, controller: ctx.controller, returnTo: 'battlefield' });
+      if (s.bind) ctx.bound[s.bind] = moved.filter(id => g.obj[id]).map(id => ({ obj: id }));
+    },
     exileGraveyards: function* (g, ctx, s) {
       const whose = s.whose === 'all' ? g.players.map(p => p.id) : E.players(g, ctx, s.whose);
       yield* E.moveTogether(g, [].concat(...whose.map(p => g.players[p].zones.graveyard.slice())), 'exile', { cause: ctx.src });
@@ -100,6 +128,13 @@
     loseLife: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) E.loseLife(g, p, E.quantity(g, ctx, s.n)); },
     addMana: function* (g, ctx, s) {
       if (s.mana) E.addMana(g, ctx.controller, s.mana, ctx.src);
+      else if (s.anyColor) {   // "Add one mana of any color": the player picks the color as the ability resolves (106.1b, 608.2d)
+        for (let k = 0; k < s.anyColor; k++) {
+          const c = yield { who: ctx.controller, type: 'chooseColor', options: E.COLORS.slice(), why: 'the color of the mana' };
+          if (!E.COLORS.includes(c)) throw E.fail('choose one of W, U, B, R or G');
+          E.addMana(g, ctx.controller, [c], ctx.src);
+        }
+      }
       else { const n = E.quantity(g, ctx, s.amount); if (n > 0) E.addMana(g, ctx.controller, Array(n).fill(s.kind), ctx.src); }
     },
     revealHand: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) { const ids = g.players[p].zones.hand.slice(); E.reveal(g, ids, p); ctx.bound.revealed = ids.map(id => ({ obj: id })); ctx.bound.thatPlayer = [{ player: p }]; } },
@@ -126,6 +161,7 @@
     may: function* (g, ctx, s) {
       const who = E.players(g, ctx, s.who || 'you')[0];
       const yes = yield { who, type: 'yesNo', why: s.why || 'may' };
+      ctx.did = !!yes;   // for "If you do" (608.2c)
       if (yes) yield* E.doEffect(g, ctx, s.body);
     },
     // "X unless that player pays {1}": the player who may pay decides first (118.12a).
@@ -140,12 +176,139 @@
     },
     // A delayed triggered ability (603.7): made now, with what this effect remembers, and it triggers once.
     delayed: function* (g, ctx, s) {
-      g.delayed.push({ id: 'd' + (++g.seq), trigger: Object.assign({}, s.trigger, { afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }), effect: s.body, controller: ctx.controller, src: ctx.src, srcLki: ctx.srcLki,
-        targets: E.clone(ctx.targets || {}), bound: E.clone(ctx.bound || {}), madeTurn: g.turn.n });
+      // "Return that card ... at the beginning of the next end step": the effect that made it moved the card, so it remembers the new object now (400.7j).
+      // If that object later changes zones again, the delayed ability can't find it (400.7).
+      const followed = refs => { const out = {}; for (const k in refs || {}) out[k] = refs[k].map(r => (r.obj != null ? { obj: E.follow(g, ctx, r.obj) } : r)); return out; };
+      g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: Object.assign({}, s.trigger, { afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }), effect: s.body, controller: ctx.controller, src: ctx.src, srcLki: ctx.srcLki,
+        targets: followed(ctx.legal || ctx.targets), bound: followed(ctx.bound), madeTurn: g.turn.n });
     },
     putCounters: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.on)) if (r.obj != null && g.obj[r.obj]) yield* E.putCounters(g, r.obj, s.kind, E.quantity(g, ctx, s.n), ctx.controller); },
-    createToken: function* (g, ctx, s) { yield* E.createTokens(g, ctx.controller, s.token, E.quantity(g, ctx, s.n)); },
-    sacrificeSelf: function* (g, ctx, s) { const o = g.obj[ctx.src]; if (o && o.zone === 'battlefield') yield* E.move(g, o.id, 'graveyard', { cause: ctx.src, sacrifice: true }); }
+    createToken: function* (g, ctx, s) { const ids = yield* E.createTokens(g, ctx.controller, s.token, E.quantity(g, ctx, s.n)); if (s.bind) ctx.bound[s.bind] = ids.map(id => ({ obj: id })); },
+    // "Create a token that's a copy of <object>, except it has haste" (707.2, 707.9a): the token's printed values are the object's copiable values now.
+    createCopyToken: function* (g, ctx, s) {
+      const r = E.refs(g, ctx, s.of).find(x => x.obj != null && g.obj[x.obj]); if (!r) { if (s.bind) ctx.bound[s.bind] = []; return; }
+      const face = E.copiableFace(g, g.obj[r.obj]);
+      applyExcept(face, s.except);
+      const ids = yield* E.createTokens(g, ctx.controller, { name: face.name, layout: 'token', faces: [face], playable: true, copy: true }, 1);
+      if (s.bind) ctx.bound[s.bind] = ids.map(id => ({ obj: id }));
+    },
+    // 701.21a: only the permanent's controller can sacrifice it. "its controller sacrifices it" names that player.
+    sacrifice: function* (g, ctx, s) {
+      for (const id of objIds(g, ctx, s.what)) { const o = g.obj[id]; const who = s.byController ? o.controller : ctx.controller; if (o.zone === 'battlefield' && o.controller === who) yield* E.sacrifice(g, who, id, {}); }
+    },
+    sacrificeSelf: function* (g, ctx, s) { const o = g.obj[ctx.src]; if (o && o.zone === 'battlefield') yield* E.sacrifice(g, o.controller, o.id, {}); },
+    // "Damage can't be prevented this turn." (615.12)
+    noPrevent: function* (g, ctx, s) { g.effects.push({ rule: 'noPrevent', duration: 'eot', ts: ++g.ts, src: ctx.src }); },
+    // "exile the top card of that player's library" — face up, so everyone sees it (406.3)
+    exileTop: function* (g, ctx, s) {
+      const out = [];
+      for (const p of E.players(g, ctx, s.who)) { const ids = g.players[p].zones.library.slice(0, E.quantity(g, ctx, s.n)); out.push(...(yield* E.moveTogether(g, ids, 'exile', { cause: ctx.src }))); }
+      if (s.bind) ctx.bound[s.bind] = out.filter(id => g.obj[id]).map(id => ({ obj: id }));
+    },
+    // "Until end of turn, you may cast that card." A permission tied to that object: it ends if the card changes zones (400.7).
+    permitCast: function* (g, ctx, s) {
+      const ids = objIds(g, ctx, s.what); if (!ids.length) return;
+      g.permissions.push({ player: ctx.controller, ids, cast: true, play: !!s.play, duration: duration(ctx, s.duration), ts: ++g.ts });
+    },
+    // "<object> gains <ability> until end of turn" (layer 6, 613.1f), on that object only (611.2c).
+    grant: function* (g, ctx, s) {
+      const ids = objIds(g, ctx, s.what); if (!ids.length) return;
+      g.effects.push({ layer: '6', ids, op: { addAbilities: [E.clone(s.ability)] }, duration: duration(ctx, s.duration), ts: ++g.ts, src: ctx.src, controller: ctx.controller });
+    },
+    // A continuous effect from a resolving spell or ability (611.2): the objects it affects are fixed now (611.2c); no duration = for the rest of the game (611.2a).
+    continuous: function* (g, ctx, s) {
+      const ids = objIds(g, ctx, s.what).filter(id => g.obj[id].zone === 'battlefield'); if (!ids.length) return;
+      const ts = ++g.ts;
+      for (const L of s.layers) g.effects.push(Object.assign({ ids, duration: duration(ctx, s.duration), ts, src: ctx.src, controller: ctx.controller }, E.clone(L)));
+    },
+    // 701.12: control of two permanents is exchanged only if the whole exchange can happen; with one controller it does nothing.
+    exchangeControl: function* (g, ctx, s) {
+      const a = objIds(g, ctx, s.a), b = objIds(g, ctx, s.b);
+      if (a.length !== 1 || b.length !== 1) return;
+      const oa = g.obj[a[0]], ob = g.obj[b[0]];
+      if (oa.zone !== 'battlefield' || ob.zone !== 'battlefield' || oa.controller === ob.controller) return;
+      const ca = oa.controller, cb = ob.controller;
+      E.setController(g, oa.id, cb); E.setController(g, ob.id, ca);
+    },
+    // "look at the top N cards of your library" (only that player sees them). "where X is <amount>" fixes X now (608.2h, 611.2d).
+    lookTop: function* (g, ctx, s) {
+      if (s.defineX) ctx.x = E.quantity(g, ctx, s.defineX);
+      const p = E.players(g, ctx, s.who)[0]; if (p == null) return;
+      const ids = g.players[p].zones.library.slice(0, Math.max(0, E.quantity(g, ctx, s.n)));
+      if (ids.length) E.lookAt(g, p, ids);
+      ctx.bound[s.bind] = ids.map(id => ({ obj: id }));
+    },
+    reveal: function* (g, ctx, s) { const ids = objIds(g, ctx, s.what).filter(id => g.obj[id]); if (ids.length) E.reveal(g, ids, ctx.controller); if (s.bind) ctx.bound[s.bind] = ids.map(id => ({ obj: id })); },
+    // "Put up to one of them on top of your library and the rest on the bottom of your library in a random order." The cards stay in the
+    // library, so they aren't new objects; the chosen one goes on top, the others under everything in a random order.
+    putLooked: function* (g, ctx, s) {
+      const p = ctx.controller, lib = g.players[p].zones.library;
+      const looked = (ctx.bound[s.from] || []).map(r => r.obj).filter(id => lib.includes(id));
+      if (!looked.length) return;
+      const top = E.checkPick(yield { who: p, type: 'chooseCards', from: looked, min: 0, max: Math.min(s.top, looked.length), why: 'put on top of your library' }, looked, 0, Math.min(s.top, looked.length));
+      const rest = E.shuffle(g, looked.filter(id => !top.includes(id)));
+      for (const id of looked) lib.splice(lib.indexOf(id), 1);
+      lib.unshift(...top); lib.push(...rest);
+      E.logEvent(g, { type: 'arrangeLibrary', player: p, top: top.length, bottom: rest.length });
+    },
+    if: function* (g, ctx, s) { if (E.condition(g, ctx, s.cond)) yield* E.doEffect(g, ctx, s.body); },
+    transform: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) E.transform(g, id, ctx); },
+    // Amass [subtype] N (701.47a)
+    amass: function* (g, ctx, s) {
+      const p = ctx.controller, armies = () => E.permanents(g).filter(o => o.controller === p && E.chars(g, o.id).types.includes('creature') && E.chars(g, o.id).subtypes.includes('Army')).map(o => o.id);
+      if (!armies().length) yield* E.createTokens(g, p, E.tokenDef({ types: ['creature'], subtypes: [s.subtype, 'Army'], colors: ['B'], power: 0, toughness: 0, abilities: [] }), 1);
+      const list = armies(); if (!list.length) return;
+      const pick = list.length === 1 ? list : E.checkPick(yield { who: p, type: 'chooseCards', from: list, min: 1, max: 1, why: 'the Army that gets the counters' }, list, 1, 1);
+      const army = pick[0];
+      yield* E.putCounters(g, army, '+1/+1', E.quantity(g, ctx, s.n), p);
+      if (g.obj[army] && !E.chars(g, army).subtypes.includes(s.subtype)) g.effects.push({ layer: '4', ids: [army], op: { addSubtypes: [s.subtype] }, ts: ++g.ts, src: ctx.src, controller: p });
+      E.logEvent(g, { type: 'amass', player: p, id: army });
+    },
+    win: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) { E.playerWins(g, p); return; } },   // 104.2b
+    // "discard up to two cards" / "discard a card": the player picks from their own hand (701.9)
+    discardChoose: function* (g, ctx, s) {
+      const p = E.players(g, ctx, s.who)[0]; if (p == null) return;
+      const hand = g.players[p].zones.hand.slice(), max = Math.min(s.max, hand.length), min = Math.min(s.min, hand.length);
+      const pick = max ? E.checkPick(yield { who: p, type: 'chooseCards', from: hand, min, max, why: 'discard' }, hand, min, max) : [];
+      const out = [];
+      for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: ctx.src }); out.push(nid); E.logEvent(g, { type: 'discard', player: p, newId: nid, card }); }
+      if (s.bind) ctx.bound[s.bind] = pick.map(id => ({ obj: id }));
+    },
+    becomeMonarch: function* (g, ctx, s) { const p = E.players(g, ctx, s.who)[0]; if (p != null) yield* E.becomeMonarch(g, p); },
+    // "return it to the battlefield transformed under your control" (712.11a): a card that isn't double-faced stays where it is.
+    putOntoBattlefield: function* (g, ctx, s) {
+      for (const id of objIds(g, ctx, s.what)) {
+        const o = g.obj[id], def = E.def(g, o);
+        if (s.transformed && (!E.isDoubleFaced(def) || def.faces[1].types.some(t => t === 'instant' || t === 'sorcery'))) continue;   // 712.11a-b
+        yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0 });
+      }
+    },
+    phaseOut: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) E.phaseOut(g, id, false); },
+    // "your life total can't change", "you gain protection from everything" (119.7-8, 702.16j)
+    playerEffect: function* (g, ctx, s) {
+      for (const p of E.players(g, ctx, s.who)) g.effects.push(Object.assign({ player: p, duration: duration(ctx, s.duration), ts: ++g.ts, src: ctx.src }, E.clone(s.effect)));
+    }
+  };
+
+  // How long an effect lasts: 'eot' (until end of turn, 514.2), 'yourNextTurn' (until its controller's next turn begins) or for the rest of the game.
+  function duration(ctx, d) { return d === 'yourNextTurn' ? { untilTurnOf: ctx.controller } : d || null; }
+  // The exceptions of a copy effect become part of the copy's copiable values (707.9a-b).
+  function applyExcept(face, ex) {
+    if (!ex) return face;
+    if (ex.addSubtypes) for (const t of ex.addSubtypes) if (!face.subtypes.includes(t)) face.subtypes.push(t);
+    if (ex.addTypes) for (const t of ex.addTypes) if (!face.types.includes(t)) face.types.push(t);
+    if (ex.addAbilities) face.abilities.push(...E.clone(ex.addAbilities));
+    return face;
+  }
+  E.applyCopyExceptions = applyExcept;
+
+  // Conditions in "If ..." sentences.
+  E.condition = (g, ctx, c) => {
+    if (c.did) return !!ctx.did;
+    if (c.revealed) return (ctx.bound.revealed || []).some(r => { const l = E.lookup(g, r.obj); return l && E.inGroup(g, l.chars, c.revealed, ctx); });
+    if (c.ge) return E.quantity(g, ctx, c.ge[0]) >= E.quantity(g, ctx, c.ge[1]);
+    if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
+    throw E.fail('unknown condition ' + JSON.stringify(c));
   };
 
   const same = (a, b) => (a.obj != null ? a.obj === b.obj : a.player === b.player);
@@ -165,6 +328,8 @@
     const src = E.lookup(g, srcId), sc = src ? src.chars : null;
     let ev = { type: 'damage', src: srcId, srcController: src ? src.controller : null, to: ref, n, combat: !!opts.combat };
     ev = yield* E.replaceEvent(g, ev); if (!ev || ev.n <= 0) return;
+    // Prevention (615): protection prevents the damage (702.16e) unless damage can't be prevented (615.12).
+    if (E.hasProtection(g, ref, { src: srcId, srcLki: src }) && !E.damageCantBePrevented(g)) { E.logEvent(g, { type: 'prevented', src: srcId, to: ref, n: ev.n, combat: ev.combat }); return; }
     if (ref.player != null) E.loseLife(g, ref.player, ev.n, true);
     else {
       const o = g.obj[ref.obj]; if (!o || o.zone !== 'battlefield') return;
@@ -176,8 +341,17 @@
     if (sc && E.hasKeyword(sc, 'lifelink') && src.controller != null) E.gainLife(g, src.controller, ev.n);
   };
 
-  E.gainLife = (g, p, n) => { if (n <= 0) return; g.players[p].life += n; E.logEvent(g, { type: 'lifegain', player: p, n }); };
-  E.loseLife = (g, p, n, fromDamage) => { if (n <= 0) return; g.players[p].life -= n; E.logEvent(g, { type: 'lifeloss', player: p, n, fromDamage: !!fromDamage }); };
+  // A player whose life total can't change neither gains nor loses life (119.7, 119.8).
+  E.gainLife = (g, p, n) => { if (n <= 0 || E.lifeCantChange(g, p)) return; g.players[p].life += n; E.logEvent(g, { type: 'lifegain', player: p, n }); };
+  E.loseLife = (g, p, n, fromDamage) => { if (n <= 0 || E.lifeCantChange(g, p)) return; g.players[p].life -= n; E.logEvent(g, { type: 'lifeloss', player: p, n, fromDamage: !!fromDamage }); };
+
+  // Sacrifice (701.21a): its controller moves it from the battlefield to its owner's graveyard.
+  E.sacrifice = function* (g, p, id, opts) {
+    const o = g.obj[id]; if (!o || o.zone !== 'battlefield' || o.controller !== p) return null;
+    const nid = yield* E.move(g, id, 'graveyard', { cause: opts.cause || 'sacrifice', sacrifice: true });
+    E.logEvent(g, { type: 'sacrifice', player: p, oldId: id, newId: nid, cost: !!opts.cost });
+    return nid;
+  };
 
   // Drawing (121): one card at a time. Drawing from an empty library makes the player lose the next time state-based actions are checked (704.5b).
   E.draw = function* (g, p, n) {
@@ -199,12 +373,14 @@
   };
 
   // Counters (122). Each kind is a name: '+1/+1', 'loyalty', 'charge' ...
-  E.putCounters = function* (g, id, kind, n, by, entering) {
-    let ev = { type: 'counters', id, kind, n, by, controller: g.obj[id].controller, entering: !!entering };
+  // opts.notEffect: counters put on as a cost or a turn-based action, which "if an effect would put counters" doesn't change.
+  E.putCounters = function* (g, id, kind, n, by, entering, opts = {}) {
+    let ev = { type: 'counters', id, kind, n, by, controller: g.obj[id].controller, entering: !!entering, notEffect: !!opts.notEffect };
     ev = yield* E.replaceEvent(g, ev); if (!ev || ev.n <= 0) return;
-    const o = g.obj[id]; o.counters[kind] = (o.counters[kind] || 0) + ev.n;
-    E.logEvent(g, { type: 'counters', id, kind, n: ev.n, entering: !!entering });
+    const o = g.obj[id], before = o.counters[kind] || 0; o.counters[kind] = before + ev.n;
+    E.logEvent(g, { type: 'counters', id, kind, n: ev.n, before, entering: !!entering });
   };
+  E.removeCounters = (g, id, kind, n) => { const o = g.obj[id], before = o.counters[kind] || 0, k = Math.min(before, n); o.counters[kind] = before - k; E.logEvent(g, { type: 'countersRemoved', id, kind, n: k, before }); };
 
   // Tokens (111). A token's definition is plain data like a card's face.
   E.createTokens = function* (g, p, tokenDef, n) {
@@ -212,8 +388,9 @@
     ev = yield* E.replaceEvent(g, ev); if (!ev || ev.n <= 0) return [];
     const ids = [];
     for (let i = 0; i < ev.n; i++) {
-      const id = E.makeObject(g, { card: null, token: ev.token, owner: p, zone: 'battlefield' });
+      const id = E.makeObject(g, { card: null, token: E.clone(ev.token), owner: p, zone: 'battlefield' });
       ids.push(id); E.logEvent(g, { type: 'move', from: null, to: 'battlefield', newId: id, created: true, owner: p, controller: p, token: true });
+      yield* E.entering(g, id, {});   // "enters with" abilities and a planeswalker's loyalty work for tokens too (614.1c, 306.5b)
     }
     return ids;
   };

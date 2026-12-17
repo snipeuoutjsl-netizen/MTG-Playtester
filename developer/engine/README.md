@@ -11,7 +11,7 @@ The files are joined in name order, like `src/`.
 | File | Part | What it does |
 |---|---|---|
 | `00-base.js` | | Helpers: a seeded random generator, the turn's steps, and `E.run`, which drives a game and asks each player for decisions |
-| `10-cards.js` | Vocabulary | Cards from Wizards' Oracle data: mana costs, mana value (202.3), type lines |
+| `10-cards.js` | Vocabulary | Cards from Wizards' Oracle data: mana costs, mana value (202.3), type lines, card layouts (normal, split, adventure, transform), tokens and the predefined tokens (111.10) |
 | `20-state.js` | Rules core | The game state: players, zones and objects. A moved object is a new object (400.7) |
 | `21-memory.js` | Memory | The log of events, who can see each card (400.2), and each player's own view of the game |
 | `30-layers.js` | Rules core | Characteristics and continuous effects in layers (613), and groups such as "creatures your opponents control" |
@@ -20,10 +20,12 @@ The files are joined in name order, like `src/`.
 | `41-replace.js` | Rules core | Replacement effects (614, 616), moving objects, and entering with counters |
 | `42-triggers.js` | Rules core | Triggered and delayed triggered abilities (603), in APNAP order |
 | `43-sba.js` | Rules core | State-based actions (704), and winning and losing |
-| `50-casting.js` | Casting | What a player may do with priority, casting (601.2), activating (602.2), modes, targets, dividing, paying |
+| `44-states.js` | Rules core | Game-wide states: protection (702.16), life totals that can't change (119.7), control changes, transforming (701.27), phasing (702.26), the monarch (726), "until" effects (610.3), effects that last until a player's next turn |
+| `50-casting.js` | Casting | What a player may do with priority, casting (601.2) from hand, graveyard (flashback) or with a permission, alternative costs (dash, evoke, flashback), delve, activating (602.2) including loyalty abilities (606), modes, targets, dividing, paying |
 | `51-stack.js` | Rules core | Resolving (608), including checking targets again |
 | `60-turns.js` | Rules core | Starting the game and mulligans (103), turns and steps, priority (117), combat (506-511) |
 | `70-translator.js` | Translator, Grammar | Splits the text, reads it with the grammar, checks every word and builds the actions |
+| `80-view.js` | Board view | What the board shows for each object: its values now, after every effect (a `*` power shows its number, added types, copies, the face that is up), with the printed values so changes can be marked |
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
 
@@ -31,12 +33,12 @@ The game state is plain data, so a game can be copied, saved or sent. Every deci
 
 A card that needs any of these is refused and the words are named. It is never played halfway.
 
-- **Card layouts:** adventures, transforming and modal double-faced cards, flip cards, meld.
-- **Casting:** alternative costs (dash, evoke, flashback, overload), additional costs, cost changes (delve, convoke, affinity), casting from other zones.
-- **Rules:** dependency between continuous effects (613.8), prevention (615), regeneration (701.19), protection (702.16), copies (707), Auras and Equipment (303.4, 301.5), planeswalker loyalty abilities (606), phasing, the monarch and other game-wide states.
+- **Card layouts:** modal double-faced cards, flip cards, meld, and the other layouts not listed above.
+- **Casting:** other alternative costs (overload and the rest), additional costs, cost changes (convoke, affinity), mana symbols other than coloured, colourless, generic, X and two-colour hybrid (Phyrexian, {2/W}, snow).
+- **Rules:** dependency between continuous effects (613.8), prevention other than by protection from everything (615), regeneration (701.19), protection from a quality (702.16), Equipment (301.5), the phasing keyword, counters with rules of their own other than +1/+1, -1/-1, loyalty and lore (shield, stun, keyword counters and the rest, 122.1).
 - **Commander:** the command zone, commander tax and commander damage (903).
 - **Keywords:** only flying, reach, flash, haste, vigilance, trample, lifelink, deathtouch, first strike, double strike, defender, indestructible, hexproof and shroud are built so far.
 
 ## The design-test cards
 
-18 of the 32 design-test cards play in full and are tested against their text and the rules. The other 14 are refused with the words they need. `tests/cards.test.js` holds both lists, and a card moves from the refused list to the playing list only together with its tests.
+All 32 design-test cards play in full and are tested against their text, the rules and the official rulings: `tests/cards.test.js` (the first 18) and `tests/cards-part2.test.js` (the 14 that needed part 2: adventures, transforming cards, dash, evoke, flashback, delve, Auras, loyalty abilities, copies, the monarch, phasing, Sagas). `tests/cards.test.js` also keeps real cards whose words can't be read yet, to prove they are refused and never half-played.
