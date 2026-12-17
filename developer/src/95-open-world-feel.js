@@ -116,6 +116,7 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
       const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState())); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
   if (!owChat) return;
   const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
+  if (owLightLive()) { owChat.hd = { px, py, k }; return; }   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();

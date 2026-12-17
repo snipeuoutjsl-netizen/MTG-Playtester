@@ -3318,7 +3318,7 @@ html.portrait-ui .wd-cmdb[data-cmd="cancel"] { grid-column: 1 / -1; }
 .ow-view { align-items: center; }
 .ow-stage { position: relative; aspect-ratio: 15 / 11; width: min(100%, 980px, calc((100vh - 150px) * 15 / 11)); flex: none; border: 4px solid #f4ecd8; box-shadow: 0 0 0 4px #000, 6px 6px 0 4px #00000080; background: #000; }
 .ow-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
-.ow-hd { position: absolute; pointer-events: none; display: none; }   /* v0.99.163 the light layer over the map (src/95-open-world-light.js) */
+.ow-hd { position: absolute; pointer-events: none; display: none; image-rendering: pixelated; }   /* v0.99.163 the light layer over the map (src/95-open-world-light.js) */
 .town-fishact.waiting { opacity: .7; }
 /* v0.99.136 the Power Nine relics float round the hero in a Wilds fight */
 .wd-relics { position: absolute; left: 50%; top: 32%; width: 0; height: 0; pointer-events: none; z-index: 3; }
