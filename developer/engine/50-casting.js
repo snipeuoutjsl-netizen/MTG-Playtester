@@ -145,6 +145,7 @@
     try {
       const src = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
       if (!a || a.kind !== 'activated' || src.controller !== p || src.phasedOut) throw E.fail('not an ability you can activate');
+      if (!E.activationAllowed(g, src, a)) throw E.fail('it can\'t be activated now (602.5b)');
       if (a.mana) { yield* E.activateManaAbility(g, p, id, idx); return { ok: true }; }
       if (!loyaltyOk(g, p, src, a)) throw E.fail('a loyalty ability: once a turn, at sorcery speed (606.3)');
       const aid = E.makeObject(g, { card: src.card, owner: p, zone: 'stack' }), o = g.obj[aid];
@@ -228,7 +229,7 @@
   };
   E.payManaNow = function* (g, p, symbols, ans) {
     if (!ans) return false;
-    for (const m of ans.activate || []) yield* E.activateManaAbility(g, p, m.id, m.idx);
+    for (const m of ans.activate || []) yield* E.activateManaAbility(g, p, m.id, m.idx, m.color);
     if (!symbols.length) return true;
     return E.spendMana(g, p, symbols, ans.spend || {});
   };

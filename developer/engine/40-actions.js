@@ -128,6 +128,13 @@
     loseLife: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) E.loseLife(g, p, E.quantity(g, ctx, s.n)); },
     addMana: function* (g, ctx, s) {
       if (s.mana) E.addMana(g, ctx.controller, s.mana, ctx.src);
+      else if (s.oneOf) {   // "Add {U} or {B}": its controller picks one as it resolves (106.1, 605.3)
+        let c = ctx.manaChoice;
+        if (!s.oneOf.includes(c)) c = yield { who: ctx.controller, type: 'chooseColor', options: s.oneOf.slice(), why: 'the mana it adds' };
+        if (!s.oneOf.includes(c)) throw E.fail('choose one of ' + s.oneOf.join(' or '));
+        E.addMana(g, ctx.controller, [c], ctx.src);
+      }
+      else if (s.anyColor && s.anyColor === 1 && E.COLORS.includes(ctx.manaChoice)) E.addMana(g, ctx.controller, [ctx.manaChoice], ctx.src);
       else if (s.anyColor) {   // "Add one mana of any color": the player picks the color as the ability resolves (106.1b, 608.2d)
         for (let k = 0; k < s.anyColor; k++) {
           const c = yield { who: ctx.controller, type: 'chooseColor', options: E.COLORS.slice(), why: 'the color of the mana' };
@@ -280,9 +287,34 @@
       for (const id of objIds(g, ctx, s.what)) {
         const o = g.obj[id], def = E.def(g, o);
         if (s.transformed && (!E.isDoubleFaced(def) || def.faces[1].types.some(t => t === 'instant' || t === 'sorcery'))) continue;   // 712.11a-b
-        yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0 });
+        yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0, tapped: !!s.tapped });
       }
     },
+    // Surveil N (701.25a): look at the top N cards, put any number of them into the graveyard and the rest back on top in any order.
+    surveil: function* (g, ctx, s) {
+      for (const p of E.players(g, ctx, s.who)) {
+        const lib = g.players[p].zones.library, ids = lib.slice(0, Math.max(0, E.quantity(g, ctx, s.n))); if (!ids.length) continue;
+        E.lookAt(g, p, ids);
+        const toGy = checkPick(yield { who: p, type: 'chooseCards', from: ids, min: 0, max: ids.length, why: 'surveil: put into your graveyard' }, ids, 0, ids.length);
+        const rest = ids.filter(id => !toGy.includes(id));
+        const order = rest.length > 1 ? checkPick(yield { who: p, type: 'chooseCards', from: rest, min: rest.length, max: rest.length, ordered: true, why: 'surveil: the rest go back on top, the first one on top' }, rest, rest.length, rest.length) : rest;
+        if (toGy.length) yield* E.moveTogether(g, toGy, 'graveyard', { cause: ctx.src });
+        for (const id of order) lib.splice(lib.indexOf(id), 1);
+        lib.unshift(...order);
+        E.logEvent(g, { type: 'surveil', player: p, n: ids.length, toGraveyard: toGy.length });
+      }
+    },
+    // Searching (701.23): the player looks through the whole library. A card with a stated quality may go unfound even if it's there (701.23b).
+    search: function* (g, ctx, s) {
+      const p = E.players(g, ctx, s.who)[0]; ctx.bound[s.bind] = []; if (p == null) return;
+      const lib = g.players[p].zones.library; E.lookAt(g, p, lib.slice());
+      const pool = lib.filter(id => E.inGroup(g, Object.assign({}, E.chars(g, id), { id }), s.group || {}, ctx)), max = Math.min(s.n, pool.length);
+      const pick = max ? checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 0, max, why: 'search your library' }, pool, 0, max) : [];
+      ctx.bound[s.bind] = pick.map(id => ({ obj: id }));
+      E.logEvent(g, { type: 'search', player: p, found: pick.length });
+    },
+    shuffle: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) E.shuffleLibrary(g, p); },
+    toHand: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) yield* E.move(g, id, 'hand', { cause: ctx.src }); },
     phaseOut: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) E.phaseOut(g, id, false); },
     // "your life total can't change", "you gain protection from everything" (119.7-8, 702.16j)
     playerEffect: function* (g, ctx, s) {
@@ -307,6 +339,12 @@
     if (c.did) return !!ctx.did;
     if (c.revealed) return (ctx.bound.revealed || []).some(r => { const l = E.lookup(g, r.obj); return l && E.inGroup(g, l.chars, c.revealed, ctx); });
     if (c.ge) return E.quantity(g, ctx, c.ge[0]) >= E.quantity(g, ctx, c.ge[1]);
+    // "you control two or more other lands", "you control a Plains or an Island": counted among the permanents its controller controls now
+    if (c.control) {
+      const all = E.allChars(g), k = c.control;
+      const n = E.permanents(g).filter(o => o.controller === ctx.controller && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), k.group, ctx, all)).length;
+      return n >= k.min && (k.max == null || n <= k.max);
+    }
     if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
     throw E.fail('unknown condition ' + JSON.stringify(c));
   };
@@ -321,6 +359,9 @@
   E.checkPick = checkPick;
 
   // ---- the actions themselves ----
+
+  // Shuffling (701.24): the library is put in a random order, so no one knows where any card in it is any more.
+  E.shuffleLibrary = (g, p) => { const lib = g.players[p].zones.library; E.shuffle(g, lib); for (const id of lib) g.obj[id].seen = []; E.logEvent(g, { type: 'shuffle', player: p }); };
 
   // Damage (120). Damage to a player is life loss, to a planeswalker removes loyalty, to a creature is marked on it. Lifelink: 702.15b.
   E.dealDamage = function* (g, srcId, ref, n, opts) {

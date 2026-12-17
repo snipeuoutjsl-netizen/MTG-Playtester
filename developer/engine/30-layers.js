@@ -183,6 +183,7 @@
     if (grp.notColors && grp.notColors.some(k => c.colors.includes(k))) return false;
     if (grp.notToken) { const o = c.id != null ? g.obj[c.id] || (g.lki[c.id] || null) : null; if (!o || o.token) return false; }
     if (grp.subtypes && !grp.subtypes.every(t => c.subtypes.includes(t))) return false;
+    if (grp.anySubtype && !grp.anySubtype.some(t => c.subtypes.includes(t))) return false;
     // "enchanted creature": the object the source Aura is attached to (303.4b)
     if (grp.attachedBySrc) { const src = g.obj[ctx.src]; if (!src || !src.attachedTo || src.attachedTo.obj !== c.id) return false; }
     if (grp.powerMax != null && (c.power == null || c.power > grp.powerMax)) return false;

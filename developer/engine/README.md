@@ -29,6 +29,12 @@ The files are joined in name order, like `src/`.
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
 
+## The release bar: the most played cards
+
+`top-cards.js` lists the 100 most played cards in Standard and in Modern, with the source and the date they were read (MTGGoldfish Format Staples, from tournament decklists). `tests/top-cards.test.js` plays each card and prints how many of each list are proven. A card counts only once a test plays it and the result matches its text and the rules.
+
+Wordings learned for them so far: entering tapped (614.1c), with "unless you control ..." and "As ~ enters, you may pay 2 life" (614.12); paying life as a cost (119.4); "Add {U} or {B}"; "Activate only if you control ..." (602.5b); surveil (701.25); searching a library for a card with a land type and shuffling (701.23, 701.24).
+
 ## Not built yet
 
 A card that needs any of these is refused and the words are named. It is never played halfway.

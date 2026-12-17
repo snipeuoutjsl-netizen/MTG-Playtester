@@ -39,20 +39,22 @@
     for (const o of E.permanents(g)) {
       if (o.controller !== p) continue;
       const c = all[o.id];
-      c.abilities.forEach(a => { if (a.kind === 'activated' && a.mana && E.canPayNonMana(g, o, c, a.cost)) out.push({ id: o.id, idx: a.idx, ability: a }); });
+      c.abilities.forEach(a => { if (a.kind === 'activated' && a.mana && E.activationAllowed(g, o, a) && E.canPayNonMana(g, o, c, a.cost)) out.push({ id: o.id, idx: a.idx, ability: a }); });
     }
     return out;
   };
 
   // A mana ability is activated and resolves at once, without the stack (605.3).
-  E.activateManaAbility = function* (g, p, id, idx) {
+  // choice: the mana's color when the ability lets its controller choose ("Add {U} or {B}"), given with the payment instead of asked later.
+  E.activateManaAbility = function* (g, p, id, idx, choice) {
     const o = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
     if (!o || o.controller !== p || !a || !a.mana) throw E.fail('not a mana ability you can activate');
+    if (!E.activationAllowed(g, o, a)) throw E.fail('it can\'t be activated now (602.5b)');
     if (!E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');
     const srcLki = E.lookup(g, id);
     if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
     yield* E.payNonMana(g, p, o, a.cost);
-    yield* E.doEffect(g, { src: id, controller: p, srcLki, targets: {}, bound: {} }, a.effect);
+    yield* E.doEffect(g, { src: id, controller: p, srcLki, targets: {}, bound: {}, manaChoice: choice }, a.effect);
   };
 
   // {T} and other costs that aren't mana. A creature's {T} ability needs it to have been under its controller's control since their turn began (302.6).
@@ -61,10 +63,17 @@
     if (cost.tap && (o.tapped || (c.types.includes('creature') && !E.hasKeyword(c, 'haste') && !(o.controlSince < g.players[o.controller].lastTurnStart)))) return false;
     if (cost.sacrificeSelf && (o.zone !== 'battlefield' || o.phasedOut)) return false;
     if (cost.loyalty != null && cost.loyalty < 0 && (o.counters.loyalty || 0) < -cost.loyalty) return false;
+    if (cost.life != null && !E.canPayLife(g, o.controller, cost.life)) return false;
     return true;
   };
+  // 119.4: a player can pay life only if their life total is at least that much; paying it is losing it. 119.8: not while their life total can't change.
+  E.canPayLife = (g, p, n) => n <= 0 || (g.players[p].life >= n && !E.lifeCantChange(g, p));
+  E.payLife = (g, p, n) => { if (!E.canPayLife(g, p, n)) throw E.fail('you can\'t pay ' + n + ' life'); E.loseLife(g, p, n); E.logEvent(g, { type: 'payLife', player: p, n }); };
+  // 602.5b: "Activate only if ..." is checked as the ability is activated.
+  E.activationAllowed = (g, o, a) => !a.onlyIf || E.condition(g, { src: o.id, controller: o.controller, bound: {} }, a.onlyIf);
   E.payNonMana = function* (g, p, o, cost) {
     if (cost.tap) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id, cost: true }); }
+    if (cost.life != null) E.payLife(g, p, cost.life);
     // 606.4: put on or remove loyalty counters. They are a cost, not an effect, so effects that change what an effect puts don't apply (Doubling Season's ruling).
     if (cost.loyalty != null && cost.loyalty > 0) yield* E.putCounters(g, o.id, 'loyalty', cost.loyalty, p, false, { notEffect: true });
     if (cost.loyalty != null && cost.loyalty < 0) E.removeCounters(g, o.id, 'loyalty', -cost.loyalty);
@@ -83,12 +92,15 @@
   // A simple payment plan, used by test players and the computer opponent: which mana abilities to activate and what to spend.
   // It only uses abilities that add one fixed mana symbol.
   E.planPayment = (g, p, symbols) => {
-    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && m.ability.cost.tap && !m.ability.cost.mana);
+    // Sources that cost only {T} and add one mana: a fixed one, one of two ("{U} or {B}") or any color. Those with fewer choices are used first.
+    const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.COLORS.slice() : []; };
+    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && makes(m).length)
+      .sort((a, b) => makes(a).length - makes(b).length);
     const used = new Set(), activate = [], spend = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
     const take = want => {
       if (pool[want] > 0) { pool[want]--; spend[want]++; return true; }
-      const s = sources.find(m => !used.has(m.id) && m.ability.effect[0].mana[0] === want);
-      if (!s) return false; used.add(s.id); activate.push({ id: s.id, idx: s.idx }); spend[want]++; return true;
+      const s = sources.find(m => !used.has(m.id) && makes(m).includes(want));
+      if (!s) return false; used.add(s.id); activate.push(Object.assign({ id: s.id, idx: s.idx }, makes(s).length > 1 ? { color: want } : {})); spend[want]++; return true;
     };
     let generic = 0;
     for (const sym of symbols || []) { if (/^\d+$/.test(sym)) generic += +sym; else if (KEYS.includes(sym)) { if (!take(sym)) return null; } else if (sym.includes('/')) { if (!sym.split('/').some(h => KEYS.includes(h) && take(h))) return null; } else if (sym !== 'X') return null; }
@@ -96,7 +108,7 @@
       const k = KEYS.find(k2 => pool[k2] > 0);
       if (k) { pool[k]--; spend[k]++; continue; }
       const s = sources.find(m => !used.has(m.id)); if (!s) return null;
-      used.add(s.id); activate.push({ id: s.id, idx: s.idx }); spend[s.ability.effect[0].mana[0]]++;
+      const k2 = makes(s)[0]; used.add(s.id); activate.push(Object.assign({ id: s.id, idx: s.idx }, makes(s).length > 1 ? { color: k2 } : {})); spend[k2]++;
     }
     return { activate, spend };
   };
