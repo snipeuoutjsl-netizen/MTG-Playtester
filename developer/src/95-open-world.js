@@ -89,6 +89,7 @@ function wwBuild() {
       if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
   owLampsByFolk(W);
+  wwHeights(W);   // v0.99.169 raised ground (src/95-open-world-height.js)
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
@@ -178,7 +179,7 @@ function owSolid(G, st, x, y) {
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
-  return 'T~KSCHFVYNfpn$Rwlmqcjz'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats; v0.99.155 fishing spots
+  return 'T~KSCHFVYNfpn$Rwlmqcjz^|)'.includes(t);   // v0.99.169 and cliffs, waterfalls and banks (a bank is hopped down: owTry)   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats; v0.99.155 fishing spots
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -255,7 +256,11 @@ function owView() {
 function owTry(dir) {
   if (!OW_FACE[dir]) return false;   // v0.99.168 no direction: nothing (an undefined one used to break the drawing)
   const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
-  const st = owState(), plan = owPlanStep((x, y) => owSolid(r.G, st, x, y), r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
+  const st = owState();
+  if (dir === 'down' && owTile(r.G, r.x, r.y + 1) === ')' && owHgt(r.G, r.x, r.y) > owHgt(r.G, r.x, r.y + 1) && !owSolid(r.G, st, r.x, r.y + 2) && !owHgtBlocks(r.G, r.x, r.y + 1, r.x, r.y + 2)) {   // v0.99.169 hop down a bank, landing past it
+    r.face = OW_FACE.down; r.dir = 'down'; r.moving = { from: [r.x, r.y], to: [r.x, r.y + 2], t0: performance.now(), ms: 330, hop: 1 }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.y += 2; try { sgJingle('hop'); } catch (e) { /* no sound */ } return true;
+  }
+  const plan = owPlanStep((x, y) => owSolid(r.G, st, x, y) || owHgtBlocks(r.G, r.x, r.y, x, y), r.x, r.y, dir);   // v0.99.169 and a change of level (src/95-open-world-height.js)   // v0.99.166 8 directions (src/95-open-world-hero.js)
   r.face = OW_FACE[dir]; r.dir = owDir4(dir);
   if (plan.bump) { r.held = null; owBump(plan.bump[0], plan.bump[1]); return false; }
   if (!plan.to) return false;
@@ -264,8 +269,8 @@ function owTry(dir) {
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
-    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0; r.hopY = r.moving.hop ? -Math.round(Math.sin(Math.PI * k) * 9) : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
+    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; r.hopY = 0; if (owArrive(r.x, r.y)) return; } }
   if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = owDirOf(Math.sign(nx - r.x), Math.sign(ny - r.y)); if (!dir || !owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; r.face = OW_FACE[r.dir]; owBump(ax, ay); } else if (r.held) owTry(r.held); }
 }
 function owHold(btn, dir) {
@@ -281,7 +286,7 @@ function owWalkTo(tx, ty) {
   const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]], sol = (a, b) => a < 0 || b < 0 || a >= G.w || b >= G.h || owSolid(G, st, a, b); let found = null, n = 0;
   while (q.length && n++ < 4000) { const [x, y] = q.shift();
     if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
-    for (const [nx, ny] of owPathNext(sol, x, y)) { const k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+    for (const [nx, ny] of owPathNext((a, b) => sol(a, b) || owHgtBlocks(G, x, y, a, b), x, y)) { const k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owHgtBlocks(G, x, y, nx, ny) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
   r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwjz').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && (owHuntAt(st, use[0], use[1]) || owSecretAt(st, use[0], use[1])))) ? use : null;
@@ -461,7 +466,7 @@ function owDraw(ts) {
   const r = owRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = owState(), G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS);
   r.cv.ss = r.cv.width / (r.vw * TS); ctx.setTransform(r.cv.ss, 0, 0, r.cv.ss, 0, 0);   // v0.99.166 drawn in map pixels at the canvas's density
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.vw * TS, r.vh * TS);
-  for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
+  for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) { owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts); owDrawHgt(ctx, G, x, y, x * TS - ox, y * TS - oy); }   // v0.99.169 raised ground's light, edges and shadows
   owDrawShadows(ctx, r, st, ox, oy);   // v0.99.163 the shadows of everything standing on the ground (src/95-open-world-light.js)
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;

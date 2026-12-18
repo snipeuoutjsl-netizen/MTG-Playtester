@@ -107,7 +107,7 @@ function owRivalSpot(st, x, y, reg) {
   for (const P of owRivalPlaces().values()) {
     if (P.R.land !== reg.id || st.rivals.includes(P.R.id)) continue;
     const [dx, dy] = TOWN_DIRS[P.dir]; let seen = false;
-    for (let k = 1; k <= OW_SIGHT; k++) { const tx = P.x + dx * k, ty = P.y + dy * k; if (tx === x && ty === y) { seen = true; break; } if (owSolid(r.G, st, tx, ty)) break; }
+    for (let k = 1; k <= OW_SIGHT; k++) { const tx = P.x + dx * k, ty = P.y + dy * k; if (owHgtBlocks(r.G, tx - dx, ty - dy, tx, ty)) break; if (tx === x && ty === y) { seen = true; break; } if (owSolid(r.G, st, tx, ty)) break; }   // v0.99.169 not across a change of level
     if (!seen) { if (r.cool === P.R.id) r.cool = null; continue; }
     if (r.cool === P.R.id) continue;
     r.lock = true; r.path = []; r.held = null; r.after = null; r.dir = OW_OPP[P.dir];

@@ -55,6 +55,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   if (G.inside) return owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect);   // v0.99.154 inside a building (src/95-open-world-towns.js)
   const reg = G.regAt ? { id: G.regAt(x, y) } : wwRegionAt(x, y), id = reg.id,   // v0.99.164 G.regAt: a map of its own (Alexandria Town, the Wilds trail) picks its land's look
     P = OW_PAL[id] || OW_PAL.X, nb = (a, b) => owTile(G, x + a, y + b), sh = townShade, odd = (x + y) % 2;
+  if (OW_FACES.includes(t) && G.W && G.W.hgt) return owDrawFace(ctx, G, x, y, px, py, t, ts, P, R);   // v0.99.169 a cliff, stairs, a waterfall or a bank (src/95-open-world-height.js)
   const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
   const edge = (same, c, d, top) => sides.forEach(([a, b], k) => { if (same.includes(nb(a, b))) return; const n = k === 0 && top ? top : d; if (k === 0) rect(c, 0, 0, 16, n); else if (k === 1) rect(c, 16 - n, 0, n, 16); else if (k === 2) rect(c, 0, 16 - n, 16, n); else rect(c, 0, 0, n, 16); });
@@ -164,6 +165,7 @@ function owMapCanvas(st) {
   const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg && !st.room ? [owRun.x, owRun.y] : owOutside(st);
   for (let y = 0; y < WW_H; y++) for (let x = 0; x < WW_W; x++) { const reg = wwRegionAt(x, y), P = OW_PAL[reg.id], t = W.g[y][x]; let c = P.g;
     if (!st.seen.includes(reg.id)) c = (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? '#17132a' : '#1c1830';
+    else if (OW_FACES.includes(t)) c = t === '|' ? P.wa2 : t === '/' ? P.road : townShade((OW_HGT_STYLE[reg.id] || {}).stone || '#6e6252', t === ')' ? 0.1 : -0.2);   // v0.99.169
     else if ('~sbz'.includes(t)) c = t === 'z' ? '#8fd0ff' : P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr; else if ('Rd'.includes(t)) c = (OW_TOWN[reg.id] || OW_TOWN.J).roof; else if ('qwlmc'.includes(t)) c = sh2(P.road, -0.1); else if (t === 'j') c = P.wa;
     ctx.fillStyle = c; ctx.fillRect(x * k, y * k, k, k); }
   const mark = (x, y, c, n) => { n = n || 8; ctx.fillStyle = '#000'; ctx.fillRect(x * k + 2 - n / 2 - 1, y * k + 2 - n / 2 - 1, n + 2, n + 2); ctx.fillStyle = c; ctx.fillRect(x * k + 2 - n / 2, y * k + 2 - n / 2, n, n); };

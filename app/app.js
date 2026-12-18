@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.168';
+const APP_VERSION = '0.99.169';
 const CHANGELOG = [
+  { v: '0.99.169', title: 'Height on the map and battles that move', notes: ["HEIGHT: the wild lands now have raised ground. Cliffs block the way, stone stairs climb them where a road goes up, rivers fall over them as waterfalls (lava in the Ember Peaks), and in the grassy lands you can hop down a bank but not climb back up it. Tapping a spot to walk there goes round by the stairs. The towns stay flat for now.","BATTLES THAT MOVE: creatures at the back of the field stand smaller than those at the front, flyers hover over their shadows, and everyone breathes instead of ticking. An attacker winds up, dashes in with a trail, holds on the hit with a spark and knocks its target back, and several attackers go one after another. Damage numbers pop and float up, and life bars drain after a hit; you have a life bar too now. A banner says whose turn it is.","FEWER STOPS: when none of your creatures can block, the enemy turn plays out without asking you to press Done blocking.","BATTLE SPEED: Normal or Fast, in the Open World's menu."] },
   { v: '0.99.168', title: 'Running, action hints, a quest tracker and townsfolk who walk about', notes: ["RUNNING: hold Shift (or R2 on a controller) to run at 1.6 times the speed. Tapping a far-off spot to walk there runs by itself.","ACTION HINTS: standing next to something you can use and facing it, a hint at the bottom of the screen says what A or Enter will do: talk to someone, read a sign, open a chest, rest at the camp, touch a waystone, fish, face a guard. On a phone, tap the hint to do it.","QUEST TRACKER: your quests in progress show under the time, with how far along each is, and turn green with who to go back to once they are done.","TOWNS COME ALIVE: in Benalia, the Goldmeadow, the Saltwind Coast, the Moorland and the Sunscorched Desert, townsfolk walk the roads and squares on their own, stop, look about, turn to you when you come close and say something now and then. At night they carry lit lanterns. Walk into one and they step aside; they never block your way.","FIXES: a step with no direction could stop the Open World from drawing; it is now ignored."] },
   { v: '0.99.167', title: 'A better look: trees, ground, colours, a chihuahua and calmer battles', notes: ["A DARKER, CALMER WORLD: every land's colours are a little darker and less saturated, so the world and its people sit together and the light at dusk and night reads better.","NEW TREES: trees are crowns of leafy clumps lit from the upper left, with warm lights and cool shadows like the people, each a little different in size and colour. Their crowns reach over the row behind, so a wood is layers of overlapping trees instead of a grid. The Frostfang Heights have pines with snow on every tier, and the Ember Peaks and the Hedron Fields rounded, cracked boulders.","GROUND: grass has soft lighter and darker patches and a few blades here and there; tall grass grows in tufts of different heights instead of rows.","THE DOG is a black-and-tan chihuahua with a big head and ears, sized to the world: about half as tall as you. It wags its tail standing still.","BATTLES: the sky is one smooth gradient, a haze lies over the far trees and hills, the ground darkens smoothly toward the horizon, a soft light falls from the upper left, and the scenery is toned to match the world. The creatures keep their look."] },
   { v: '0.99.166', title: 'New people, eight directions and a lantern', notes: ["NEW PEOPLE: you and everyone in the Open World and Alexandria have a new look, picked by you from several tries: one tile tall like the trees and fence posts around them, shaded in three flat tones like the tiles with a soft outline, built so all eight directions are the same person turned. You carry a sword on your back. Townsfolk wear what fits their trade (helms for guards and knights, straw hats for farmers and fishers, hoods for trappers and foresters) and have different hairstyles.","ALIVE: standing still you breathe and blink, and townsfolk do too, each in their own time, and turn to look at you when you come close. Walking is an eight-frame stride.","EIGHT DIRECTIONS: hold two arrows (or WASD keys) together, press two D-pad arrows or tilt the stick to walk diagonally. A diagonal never cuts a corner: with one side blocked you slide along the other. Tapping a spot to walk there takes diagonal shortcuts too. A diagonal step covers more ground, so it takes a little longer.","THE LANTERN: by day it hangs at your belt. As night falls you unhook it, lift it, strike a spark and hold it out, and the night's light now comes from the lantern in your hand, swaying as you walk. In the morning you blow it out and hang it back. The Lantern from Thraben's shop makes it brass and lights further. Indoors it stays at your belt; with Calm motion it just appears.","IN BATTLE you are the new figure too, facing the foes with your sword on your back. The creatures keep their look for now.", "STREET LAMPS: everyone standing outdoors in a town now has a street lamp beside them (the fisher at the end of the Saltwind pier has one on the pier). They light up at night, and none of them closes a way.", "TOWN TITLE CARDS: coming into a town, its name appears large across the screen between thin gold lines, with its plane and land under it, then fades away. Alexandria has one too.","SPEECH AND CONVERSATIONS: what people say over their heads is on a lighter, see-through parchment with a thinner border, and with Lighting set to Off it now uses the same parchment and serif (it was a blurry monospace) and stays on screen at the edges. Talking with someone opens a parchment scroll in the same style. People have more to say: about the hour, the weather, and their own land.","FIXES: stepping from the Open World into a town no longer causes a hidden error."] },
@@ -21578,8 +21579,15 @@ function wildsEndTurn() {
   if (D.extra > 0) { D.extra--; wildsLog(D, 'An extra turn (Time Walk): the enemies don\u2019t get a turn.'); wildsNextTurn(D); return true; }   // v0.99.136
   D.attackers = D.foes.filter(c => !wHas(c, 'defender') && wP(c) > 0).map(c => c.id); D.blocks = {};
   if (!D.attackers.length) { wildsLog(D, 'Enemy turn: nothing attacks.'); wildsNextTurn(D); return true; }
-  D.phase = 'block'; const names = D.attackers.map(id => D.foes.find(c => c.id === id).name);
+  D.phase = 'block'; (D.banners = D.banners || []).push('Enemy turn'); const names = D.attackers.map(id => D.foes.find(c => c.id === id).name);   // v0.99.169 a banner says whose turn it is
   wildsLog(D, `Enemy turn: ${wildsList(names)} attack${names.length === 1 ? 's' : ''} you!`); return true;
+}
+// v0.99.169 nothing of yours can block any of them: no stop to press Done blocking (the owner: "make it feel more fluid")
+function wildsNoBlockers() {
+  const D = wildsDuel; if (!D || D.phase !== 'block' || D.pend) return false;
+  const att = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(Boolean);
+  if (D.mine.some(c => att.some(a => !wildsCanBlock(D, c, a)))) return false;
+  return wildsDoneBlocking();
 }
 function wildsCanBlock(D, c, a) {
   if (D.phase !== 'block') return 'you block while the enemies attack';
@@ -21628,7 +21636,7 @@ function wildsDoneBlocking() {
   wildsNextTurn(D); return true;
 }
 function wildsNextTurn(D) {
-  D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {};
+  D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {}; (D.banners = D.banners || []).push('Your turn');
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
   const regen = (D.gear && D.gear.regen) || 0, cap = D.maxLife || 20; if (regen && D.life < cap) { D.life = Math.min(cap, D.life + regen); wildsLog(D, `Your charm: +${regen} life.`); }   // v0.99.156
@@ -21936,6 +21944,7 @@ function wildsUnitEl(D, c, at, ghost) {
   const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg), blk = !c.foe ? wildsBlockOf(D, c.id) : null, blockers = c.foe ? (D.blocks[c.id] || []) : [];
   const hits = D.hits.filter(x => x.id === c.id), sick = !c.foe && c.sick && !wHas(c, 'haste'), cls = [ghost ? 'wd-ghost' : 'wd-unit', c.foe ? 'foe' : 'mine'];
   if (c.boss) cls.push('boss'); if (c.foil) cls.push('foil');   // v0.99.158 a foil creature shimmers
+  if (wHas(c, 'flying')) cls.push('fly');   // v0.99.169 a flyer hovers over its shadow
   if (!ghost) {
     if (c.tapped) cls.push('tapped'); if (D.sel === c.id) cls.push('sel');
     if (D.pend && wildsLegal(D, D.pend.fx[D.pend.got.length]).includes(c)) cls.push('tgt');
@@ -21948,12 +21957,12 @@ function wildsUnitEl(D, c, at, ghost) {
   const label = `${c.foe ? '' : 'Your '}${c.name} ${wP(c)}/${wT(c)}, HP ${hp} of ${hpMax}${c.kw.length ? ', ' + c.kw.join(', ') : ''}${c.boss ? `, ${c.lives} li${c.lives === 1 ? 'fe' : 'ves'}` : ''}${full ? ', ' + full : ''}`;
   const intent = !ghost && c.foe && D.phase === 'main' && wildsWillAttack(D, c);   // v0.99.160 it will attack you next, for this much
   return h('div', { class: cls.join(' '), 'data-id': ghost ? null : c.id, 'data-gid': ghost ? c.id : null, role: ghost ? null : 'button', tabindex: ghost ? null : '0', 'aria-label': ghost ? null : label, 'aria-hidden': ghost ? 'true' : null, title: ghost ? null : label,
-      style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.13}s`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
+      style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.29}s;--z:${(at.z || 1).toFixed(2)}`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
     st ? h('span', { class: 'wd-st', text: st }) : null, intent ? h('span', { class: 'wd-intent', title: `${c.name} will attack you for ${wP(c)} next turn`, text: `\u2694${wP(c)}` }) : null,
     ghost && c.foe ? h('span', { class: 'wd-ko', 'aria-hidden': 'true', text: 'KO!' }) : null,
     h('span', { class: 'wd-body' }, wildsSpriteCv(c)),
     h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: c.name }),
-      h('span', { class: 'wd-stat' }, h('span', { class: 'wd-pt', text: `${wP(c)}/${wT(c)}` }), h('span', { class: 'wd-hp' }, h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-hpn', text: String(hp) })),
+      h('span', { class: 'wd-stat' }, h('span', { class: 'wd-pt', text: `${wP(c)}/${wT(c)}` }), h('span', { class: 'wd-hp' }, wildsDrain(D, c.id, Math.round(hp / Math.max(1, hpMax) * 100)), h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-hpn', text: String(hp) })),
       c.boss ? h('span', { class: 'wd-lives', text: '♥'.repeat(Math.max(0, c.lives)) }) : null, c.kw.length ? h('span', { class: 'wd-kw', text: c.kw.join(', ') }) : null),
     !ghost && !c.foe && c.mana ? h('button', { class: 'wd-mana', text: `Tap: +${c.mana} mana`, disabled: c.tapped || sick || (D.phase !== 'main' && D.phase !== 'block'), onclick: e => { e.stopPropagation(); wildsTapMana(c.id); wildsRender(); } }) : null,
     ...wildsPops(hits));
@@ -21964,7 +21973,7 @@ function wildsHeroEl(D, at) {
   const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = HERO2_W; cv.height = HERO2_H; cv.className = 'wd-spr wd-spr2';
   cv.getContext('2d').drawImage(hero2Frame(townHeroPal(), 'w', { sword: 1 }), 0, 0);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
-    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
+    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (p => h('span', { class: 'wd-hp wd-lifebar' }, wildsDrain(D, 'you', p), h('i', { style: `width:${p}%` })))(Math.max(0, Math.min(100, Math.round(D.life / (D.maxLife || 20) * 100)))), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
     (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136
 }
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
@@ -21977,13 +21986,18 @@ function wildsStage(D, stage) {
     const bw = foes.length > 1 ? (fx1 - fx0) * 0.42 : fx1 - fx0, k = Math.max(3, Math.min(7, Math.floor(Math.min((y1 - y0) * 0.8 - 40, bw - 8) / 16)));
     const [b, ghost] = foes.shift(); kids.push(wildsUnitEl(D, b, { x: fx0 + bw / 2, y: (y0 + y1) / 2 + (16 * k + 40) / 2, w: Math.max(16 * k, Math.min(bw - 4, 150)), s: 16 * k }, ghost)); fx0 += bw;
   }
-  wildsSlots(foes.length, fx0, fx1, y0, y1, false).forEach((at, i) => kids.push(wildsUnitEl(D, foes[i][0], at, foes[i][1])));
-  if (mine.length) wildsSlots(mine.length, W * 0.51, W * 0.8, y0, y1, true).forEach((at, i) => kids.push(wildsUnitEl(D, mine[i][0], at, mine[i][1])));
+  const deep = at => { at.z = 0.84 + 0.28 * Math.max(0, Math.min(1, (at.y - y0) / Math.max(1, y1 - y0))); return at; };   // v0.99.169 depth: further back, smaller
+  wildsSlots(foes.length, fx0, fx1, y0, y1, false).forEach((at, i) => kids.push(wildsUnitEl(D, foes[i][0], deep(at), foes[i][1])));
+  if (mine.length) wildsSlots(mine.length, W * 0.51, W * 0.8, y0, y1, true).forEach((at, i) => kids.push(wildsUnitEl(D, mine[i][0], deep(at), mine[i][1])));
   else kids.push(h('span', { class: 'wd-empty', style: `left:${Math.round(W * 0.655)}px;top:${Math.round(H * 0.62)}px`, text: 'Your creatures stand here' }));
   const hk = Math.max(3, Math.min(6, Math.floor(Math.min(H * 0.32, W * 0.13) / 12)));
   kids.push(wildsHeroEl(D, { x: W * 0.905, y: H * 0.86, w: Math.max(12 * hk, W * 0.16), s: 12 * hk }));
+  stage.classList.toggle('fast', !!settings.wdFast);   // v0.99.169 battle speed (the Open World's menu)
   stage.replaceChildren(...kids); wildsMotion(D, stage);
+  D.hpWas = {}; for (const c of D.mine.concat(D.foes)) D.hpWas[c.id] = Math.round(Math.max(0, wHPMax(c) - c.dmg) / Math.max(1, wHPMax(c)) * 100); D.hpWas.you = Math.max(0, Math.min(100, Math.round(D.life / (D.maxLife || 20) * 100))); D.banners = [];
 }
+// v0.99.169 the pale part of a bar that drains away after a hit (from what it was at the last drawing)
+function wildsDrain(D, id, now) { const was = D.hpWas && D.hpWas[id]; return was != null && was > now ? h('u', { style: `width:${was}%;--to:${now}%` }) : null; }
 // ---- v0.99.153 the scene moves: everyone walks in at the start of a fight, an attacker runs at its enemy and back, a spell flies from you to its
 // target and bursts there (its numbers show as it lands), a creature you cast arrives in a ring of light, and the winners jump for joy.
 const WILDS_FX_COL = { W: '#fff1a8', U: '#5fb8ff', B: '#b77cff', R: '#ff6a2a', G: '#5fdc5a', '': '#d8d8ec' };
@@ -21995,10 +22009,16 @@ function wildsMotion(D, stage) {
   const fx = (cls, x, y, c, extra) => { const e = h('span', Object.assign({ class: 'wd-fx ' + cls, 'aria-hidden': 'true', style: `left:${Math.round(x)}px;top:${Math.round(y)}px;--c:${c}` }, extra || {})); stage.append(e); return e; };
   let hd = 0; const prev = D.lastIds; D.lastIds = new Set(D.mine.concat(D.foes).map(c => c.id));   // who was here before (for tokens that just arrived)
   if (!D.entered) { D.entered = true; stage.querySelectorAll('.wd-unit, .wd-hero').forEach(el => el.classList.add('enter')); }
-  for (const d of D.dash || []) {   // it runs at its enemy (most of the way) and back
-    const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) continue; const [x0, y0] = at(a), [x1, y1] = at(b);
-    a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.classList.remove('lunge'); a.classList.add('dash'); hd = Math.max(hd, 0.2);
-  }
+  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(); let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
+  (D.dash || []).forEach((d, i) => {   // it winds up, runs at its enemy (most of the way), holds on the hit and arcs back
+    const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) return; const [x0, y0] = at(a), [x1, y1, bw] = at(b), t0 = i * 0.42 * sp, t = t0 + 0.34 * sp;
+    a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.style.setProperty('--tdir', x1 > x0 ? 1 : -1); a.style.setProperty('--dd', t0.toFixed(2) + 's');
+    a.classList.remove('lunge'); a.classList.add('dash'); if (!hitAt.has(d.to)) hitAt.set(d.to, []); hitAt.get(d.to).push(t); last = Math.max(last, t);
+    fx('spark', x1 - (x1 > x0 ? 1 : -1) * bw * 0.25, y1 - bw * 0.1, '#ffd447', { style: `left:${Math.round(x1 - (x1 > x0 ? 1 : -1) * bw * 0.25)}px;top:${Math.round(y1 - bw * 0.1)}px;--hd:${t.toFixed(2)}s` });
+  });
+  for (const [id, ts] of hitAt) { const el = unitEl(id); if (!el) continue; el.style.setProperty('--hd', ts[0].toFixed(2) + 's'); el.querySelectorAll('.wd-pop:not(.heal)').forEach((p, k) => p.style.setProperty('--hd', (ts[Math.min(k, ts.length - 1)]).toFixed(2) + 's'));
+    if (id === 'you') { stage.classList.remove('thud'); void stage.offsetWidth; stage.style.setProperty('--hd2', ts[0].toFixed(2) + 's'); stage.classList.add('thud'); } }
+  if (last) hd = Math.max(hd, last);
   const hero = unitEl('you'), [hx, hy] = hero ? at(hero) : [stage.clientWidth * 0.9, stage.clientHeight * 0.7];
   for (const f of D.fx || []) {
     const c = WILDS_FX_COL[f.col] || WILDS_FX_COL[''], to = f.to === 'each' || f.to === 'you' ? null : unitEl(f.to);
@@ -22018,6 +22038,7 @@ function wildsMotion(D, stage) {
   }
   if (D.phase === 'won') stage.querySelectorAll('.wd-unit.mine, .wd-hero').forEach(el => el.classList.add('cheer'));
   if (hd) stage.style.setProperty('--hd', hd + 's');
+  (D.banners || []).forEach((t, k) => { const e = fx('banner', 0, stage.clientHeight * 0.36, '#fff4d6'); e.textContent = t; e.style.setProperty('--bd', (k ? hd + 0.45 * sp : 0).toFixed(2) + 's'); });   // v0.99.169 whose turn it is
 }
 // a new window size lays the scene out again (with no numbers or steps replayed)
 let wildsResizeT = 0;
@@ -22100,7 +22121,7 @@ function wildsCmds(D, view) {
   const live = D.phase === 'main' || D.phase === 'block'; let cmds = [];
   if (live && D.pend) cmds = D.pend.spell ? [b('Cancel', { 'data-cmd': 'cancel', cls: 'wide', onclick: () => { D.pend = null; wildsRender(); } })] : [h('p', { class: 'wd-none', text: 'Choose first.' })];
   else if (live) cmds = [tab('spells', `Spells ${D.hand.length}`), D.phase === 'block' ? tab('block', 'Block') : tab('fight', 'Fight'), tab('bag', 'Bag'), b('Run', { 'data-cmd': 'run', onclick: wildsFlee }),
-    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide' + (wildsIdle(D) ? ' nudge' : ''), onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
+    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide' + (wildsIdle(D) ? ' nudge' : ''), onclick: () => { wildsEndTurn(); wildsNoBlockers(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
   return h('div', { class: 'wd-cmds', role: 'group', 'aria-label': 'Commands' },
     h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
     h('div', { class: 'wd-grid' }, ...cmds));
@@ -22364,7 +22385,7 @@ const owHuntOut = (st, b) => !(owHuntOf(b.n) || {}).night || owIsNight(st);
 // the tiles you can walk to from where you come in, with the ways that are open to you
 function owReach(st) {
   const s = Object.assign({}, st, { dg: null, hunts: [] }), G = owGrid(s), seen = new Set([WW_ARRIVE.join()]), q = [WW_ARRIVE];
-  while (q.length) { const [x, y] = q.pop(); for (const [a, b] of Object.values(TOWN_DIRS)) { const k = (x + a) + ',' + (y + b); if (x + a < 0 || y + b < 0 || x + a >= G.w || y + b >= G.h || seen.has(k) || owSolid(G, s, x + a, y + b)) continue; seen.add(k); q.push([x + a, y + b]); } }
+  while (q.length) { const [x, y] = q.pop(); for (const [a, b] of Object.values(TOWN_DIRS)) { const k = (x + a) + ',' + (y + b); if (x + a < 0 || y + b < 0 || x + a >= G.w || y + b >= G.h || seen.has(k) || owSolid(G, s, x + a, y + b) || owHgtBlocks(G, x, y, x + a, y + b)) continue; seen.add(k); q.push([x + a, y + b]); } }
   return seen;
 }
 // where in a land a creature can stand: wild ground you can reach with open ground all round it, so it never closes a way
@@ -22475,7 +22496,7 @@ let owCrit = null;
 function owCritterList(r, st) {
   const G = r.G; if (G.dg || G.inside) return null;
   if (owCrit && owCrit.W === G.W) return owCrit.list;
-  const W = G.W, list = [], ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y));
+  const W = G.W, list = [], ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz/'.includes(owTile(G, x, y));
   for (const [land, kinds] of Object.entries(OW_CRITTERS)) {
     let folk = Object.keys(W.npcs).map(k => k.split(',').map(Number)).filter(([x, y]) => wwRegionAt(x, y).id === land);
     folk = folk.concat(Object.entries(W.rdoors || {}).filter(([id]) => id[0] === land).map(([, at]) => [at[0], at[1] + 1]));   // and by the town's doors (some towns' people are all indoors)
@@ -22489,7 +22510,7 @@ function owCritterList(r, st) {
 // a step: wander near home, or scatter from you
 function owCritterMove(c, r, st, ts) {
   if (ts - c.t0 < c.dur || owStill()) return;
-  const G = r.G, near = Math.abs(r.x - c.x) + Math.abs(r.y - c.y) <= 1, ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y)) && !(x === r.x && y === r.y) && Math.abs(x - c.hx) <= 4 && Math.abs(y - c.hy) <= 3;
+  const G = r.G, near = Math.abs(r.x - c.x) + Math.abs(r.y - c.y) <= 1, ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz/'.includes(owTile(G, x, y)) && owHgt(G, x, y) === owHgt(G, c.x, c.y) && !(x === r.x && y === r.y) && Math.abs(x - c.hx) <= 4 && Math.abs(y - c.hy) <= 3;
   if (!near && ts < c.next) return;
   const fly = c.kind === 'gull' || c.kind === 'crow', far = near && fly ? 2 : 1, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.x + a * far, c.y + b * far]).filter(([x, y]) => ok(x, y));
   if (!dirs.length) { c.next = ts + 1500; return; }
@@ -22580,6 +22601,137 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
+}
+// ---- v0.99.169 height (the owner: "We need to find a way to add verticality to the game as well so it doesn't feel so flat"). The ten wild lands
+// (not the towns) get raised ground: a plateau is a block of tiles one level up, and the row just under its south edge becomes its face, drawn
+// standing up as in Pokémon: a cliff '^' (solid), stone stairs '/' where a road climbs it, a waterfall '|' where a river falls over it, or in the
+// grassy lands a bank ')' you can hop down (walk into it from above) but not climb. You only change level on stairs (straight up or down) or by
+// hopping a bank. A plateau is only kept if every two tiles you could walk between before (with the ways still shut, and with them all open) can
+// still be walked between; if not, stairs are cut into its face, and if that is not enough it is not made. Nothing that stands where a plateau
+// would touch it (a person, a sign, a chest, a door) is ever on its edge, so everything is still used from the same tiles.
+const OW_FACES = '^/)|';
+// n: plateaus wanted; lv2: one more level on top of one; ledge: grassy banks rather than cliffs; fall: its water (or lava) may fall over a cliff
+// (not the ice of the Frostfang Heights or the void of the Rift); stone: the rock of its cliffs; lip: the grass (or snow) along a cliff's top
+const OW_HGT_STYLE = {
+  X: { n: 2, ledge: 1, fall: 1 }, W: { n: 3, ledge: 1, fall: 1 }, B: { n: 2, ledge: 1, stone: '#5a5040' },
+  G: { n: 3, fall: 1, stone: '#5e6650' }, U: { n: 2, fall: 1, stone: '#a8946e' }, R: { n: 3, lv2: 1, fall: 1, stone: '#5a3e36' },
+  F: { n: 3, lv2: 1, stone: '#7c8494', lip: '#e8eff6' }, A: { n: 3, stone: '#6e5a4a' }, Z: { n: 2, stone: '#4e4460' }, P: { n: 3, lv2: 1, fall: 1, stone: '#9a9284' },
+};
+const OW_HGT_EDGE = '.T*,=_~';   // what may stand on a plateau's edge, its face and beside it (a road may run alongside, but only climbs at the face)
+const owHgt = (G, x, y) => { const H = G && !G.dg && !G.inside && G.W && G.W.hgt; return H && x >= 0 && y >= 0 && x < WW_W && y < WW_H ? H[y * WW_W + x] : 0; };
+// is a step from one tile to the next (side by side or corner to corner) blocked by a change of level? Stairs join the levels straight up and down.
+function owHgtStep(W, fx, fy, tx, ty) {
+  const H = W.hgt, a = H[fy * WW_W + fx], b = H[ty * WW_W + tx]; if (a === b) return false;
+  return !(fx === tx && (W.g[fy][fx] === '/' || W.g[ty][tx] === '/'));
+}
+const owHgtBlocks = (G, fx, fy, tx, ty) => !!(G && !G.dg && !G.inside && G.W && G.W.hgt) && tx >= 0 && ty >= 0 && tx < WW_W && ty < WW_H && fx >= 0 && fy >= 0 && fx < WW_W && fy < WW_H && owHgtStep(G.W, fx, fy, tx, ty);
+// a tile you can stand on, as far as the map alone says (people who wander, hunted creatures and the like aside); open: every way that opens later open
+const wwHgtSolid = (c, open) => 'T~KSCHFVYNfpn$Rwlmqcjz^|)'.includes(c) || (!open && 'vioxgsbIrL'.includes(c));
+// which tiles of a land are joined to which (each gets the number of its group), walking in the four directions
+function wwHgtGroups(W, x0, y0, open) {
+  const L = new Int32Array(WW_RW * WW_RH).fill(-1), g = W.g; let n = 0;
+  for (let j = 0; j < WW_RH; j++) for (let i = 0; i < WW_RW; i++) { if (L[j * WW_RW + i] >= 0 || wwHgtSolid(g[y0 + j][x0 + i], open)) continue;
+    const q = [[i, j]]; L[j * WW_RW + i] = n;
+    while (q.length) { const [a, b] = q.pop();
+      for (const [p, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = a + p, d = b + s; if (c < 0 || d < 0 || c >= WW_RW || d >= WW_RH || L[d * WW_RW + c] >= 0) continue;
+        if (wwHgtSolid(g[y0 + d][x0 + c], open) || owHgtStep(W, x0 + a, y0 + b, x0 + c, y0 + d)) continue; L[d * WW_RW + c] = n; q.push([c, d]); } }
+    n++; }
+  return L;
+}
+// nothing that was joined before is apart now (tiles that became a face aside)
+function wwHgtKept(before, after, gone) {
+  for (const open of [0, 1]) { const A = before[open], B = after[open], map = new Map();
+    for (let k = 0; k < A.length; k++) { if (A[k] < 0 || gone.has(k)) continue; if (B[k] < 0) return false; const was = map.get(A[k]); if (was === undefined) map.set(A[k], B[k]); else if (was !== B[k]) return false; } }
+  return true;
+}
+// try one plateau (seed picks its size and place); base: the level it stands on (1 for a second level on top of a first)
+function wwPlateau(W, reg, S, x0, y0, seed, base) {
+  const g = W.g, H = W.hgt, rnd = k => wwHash(seed, reg.cell[0] * 7 + reg.cell[1] * 3, k), ri = (k, a, b) => a + Math.floor(rnd(k) * (b - a + 1));
+  const big = !base && seed % 400 < 200, w = base ? ri(1, 3, 6) : big ? ri(1, 6, 12) : ri(1, 4, 8), hh = base ? 2 : big ? ri(2, 4, S.lv2 ? 7 : 6) : ri(2, 3, 5);   // big ones first, then smaller if (WW_RW - 4 - w < 2 || WW_RH - 5 - hh < 2) return false;
+  const px = x0 + ri(3, 2, WW_RW - 2 - w), py = y0 + ri(4, 2, WW_RH - 4 - hh);   // two tiles in from the land's edges, its face and the tile below it inside
+  const top = [], bot = []; let t = 0, b = 0;   // the edges a little ragged: a column's top or bottom moves by a tile now and then
+  for (let i = 0; i < w; i++) { if (i && rnd(10 + i) < 0.28) t = t ? 0 : 1; if (i && rnd(40 + i) < 0.28) b = b ? 0 : 1; top.push(py + t); bot.push(py + hh - 1 - b); }
+  const inP = (x, y) => x >= px && x < px + w && y >= top[x - px] && y <= bot[x - px], cells = [], face = [], side = new Set(), at = (x, y) => y * WW_W + x;
+  for (let i = 0; i < w; i++) { for (let y = top[i]; y <= bot[i]; y++) cells.push([px + i, y]); face.push([px + i, bot[i] + 1]); }
+  const isFace = (x, y) => face.some(([a, b2]) => a === x && b2 === y), clear = (x, y) => H[at(x, y)] === base && !OW_FACES.includes(g[y][x]);
+  let open = 0, trees = 0;
+  for (const [x, y] of cells) { if (!clear(x, y)) return false; const c = g[y][x]; if (c !== 'T') open++; else trees++;
+    for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b2; if (inP(X, Y)) continue; if (!OW_HGT_EDGE.includes(c)) return false; if (isFace(X, Y)) continue; side.add(at(X, Y)); if ('=_'.includes(c) && '=_'.includes(g[Y][X])) return false; } }
+  if (open < cells.length * 0.4) return false;   // a plateau of forest would hardly show
+  for (const k of side) { const x = k % WW_W, y = Math.floor(k / WW_W); if (!clear(x, y) || !OW_HGT_EDGE.includes(g[y][x])) return false; }
+  let shows = 0, falls = 0; for (const [x, y] of face) { if (!clear(x, y) || !OW_HGT_EDGE.includes(g[y][x]) || !clear(x, y + 1) || isFace(x, y + 1)) return false; if (g[y][x] !== 'T') shows++; if (g[y][x] === '~') falls++; }
+  if (shows < 3 || falls > (S.fall ? 2 : 0)) return false;   // a waterfall is a river's, not a lake's
+  const near = (x, y) => W.keep.has(x + ',' + y); if (cells.some(([x, y]) => near(x, y)) || face.some(([x, y]) => near(x, y) || near(x, y + 1)) || [...side].some(k => near(k % WW_W, Math.floor(k / WW_W)))) return false;
+  // keep track of what was there, to put it back
+  const before = [wwHgtGroups(W, x0, y0, false), wwHgtGroups(W, x0, y0, true)], old = [], gone = new Set();
+  const set = (x, y, c, v) => { old.push([x, y, g[y][x], H[at(x, y)]]); if (c) g[y][x] = c; H[at(x, y)] = v; };
+  for (const [x, y] of cells) set(x, y, null, base + 1);
+  for (const [x, y] of face) { const c = g[y][x], f = '=_'.includes(c) ? '/' : c === '~' ? '|' : S.ledge ? (c === 'T' ? null : ')') : '^'; set(x, y, f, base); if (f && f !== '/') gone.add((y - y0) * WW_RW + (x - x0)); }
+  const ok = () => wwHgtKept(before, [wwHgtGroups(W, x0, y0, false), wwHgtGroups(W, x0, y0, true)], gone);
+  // not joined? cut stairs into its face (in the middle first), up to three
+  const can = face.filter(([x, y]) => '^)'.includes(g[y][x]) && !wwHgtSolid(g[y - 1][x], true) && !wwHgtSolid(g[y + 1][x], true) && inP(x, y - 1));
+  can.sort((p, q) => Math.abs(p[0] - (px + w / 2)) - Math.abs(q[0] - (px + w / 2)));
+  let good = ok();
+  for (let i = 0; !good && i < Math.min(3, can.length); i++) { const [x, y] = can[i === 1 ? can.length - 1 : i === 2 ? 1 : 0]; g[y][x] = '/'; gone.delete((y - y0) * WW_RW + (x - x0)); good = ok(); }
+  if (!good) { for (let i = old.length - 1; i >= 0; i--) { const [x, y, c, v] = old[i]; g[y][x] = c; H[at(x, y)] = v; } return false; }
+  W.plateaus.push({ land: reg.id, x: px, y: py, w, h: hh, lv: base + 1 });
+  return true;
+}
+function wwHeights(W) {
+  W.hgt = new Int8Array(WW_W * WW_H); W.plateaus = []; W.keep = new Set();   // keep: the spots of curios and secret folk (no plateau comes near them)
+  for (const L of [OW_CURIOS, OW_SECRETS]) for (const s of L) { const reg = s && s.land && s.at && wwLand(s.land); if (reg) W.keep.add((reg.cell[0] * WW_RW + s.at[0]) + ',' + (reg.cell[1] * WW_RH + s.at[1])); }
+  for (const reg of WILDS_REGIONS) { const S = OW_HGT_STYLE[reg.id]; if (!S || reg.town) continue; const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH;
+    let made = 0; for (let a = 0; a < 400 && made < S.n; a++) if (wwPlateau(W, reg, S, x0, y0, a, 0)) made++;
+    if (S.lv2) for (let a = 0; a < 300; a++) if (wwPlateau(W, reg, S, x0, y0, 1000 + a, 1)) break; }
+}
+// ---- drawing: a face stands up in its own tile (drawn instead of the tile)
+function owDrawFace(ctx, G, x, y, px, py, t, ts, P, R) {
+  const S = OW_HGT_STYLE[wwRegionAt(x, y).id] || {}, sh = townShade, stone = S.stone || '#6e6252', lip = S.lip || P.g, rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
+  const nb = (a, b) => owTile(G, x + a, y + b), still = typeof owStill === 'function' && owStill();
+  if (t === ')') {   // a grassy bank: the ground below, the bank's lip and slope across its top
+    rect(P.g, 0, 0, 16, 16); for (let i = 0; i < 3; i++) rect(sh(P.g, -0.1), Math.floor(R(60 + i) * 14), 10 + Math.floor(R(70 + i) * 5), 2, 1);
+    rect(sh(P.g, -0.16), 0, 0, 16, 9); rect(sh(P.g, 0.12), 0, 0, 16, 2); rect(sh(P.g, -0.34), 0, 8, 16, 2);
+    for (let i = 0; i < 6; i++) rect(sh(P.g, -0.06 - 0.06 * (i % 3)), Math.floor(R(80 + i) * 15), 2, 1, 2 + Math.floor(R(90 + i) * 5));
+    rect('rgba(20,16,40,0.22)', 0, 10, 16, 2); rect('rgba(20,16,40,0.1)', 0, 12, 16, 2);
+    if (!OW_FACES.includes(nb(-1, 0))) rect('#00000026', 0, 0, 1, 9); if (!OW_FACES.includes(nb(1, 0))) rect('#00000040', 15, 0, 1, 9);
+    return;
+  }
+  if (t === '|') {   // falling water (lava in the Ember Peaks): streaks running down, foam where it lands
+    rect(P.wa, 0, 0, 16, 16); const run = still ? 0 : ts / 55;
+    for (let i = 0; i < 7; i++) { const lx = Math.floor(R(20 + i) * 15), o = Math.floor((run * (0.8 + R(30 + i) * 0.6) + R(40 + i) * 16) % 16); rect(P.wa2, lx, o, 1, 5); if (o > 11) rect(P.wa2, lx, 0, 1, o - 11); }
+    rect(sh(P.wa2, 0.25), 0, 0, 16, 2); const foam = sh(P.wa2, 0.55); rect(foam, 0, 13, 16, 3);
+    for (let i = 0; i < 4; i++) rect('#ffffff', 1 + Math.floor(R(50 + i) * 13), 12 + (Math.floor(run + i) % 2), 2, 2);
+    return;
+  }
+  if (t === '/') {   // stone stairs
+    rect(sh(stone, -0.35), 0, 0, 16, 16);
+    for (let s = 0; s < 16; s += 4) { rect(sh(stone, 0.3), 1, s, 14, 1); rect(sh(stone, 0.08), 1, s + 1, 14, 2); rect(sh(stone, -0.28), 1, s + 3, 14, 1); }
+    rect(sh(stone, -0.5), 0, 0, 1, 16); rect(sh(stone, -0.5), 15, 0, 1, 16); rect(sh(lip, -0.05), 0, 0, 16, 1);
+    return;
+  }
+  // a cliff: layers of rock, a crack or two, the grass (or snow) of the top hanging over, darker towards its foot
+  rect(stone, 0, 0, 16, 16);
+  for (let s = 3; s < 15; s += 4) for (let i = 0; i < 16; i++) if (R(i * 16 + s) > 0.25) rect(sh(stone, s % 8 === 3 ? -0.18 : 0.1), i, s, 1, 1);
+  for (let k = 0; k < 2; k++) { const cx = 2 + Math.floor(R(70 + k) * 12), cy = 4 + Math.floor(R(80 + k) * 7); rect(sh(stone, -0.38), cx, cy, 1, 3); rect(sh(stone, -0.38), cx + 1, cy + 2, 1, 2); }
+  if (!OW_FACES.includes(nb(0, -1))) { rect(sh(lip, -0.06), 0, 0, 16, 2); for (let i = 0; i < 6; i++) rect(sh(lip, -0.1 - 0.06 * (i % 3)), Math.floor(R(90 + i) * 15), 2, 1, 1 + Math.floor(R(100 + i) * 4)); }
+  for (let s = 0; s < 16; s += 2) rect(`rgba(10,8,24,${(0.2 * s / 16).toFixed(3)})`, 0, s, 16, 2);
+  if (!OW_FACES.includes(nb(-1, 0))) rect('#ffffff1f', 0, 0, 1, 16); if (!OW_FACES.includes(nb(1, 0))) rect('#00000059', 14, 0, 2, 16);
+  rect('#00000047', 0, 14, 16, 2);
+}
+// drawn over each tile once it is drawn: the shadow a face casts onto the ground below it, and on raised ground its light and its edges
+function owDrawHgt(ctx, G, x, y, px, py) {
+  if (!G || G.dg || G.inside || !G.W || !G.W.hgt) return;
+  const t = owTile(G, x, y), up = owTile(G, x, y - 1), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
+  if (!OW_FACES.includes(t) && OW_FACES.includes(up)) { const bank = up === ')', k = bank ? 0.2 : up === '|' ? 0.16 : 0.34, n = bank ? 5 : 10; for (let i = 0; i < n; i++) rect(`rgba(20,16,40,${(k * (1 - i / n)).toFixed(3)})`, 0, i, 16, 1); }
+  const h = owHgt(G, x, y);
+  if (!OW_FACES.includes(t) && owHgt(G, x - 1, y) > h && !OW_FACES.includes(owTile(G, x - 1, y))) for (let i = 0; i < 6; i++) rect(`rgba(20,16,40,${(0.3 * (1 - i / 6)).toFixed(3)})`, i, 0, 1, 16);   // raised ground to the west shades this tile
+  if (h <= 0 || OW_FACES.includes(t)) return;
+  const S = OW_HGT_STYLE[wwRegionAt(x, y).id] || {}, stone = S.stone || '#6e6252', sh = townShade, low = (a, b) => owHgt(G, x + a, y + b) < h && !OW_FACES.includes(owTile(G, x + a, y + b));
+  rect(`rgba(255,236,190,${(0.09 * h).toFixed(2)})`, 0, 0, 16, 16);   // a level up catches more light
+  if (low(0, -1)) { rect('#1c1a2299', 0, 0, 16, 1); rect('#ffffff3a', 0, 1, 16, 1); }   // the back edge
+  if (low(-1, 0)) { rect(sh(stone, 0.05), 0, 0, 3, 16); rect(sh(stone, -0.25), 0, 0, 1, 16); rect('#ffffff30', 3, 0, 1, 16); }   // the sides: a strip of rock
+  if (low(1, 0)) { rect(sh(stone, -0.3), 13, 0, 3, 16); rect(sh(stone, -0.5), 15, 0, 1, 16); }
+  if (OW_FACES.includes(owTile(G, x, y + 1)) && owHgt(G, x, y + 1) < h) rect('#fff4c855', 0, 15, 16, 1);   // the lip above a face catches the light
 }
 // ---- v0.99.166 The new hero and people (the owner, 17 December 2026: "better sprites" in the new HD look, idle and walking animations, walking in
 // all 8 directions, and a lantern like a traveller's: drawn at dusk with a little animation, the night's light coming from it in your hand, put
@@ -22763,7 +22915,7 @@ const OW_SH_FIG = new WeakMap();
 function owDrawHero2(ctx, r, st, hx, hy, ts, pal, indoors) {
   const { face, o, light } = owHeroLook(r, st, ts, indoors), p = st.lantern ? Object.assign({}, pal, { brass: 1 }) : pal, cv = hero2Frame(p, face, o), dx = hx + HERO2_DX, dy = hy + HERO2_DY;
   if (owLightLive()) owDrawFigureShadow(ctx, st, r.G, cv, dx, dy); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
-  hero2Put(ctx, cv, dx, dy);
+  hero2Put(ctx, cv, dx, dy + (r.hopY || 0));   // v0.99.169 r.hopY: hopping down a bank
   if (light > 0.04 && cv.lampXY) { const [lx, ly] = cv.lampXY; r.lampAt = [dx + lx, dy + ly, light]; } else r.lampAt = null; r.lampOff = !r.lampAt;
   return cv;
 }
@@ -22895,7 +23047,7 @@ function owRivalSpot(st, x, y, reg) {
   for (const P of owRivalPlaces().values()) {
     if (P.R.land !== reg.id || st.rivals.includes(P.R.id)) continue;
     const [dx, dy] = TOWN_DIRS[P.dir]; let seen = false;
-    for (let k = 1; k <= OW_SIGHT; k++) { const tx = P.x + dx * k, ty = P.y + dy * k; if (tx === x && ty === y) { seen = true; break; } if (owSolid(r.G, st, tx, ty)) break; }
+    for (let k = 1; k <= OW_SIGHT; k++) { const tx = P.x + dx * k, ty = P.y + dy * k; if (owHgtBlocks(r.G, tx - dx, ty - dy, tx, ty)) break; if (tx === x && ty === y) { seen = true; break; } if (owSolid(r.G, st, tx, ty)) break; }   // v0.99.169 not across a change of level
     if (!seen) { if (r.cool === P.R.id) r.cool = null; continue; }
     if (r.cool === P.R.id) continue;
     r.lock = true; r.path = []; r.held = null; r.after = null; r.dir = OW_OPP[P.dir];
@@ -24044,6 +24196,7 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   if (G.inside) return owDrawRoomTile(ctx, G, st, t, x, y, px, py, ts, R, rect);   // v0.99.154 inside a building (src/95-open-world-towns.js)
   const reg = G.regAt ? { id: G.regAt(x, y) } : wwRegionAt(x, y), id = reg.id,   // v0.99.164 G.regAt: a map of its own (Alexandria Town, the Wilds trail) picks its land's look
     P = OW_PAL[id] || OW_PAL.X, nb = (a, b) => owTile(G, x + a, y + b), sh = townShade, odd = (x + y) % 2;
+  if (OW_FACES.includes(t) && G.W && G.W.hgt) return owDrawFace(ctx, G, x, y, px, py, t, ts, P, R);   // v0.99.169 a cliff, stairs, a waterfall or a bank (src/95-open-world-height.js)
   const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
   const edge = (same, c, d, top) => sides.forEach(([a, b], k) => { if (same.includes(nb(a, b))) return; const n = k === 0 && top ? top : d; if (k === 0) rect(c, 0, 0, 16, n); else if (k === 1) rect(c, 16 - n, 0, n, 16); else if (k === 2) rect(c, 0, 16 - n, 16, n); else rect(c, 0, 0, n, 16); });
@@ -24153,6 +24306,7 @@ function owMapCanvas(st) {
   const k = 4, cv = h('canvas', { class: 'ow-mapcv', width: WW_W * k, height: WW_H * k, 'aria-label': 'Map of the Open World' }), ctx = cv.getContext('2d'), W = wwWorld(), at = owRun && !st.dg && !st.room ? [owRun.x, owRun.y] : owOutside(st);
   for (let y = 0; y < WW_H; y++) for (let x = 0; x < WW_W; x++) { const reg = wwRegionAt(x, y), P = OW_PAL[reg.id], t = W.g[y][x]; let c = P.g;
     if (!st.seen.includes(reg.id)) c = (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? '#17132a' : '#1c1830';
+    else if (OW_FACES.includes(t)) c = t === '|' ? P.wa2 : t === '/' ? P.road : townShade((OW_HGT_STYLE[reg.id] || {}).stone || '#6e6252', t === ')' ? 0.1 : -0.2);   // v0.99.169
     else if ('~sbz'.includes(t)) c = t === 'z' ? '#8fd0ff' : P.wa; else if ('=EB_Ir'.includes(t)) c = t === 'B' ? '#8a5a2a' : P.road; else if ('Th'.includes(t)) c = P.tr; else if (t === ',') c = P.w; else if (t === 'K' || t === 'D') c = (OW_DG_PAL[reg.id] || OW_DG_PAL.W).wall; else if ('viogx'.includes(t) && !wwOpen(st, t)) c = P.tr; else if ('Rd'.includes(t)) c = (OW_TOWN[reg.id] || OW_TOWN.J).roof; else if ('qwlmc'.includes(t)) c = sh2(P.road, -0.1); else if (t === 'j') c = P.wa;
     ctx.fillStyle = c; ctx.fillRect(x * k, y * k, k, k); }
   const mark = (x, y, c, n) => { n = n || 8; ctx.fillStyle = '#000'; ctx.fillRect(x * k + 2 - n / 2 - 1, y * k + 2 - n / 2 - 1, n + 2, n + 2); ctx.fillStyle = c; ctx.fillRect(x * k + 2 - n / 2, y * k + 2 - n / 2, n, n); };
@@ -24197,6 +24351,7 @@ function owMenu() {
     item('Map', owMapDlg), item('Bestiary', () => owBook(), { badge: pages }), item('Curios', owCurios),
     ...(st.mounts.length ? [item(owRiding(st) ? 'Get down' : 'Ride', () => owRide(), { stay: true, disabled: !owRiding(st) && !!(st.dg || st.room), title: !owRiding(st) && (st.dg || st.room) ? 'Only outdoors' : '' })] : []),
     item(`Lighting: ${OW_LIGHT_NAMES[owLightMode()]}${OW_HD.eased && owLightMode() === 'full' ? ' (eased)' : ''}`, () => { owLightCycle(); owMenu(); }, { stay: true, title: 'Full, Simple or Off: the shadows, light and effects over the map' }),
+    item(`Battle speed: ${settings.wdFast ? 'Fast' : 'Normal'}`, () => { settings.wdFast = !settings.wdFast; saveSettings(); owMenu(); }, { stay: true, title: 'Normal or Fast: how quickly attacks and spells play out in a battle' }),   // v0.99.169
     item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
     item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
   let hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { hero = hero2Portrait((owRun && owRun.pal) || TOWN_HERO_PAL); hero.className = 'ow-menu-hero'; hero.setAttribute('aria-hidden', 'true'); } catch (err) { /* no sprite */ }   // v0.99.166 the new figure
@@ -25128,6 +25283,7 @@ function wwBuild() {
       if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
   owLampsByFolk(W);
+  wwHeights(W);   // v0.99.169 raised ground (src/95-open-world-height.js)
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
@@ -25217,7 +25373,7 @@ function owSolid(G, st, x, y) {
   if ('vioxgsbIr'.includes(t)) return !wwOpen(st, t);   // v0.99.140 the ways that open later
   if (t === 'L') return !st.legends.includes(G.W.legends[x + ',' + y]);
   if (t === ',') return !!owHuntAt(st, x, y);   // a hunted creature stands on the wild ground
-  return 'T~KSCHFVYNfpn$Rwlmqcjz'.includes(t);   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats; v0.99.155 fishing spots
+  return 'T~KSCHFVYNfpn$Rwlmqcjz^|)'.includes(t);   // v0.99.169 and cliffs, waterfalls and banks (a bank is hopped down: owTry)   // v0.99.154 and the towns' buildings, wells, lamps, stalls, statues, crates and boats; v0.99.155 fishing spots
 }
 function owDgStart(id) { const m = WILDS_DUNGEONS[id].map; for (let y = 0; y < m.length; y++) { const x = m[y].indexOf('E'); if (x >= 0) return [x, y - 1]; } return [7, 11]; }
 // ---- the screen
@@ -25294,7 +25450,11 @@ function owView() {
 function owTry(dir) {
   if (!OW_FACE[dir]) return false;   // v0.99.168 no direction: nothing (an undefined one used to break the drawing)
   const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
-  const st = owState(), plan = owPlanStep((x, y) => owSolid(r.G, st, x, y), r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
+  const st = owState();
+  if (dir === 'down' && owTile(r.G, r.x, r.y + 1) === ')' && owHgt(r.G, r.x, r.y) > owHgt(r.G, r.x, r.y + 1) && !owSolid(r.G, st, r.x, r.y + 2) && !owHgtBlocks(r.G, r.x, r.y + 1, r.x, r.y + 2)) {   // v0.99.169 hop down a bank, landing past it
+    r.face = OW_FACE.down; r.dir = 'down'; r.moving = { from: [r.x, r.y], to: [r.x, r.y + 2], t0: performance.now(), ms: 330, hop: 1 }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.y += 2; try { sgJingle('hop'); } catch (e) { /* no sound */ } return true;
+  }
+  const plan = owPlanStep((x, y) => owSolid(r.G, st, x, y) || owHgtBlocks(r.G, r.x, r.y, x, y), r.x, r.y, dir);   // v0.99.169 and a change of level (src/95-open-world-height.js)   // v0.99.166 8 directions (src/95-open-world-hero.js)
   r.face = OW_FACE[dir]; r.dir = owDir4(dir);
   if (plan.bump) { r.held = null; owBump(plan.bump[0], plan.bump[1]); return false; }
   if (!plan.to) return false;
@@ -25303,8 +25463,8 @@ function owTry(dir) {
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
-    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; if (owArrive(r.x, r.y)) return; } }
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || r.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0; r.hopY = r.moving.hop ? -Math.round(Math.sin(Math.PI * k) * 9) : 0;   // v0.99.155 r.ms: faster on a mount (v0.99.158 this comment had swallowed the glide and the walking frames)
+    if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; r.hopY = 0; if (owArrive(r.x, r.y)) return; } }
   if (!r.moving && owRun === r) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = owDirOf(Math.sign(nx - r.x), Math.sign(ny - r.y)); if (!dir || !owTry(dir)) r.path = []; } else if (r.after) { const [ax, ay] = r.after; r.after = null; r.dir = ax > r.x ? 'right' : ax < r.x ? 'left' : ay > r.y ? 'down' : 'up'; r.face = OW_FACE[r.dir]; owBump(ax, ay); } else if (r.held) owTry(r.held); }
 }
 function owHold(btn, dir) {
@@ -25320,7 +25480,7 @@ function owWalkTo(tx, ty) {
   const prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]], sol = (a, b) => a < 0 || b < 0 || a >= G.w || b >= G.h || owSolid(G, st, a, b); let found = null, n = 0;
   while (q.length && n++ < 4000) { const [x, y] = q.shift();
     if (goal ? x === goal[0] && y === goal[1] : Math.abs(x - use[0]) + Math.abs(y - use[1]) === 1) { found = [x, y]; break; }
-    for (const [nx, ny] of owPathNext(sol, x, y)) { const k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+    for (const [nx, ny] of owPathNext((a, b) => sol(a, b) || owHgtBlocks(G, x, y, a, b), x, y)) { const k = key(nx, ny); if (nx < 0 || ny < 0 || nx >= G.w || ny >= G.h || prev.has(k) || owHgtBlocks(G, x, y, nx, ny) || owSolid(G, st, nx, ny)) continue; if (!G.dg && !G.inside && G.g[ny][nx] === 'h' && G.g[r.y][r.x] !== 'h' && !(goal && goal[0] === nx && goal[1] === ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!found) { owSay('You can’t walk there.'); return; }
   const path = []; let cur = found; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
   r.path = path; r.held = null; r.after = use && ((G.dg ? '123B' : G.inside ? OW_ROOM_USE : 'SHCFVYNL$vioxgsbIrqmwjz').includes(owTile(G, use[0], use[1])) || (!G.dg && !G.inside && (owHuntAt(st, use[0], use[1]) || owSecretAt(st, use[0], use[1])))) ? use : null;
@@ -25500,7 +25660,7 @@ function owDraw(ts) {
   const r = owRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = owState(), G = r.G, [cx, cy] = owCam(r), ox = Math.round(cx * TS), oy = Math.round(cy * TS);
   r.cv.ss = r.cv.width / (r.vw * TS); ctx.setTransform(r.cv.ss, 0, 0, r.cv.ss, 0, 0);   // v0.99.166 drawn in map pixels at the canvas's density
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.vw * TS, r.vh * TS);
-  for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts);
+  for (let y = Math.floor(cy); y <= Math.ceil(cy + r.vh); y++) for (let x = Math.floor(cx); x <= Math.ceil(cx + r.vw); x++) if (x >= 0 && y >= 0 && x < G.w && y < G.h) { owDrawTile(ctx, G, st, x, y, x * TS - ox, y * TS - oy, ts); owDrawHgt(ctx, G, x, y, x * TS - ox, y * TS - oy); }   // v0.99.169 raised ground's light, edges and shadows
   owDrawShadows(ctx, r, st, ox, oy);   // v0.99.163 the shadows of everything standing on the ground (src/95-open-world-light.js)
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
@@ -26061,6 +26221,7 @@ const SG_JINGLES = {
   win: [[72, 0, 0.12], [72, 0.13, 0.12], [72, 0.26, 0.12], [72, 0.39, 0.5], [68, 0.95, 0.4], [70, 1.4, 0.4], [72, 1.85, 0.22], [70, 2.1, 0.12], [72, 2.25, 1.1]],
   level: [[67, 0, 0.1], [72, 0.1, 0.1], [76, 0.2, 0.1], [79, 0.3, 0.1], [84, 0.4, 0.6], [88, 0.55, 0.6]],
   quest: [[76, 0, 0.14], [79, 0.15, 0.14], [84, 0.3, 0.5]],
+  hop: [[74, 0, 0.06], [79, 0.07, 0.08]],   // v0.99.169 hopping down a bank
   lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]],
   foil: [[84, 0, 0.08], [88, 0.07, 0.08], [91, 0.14, 0.08], [96, 0.21, 0.3], [91, 0.4, 0.08], [96, 0.47, 0.5]],   // v0.99.158
   boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]],
