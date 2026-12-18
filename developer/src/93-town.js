@@ -195,7 +195,7 @@ function openTown() {
   if (t.lastDay !== today) { t.lastDay = today; t.days++; t.coins += 25; t.log.unshift({ at: Date.now(), text: `+25 coins: your visit on day ${t.days}` }); }
   if (townSolid(t.x, t.y)) { t.x = 13; t.y = 7; }
   townSave(t);
-  const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS, height: TOWN_H * TS, 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
+  const cv = h('canvas', { class: 'town-cv', width: TOWN_W * TS * owSS(), height: TOWN_H * TS * owSS(), 'aria-label': 'The town of Alexandria: use the arrow keys to walk' });
   const labels = h('div', { class: 'town-labels' }, ...TOWN_PLACES.map(p => h('button', { class: 'town-lab' + (p.soon ? ' soon' : ''), 'data-place': p.id, style: `left:${((p.x + p.w / 2) / TOWN_W) * 100}%;top:${((p.north ? p.y + 1.05 : p.y - 0.15) / TOWN_H) * 100}%`, text: p.name, onclick: () => townWalkTo(p.door[0], p.door[1], true) })),
     h('button', { class: 'town-lab', 'data-place': 'pier', style: `left:${(19.5 / TOWN_W) * 100}%;top:${(15 / TOWN_H) * 100}%`, text: 'The pier', onclick: () => townWalkTo(19, 14, true) }));
   const stage = h('div', { class: 'town-stage' }, cv, labels);
@@ -206,12 +206,13 @@ function openTown() {
       dkTab(), h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
+  setTimeout(() => owTitleCard(document.getElementById('townRoot'), 'Alexandria', 'The town at the start of every road'), 250);   // v0.99.166 its title card
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal(), G: townOwGrid(), vw: TOWN_W, vh: TOWN_H };
   townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
   if (window.ResizeObserver) { townRun.ro = new ResizeObserver(() => townLayout()); townRun.ro.observe(townRun.view, { box: 'border-box' }); }
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
-  const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
+  const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); if (townRun) townRun.raf = requestAnimationFrame(loop); };   // v0.99.166 a step can leave town
   townRun.raf = requestAnimationFrame(loop);
 }
 function closeTown() {
@@ -245,29 +246,30 @@ function townSay(text) { const s = document.getElementById('townSay'); if (s) { 
 const TOWN_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 function townTry(dir) {
   const r = townRun; if (!r || r.moving || document.querySelector('#townRoot .town-dlg')) return false;
-  r.dir = dir; const [ax, ay] = TOWN_DIRS[dir], nx = r.x + ax, ny = r.y + ay;
-  if (townSolid(nx, ny)) return false;
-  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now() }; r.x = nx; r.y = ny; return true;
+  const plan = owPlanStep(townSolid, r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
+  r.face = OW_FACE[dir]; r.dir = owDir4(dir); if (!plan.to) return false;
+  const [nx, ny] = plan.to; if (!plan.diag) { r.face = OW_FACE[plan.dir]; r.dir = plan.dir; }
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: plan.diag ? 212 : 150 }; r.stepN = (r.stepN || 0) + 1; r.x = nx; r.y = ny; return true;
 }
 function townStep(ts) {
   const r = townRun; if (!r) return;
-  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / 150); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
+  if (r.moving) { const k = Math.min(1, (ts - r.moving.t0) / (r.moving.ms || 150)); r.fx = r.moving.from[0] + (r.moving.to[0] - r.moving.from[0]) * k; r.fy = r.moving.from[1] + (r.moving.to[1] - r.moving.from[1]) * k; r.step = k < 0.5 ? 1 : 0;
     if (k >= 1) { r.moving = null; r.fx = r.x; r.fy = r.y; const door = townDoorAt(r.x, r.y); if (door && !r.path.length) { townEnter(door); return; } } }
-  if (!r.moving) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = nx > r.x ? 'right' : nx < r.x ? 'left' : ny > r.y ? 'down' : 'up'; if (!townTry(dir)) r.path = []; } else if (r.held) townTry(r.held); }
+  if (!r.moving) { if (r.path.length) { const [nx, ny] = r.path.shift(); const dir = owDirOf(Math.sign(nx - r.x), Math.sign(ny - r.y)); if (!dir || !townTry(dir)) r.path = []; } else if (r.held) townTry(r.held); }
 }
 function townDraw(ts) {
   const r = townRun; if (!r) return; const ctx = r.cv.getContext('2d'), st = townClock(), G = r.G; ctx.imageSmoothingEnabled = false;
+  r.cv.ss = r.cv.width / (TOWN_W * TS); ctx.setTransform(r.cv.ss, 0, 0, r.cv.ss, 0, 0);   // v0.99.166 drawn in map pixels at the canvas's density
   ctx.drawImage(townBackground(st), 0, 0);
   // what moves: the water and the chimneys' smoke (v0.99.164 drawn with the Open World's tiles), the fountain's spray
   for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) { const t = G.g[y][x]; if (t === '~' || (t === 'R' && G.g[y - 1] && !'Rd'.includes(G.g[y - 1][x]))) owDrawTile(ctx, G, st, x, y, x * TS, y * TS, ts); }
   townFountain(ctx, ts);
   townShadows(ctx, st);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS), hy = Math.round(r.fy * TS), pal = r.pal || TOWN_HERO_PAL;
-  if (owLightLive()) owDrawHeroShadow(ctx, r, st, hx, hy, fr, pal, r.dir === 'left'); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
-  townSprite(ctx, fr, pal, hx + 2, hy + 2, 1, r.dir === 'left');
+  owDrawHero2(ctx, r, st, hx, hy, ts, pal, false);   // v0.99.166 the new sprite, its animations and the lantern (src/95-open-world-hero.js)
   owDrawDark(ctx, r, st, 0, 0, ts);   // with the lighting off, the night as the Open World draws it
   const o = owHdCanvas(r); if (o) owLightLayer(o, r.cv, { key: 'town', ox: 0, oy: 0, out: true, clock: st.clock, ts, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T',
-    lights: () => owLights(r, st, 0, 0), lantern: [hx + 8, hy + 8] }, ts);
+    lights: () => owLights(r, st, 0, 0), lantern: owLampCut(r, [hx + 8, hy + 8]) }, ts);
   if (r.follow) { const sw = r.stage.offsetWidth; r.view.scrollLeft = Math.max(0, Math.min(sw - r.view.clientWidth, (r.fx + 0.5) / TOWN_W * sw - r.view.clientWidth / 2)); }
 }
 function townHold(btn, dir) {
@@ -278,7 +280,7 @@ function townHold(btn, dir) {
 // Walk to a tile along the shortest path (breadth-first over walkable tiles); a door at the end is used on arrival.
 function townWalkTo(tx, ty, door) {
   const r = townRun; if (!r) return; const key = (x, y) => y * TOWN_W + x, prev = new Map([[key(r.x, r.y), null]]), q = [[r.x, r.y]];
-  while (q.length) { const [x, y] = q.shift(); if (x === tx && y === ty) break; for (const [ax, ay] of Object.values(TOWN_DIRS)) { const nx = x + ax, ny = y + ay, k = key(nx, ny); if (prev.has(k) || townSolid(nx, ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
+  while (q.length) { const [x, y] = q.shift(); if (x === tx && y === ty) break; for (const [nx, ny] of owPathNext(townSolid, x, y)) { const k = key(nx, ny); if (prev.has(k) || townSolid(nx, ny)) continue; prev.set(k, [x, y]); q.push([nx, ny]); } }
   if (!prev.has(key(tx, ty))) { townSay('You can’t walk there.'); return; }
   const path = []; let cur = [tx, ty]; while (cur && !(cur[0] === r.x && cur[1] === r.y)) { path.unshift(cur); cur = prev.get(key(cur[0], cur[1])); }
   r.path = path; r.held = null;
@@ -330,7 +332,7 @@ function townSupplies() {
       { text: 'Back to the shop', close: false, fn: townShop }]);
 }
 // ---- the outfit rack at the Card Shop: buy an outfit once, then wear any outfit you have
-function townOutfitArt(o) { const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.className = 'wo-art'; townSprite(c.getContext('2d'), TOWN_HERO.down[0], townHeroPal(o.id), 0, 0, 1); return c; }
+function townOutfitArt(o) { const c = hero2Portrait(townHeroPal(o.id)); c.className = 'wo-art'; return c; }   // v0.99.166 the new figure
 function townBuyOutfit(id) {
   const o = TOWN_OUTFITS.find(x => x.id === id), t = townState(); if (!o) return 'there is no such outfit';
   if (t.outfits.includes(id)) return `you have the ${o.name} already`;
@@ -369,10 +371,10 @@ document.addEventListener('keydown', e => {
   if (dlg && (e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.closest && e.target.closest('button'))) { const fa = dlg.querySelector('.town-fishact'); if (fa && !fa.disabled) { e.preventDefault(); fa.click(); return; } }   // v0.99.136 fishing by keyboard
   if (dlg) return;
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
-  if (map[e.key]) { e.preventDefault(); townRun.path = []; townRun.held = map[e.key]; townTry(map[e.key]); return; }
+  if (map[e.key]) { e.preventDefault(); const r = townRun; r.path = []; r.keys = (r.keys || []).filter(k => k !== map[e.key]).concat(map[e.key]); r.held = owHeldDir(r.keys); if (r.held) townTry(r.held); return; }   // v0.99.166 two keys together: a diagonal
   if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); townUse(); }
 }, true);
-document.addEventListener('keyup', e => { if (!townRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key] && townRun.held === map[e.key]) townRun.held = null; }, true);
+document.addEventListener('keyup', e => { if (!townRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { townRun.keys = (townRun.keys || []).filter(k => k !== map[e.key]); townRun.held = owHeldDir(townRun.keys); } }, true);
 { const b = document.getElementById('btnTown'); if (b) b.addEventListener('click', () => { try { toggleUtilityMenu(false); } catch (e) { /* no menus */ } openTown(); }); }
 // ---- v0.99.126 town release 2: fishing at the pier, the Trader, the quest board
 const townToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // v0.99.136 your local day, not the UTC one

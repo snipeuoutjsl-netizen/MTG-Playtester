@@ -22,7 +22,7 @@ function owMenu() {
     item(`Lighting: ${OW_LIGHT_NAMES[owLightMode()]}${OW_HD.eased && owLightMode() === 'full' ? ' (eased)' : ''}`, () => { owLightCycle(); owMenu(); }, { stay: true, title: 'Full, Simple or Off: the shadows, light and effects over the map' }),
     item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
     item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
-  const hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { townSprite(hero.getContext('2d'), TOWN_HERO.down[0], (owRun && owRun.pal) || TOWN_HERO_PAL, 4, 4, 1, false); } catch (err) { /* no sprite */ }
+  let hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { hero = hero2Portrait((owRun && owRun.pal) || TOWN_HERO_PAL); hero.className = 'ow-menu-hero'; hero.setAttribute('aria-hidden', 'true'); } catch (err) { /* no sprite */ }   // v0.99.166 the new figure
   const bar = (label, a, b, cls) => h('div', { class: 'ow-mbar ' + cls }, h('b', { text: label }), h('i', null, h('em', { style: `width:${b ? Math.round(Math.min(1, a / b) * 100) : 100}%` })), h('span', { text: b ? `${a}/${b}` : 'max' }));
   const wear = OW_SLOTS.map(([s, n]) => `${n}: ${st.wear[s] ? OW_GEAR[st.wear[s]].name : '—'}`), wx = owWeatherHere(st);
   const card = h('div', { class: 'ow-menu-card' },

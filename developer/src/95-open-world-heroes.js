@@ -302,7 +302,8 @@ function owDrawHeroes(ctx, r, st, ox, oy, ts) {
     if (sp) { if (sp.done) [x, y] = sp.to; else if (sp.t1) { const k = sp.walk > 0 ? Math.min(1, (ts - sp.t1) / (sp.walk * 170)) : 1; x = sp.from[0] + (sp.to[0] - sp.from[0]) * k; y = sp.from[1] + (sp.to[1] - sp.from[1]) * k; walking = k < 1; } }
     if (!inView(x, y)) continue;
     const px = Math.round(x * TS) - ox, py = Math.round(y * TS) - oy, dir = P.dir, frames = TOWN_HERO[dir === 'left' || dir === 'right' ? 'side' : dir], fr = frames[walking ? Math.floor(ts / 120) % 2 : 0];
-    ctx.fillStyle = '#00000040'; ctx.fillRect(px + 3, py + 13, 10, 3); townSprite(ctx, fr, Object.assign({ k: '#1a1424', m: '#b5615a' }, P.R.pal), px + 2, py + 2, 1, dir === 'left');
+    { const o = walking ? { pose: 'walk', ph: Math.floor(ts / 60) % 8 } : owPersonLook(P.R.id.length, x, y, ts).o, cv = hero2Frame(Object.assign({ k: '#1a1424', m: '#b5615a' }, P.R.pal), OW_FACE[dir] || 's', o); void fr;   // v0.99.166 the new figure
+      ctx.fillStyle = '#00000040'; ctx.fillRect(px + 3, py + 13, 10, 3); hero2Put(ctx, cv, px + HERO2_DX, py + HERO2_DY); }
     if (sp && !sp.done) { const pop = still ? 1 : Math.min(1, (ts - sp.t0) / 120); ctx.fillStyle = '#ffffff'; ctx.fillRect(px + 4, py - 12 + Math.round((1 - pop) * 4), 8, 10); ctx.fillStyle = '#e03a3a'; ctx.fillRect(px + 7, py - 10 + Math.round((1 - pop) * 4), 2, 4); ctx.fillRect(px + 7, py - 5 + Math.round((1 - pop) * 4), 2, 2); }
     else if (!st.rivals.includes(P.R.id)) { ctx.fillStyle = '#ffd44799'; ctx.fillRect(px + 6, py - 3, 4, 1); }   // a little gold band: a duelist you haven't beaten
   }

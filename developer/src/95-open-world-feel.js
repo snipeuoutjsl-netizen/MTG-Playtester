@@ -105,18 +105,39 @@ function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
 // ---- now and then, someone near you says something
 const OW_CHATTER = { any: ['♪', '…', 'Hm?', 'Lovely day.', 'Hello!', '♪ ♫', 'Busy, busy.', 'Morning!'], night: ['zZ', 'Yawn…', 'Late, isn’t it?', 'zZz'],
   X: ['Safe travels!', 'Mind the grass.'], J: ['For the Families!', 'Serra watch over us.', 'Polish your armour!'], O: ['Seen my scarecrow?', 'Mind the boggarts!', 'Fresh bread!'],
-  Q: ['Fair winds!', 'The hedrons hum.', 'Fish for sale!'], M: ['Did you hear that?', 'Silver keeps them off.', 'Lock your door.'], K: ['Hot one today.', 'Hydrate!', 'The trials begin soon.'] };
+  Q: ['Fair winds!', 'The hedrons hum.', 'Fish for sale!'], M: ['Did you hear that?', 'Silver keeps them off.', 'Lock your door.'], K: ['Hot one today.', 'Hydrate!', 'The trials begin soon.'],
+  // v0.99.166 more to say: the lands that had nothing of their own, the hour, the weather
+  G: ['The old trees remember.', 'Hush, the deer.'], R: ['Struck a good vein.', 'Mind the drop.'], W: ['Rain’s due.', 'Good soil, this.'], B: ['Ferry’s running.', 'River’s high.'],
+  U: ['They’re biting today.', 'Smell that salt.'], F: ['Fresh tracks out there.', 'Wolves about.'], A: ['Gears and grease!', 'Built it myself.'], P: ['Ruins further on.', 'Found a map once.'],
+  morning: ['Off to market.', 'Early start?', 'Fresh day.'], afternoon: ['Warm out.', 'Long road behind you?'], dusk: ['Getting dark.', 'Light your lantern, traveller.', 'Home before the moon.'],
+  rain: ['This rain…', 'Good for the crops.', 'Soaked through.'], snow: ['Cold enough for you?', 'Mind the ice.'], fog: ['Can’t see a thing.', 'Stay on the road.'], sand: ['Sand in everything.'], ash: ['The air tastes of ash.'],
+  any2: ['Off somewhere?', 'Good to see a new face.', 'Roads are busy today.', 'Safe roads to you.'] };
 let owChat = null, owChatNext = 2500;
+// v0.99.166 the bubble's own canvas when the lighting is off: the size of the map on screen, cleared each frame, the bubble written by owDrawChatHd
+function owChatSharp(r) {
+  let o = r.chatCv; if (!o || !o.isConnected) { o = r.chatCv = h('canvas', { class: 'ow-hd ow-chat', 'aria-hidden': 'true' }); r.cv.after(o); }
+  const b = r.cv.getBoundingClientRect(), pb = r.cv.parentNode.getBoundingClientRect(), par = r.cv.parentNode, dpr = Math.min(1.5, devicePixelRatio || 1), W = Math.max(1, Math.round(b.width * dpr)), H = Math.max(1, Math.round(b.height * dpr));
+  if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  Object.assign(o.style, { display: 'block', left: (b.left - pb.left - par.clientLeft) + 'px', top: (b.top - pb.top - par.clientTop) + 'px', width: b.width + 'px', height: b.height + 'px' });
+  o.getContext('2d').clearRect(0, 0, W, H); owDrawChatHd(o, W / (r.vw * TS), W, owChatView(r, o)); return true;
+}
+// the part of the map's canvas that is on screen, in the pixels of o (the canvas covers the screen, so an edge can fall off it)
+function owChatView(r, o) {
+  const b = r.cv.getBoundingClientRect(), f = o.width / Math.max(1, b.width), vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
+  return [Math.max(0, -b.left) * f, Math.max(0, -b.top) * f, Math.min(b.width, vw - b.left) * f, Math.min(b.height, vh - b.top) * f];
+}
 function owDrawChatter(ctx, r, st, ox, oy, ts) {
   const G = r.G, npcs = G.inside ? G.npcs : G.dg ? null : G.W.npcs; if (!npcs) return;
   if (owChat && (ts > owChat.until || owChat.G !== G)) owChat = null;
   if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
     const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
     if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
-      const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState())); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+      const wx = G.inside ? '' : owWeatherHere(st), pool = night ? OW_CHATTER.night.concat(OW_CHATTER[wx] || []) : OW_CHATTER.any.concat(OW_CHATTER.any2, OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState()), OW_CHATTER[owHour(st.clock || 0)] || [], OW_CHATTER[wx] || [], OW_CHATTER[wx] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+  if (r.chatCv) { if (owLightLive()) r.chatCv.style.display = 'none'; else if (!owChat) r.chatCv.getContext('2d').clearRect(0, 0, r.chatCv.width, r.chatCv.height); }
   if (!owChat) return;
   const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
-  if (owLightLive()) { owChat.hd = { px, py, k }; return; }   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
+  owChat.hd = { px, py, k }; if (owLightLive()) return;   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
+  if (owChatSharp(r)) return;   // v0.99.166 with it off, the same parchment bubble on a sharp canvas of its own (the old one was a blurry monospace)
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
