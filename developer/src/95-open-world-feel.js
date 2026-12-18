@@ -136,7 +136,8 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
   const G = r.G, npcs = G.inside ? G.npcs : G.dg ? null : G.W.npcs; if (!npcs) return;
   if (owChat && (ts > owChat.until || owChat.G !== G)) owChat = null;
   if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
-    const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
+    const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st))
+      .concat(owWalkersHere(r).filter(w => ts - w.t0 >= w.dur && Math.max(Math.abs(w.x - r.x), Math.abs(w.y - r.y)) <= 5).map(w => [[w.x, w.y], { name: w.name }]));   // v0.99.168 and people out walking
     if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
       const wx = G.inside ? '' : owWeatherHere(st), pool = night ? OW_CHATTER.night.concat(OW_CHATTER[wx] || []) : OW_CHATTER.any.concat(OW_CHATTER.any2, OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState()), OW_CHATTER[owHour(st.clock || 0)] || [], OW_CHATTER[wx] || [], OW_CHATTER[wx] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
   if (r.chatCv) { if (owLightLive()) r.chatCv.style.display = 'none'; else if (!owChat) r.chatCv.getContext('2d').clearRect(0, 0, r.chatCv.width, r.chatCv.height); }

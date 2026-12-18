@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.167';
+const APP_VERSION = '0.99.168';
 const CHANGELOG = [
+  { v: '0.99.168', title: 'Running, action hints, a quest tracker and townsfolk who walk about', notes: ["RUNNING: hold Shift (or R2 on a controller) to run at 1.6 times the speed. Tapping a far-off spot to walk there runs by itself.","ACTION HINTS: standing next to something you can use and facing it, a hint at the bottom of the screen says what A or Enter will do: talk to someone, read a sign, open a chest, rest at the camp, touch a waystone, fish, face a guard. On a phone, tap the hint to do it.","QUEST TRACKER: your quests in progress show under the time, with how far along each is, and turn green with who to go back to once they are done.","TOWNS COME ALIVE: in Benalia, the Goldmeadow, the Saltwind Coast, the Moorland and the Sunscorched Desert, townsfolk walk the roads and squares on their own, stop, look about, turn to you when you come close and say something now and then. At night they carry lit lanterns. Walk into one and they step aside; they never block your way.","FIXES: a step with no direction could stop the Open World from drawing; it is now ignored."] },
   { v: '0.99.167', title: 'A better look: trees, ground, colours, a chihuahua and calmer battles', notes: ["A DARKER, CALMER WORLD: every land's colours are a little darker and less saturated, so the world and its people sit together and the light at dusk and night reads better.","NEW TREES: trees are crowns of leafy clumps lit from the upper left, with warm lights and cool shadows like the people, each a little different in size and colour. Their crowns reach over the row behind, so a wood is layers of overlapping trees instead of a grid. The Frostfang Heights have pines with snow on every tier, and the Ember Peaks and the Hedron Fields rounded, cracked boulders.","GROUND: grass has soft lighter and darker patches and a few blades here and there; tall grass grows in tufts of different heights instead of rows.","THE DOG is a black-and-tan chihuahua with a big head and ears, sized to the world: about half as tall as you. It wags its tail standing still.","BATTLES: the sky is one smooth gradient, a haze lies over the far trees and hills, the ground darkens smoothly toward the horizon, a soft light falls from the upper left, and the scenery is toned to match the world. The creatures keep their look."] },
   { v: '0.99.166', title: 'New people, eight directions and a lantern', notes: ["NEW PEOPLE: you and everyone in the Open World and Alexandria have a new look, picked by you from several tries: one tile tall like the trees and fence posts around them, shaded in three flat tones like the tiles with a soft outline, built so all eight directions are the same person turned. You carry a sword on your back. Townsfolk wear what fits their trade (helms for guards and knights, straw hats for farmers and fishers, hoods for trappers and foresters) and have different hairstyles.","ALIVE: standing still you breathe and blink, and townsfolk do too, each in their own time, and turn to look at you when you come close. Walking is an eight-frame stride.","EIGHT DIRECTIONS: hold two arrows (or WASD keys) together, press two D-pad arrows or tilt the stick to walk diagonally. A diagonal never cuts a corner: with one side blocked you slide along the other. Tapping a spot to walk there takes diagonal shortcuts too. A diagonal step covers more ground, so it takes a little longer.","THE LANTERN: by day it hangs at your belt. As night falls you unhook it, lift it, strike a spark and hold it out, and the night's light now comes from the lantern in your hand, swaying as you walk. In the morning you blow it out and hang it back. The Lantern from Thraben's shop makes it brass and lights further. Indoors it stays at your belt; with Calm motion it just appears.","IN BATTLE you are the new figure too, facing the foes with your sword on your back. The creatures keep their look for now.", "STREET LAMPS: everyone standing outdoors in a town now has a street lamp beside them (the fisher at the end of the Saltwind pier has one on the pier). They light up at night, and none of them closes a way.", "TOWN TITLE CARDS: coming into a town, its name appears large across the screen between thin gold lines, with its plane and land under it, then fades away. Alexandria has one too.","SPEECH AND CONVERSATIONS: what people say over their heads is on a lighter, see-through parchment with a thinner border, and with Lighting set to Off it now uses the same parchment and serif (it was a blurry monospace) and stays on screen at the edges. Talking with someone opens a parchment scroll in the same style. People have more to say: about the hour, the weather, and their own land.","FIXES: stepping from the Open World into a town no longer causes a hidden error."] },
   { v: '0.99.165', title: 'Elixirs in fights, softer light and easy-to-read speech', notes: ["SPEECH YOU CAN READ: what people in the Open World say now appears on a parchment bubble in a storybook serif, written sharp at your screen's own resolution over the light (it was tiny pixel text, smeared by the light layer).", "SOFTER LIGHT: the shafts of light are soft-edged, fainter and fewer, and there are none in rain, snow, fog, a sandstorm or ash, when the motes stop too and the warm sunlight fades. The light layer is shown pixel-sharp, and the night is drawn at half size to use less memory.", "ELIXIRS IN FIGHTS: in an Open World fight the Bag now holds your Elixirs too. Choose one and pick a card you have used on this expedition, before this fight or in it: every used copy is shuffled back into your library and no longer counts as used. Like a Potion, it costs no mana and no turn."] },
@@ -22567,7 +22568,8 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
   const G = r.G, npcs = G.inside ? G.npcs : G.dg ? null : G.W.npcs; if (!npcs) return;
   if (owChat && (ts > owChat.until || owChat.G !== G)) owChat = null;
   if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
-    const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
+    const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st))
+      .concat(owWalkersHere(r).filter(w => ts - w.t0 >= w.dur && Math.max(Math.abs(w.x - r.x), Math.abs(w.y - r.y)) <= 5).map(w => [[w.x, w.y], { name: w.name }]));   // v0.99.168 and people out walking
     if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
       const wx = G.inside ? '' : owWeatherHere(st), pool = night ? OW_CHATTER.night.concat(OW_CHATTER[wx] || []) : OW_CHATTER.any.concat(OW_CHATTER.any2, OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState()), OW_CHATTER[owHour(st.clock || 0)] || [], OW_CHATTER[wx] || [], OW_CHATTER[wx] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
   if (r.chatCv) { if (owLightLive()) r.chatCv.style.display = 'none'; else if (!owChat) r.chatCv.getContext('2d').clearRect(0, 0, r.chatCv.width, r.chatCv.height); }
@@ -23620,6 +23622,104 @@ const WILDS_FOUND = { 'Jasmine Boreal': 110, 'Barktooth Warbeard': 120, 'Tobias 
   // v0.99.154 the six new lands: their creatures of the night and their legends
   'Elvish Warrior': 30, 'Ironroot Treefolk': 45, 'Merfolk of the Pearl Trident': 15, 'Giant Octopus': 40, 'Fortress Crab': 45, 'Shatterskull Giant': 55, 'Kindercatch': 100, 'Hollowhenge Beast': 90,
   'Colossapede': 85, 'Dune Beetle': 30, 'Sir Shandlar of Eberyn': 130, 'Torsten Von Ursus': 140, 'Lady Orca': 150, 'Jerrard of the Closed Fist': 150, 'Palladia-Mors': 260 };
+// ---- v0.99.168 Better mechanics, part 1 (the owner, 18 December 2026: "Looks good now make it better. All the mechanics and make them all better").
+// Running: hold Shift (or R2 on a controller) and you move at 1.6 times the speed; a walked path of 8 tiles or more runs by itself.
+// Action hints: standing next to something you can use, facing it, a hint at the bottom says what A (Enter, or tapping the hint) will do.
+// The quest tracker: your quests in progress, under the time, with how far along each is (or who to go back to).
+// Walking townsfolk (the owner, earlier: "NPC's walking around the town to make it feel more lively ... Skyrim, Dragons Dogma, and Crimson
+// Desert"): in each town a few people stroll its roads and squares, stop, look about, turn to you when you are close, say something now and
+// then, and carry a lit lantern at night. They step aside if you walk into them; they never block your way.
+const OW_RUN_K = 0.62;
+function owRunning(r) {
+  if (!r || r.rider) return false;
+  if (r.shift) return true;
+  if (r.path && r.path.length >= 8) return true;
+  try { for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) if (gp && gp.buttons[7] && gp.buttons[7].pressed) return true; } catch (e) { /* no pads */ }
+  return false;
+}
+// ---- action hints
+const owHintName = s => String(s).replace(/^(A|An|The) /, m => m.toLowerCase());
+function owHintAt(G, st, x, y) {
+  const t = owTile(G, x, y);
+  if (G.dg) { if (/[123]/.test(t) && !owGuardDown(st, G.dg, +t)) return 'Fight the guard'; if (t === 'B') return 'Face the boss'; return null; }
+  if (G.inside) { if (t === 'N') { const p = G.npcs[x + ',' + y]; return p ? 'Talk to ' + owHintName(p.name) : null; } return { k: 'Talk across the counter', C: 'Open the chest', h: 'Look at the shelves', b: 'Look at the bed', E: null }[t] || null; }
+  const sc = owSecretAt(st, x, y); if (sc) return 'Talk to ' + owHintName(sc.name || 'the traveller');
+  if (t === 'N') { const p = G.W.npcs[x + ',' + y]; return p ? 'Talk to ' + owHintName(p.name) : null; }
+  if (t === ',') return owHuntAt(st, x, y) ? 'Face the bounty' : null;
+  if (t === 'L') return owSolid(G, st, x, y) ? 'Challenge the legend' : null;
+  if ('vioxgsbIr'.includes(t)) return owSolid(G, st, x, y) ? 'Look' : null;
+  if (t === '$') return (st.caches || []).includes(G.W.caches[x + ',' + y]) ? null : 'Search the cache';
+  return { z: 'Fish', q: 'Look at the statue', m: 'Shop at the stall', w: 'Look in the well', j: 'Look at the boat', S: 'Read the sign', H: 'The Shrine of Five', C: 'Rest at the camp', F: 'Rest at the camp', V: 'The revival spring', Y: 'Touch the waystone' }[t] || null;
+}
+function owHintUpdate(r, st) {
+  const el = document.getElementById('owHint'); if (!el) return;
+  let text = null; if (!r.moving && !r.path.length && !document.querySelector('#wildsRoot .town-dlg')) { const [ax, ay] = TOWN_DIRS[r.dir] || [0, 1]; try { text = owHintAt(r.G, st, r.x + ax, r.y + ay); } catch (e) { text = null; } }
+  const key = (typeof PAD !== 'undefined' && PAD.on) ? 'A' : matchMedia('(pointer: coarse)').matches ? '' : 'Enter', sig = text ? key + '|' + text : '';
+  if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !text; if (!text) return;
+  el.replaceChildren(...(key ? [h('b', { class: 'ow-hint-key', text: key })] : []), h('span', { text })); el.setAttribute('aria-label', text);
+}
+// ---- the quest tracker
+function owTrackUpdate(st) {
+  const el = document.getElementById('owTrack'); if (!el) return;
+  const mine = OW_QUESTS.filter(q => (st.quests[q.id] || [])[0] === 'on').slice(0, 2);
+  el.hidden = !mine.length; if (!mine.length) { el.replaceChildren(); return; }
+  el.replaceChildren(...mine.map(q => { const [a, b] = owQuestCount(st, q), ready = owQuestReady(st, q);
+    return h('div', { class: 'ow-track-q' + (ready ? ' ready' : '') }, h('b', { text: q.title }), h('span', { text: ready ? `Done: go back to ${owQuestWhere(q)}` : `${owGoalText(q).replace(/^./, c => c.toUpperCase())}${b > 1 ? ` ${a}/${b}` : ''}` })); }));
+}
+// ---- walking townsfolk
+const OW_WALKERS = { J: ['A Benalish townsman', 'A Benalish townswoman', 'A squire on an errand'], O: ['A kithkin farmhand', 'A kithkin baker'], Q: ['A dockhand', 'A net mender'], M: ['A villager of Thraben', 'A cathar on patrol'], K: ['A water carrier', 'A spice merchant'] };
+let owLife = null;
+const owWalkOk = (G, st, land, x, y) => wwRegionAt(x, y).id === land && '.=_*'.includes(owTile(G, x, y)) && !owSolid(G, st, x, y);
+function owWalkerList(r, st) {
+  const G = r.G; if (G.dg || G.inside) return null; if (owLife && owLife.W === G.W) return owLife.list;
+  const list = [], spots = {};
+  for (const [land, names] of Object.entries(OW_WALKERS)) { const reg = WILDS_REGIONS.find(q => q.id === land); if (!reg) continue;
+    const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, S = []; for (let y = y0; y < y0 + WW_RH; y++) for (let x = x0; x < x0 + WW_RW; x++) if ('=_'.includes(owTile(G, x, y)) && !owSolid(G, st, x, y)) S.push([x, y]);
+    if (S.length < 4) continue; spots[land] = S;
+    names.forEach((name, i) => { const s = S[Math.floor(wwHash(i * 5 + 1, land.charCodeAt(0), 3) * S.length)]; if (list.some(w => w.x === s[0] && w.y === s[1])) return;
+      list.push({ land, name, x: s[0], y: s[1], x0: s[0], y0: s[1], t0: 0, dur: 1, path: [], wait: 600 + i * 900, stepN: 0, face: 's', seed: i * 37 + land.charCodeAt(0), stuck: 0 }); }); }
+  owLife = { W: G.W, list, spots }; return list;
+}
+function owWalkPath(G, st, w, tx, ty) {
+  const key = (x, y) => x + ',' + y, from = new Map([[key(w.x, w.y), null]]), q = [[w.x, w.y]];
+  while (q.length && from.size < 2500) { const [x, y] = q.shift(); if (x === tx && y === ty) break;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, k = key(nx, ny); if (from.has(k) || !owWalkOk(G, st, w.land, nx, ny)) continue; from.set(k, [x, y]); q.push([nx, ny]); } }
+  if (!from.has(key(tx, ty))) return null; const path = []; for (let at = [tx, ty]; at && !(at[0] === w.x && at[1] === w.y); at = from.get(key(at[0], at[1]))) path.unshift(at); return path;
+}
+function owWalkerMove(w, r, st, ts, list) {
+  if (ts - w.t0 < w.dur) return;
+  const G = r.G;
+  if (w.x === r.x && w.y === r.y) {   // you walked into them: they step aside
+    const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [w.x + a, w.y + b]).filter(([x, y]) => owWalkOk(G, st, w.land, x, y) && !list.some(o => o !== w && o.x === x && o.y === y));
+    if (free.length) { const [nx, ny] = free[0]; w.x0 = w.x; w.y0 = w.y; w.x = nx; w.y = ny; w.t0 = ts; w.dur = 300; w.stepN++; w.path = []; w.wait = ts + 1200; w.face = OW_FACE[owDirOf(nx - w.x0, ny - w.y0)] || w.face; }
+    return; }
+  if (owChat && owChat.x === w.x && owChat.y === w.y && ts < owChat.until) return;   // speaking: they stand still
+  if (ts < w.wait) return;
+  if (!w.path.length) { const S = owLife.spots[w.land].filter(([x, y]) => Math.abs(x - w.x) + Math.abs(y - w.y) <= 12 && (x !== w.x || y !== w.y)), to = S[Math.floor(Math.random() * S.length)];
+    w.path = to ? owWalkPath(G, st, w, to[0], to[1]) || [] : []; if (!w.path.length) { w.wait = ts + 1500; return; } }
+  const [nx, ny] = w.path[0];
+  if ((nx === r.x && ny === r.y) || list.some(o => o !== w && o.x === nx && o.y === ny)) { w.wait = ts + 450; if (++w.stuck > 5) { w.path = []; w.stuck = 0; } return; }
+  if (!owWalkOk(G, st, w.land, nx, ny)) { w.path = []; return; }
+  w.stuck = 0; w.path.shift(); w.x0 = w.x; w.y0 = w.y; w.x = nx; w.y = ny; w.t0 = ts; w.dur = 560; w.stepN++; w.face = OW_FACE[owDirOf(nx - w.x0, ny - w.y0)] || w.face;
+  if (!w.path.length) w.wait = ts + 560 + 1500 + Math.random() * 4000;
+}
+function owDrawWalkers(ctx, r, st, ox, oy, ts) {
+  const list = owWalkerList(r, st); if (!list) return; const night = owDark(st.clock || 0) >= 0.34, still = owStill();
+  for (const w of list) {
+    if (!still) owWalkerMove(w, r, st, ts, list); w.lampAt = null;
+    const k = Math.min(1, (ts - w.t0) / w.dur), moving = k < 1, px = Math.round((w.x0 + (w.x - w.x0) * k) * TS) - ox, py = Math.round((w.y0 + (w.y - w.y0) * k) * TS) - oy;
+    if (px < -24 || py < -32 || px > r.vw * TS + 24 || py > r.vh * TS + 24) continue;
+    const fk = w.name + '|' + w.land; let F = OW_FOLK_CV.get(fk); if (!F) { F = owFolkMake(w.name, w.land, fk); OW_FOLK_CV.set(fk, F); }
+    let face = w.face; if (!moving) { const dx = r.x - w.x, dy = r.y - w.y; if ((dx || dy) && Math.max(Math.abs(dx), Math.abs(dy)) <= 2) face = OW_FACE[owDirOf(Math.sign(dx), Math.sign(dy))] || face; }
+    const o = { long: F.long, top: F.top, hair: F.hair, sword: F.top === 'helm' };
+    if (moving) { o.pose = 'walk'; o.ph = Math.floor(((w.stepN % 2) + k) * 4) % 8; } else if (!still) { const t = ts + w.seed * 97; o.low = t % 2600 > 1500 ? 1 : 0; o.blink = t % 4300 < 140 ? 1 : 0; }
+    if (night) o.lamp = { at: 'hold', lit: 1 };
+    const cv = hero2Frame(F.pal, face, o), dx = px + HERO2_DX, dy = py + HERO2_DY;
+    if (owLightLive()) owDrawFigureShadow(ctx, st, r.G, cv, dx, dy); else { ctx.fillStyle = '#00000040'; ctx.fillRect(px + 3, py + 13, 10, 3); }
+    hero2Put(ctx, cv, dx, dy); if (night && cv.lampXY) w.lampAt = [dx + cv.lampXY[0], dy + cv.lampXY[1]];
+  }
+}
+const owWalkersHere = r => owLife && r && owLife.W === r.G.W && !r.G.dg && !r.G.inside ? owLife.list : [];
 // ---- v0.99.163 Light over the Open World (the owner: "a slightly more detailed almost HD-2D style, with better shadows, particle effects, lighting";
 // after the example: "the shadows need a little more pixilation ... Those shadows look like ovals. Let's put a lot of effort into the shadowing").
 // Two parts, both only outdoors in the Open World (a dungeon or a room gets the glow and colour only):
@@ -24171,6 +24271,7 @@ function owLights(r, st, ox, oy) {
     x0 = Math.floor(ox / TS) - 4, y0 = Math.floor(oy / TS) - 4;
   for (let y = y0; y <= y0 + r.vh + 9; y++) for (let x = x0; x <= x0 + r.vw + 9; x++) { const t = owTile(r.G, x, y), R = OW_LIGHT[t]; if (!R || x < 0 || y < 0) continue;
     const id = wwRegionAt(x, y).id; if ((t === 'V' && st.revived.includes(id)) || (t === 'Y' && !owWays(st).includes(id)) || (t === 'H' && owEmblems(st) < 5)) continue; L.push([x * TS - ox + 8, y * TS - oy + 8, R]); }
+  for (const w of owWalkersHere(r)) if (w.lampAt) L.push([w.lampAt[0], w.lampAt[1], 38]);   // v0.99.168 townsfolk out at night carry lanterns
   return L;
 }
 function owDrawDark(ctx, r, st, ox, oy, ts) {
@@ -25157,7 +25258,7 @@ function owTitleCard(root, name, sub) {
 }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
-  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st);
+  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st); owTrackUpdate(st);   // v0.99.168 the quest tracker
   if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; const big = owTownCard(st); t.classList.remove('on'); if (!big) { void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } } }   // v0.99.158 the place's name shows for a moment (v0.99.166 a town gets its title card instead)
   const mb = document.getElementById('owMenuBtn'); if (mb) { const due = [owQuestsDue(st).length ? 'quests' : '', owPagesDue(st).length ? 'pages' : ''].filter(Boolean); mb.classList.toggle('due', due.length > 0); mb.dataset.due = due.join(' '); mb.setAttribute('aria-label', 'Menu' + (due.length ? ': ' + due.map(d => d === 'quests' ? 'a quest is ready to hand in' : 'a Bestiary reward is waiting').join(', ') : '')); }
   if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
@@ -25174,13 +25275,13 @@ function owView() {
   const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
   const up = owUp(), [vw, vh] = owViewSize(up);
   const st = owState(), k = Math.max(innerWidth / (vw * TS), innerHeight / (vh * TS));   // v0.99.158 the canvas covers the screen (a sliver of a tile may fall off an edge)
-  const cv = h('canvas', { class: 'ow-cv', width: vw * TS * owSS(), height: vh * TS * owSS(), style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys; Start or Esc for the menu' });
+  const cv = h('canvas', { class: 'ow-cv', width: vw * TS * owSS(), height: vh * TS * owSS(), style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys (hold Shift to run); Start or Esc for the menu' });
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(h('div', { class: 'ow-full' + (up ? ' up' : '') }, cv,
     h('div', { class: 'ow-hudl' }, h('span', { class: 'ow-hchip ow-stat', id: 'owStat' })),
     h('div', { class: 'ow-hudr' }, h('span', { class: 'ow-hchip ow-time', id: 'owTime' }), h('button', { class: 'ow-menu-btn', id: 'owMenuBtn', text: '☰ Menu', title: 'The menu (Start on a controller, Esc on a keyboard)', 'aria-label': 'Menu', onclick: () => owMenu() })),
-    h('div', { class: 'ow-place', id: 'owTitle', role: 'status' }), pad, h('div', { class: 'town-say ow-say', id: 'wildsSay', 'aria-live': 'polite' })));
+    h('div', { class: 'ow-place', id: 'owTitle', role: 'status' }), h('div', { class: 'ow-track', id: 'owTrack', hidden: true, 'aria-label': 'Quests in progress' }), h('button', { class: 'ow-hint', id: 'owHint', hidden: true, onclick: () => owUse() }), pad, h('div', { class: 'town-say ow-say', id: 'wildsSay', 'aria-live': 'polite' })));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   owRun.ms = owStepMs(st, owRun.G);
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
@@ -25191,13 +25292,14 @@ function owView() {
 }
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it
 function owTry(dir) {
+  if (!OW_FACE[dir]) return false;   // v0.99.168 no direction: nothing (an undefined one used to break the drawing)
   const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
   const st = owState(), plan = owPlanStep((x, y) => owSolid(r.G, st, x, y), r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
   r.face = OW_FACE[dir]; r.dir = owDir4(dir);
   if (plan.bump) { r.held = null; owBump(plan.bump[0], plan.bump[1]); return false; }
   if (!plan.to) return false;
   const [nx, ny] = plan.to; if (!plan.diag) { r.face = OW_FACE[plan.dir]; r.dir = plan.dir; }
-  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: (r.ms || 150) * (plan.diag ? 1.41 : 1) }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.x = nx; r.y = ny; return true;
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: (r.ms || 150) * (plan.diag ? 1.41 : 1) * (owRunning(r) ? OW_RUN_K : 1) }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.x = nx; r.y = ny; return true;   // v0.99.168 running (src/95-open-world-life.js)
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
@@ -25403,10 +25505,12 @@ function owDraw(ts) {
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
   owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
+  owDrawWalkers(ctx, r, st, ox, oy, ts);   // v0.99.168 townsfolk out walking (src/95-open-world-life.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
   owDrawHeroes(ctx, r, st, ox, oy, ts);   // v0.99.159 duelists, the hound, a great beast, buried treasure (src/95-open-world-heroes.js)
   if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) owDrawHero2(ctx, r, st, hx, hy, ts, r.pal || TOWN_HERO_PAL, !!G.inside);   // v0.99.166 the new sprite, its animations and the lantern
   else { r.lampAt = null; r.lampOff = false; }
+  owHintUpdate(r, st);   // v0.99.168 the action hint (src/95-open-world-life.js)
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
@@ -25430,14 +25534,15 @@ function owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
 window.addEventListener('resize', () => { const r = owRun; if (!r || wildsDuel) return; clearTimeout(owRun._rt); r._rt = setTimeout(() => { if (!owRun) return; const up = owUp(), [vw, vh] = owViewSize(up); if ((up !== owRun.up || vw !== owRun.vw || vh !== owRun.vh) && !owRun.moving) { const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); owView(); } }, 250); });
 // ---- keys: while the Open World map is up, the arrow keys / WASD walk and Enter or Space looks at or uses what is in front of you
 document.addEventListener('keydown', e => {
+  if (owRun) owRun.shift = e.shiftKey;   // v0.99.168 Shift held: running
   const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || !owRun || wildsDuel) return;
   if (root.querySelector('.town-dlg')) return;
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
   if (map[e.key]) { e.preventDefault(); const r = owRun; r.path = []; r.after = null; r.keys = (r.keys || []).filter(k => k !== map[e.key]).concat(map[e.key]); r.held = owHeldDir(r.keys); if (r.held) owTry(r.held); return; }   // v0.99.166 two keys together: a diagonal
   if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); owUse(); }
 }, true);
-document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { owRun.keys = (owRun.keys || []).filter(k => k !== map[e.key]); owRun.held = owHeldDir(owRun.keys); } }, true);
-window.addEventListener('blur', () => { for (const r of [owRun, townRun]) if (r) { r.keys = []; r.held = null; } });   // v0.99.166 no key stays held while the window is away
+document.addEventListener('keyup', e => { if (!owRun) return; owRun.shift = e.shiftKey; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { owRun.keys = (owRun.keys || []).filter(k => k !== map[e.key]); owRun.held = owHeldDir(owRun.keys); } }, true);
+window.addEventListener('blur', () => { for (const r of [owRun, townRun]) if (r) { r.keys = []; r.held = null; r.shift = false; } });   // v0.99.166 no key stays held while the window is away
 // ---- v0.99.138 keyboard and game controller for the side game (Alexandria Town, the Wilds, the Open World): no mouse needed.
 //  - Walking (town and Open World): the arrow keys or WASD; Enter or Space looks at or uses what is in front of you (src/93-town.js, src/95-open-world.js).
 //  - Windows, menus, the Wilds trail and battles: the arrow keys move to the nearest button, card or creature that way; Enter or Space presses it;
@@ -26400,7 +26505,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride · hold R2: run. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
