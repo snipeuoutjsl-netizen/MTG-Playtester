@@ -3759,3 +3759,9 @@ body.a11y-calm .wd-fx.spark, body.a11y-calm .wd-fx.banner { display: none; } bod
 @keyframes wd-cue { 0% { transform: scale(2.2); opacity: 0; } 20% { opacity: .9; } 99% { transform: scale(.55); opacity: 1; } 100% { transform: scale(.55); opacity: 0; } }
 .wd-tpop { z-index: 6; font-size: 15px; white-space: nowrap; } .wd-tpop.good { color: #7dffa8; } .wd-tpop.miss { color: #c9c2e0; font-size: 13px; }
 body.a11y-calm .wd-fx.cue { display: none; }
+
+/* v0.99.171 Menu → Controller buttons: a row per button, the action between ◂ and ▸ */
+.ow-pad .ow-pad-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
+.ow-pad .ow-gear-btns { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.ow-pad .ow-pad-act { flex: 1; text-align: center; min-width: 9em; }
+.ow-pad .town-btn { min-width: 36px; padding-left: 8px; padding-right: 8px; }

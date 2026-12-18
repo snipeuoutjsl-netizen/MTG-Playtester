@@ -75,8 +75,9 @@ function padPoll(ts) {
   }
 }
 // what each button does: on a walking screen, in a battle, and everywhere else
-const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1']];
+const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1'], [6, 'L2'], [7, 'R2']];   // v0.99.171 L2 and R2: only the Open World map uses them (your own buttons)
 function padDo(name, walker) {
+  if (walker && walker === PAD_OW) { owPadDo(name); return; }   // v0.99.171 the Open World map: your own buttons (src/95-open-world-pad.js)
   const battle = !walker && padBattle();
   if (name === 'A') { if (walker) walker.use(); else if (battle && wildsTimedPress()) { /* v0.99.170 a timed hit */ } else padA(); }
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
@@ -296,7 +297,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · hold ${B}: run · Start or ${X}: the menu · ${Y}: items · Select: map · L1: Journal · R1: ride. In a battle, ${A} as a hit lands: 1 more damage, or 1 less to you. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? owPadTip()
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`

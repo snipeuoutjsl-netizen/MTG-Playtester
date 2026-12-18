@@ -10,7 +10,7 @@ function owRunning(r) {
   if (!r || r.rider) return false;
   if (r.shift) return true;
   if (r.path && r.path.length >= 8) return true;
-  try { for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) if (gp && (gp.buttons[1] && gp.buttons[1].pressed || gp.buttons[7] && gp.buttons[7].pressed)) return true; } catch (e) { /* no pads */ }   // v0.99.170 hold B to run (as in Pokémon), or R2
+  if (owPadHeld('run')) return true;   // v0.99.170 hold B to run (as in Pokémon), or R2; v0.99.171 whichever buttons you gave Run (src/95-open-world-pad.js)
   return false;
 }
 // ---- action hints

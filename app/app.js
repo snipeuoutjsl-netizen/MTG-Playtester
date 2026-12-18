@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.170';
+const APP_VERSION = '0.99.171';
 const CHANGELOG = [
+  { v: '0.99.171', title: 'Choose your own controller buttons', notes: ["YOUR OWN BUTTONS: in the Open World, Menu → Controller buttons lists the controller's ten buttons with what each does on the map. Use ◂ and ▸ on a row to change it: look and talk, run (hold), the menu, the map, items, your deck, the Journal, ride, or nothing. Reset puts back the usual layout. Some button always looks and talks and some button always opens the menu, so you can't lock yourself out. In windows and battles the buttons keep their usual jobs.","YOUR DECK HAS A BUTTON AGAIN: L2 opens your deck on the map (it had no button since the Pokémon layout), and R2 still runs."] },
   { v: '0.99.170', title: 'Timed hits and Pokémon-style buttons', notes: ["TIMED HITS: in a battle, press A (or Space, or tap the battle scene) just as a hit lands. Your creature's attack deals 1 more, and an enemy's hit on you deals 1 less. A gold ring closing on the one about to be hit shows when; too soon or too late is a miss, and each hit can be tried once. You can turn them off in the Open World's menu (Timed hits: Off).","CONTROLLER, AS IN POKEMON: in the Open World A looks and talks, hold B to run, Start or X opens the menu, Select the map, Y your items, L1 the Journal and R1 rides. In windows B still goes back."] },
   { v: '0.99.169', title: 'Height on the map and battles that move', notes: ["HEIGHT: the wild lands now have raised ground. Cliffs block the way, stone stairs climb them where a road goes up, rivers fall over them as waterfalls (lava in the Ember Peaks), and in the grassy lands you can hop down a bank but not climb back up it. Tapping a spot to walk there goes round by the stairs. The towns stay flat for now.","BATTLES THAT MOVE: creatures at the back of the field stand smaller than those at the front, flyers hover over their shadows, and everyone breathes instead of ticking. An attacker winds up, dashes in with a trail, holds on the hit with a spark and knocks its target back, and several attackers go one after another. Damage numbers pop and float up, and life bars drain after a hit; you have a life bar too now. A banner says whose turn it is.","FEWER STOPS: when none of your creatures can block, the enemy turn plays out without asking you to press Done blocking.","BATTLE SPEED: Normal or Fast, in the Open World's menu."] },
   { v: '0.99.168', title: 'Running, action hints, a quest tracker and townsfolk who walk about', notes: ["RUNNING: hold Shift (or R2 on a controller) to run at 1.6 times the speed. Tapping a far-off spot to walk there runs by itself.","ACTION HINTS: standing next to something you can use and facing it, a hint at the bottom of the screen says what A or Enter will do: talk to someone, read a sign, open a chest, rest at the camp, touch a waystone, fish, face a guard. On a phone, tap the hint to do it.","QUEST TRACKER: your quests in progress show under the time, with how far along each is, and turn green with who to go back to once they are done.","TOWNS COME ALIVE: in Benalia, the Goldmeadow, the Saltwind Coast, the Moorland and the Sunscorched Desert, townsfolk walk the roads and squares on their own, stop, look about, turn to you when you come close and say something now and then. At night they carry lit lanterns. Walk into one and they step aside; they never block your way.","FIXES: a step with no direction could stop the Open World from drawing; it is now ignored."] },
@@ -23790,7 +23791,7 @@ function owRunning(r) {
   if (!r || r.rider) return false;
   if (r.shift) return true;
   if (r.path && r.path.length >= 8) return true;
-  try { for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) if (gp && (gp.buttons[1] && gp.buttons[1].pressed || gp.buttons[7] && gp.buttons[7].pressed)) return true; } catch (e) { /* no pads */ }   // v0.99.170 hold B to run (as in Pokémon), or R2
+  if (owPadHeld('run')) return true;   // v0.99.170 hold B to run (as in Pokémon), or R2; v0.99.171 whichever buttons you gave Run (src/95-open-world-pad.js)
   return false;
 }
 // ---- action hints
@@ -24357,6 +24358,7 @@ function owMenu() {
     item(`Lighting: ${OW_LIGHT_NAMES[owLightMode()]}${OW_HD.eased && owLightMode() === 'full' ? ' (eased)' : ''}`, () => { owLightCycle(); owMenu(); }, { stay: true, title: 'Full, Simple or Off: the shadows, light and effects over the map' }),
     item(`Battle speed: ${settings.wdFast ? 'Fast' : 'Normal'}`, () => { settings.wdFast = !settings.wdFast; saveSettings(); owMenu(); }, { stay: true, title: 'Normal or Fast: how quickly attacks and spells play out in a battle' }),   // v0.99.169
     item(`Timed hits: ${settings.wdTimed === false ? 'Off' : 'On'}`, () => { settings.wdTimed = settings.wdTimed === false; saveSettings(); owMenu(); }, { stay: true, title: 'In a battle, press A just as a hit lands: 1 more damage from your creature, 1 less to you' }),   // v0.99.170
+    item('Controller buttons', () => owPadDlg(), { title: 'Choose what each controller button does on the map' }),   // v0.99.171
     item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
     item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
   let hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { hero = hero2Portrait((owRun && owRun.pal) || TOWN_HERO_PAL); hero.className = 'ow-menu-hero'; hero.setAttribute('aria-hidden', 'true'); } catch (err) { /* no sprite */ }   // v0.99.166 the new figure
@@ -24452,6 +24454,58 @@ function owNightScene(cv) {
   ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#4a569a'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#5a5a9a'; ctx.fillRect(0, 0, W, Math.round(hz * 0.7)); ctx.globalCompositeOperation = 'source-over';
   for (let k = 0; k < W * hz / 90; k++) { ctx.fillStyle = wwHash(k, 3, 51) < 0.75 ? '#fff4d6' : '#9fd3ff'; ctx.fillRect(Math.floor(wwHash(k, 1, 52) * W), Math.floor(wwHash(k, 2, 53) * hz * 0.5), 1, 1); }
   const mx = Math.round(W * 0.8), my = Math.round(hz * 0.16); ctx.fillStyle = '#f4ecd8'; ctx.fillRect(mx + 1, my, 5, 7); ctx.fillRect(mx, my + 1, 7, 5); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(mx + 2, my + 2, 2, 1); ctx.fillRect(mx + 4, my + 4, 1, 2);
+}
+// ---- v0.99.171 your own controller buttons in the Open World (the owner: "Or even user assigned buttons in the options"). Each of the pad's ten
+// buttons does one thing on the map; Menu → Controller buttons changes them (◂ ▸ on a row), and Reset puts back the Pokémon-style layout of
+// v0.99.170. Some button always looks and talks, and some button always opens the menu, so you can't lock yourself out. Saved in settings.owPad
+// (button number → action); in windows and battles the buttons keep their usual jobs. The Nintendo-style swap (Settings → Accessibility) still
+// swaps A with B and X with Y underneath, so "A" here is always the button printed A.
+const OW_PAD_BTNS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [4, 'L1'], [5, 'R1'], [6, 'L2'], [7, 'R2'], [9, 'Start'], [8, 'Select']];
+const OW_PAD_ACTS = [['use', 'Look, talk, fish'], ['run', 'Run (hold)'], ['menu', 'The menu'], ['map', 'The map'], ['items', 'Items'], ['deck', 'Your deck'], ['journal', 'Journal'], ['ride', 'Ride'], ['none', 'Nothing']];
+const OW_PAD_DEF = { 0: 'use', 1: 'run', 2: 'menu', 3: 'items', 4: 'journal', 5: 'ride', 6: 'deck', 7: 'run', 8: 'map', 9: 'menu' };
+function owPadMap() { const m = Object.assign({}, OW_PAD_DEF, (settings && settings.owPad) || {}); const v = Object.values(m); return v.includes('use') && v.includes('menu') ? m : Object.assign({}, OW_PAD_DEF); }
+const owPadName = i => (OW_PAD_BTNS.find(b => b[0] === +i) || [0, '?'])[1];
+const owPadAct = a => (OW_PAD_ACTS.find(x => x[0] === a) || [a, a])[1];
+// a press on the map (from padDo); the hold to run is read each step (owPadHeld, src/95-open-world-life.js)
+function owPadDo(name) {
+  const i = (OW_PAD_BTNS.find(b => b[1] === name) || [-1])[0]; if (i < 0) return;
+  const a = owPadMap()[i];
+  if (a === 'use') padSend('Enter');
+  else if (a === 'menu') owMenu();
+  else if (a === 'map') owMapDlg();
+  else if (a === 'items') owItems();
+  else if (a === 'deck') wildsDeckDlg(owDeckLock());
+  else if (a === 'journal') owJournal();
+  else if (a === 'ride') owRide();
+}
+function owPadHeld(act) {
+  try { if (!padPads().length) return false; const s = padRead(), m = owPadMap(); return Object.keys(m).some(i => m[i] === act && s.b[+i]); } catch (e) { return false; }
+}
+// the controller tip's line for the map
+function owPadTip() {
+  const m = owPadMap(), by = a => OW_PAD_BTNS.filter(b => m[b[0]] === a).map(b => b[1]).join(' or ');
+  const parts = OW_PAD_ACTS.filter(a => a[0] !== 'none' && by(a[0])).map(([a, t]) => `${a === 'run' ? 'hold ' : ''}${by(a)}: ${a === 'run' ? 'run' : t.replace(/^The /, 'the ').replace(/^Your /, 'your ').replace(/^Look, talk, fish$/, 'look, talk or fish')}`);
+  return `D-pad or stick: walk · ${parts.join(' · ')}. In a battle, A as a hit lands: 1 more damage, or 1 less to you. In a window: the D-pad moves, A presses, B goes back. Menu → Controller buttons changes them.`;
+}
+// Menu → Controller buttons
+function owPadDlg(msg) {
+  const m = owPadMap(), ids = OW_PAD_ACTS.map(a => a[0]);
+  const set = (i, d) => {
+    const n = Object.assign({}, m), was = n[i]; n[i] = ids[(ids.indexOf(was) + d + ids.length) % ids.length];
+    for (const must of ['use', 'menu']) if (!Object.values(n).includes(must)) { owPadDlg(`Some button has to ${must === 'use' ? 'look and talk' : 'open the menu'}: give it to another button first.`); return; }
+    settings.owPad = n; saveSettings(); owPadDlg();
+    const f = document.querySelector(`.ow-pad-row[data-b="${i}"] .ow-pad-${d < 0 ? 'prev' : 'next'}`); if (f) setTimeout(() => f.focus(), 40);
+  };
+  const rows = OW_PAD_BTNS.map(([i, name]) => h('div', { class: 'ow-gear-slot ow-pad-row', 'data-b': String(i) },
+    h('b', { text: name }),
+    h('div', { class: 'ow-gear-btns' },
+      h('button', { class: 'town-btn ow-pad-prev', text: '◂', 'aria-label': `${name}: the action before`, onclick: () => set(i, -1) }),
+      h('span', { class: 'ow-pad-act', text: owPadAct(m[i]) }),
+      h('button', { class: 'town-btn ow-pad-next', text: '▸', 'aria-label': `${name}: the next action`, onclick: () => set(i, 1) }))));
+  const changed = OW_PAD_BTNS.some(([i]) => m[i] !== OW_PAD_DEF[i]);
+  wildsDialog('Controller buttons', [msg || 'What each button does while you walk the Open World. In windows and battles they keep their usual jobs.'],
+    [{ text: 'Reset', disabled: !changed, close: false, title: 'Back to A look, B run, Start or X the menu, Select the map', fn: () => { delete settings.owPad; saveSettings(); owPadDlg('Back to the usual buttons.'); } }],
+    h('div', { class: 'ow-gear ow-pad' }, ...rows));
 }
 // ---- v0.99.156 Quests, the Journal and gear (the owner: "make it better. Everything about the rpg portion. Make it all better").
 // - Quests: people in the lands ask for something: beat a creature so many times (counted in the Bestiary, from when you agree), catch a fish
@@ -26500,8 +26554,9 @@ function padPoll(ts) {
   }
 }
 // what each button does: on a walking screen, in a battle, and everywhere else
-const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1']];
+const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1'], [6, 'L2'], [7, 'R2']];   // v0.99.171 L2 and R2: only the Open World map uses them (your own buttons)
 function padDo(name, walker) {
+  if (walker && walker === PAD_OW) { owPadDo(name); return; }   // v0.99.171 the Open World map: your own buttons (src/95-open-world-pad.js)
   const battle = !walker && padBattle();
   if (name === 'A') { if (walker) walker.use(); else if (battle && wildsTimedPress()) { /* v0.99.170 a timed hit */ } else padA(); }
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
@@ -26721,7 +26776,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · hold ${B}: run · Start or ${X}: the menu · ${Y}: items · Select: map · L1: Journal · R1: ride. In a battle, ${A} as a hit lands: 1 more damage, or 1 less to you. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? owPadTip()
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`
