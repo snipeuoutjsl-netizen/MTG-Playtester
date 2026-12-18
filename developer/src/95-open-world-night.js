@@ -40,6 +40,7 @@ function owLights(r, st, ox, oy) {
     x0 = Math.floor(ox / TS) - 4, y0 = Math.floor(oy / TS) - 4;
   for (let y = y0; y <= y0 + r.vh + 9; y++) for (let x = x0; x <= x0 + r.vw + 9; x++) { const t = owTile(r.G, x, y), R = OW_LIGHT[t]; if (!R || x < 0 || y < 0) continue;
     const id = wwRegionAt(x, y).id; if ((t === 'V' && st.revived.includes(id)) || (t === 'Y' && !owWays(st).includes(id)) || (t === 'H' && owEmblems(st) < 5)) continue; L.push([x * TS - ox + 8, y * TS - oy + 8, R]); }
+  for (const w of owWalkersHere(r)) if (w.lampAt) L.push([w.lampAt[0], w.lampAt[1], 38]);   // v0.99.168 townsfolk out at night carry lanterns
   return L;
 }
 function owDrawDark(ctx, r, st, ox, oy, ts) {

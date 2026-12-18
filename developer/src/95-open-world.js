@@ -219,7 +219,7 @@ function owTitleCard(root, name, sub) {
 }
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
-  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st);
+  const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st); owTrackUpdate(st);   // v0.99.168 the quest tracker
   if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; const big = owTownCard(st); t.classList.remove('on'); if (!big) { void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } } }   // v0.99.158 the place's name shows for a moment (v0.99.166 a town gets its title card instead)
   const mb = document.getElementById('owMenuBtn'); if (mb) { const due = [owQuestsDue(st).length ? 'quests' : '', owPagesDue(st).length ? 'pages' : ''].filter(Boolean); mb.classList.toggle('due', due.length > 0); mb.dataset.due = due.join(' '); mb.setAttribute('aria-label', 'Menu' + (due.length ? ': ' + due.map(d => d === 'quests' ? 'a quest is ready to hand in' : 'a Bestiary reward is waiting').join(', ') : '')); }
   if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
@@ -236,13 +236,13 @@ function owView() {
   const root = document.getElementById('wildsRoot'); if (!root) return; wildsDuel = null; if (owRun) { cancelAnimationFrame(owRun.raf); owRun = null; }   // the saved place is the one to show (a door or a stair may just have changed it)
   const up = owUp(), [vw, vh] = owViewSize(up);
   const st = owState(), k = Math.max(innerWidth / (vw * TS), innerHeight / (vh * TS));   // v0.99.158 the canvas covers the screen (a sliver of a tile may fall off an edge)
-  const cv = h('canvas', { class: 'ow-cv', width: vw * TS * owSS(), height: vh * TS * owSS(), style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys; Start or Esc for the menu' });
+  const cv = h('canvas', { class: 'ow-cv', width: vw * TS * owSS(), height: vh * TS * owSS(), style: `width:${Math.ceil(vw * TS * k)}px;height:${Math.ceil(vh * TS * k)}px`, 'aria-label': 'The Open World: walk with the arrow keys (hold Shift to run); Start or Esc for the menu' });
   const pad = h('div', { class: 'town-pad', 'aria-label': 'Walk' }, ...[['up', '▲'], ['left', '◀'], ['right', '▶'], ['down', '▼']].map(([d, s]) => { const b = h('button', { class: 'town-pb ' + d, 'aria-label': 'Walk ' + d, text: s }); owHold(b, d); return b; }),
     h('button', { class: 'town-pb act', 'aria-label': 'Look or use', text: 'A', onclick: () => owUse() }));
   root.replaceChildren(h('div', { class: 'ow-full' + (up ? ' up' : '') }, cv,
     h('div', { class: 'ow-hudl' }, h('span', { class: 'ow-hchip ow-stat', id: 'owStat' })),
     h('div', { class: 'ow-hudr' }, h('span', { class: 'ow-hchip ow-time', id: 'owTime' }), h('button', { class: 'ow-menu-btn', id: 'owMenuBtn', text: '☰ Menu', title: 'The menu (Start on a controller, Esc on a keyboard)', 'aria-label': 'Menu', onclick: () => owMenu() })),
-    h('div', { class: 'ow-place', id: 'owTitle', role: 'status' }), pad, h('div', { class: 'town-say ow-say', id: 'wildsSay', 'aria-live': 'polite' })));
+    h('div', { class: 'ow-place', id: 'owTitle', role: 'status' }), h('div', { class: 'ow-track', id: 'owTrack', hidden: true, 'aria-label': 'Quests in progress' }), h('button', { class: 'ow-hint', id: 'owHint', hidden: true, onclick: () => owUse() }), pad, h('div', { class: 'town-say ow-say', id: 'wildsSay', 'aria-live': 'polite' })));
   owRun = { x: st.x, y: st.y, fx: st.x, fy: st.y, dir: st.dir, step: 0, moving: null, path: [], held: null, raf: 0, cv, pal: townHeroPal(), G: owGrid(st), after: null, vw, vh, up };
   owRun.ms = owStepMs(st, owRun.G);
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
@@ -253,13 +253,14 @@ function owView() {
 }
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it
 function owTry(dir) {
+  if (!OW_FACE[dir]) return false;   // v0.99.168 no direction: nothing (an undefined one used to break the drawing)
   const r = owRun; if (!r || r.moving || r.lock || wildsDuel || document.querySelector('#wildsRoot .town-dlg')) return false;   // v0.99.159 r.lock: a duelist is walking up to you
   const st = owState(), plan = owPlanStep((x, y) => owSolid(r.G, st, x, y), r.x, r.y, dir);   // v0.99.166 8 directions (src/95-open-world-hero.js)
   r.face = OW_FACE[dir]; r.dir = owDir4(dir);
   if (plan.bump) { r.held = null; owBump(plan.bump[0], plan.bump[1]); return false; }
   if (!plan.to) return false;
   const [nx, ny] = plan.to; if (!plan.diag) { r.face = OW_FACE[plan.dir]; r.dir = plan.dir; }
-  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: (r.ms || 150) * (plan.diag ? 1.41 : 1) }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.x = nx; r.y = ny; return true;
+  r.moving = { from: [r.x, r.y], to: [nx, ny], t0: performance.now(), ms: (r.ms || 150) * (plan.diag ? 1.41 : 1) * (owRunning(r) ? OW_RUN_K : 1) }; r.stepN = (r.stepN || 0) + 1; owDogStep(r, st); r.x = nx; r.y = ny; return true;   // v0.99.168 running (src/95-open-world-life.js)
 }
 function owStepFrame(ts) {
   const r = owRun; if (!r) return;
@@ -465,10 +466,12 @@ function owDraw(ts) {
   owDrawHunts(ctx, r, st, ox, oy, ts);
   const frames = TOWN_HERO[r.dir === 'left' || r.dir === 'right' ? 'side' : r.dir], fr = frames[r.moving ? r.step : 0], hx = Math.round(r.fx * TS) - ox, hy = Math.round(r.fy * TS) - oy;
   owDrawCritters(ctx, r, st, ox, oy, ts);   // v0.99.157 hens, cats and the rest (src/95-open-world-feel.js)
+  owDrawWalkers(ctx, r, st, ox, oy, ts);   // v0.99.168 townsfolk out walking (src/95-open-world-life.js)
   owDrawWonders(ctx, r, st, ox, oy, ts);   // v0.99.155 curios glinting, secret characters (src/95-open-world-wonders.js)
   owDrawHeroes(ctx, r, st, ox, oy, ts);   // v0.99.159 duelists, the hound, a great beast, buried treasure (src/95-open-world-heroes.js)
   if (!owDrawRider(ctx, r, st, hx, hy, fr, r.pal || TOWN_HERO_PAL)) owDrawHero2(ctx, r, st, hx, hy, ts, r.pal || TOWN_HERO_PAL, !!G.inside);   // v0.99.166 the new sprite, its animations and the lantern
   else { r.lampAt = null; r.lampOff = false; }
+  owHintUpdate(r, st);   // v0.99.168 the action hint (src/95-open-world-life.js)
   if (!G.dg && !G.inside && owTile(G, r.x, r.y) === ',' && wwRegionAt(r.x, r.y).tier > 0) { ctx.fillStyle = (OW_PAL[wwRegionAt(r.x, r.y).id] || OW_PAL.X).w; ctx.fillRect(hx + 2, hy + 11, 12, 5); }   // walking through the tall grass
   owDrawChatter(ctx, r, st, ox, oy, ts);   // v0.99.157 someone near you says something
   owDrawSky(ctx, r, st, ox, oy, ts);   // v0.99.153 cloud shadows and birds (src/95-open-world-sky.js)
@@ -492,11 +495,12 @@ function owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect) {
 window.addEventListener('resize', () => { const r = owRun; if (!r || wildsDuel) return; clearTimeout(owRun._rt); r._rt = setTimeout(() => { if (!owRun) return; const up = owUp(), [vw, vh] = owViewSize(up); if ((up !== owRun.up || vw !== owRun.vw || vh !== owRun.vh) && !owRun.moving) { const st = owState(); st.x = owRun.x; st.y = owRun.y; st.dir = owRun.dir; owSave(st); owView(); } }, 250); });
 // ---- keys: while the Open World map is up, the arrow keys / WASD walk and Enter or Space looks at or uses what is in front of you
 document.addEventListener('keydown', e => {
+  if (owRun) owRun.shift = e.shiftKey;   // v0.99.168 Shift held: running
   const root = document.getElementById('wildsRoot'); if (!root || !root.dataset.ow || !owRun || wildsDuel) return;
   if (root.querySelector('.town-dlg')) return;
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
   if (map[e.key]) { e.preventDefault(); const r = owRun; r.path = []; r.after = null; r.keys = (r.keys || []).filter(k => k !== map[e.key]).concat(map[e.key]); r.held = owHeldDir(r.keys); if (r.held) owTry(r.held); return; }   // v0.99.166 two keys together: a diagonal
   if ((e.key === 'Enter' || e.key === ' ') && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); owUse(); }
 }, true);
-document.addEventListener('keyup', e => { if (!owRun) return; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { owRun.keys = (owRun.keys || []).filter(k => k !== map[e.key]); owRun.held = owHeldDir(owRun.keys); } }, true);
-window.addEventListener('blur', () => { for (const r of [owRun, townRun]) if (r) { r.keys = []; r.held = null; } });   // v0.99.166 no key stays held while the window is away
+document.addEventListener('keyup', e => { if (!owRun) return; owRun.shift = e.shiftKey; const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' }; if (map[e.key]) { owRun.keys = (owRun.keys || []).filter(k => k !== map[e.key]); owRun.held = owHeldDir(owRun.keys); } }, true);
+window.addEventListener('blur', () => { for (const r of [owRun, townRun]) if (r) { r.keys = []; r.held = null; r.shift = false; } });   // v0.99.166 no key stays held while the window is away

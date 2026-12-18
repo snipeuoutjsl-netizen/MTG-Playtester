@@ -3699,3 +3699,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .wd-hero .wd-spr2 { position: absolute; width: calc(var(--s) * 22 / 18); height: calc(var(--s) * 26 / 18); left: calc(50% - var(--s) * 11 / 18); bottom: calc(var(--s) * -2 / 18); }
 /* v0.99.167 the battle scenery a little darker and less saturated, like the world (the creatures keep their colours) */
 .wd-bg { filter: saturate(.8) brightness(.92) contrast(1.04); }
+/* v0.99.168 the action hint (what A, Enter or a tap will do) and the quest tracker */
+.ow-hint { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; border: 1px solid #c8a060; background: rgba(20, 16, 28, .82); color: #f4ead2; font: 600 15px var(--font-serif, 'Palatino Linotype', Georgia, serif); cursor: pointer; box-shadow: 0 2px 10px #0008; white-space: nowrap; }
+.ow-hint[hidden] { display: none; }
+.ow-hint-key { min-width: 22px; padding: 1px 6px; border-radius: 6px; background: #e8d8b0; color: #2c1d0e; font: 700 12px var(--font-ui, system-ui, sans-serif); text-align: center; }
+.ow-hint:hover, .ow-hint:focus-visible { border-color: #ffd447; }
+.ow-track { position: absolute; right: 10px; top: 52px; z-index: 4; display: flex; flex-direction: column; gap: 6px; max-width: min(300px, 46vw); pointer-events: none; }
+.ow-track[hidden] { display: none; }
+.ow-track-q { padding: 6px 10px; border-left: 3px solid #c8a060; border-radius: 4px; background: rgba(20, 16, 28, .72); color: #f4ead2; font: 13px/1.3 var(--font-serif, 'Palatino Linotype', Georgia, serif); }
+.ow-track-q b { display: block; color: #ffd98a; font-size: 13.5px; }
+.ow-track-q.ready { border-left-color: #6fd08a; }
+.ow-track-q.ready span { color: #b8f0c4; }
+@media (max-width: 560px) { .ow-track { top: 46px; max-width: 52vw; } .ow-track-q { font-size: 12px; padding: 4px 8px; } .ow-hint { bottom: 30%; font-size: 14px; } }

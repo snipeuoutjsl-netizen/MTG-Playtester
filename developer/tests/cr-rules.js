@@ -4686,6 +4686,24 @@ const { setup } = require('./common.js');
       o.dog = (y1 - y0 + 1) + ' ' + y1 + ' ' + (blk > 15) + ' ' + (tan > 8);
       const sc = document.createElement('canvas'); sc.width = 200; sc.height = 100; X('wildsDrawScene')(sc, 0); const sd = sc.getContext('2d').getImageData(150, 0, 1, 40).data, sk = new Set(); for (let i = 0; i < sd.length; i += 4) sk.add(sd[i] + ',' + sd[i + 1] + ',' + sd[i + 2]); o.sky = sk.size > 6; });
     return owCheck(r, { grade: true, tree: '20 true true true', dog: '9 14 true true', sky: true }); });
+  // v0.99.168 the owner: "Looks good now make it better. All the mechanics and make them all better"
+  await T('UI wilds 30', 'Better mechanics, part 1: holding Shift you run (a step takes 0.62 of the time) and a walked path of 8 tiles or more runs by itself; facing a person a hint says what A or Enter will do (Talk to them) and goes when you turn away; the quest tracker shows a quest in progress with its count, and who to go back to once it is done; in the towns people walk about on their own, never on a tile you cannot walk on, and step aside if you walk into them; at night they carry lit lanterns', async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); X('openWorld')(); await W(200); shut(); const r = X('owRun'), st = () => X('owState')(), Wd = X('wwWorld')();
+      { const R = r; shut(); R.path = []; R.held = null; R.keys = []; for (let i = 0; i < 60 && R.moving; i++) await W(50); const back = { down: 'up', up: 'down', left: 'right', right: 'left' }; R.shift = true; const d1 = ['left', 'right', 'up'].find(d => X('owTry')(d)); const run = R.moving && R.moving.ms; R.shift = false; for (let i = 0; i < 60 && R.moving; i++) await W(50); X('owTry')(back[d1]); const walk = R.moving && R.moving.ms; await W(300); o.run = Math.round(run / walk * 100); }
+      const k = Object.keys(Wd.npcs).find(k => X('wwRegionAt')(...k.split(',').map(Number)).id === 'J'), [nx, ny] = k.split(',').map(Number);
+      const s0 = st(); s0.x = nx; s0.y = ny + 1; s0.dir = 'up'; X('owSave')(s0); X('owView')(); await W(300); shut(); const R = X('owRun'); R.dir = 'up'; R.path = []; await W(150);
+      const hint = document.getElementById('owHint'); o.hint = !hint.hidden && /Talk to a Benalish knight/.test(hint.textContent); R.dir = 'down'; await W(150); o.away = hint.hidden;
+      
+      R.path = Array.from({ length: 9 }, (_, i) => [R.x, R.y]); o.auto = X('owRunning')(R); R.path = []; o.short = X('owRunning')(R);
+      const Q = X('OW_QUESTS').find(q => q.goal.beat), s1 = st(); s1.quests[Q.id] = ['on', s1.book[Q.goal.beat] || 0]; X('owSave')(s1); X('owHud')(); const tr = document.getElementById('owTrack');
+      o.track = !tr.hidden && tr.textContent.includes(Q.title) && tr.textContent.includes('0/' + Q.goal.n);
+      const s2 = st(); s2.book[Q.goal.beat] = (s2.book[Q.goal.beat] || 0) + Q.goal.n; X('owSave')(s2); X('owHud')(); o.ready = /Done: go back to/.test(tr.textContent);
+      const L = X('owWalkersHere')(R), at0 = L.map(w => w.x + ',' + w.y).join(' '); await W(4500); const G = R.G, s3 = st();
+      o.walkers = L.length >= 9 && L.map(w => w.x + ',' + w.y).join(' ') !== at0 && L.every(w => !X('owSolid')(G, s3, w.x, w.y) && '.=_*'.includes(X('owTile')(G, w.x, w.y)));
+      const w = L.find(w => w.land === 'J'); w.t0 = 0; w.dur = 1; w.wait = 0; R.x = w.x; R.y = w.y; const wx = w.x, wy = w.y; await W(200); o.aside = (w.x !== wx || w.y !== wy) ? 'moved' : 'stayed';
+      const s4 = st(); s4.clock = 290; X('owSave')(s4); await W(400); o.lamps = L.some(w => w.lampAt) && X('owLights')(R, s4, 0, 0).length > 0; });
+    return owCheck(r, { hint: true, away: true, run: 62, auto: true, short: false, track: true, ready: true, walkers: true, aside: 'moved', lamps: true }); });
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
       const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
