@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.166';
+const APP_VERSION = '0.99.167';
 const CHANGELOG = [
+  { v: '0.99.167', title: 'A better look: trees, ground, colours, a chihuahua and calmer battles', notes: ["A DARKER, CALMER WORLD: every land's colours are a little darker and less saturated, so the world and its people sit together and the light at dusk and night reads better.","NEW TREES: trees are crowns of leafy clumps lit from the upper left, with warm lights and cool shadows like the people, each a little different in size and colour. Their crowns reach over the row behind, so a wood is layers of overlapping trees instead of a grid. The Frostfang Heights have pines with snow on every tier, and the Ember Peaks and the Hedron Fields rounded, cracked boulders.","GROUND: grass has soft lighter and darker patches and a few blades here and there; tall grass grows in tufts of different heights instead of rows.","THE DOG is a black-and-tan chihuahua with a big head and ears, sized to the world: about half as tall as you. It wags its tail standing still.","BATTLES: the sky is one smooth gradient, a haze lies over the far trees and hills, the ground darkens smoothly toward the horizon, a soft light falls from the upper left, and the scenery is toned to match the world. The creatures keep their look."] },
   { v: '0.99.166', title: 'New people, eight directions and a lantern', notes: ["NEW PEOPLE: you and everyone in the Open World and Alexandria have a new look, picked by you from several tries: one tile tall like the trees and fence posts around them, shaded in three flat tones like the tiles with a soft outline, built so all eight directions are the same person turned. You carry a sword on your back. Townsfolk wear what fits their trade (helms for guards and knights, straw hats for farmers and fishers, hoods for trappers and foresters) and have different hairstyles.","ALIVE: standing still you breathe and blink, and townsfolk do too, each in their own time, and turn to look at you when you come close. Walking is an eight-frame stride.","EIGHT DIRECTIONS: hold two arrows (or WASD keys) together, press two D-pad arrows or tilt the stick to walk diagonally. A diagonal never cuts a corner: with one side blocked you slide along the other. Tapping a spot to walk there takes diagonal shortcuts too. A diagonal step covers more ground, so it takes a little longer.","THE LANTERN: by day it hangs at your belt. As night falls you unhook it, lift it, strike a spark and hold it out, and the night's light now comes from the lantern in your hand, swaying as you walk. In the morning you blow it out and hang it back. The Lantern from Thraben's shop makes it brass and lights further. Indoors it stays at your belt; with Calm motion it just appears.","IN BATTLE you are the new figure too, facing the foes with your sword on your back. The creatures keep their look for now.", "STREET LAMPS: everyone standing outdoors in a town now has a street lamp beside them (the fisher at the end of the Saltwind pier has one on the pier). They light up at night, and none of them closes a way.", "TOWN TITLE CARDS: coming into a town, its name appears large across the screen between thin gold lines, with its plane and land under it, then fades away. Alexandria has one too.","SPEECH AND CONVERSATIONS: what people say over their heads is on a lighter, see-through parchment with a thinner border, and with Lighting set to Off it now uses the same parchment and serif (it was a blurry monospace) and stays on screen at the edges. Talking with someone opens a parchment scroll in the same style. People have more to say: about the hour, the weather, and their own land.","FIXES: stepping from the Open World into a town no longer causes a hidden error."] },
   { v: '0.99.165', title: 'Elixirs in fights, softer light and easy-to-read speech', notes: ["SPEECH YOU CAN READ: what people in the Open World say now appears on a parchment bubble in a storybook serif, written sharp at your screen's own resolution over the light (it was tiny pixel text, smeared by the light layer).", "SOFTER LIGHT: the shafts of light are soft-edged, fainter and fewer, and there are none in rain, snow, fog, a sandstorm or ash, when the motes stop too and the warm sunlight fades. The light layer is shown pixel-sharp, and the night is drawn at half size to use less memory.", "ELIXIRS IN FIGHTS: in an Open World fight the Bag now holds your Elixirs too. Choose one and pick a card you have used on this expedition, before this fight or in it: every used copy is shuffled back into your library and no longer counts as used. Like a Potion, it costs no mana and no turn."] },
   { v: '0.99.164', title: 'Light in Alexandria and on the Wilds trail', notes: ["THE LIGHT STAYS PUT: motes, fireflies, falling leaves and shafts of light now stay where they are on the map as you walk, the way the birds do, instead of sliding along with the screen. Leaves fall from the trees around you and lie a moment before they fade; fireflies wander; shafts of light stand on the ground and brighten and fade as clouds pass.", "ALEXANDRIA TOWN, REBUILT: the town is now drawn the way the Open World is: its houses are built in the Open World's style in each place's colours, a paved square holds a new fountain, lamps stand along the roads, and the pier is planked. Everything casts the same pixel shadows, and the light layer lies over the town. The town keeps the Open World's time of day: come back at night and the windows, doors and lamps are lit.", "THE WILDS TRAIL, REBUILT: the trail's seven lands are drawn as lands of the Open World (the forest's trees, the goblins' tents, the bog's dead trees and pools, the hills, the grey crags, the wurm's rocky den and the snowy firs of Dragon peak), meeting raggedly, with shadows and the light layer."] },
@@ -21872,7 +21873,8 @@ function wildsDrawScene(cv, stop) {
   const rect = (c, x, y, w, hh) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(hh))); };
   const tri = (cx, base, th, c, hl, down) => { for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 0.45); rect(j % 4 === 1 ? hl : c, cx - Math.floor(w / 2), down ? base + th - 1 - j : base - th + j, w, 1); } };
   const ridge = (c, base, amp, per, ph, top) => { for (let x = 0; x < W; x++) { const y = Math.round(base - amp * (0.5 + 0.5 * Math.sin(x / per + ph))); rect(c, x, y, 1, (top == null ? hz : top) - y + 1); } };
-  S.sky.forEach((c, k) => rect(c, 0, Math.floor(hz * k / 3), W, Math.ceil(hz / 3) + 1));
+  // v0.99.167 the sky as one smooth gradient through its three colours (three flat bands before)
+  const skyAt = t => t < 0.5 ? owMix(S.sky[0], S.sky[1], t * 2) : owMix(S.sky[1], S.sky[2], t * 2 - 1); for (let y = 0; y <= hz; y++) rect(skyAt(y / hz), 0, y, W, 1);
   const f = S.farC, fl = townShade(f, 0.2), fd = townShade(f, -0.25), g = S.ground;
   if (S.far === 'peak') { for (let k = 0; k < W * hz / 45; k++) rect(R() < 0.8 ? '#fff4d6' : '#9fd3ff', R() * W, R() * hz * 0.7, 1, 1); rect('#f4ecd8', W * 0.14, hz * 0.18, 6, 6); rect(S.sky[0], W * 0.14 + 2, hz * 0.18 - 1, 5, 5); }
   else if (S.far !== 'cave') for (let k = 0; k < 3; k++) { const cx = R() * W, cy = hz * (0.12 + R() * 0.4), w = 10 + R() * 14; rect('#ffffffb0', cx, cy, w, 3); rect('#ffffffb0', cx + 3, cy - 2, w - 6, 2); }
@@ -21899,8 +21901,10 @@ function wildsDrawScene(cv, stop) {
     for (let x = 0; x < W; x += 9 + Math.floor(R() * 10)) { const th = 6 + Math.floor(R() * 9); rect(fd, x, hz - th, 3, th + 1); } }
   else if (S.far === 'meadow') { ridge(townShade(f, 0.1), hz - 6, 4, 13, 0.4); for (const [tx2, th] of [[0.1, 0.8], [0.85, 0.95]]) { const cx = W * tx2, hh = Math.round(hz * th); rect('#6a4a2a', cx - 3, hz - hh * 0.55, 7, hh * 0.55 + 1); for (let k = 0; k < 3; k++) rect(k === 1 ? fl : f, cx - 14 + k * 4, hz - hh + k * 6, 28 - k * 8, 12); }
     for (const hx of [0.38, 0.55]) { const cx = W * hx; rect('#e8dcb8', cx - 5, hz - 8, 10, 8); tri(cx, hz - 8, 7, '#c8904c', '#e0a860'); rect('#5a3a24', cx - 1, hz - 4, 3, 4); } }
-  // the ground: darker toward the horizon, with specks
-  for (let k = 0; k < 4; k++) rect(townShade(g, [-0.18, -0.1, -0.03, 0.04][k]), 0, hz + Math.floor((H - hz) * k / 4), W, Math.ceil((H - hz) / 4) + 1);
+  // v0.99.167 a haze over the far scenery (things far off fade into the sky)
+  { const hc = owHexRgb(S.sky[2]); for (let k = 0; k < 14; k++) rect(`rgba(${hc.join(',')},${(0.3 * k / 13).toFixed(3)})`, 0, hz - 13 + k, W, 1); }
+  // the ground: darker toward the horizon, then a little darker again at the very front (one smooth ramp; four bands before), with specks
+  for (let y = hz; y < H; y++) { const t = (y - hz) / (H - hz); rect(townShade(g, -0.2 + 0.26 * Math.min(1, t / 0.75) - (t > 0.82 ? (t - 0.82) * 0.5 : 0)), 0, y, W, 1); }
   for (let k = 0; k < W * (H - hz) / 30; k++) rect(townShade(g, R() < 0.5 ? -0.14 : 0.12), R() * W, hz + 1 + R() * (H - hz), R() < 0.5 ? 1 : 2, 1);
   if (S.far === 'bog') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8), w = 12 + R() * 16; rect('#35524f', px, py, w, 3); rect('#35524f', px + 2, py - 1, w - 4, 5); rect('#6a8a8a', px + 3, py, 4, 1); }
   if (S.far === 'cave' || S.far === 'camp') for (let k = 0; k < 5; k++) rect(S.far === 'cave' ? '#e8dcb8' : '#7a6040', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
@@ -21909,6 +21913,8 @@ function wildsDrawScene(cv, stop) {
   if (S.far === 'dunes') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 6); rect(townShade(g, 0.12), px, py, 18 + R() * 14, 1); rect(townShade(g, -0.1), px + 4, py + 1, 12, 1); }
   if (S.far === 'moor') for (let k = 0; k < 8; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#9a6aa8', px, py, 2, 1); rect('#3a2a3e', px, py + 1, 2, 1); }
   if (S.far === 'spires') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8); rect('#8a7860', px, py, 7, 3); rect('#c8b890', px + 1, py, 5, 1); }
+  // v0.99.167 a soft light from the upper left (none in a cave)
+  if (S.far !== 'cave') { const gl = ctx.createRadialGradient(W * 0.12, -H * 0.1, 0, W * 0.12, -H * 0.1, W * 0.75); gl.addColorStop(0, 'rgba(255,236,190,0.28)'); gl.addColorStop(1, 'rgba(255,236,190,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H); }
   if (S.far === 'trees' || S.far === 'hills' || S.far === 'meadow') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
 }
 // anchor points (the bottom centre of each unit) for n units in a zone of the ground: columns of up to 2 (3 or 4 when crowded), every other column
@@ -22502,6 +22508,14 @@ function owDrawCritters(ctx, r, st, ox, oy, ts) {
     owCritterArt(ctx, c.kind, px, py - lift, c.flip, frame, moving, c.land);
   }
 }
+// v0.99.167 the dog is a black-and-tan chihuahua with a big head (the owner, 18 December 2026: "change the dog to a black and brown chihuahua ... With a
+// big cute head", then "Make the size of the dog more proportional to other assets"): 9 pixels tall to the hero's 16, its head and ears five of them
+const OW_CHI = ['.....K....K.', '.....KKKKKK.', '.....KWKKWK.', '.....TETTET.', '.K....TNNT..', '..KkkkKTT...', '...KKKKKT...', '...T.T.T.T..', '...t.t.t.t..'];
+const OW_CHI_PAL = { K: '#221c22', k: '#3d3238', T: '#c98a4e', t: '#8e5a2c', E: '#0c0a0e', W: '#ffffff', N: '#0c0a0e' };
+function owChihuahua(ctx, px, py, flip, frame, moving) { const g = OW_CHI.map(r => r.split(''));
+  if (frame && !moving) { g[4][1] = '.'; g[4][2] = 'K'; }   // a wag
+  if (frame && moving) for (const y of [7, 8]) { const a = g[y][3], b = g[y][9]; g[y][3] = '.'; g[y][4] = a; g[y][9] = '.'; g[y][8] = b; }   // a step
+  g.forEach((r, y) => r.forEach((c, x) => { const col = OW_CHI_PAL[c]; if (!col) return; ctx.fillStyle = col; ctx.fillRect(px + (flip ? 13 - x : x + 2), py + 6 + y, 1, 1); })); }
 // tiny pixel critters (16 by 16, feet at the bottom); flip: facing left; frame 1: pecking, stepping or a tail flick
 function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
   const R = (col, a, b, w, hh) => { ctx.fillStyle = col; ctx.fillRect(px + (flip ? 16 - a - w : a), py + b, w, hh); }, leg = moving && frame;
@@ -22511,9 +22525,7 @@ function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
   if (kind === 'cat') { const C = OW_CAT_COAT[land] || '#e08a3a', D = townShade(C, -0.25);
     R(C, 3, 9, 8, 4); R(C, 10, 6, 4, 4); R(C, 10, 5, 1, 1); R(C, 13, 5, 1, 1); R('#9ff07a', 11, 7, 1, 1); R('#9ff07a', 13, 7, 1, 1); R(D, 4, 10, 1, 2); R(D, 7, 10, 1, 2);
     R(C, 2, frame ? 5 : 6, 1, frame ? 5 : 4); R(C, 1, frame ? 4 : 5, 1, 2); R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 9 - (leg ? 1 : 0), 13, 1, 2); return; }
-  if (kind === 'dog') { const C = '#8a5a34', D = '#5a3a20';
-    R(C, 3, 8, 9, 5); R(C, 10, 5, 5, 5); R(D, 10, 5, 2, 4); R('#1c1a22', 14, 7, 1, 1); R('#1c1a22', 12, 6, 1, 1); R(C, 2, frame ? 5 : 6, 1, 3);
-    R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 6, 13, 1, 2); R(D, 9, 13, 1, 2); R(D, 11 - (leg ? 1 : 0), 13, 1, 2); return; }
+  if (kind === 'dog') { owChihuahua(ctx, px, py, flip, frame, moving); return; }   // v0.99.167 a black-and-tan chihuahua (the owner's ask)
   if (kind === 'goat') { const C = '#e8e0d0', D = '#a89a88', dn = frame && !moving ? 2 : 0;
     R(C, 3, 7, 9, 5); R(C, 10, 4 + dn, 4, 4); R(D, 10, 3 + dn, 1, 2); R(D, 12, 3 + dn, 1, 2); R('#1c1a22', 12, 5 + dn, 1, 1); R(C, 13, 8 + dn, 1, 2); R(C, 2, 6, 2, 2);
     R(D, 4 + (leg ? 1 : 0), 12, 1, 3); R(D, 6, 12, 1, 3); R(D, 9, 12, 1, 3); R(D, 11 - (leg ? 1 : 0), 12, 1, 3); return; }
@@ -23881,6 +23893,51 @@ function owLightCycle() {
 // The Map (M, or the Map button): the lands you have seen, what is left in each, and, at a waystone or the camp, the way to any waystone you touched.
 const OW_WATERY = '~Bbsjz', OW_ROADY = '=BEIrbd', OW_TREEY = 'Th';
 const sh2 = (c, k) => townShade(c, k);
+// ---- v0.99.167 a better look (the owner, 18 December 2026: "take a look at everything and make it better. Just all the visuals"; before that: "a
+// darker theme for the world instead of so saturated", "we're also going to need to update the trees and more to fit the new art style").
+// The lands' colours are graded once, a little darker and less saturated. Trees, pines and boulders are small pictures made once per land and
+// kind (cached): clumps of leaves lit from the top left in four tones, hue-shifted like the figures (shadows cool, lights warm), with a leafy
+// speckle and a soft outline; a tree reaches 4 pixels into the tile above, so a wood is rows of crowns overlapping like a real canopy.
+const owHexRgb = c => { c = c.replace('#', ''); if (c.length === 3) c = c.split('').map(k => k + k).join(''); return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)); };
+const owRgbHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const owMix = (a, b, t) => owRgbHex(owHexRgb(a).map((v, i) => v + (owHexRgb(b)[i] - v) * t));
+function owGrade(c, sat, dark) { if (typeof c !== 'string' || c[0] !== '#' || c.length > 7) return c; const [r, g, b] = owHexRgb(c), l = r * 0.3 + g * 0.59 + b * 0.11;
+  return owRgbHex([r, g, b].map(v => (v + (l - v) * sat) * dark)); }
+const OW_ART = new Map();
+// four tones from a land's two tree colours: deep (cool), dark, mid, light (warm)
+function owTones(tr, tr2) { return [owMix(townShade(tr, -0.35), '#22203a', 0.3), tr, tr2, owMix(townShade(tr2, 0.22), '#fff0c0', 0.18)]; }
+function owArtCv(key, w, h, paint) { let cv = OW_ART.get(key); if (cv) return cv; cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h), px = new Array(w * h).fill(null);
+  paint(px, w, h); for (let i = 0; i < px.length; i++) if (px[i]) { const [r, g, b] = owHexRgb(px[i]); img.data.set([r, g, b, 255], i * 4); }
+  // a soft outline: the deepest tone darkened, on the outside of the shape (not at the canvas top, where the crown meets the tile above)
+  const out = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (px[y * w + x]) continue; const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (px[(y + b) * w + x + a] && x + a >= 0 && x + a < w) ? px[(y + b) * w + x + a] : null).find(Boolean); if (n) out.push([x, y, n]); }
+  for (const [x, y, n] of out) { const [r, g, b] = owHexRgb(townShade(n, -0.55)); img.data.set([r, g, b, 200], (y * w + x) * 4); }
+  ctx.putImageData(img, 0, 0); OW_ART.set(key, cv); return cv; }
+const OW_LIGHT_DIR = [-0.5, -0.72, 0.48];
+function owBall(px, w, h, cx, cy, rx, ry, tones, seed, flatTop) { const [lx, ly, lz] = OW_LIGHT_DIR;
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d2 = dx * dx + dy * dy; if (d2 > 1) continue; if (flatTop && dy < -0.55) continue;
+    const nz = Math.sqrt(1 - d2), l = dx * lx + dy * ly + nz * lz, n = wwHash(x + seed, y * 3 + seed, 77);
+    let t = l > 0.78 ? 3 : l > 0.42 ? 2 : l > 0.08 ? 1 : 0; if (n < 0.14 && t < 3) t++; else if (n > 0.88 && t > 0) t--;   // a leafy speckle
+    px[y * w + x] = tones[t]; } }
+// a broadleaf tree, 16 x 20 (its crown 4 pixels into the tile above): three or four clumps, the lower in front
+function owTreeArt(id, v, tr, tr2) { return owArtCv('tree' + id + v, 16, 20, (px, w, h) => { const R = k => wwHash(v * 7 + 3, k, 191), s = Math.round(R(1) * 2) - 1, tint = R(8) < 0.5 ? '#8a9a3a' : '#2a5a5a', tk = R(9) * 0.16, T = owTones(owMix(tr, tint, tk), owMix(tr2, tint, tk)), big = 0.85 + R(10) * 0.25;
+  const bark = ['#3a2618', '#5a3a22', '#7a5230']; for (let y = 13; y < 20; y++) for (let x = 7; x < 9; x++) px[y * w + x] = x === 7 ? bark[2] : bark[1]; px[19 * w + 6] = bark[0]; px[19 * w + 9] = bark[0]; px[16 * w + 8] = bark[0];
+  const clumps = [[8 + s, 4.5 + R(2) + (1 - big) * 6, (4 + R(3)) * big, 3.8 * big], [8 + s, 8 + (1 - big) * 4, 7 * big, 5.6 * big], [4 + s, 10.5, (4.2 + R(4)) * big, 3.6], [12 + s, 10.5, (4.2 + R(5)) * big, 3.6]]; if (R(6) > 0.5) clumps.push([8 + s + (R(7) > 0.5 ? 2 : -2), 12, 4, 3]);
+  for (const [cx, cy, rx, ry] of clumps.sort((a, b) => a[1] - b[1])) owBall(px, w, h, cx, cy, rx, ry, T, v * 13, false); }); }
+// a pine with snow on each tier (the Frostfang Heights), 16 x 20
+function owPineArt(id, v, tr, tr2, snow) { return owArtCv('pine' + id + v + (snow ? 's' : ''), 16, 20, (px, w, h) => { const T = owTones(tr, tr2), top = 1 + Math.round(wwHash(v, 1, 5) * 2);
+  for (let y = 16; y < 20; y++) { px[y * w + 7] = '#6a4a30'; px[y * w + 8] = '#4a3020'; }
+  const tiers = [[top, 4, 3], [top + 4, 6, 4], [top + 8, 7.5, 5]];
+  for (const [y0, half, tall] of tiers) for (let y = y0; y < y0 + tall + 1; y++) { const k = (y - y0 + 1) / (tall + 1), hw = Math.max(0.6, half * k); for (let x = 0; x < w; x++) { const dx = x + 0.5 - 8; if (Math.abs(dx) > hw) continue;
+      const side = dx / hw, n = wwHash(x + v, y, 9); let t = side < -0.35 ? 2 : side < 0.35 ? 1 : 0; if (y === y0 + tall) t = 0; if (n < 0.12 && t < 2) t++;
+      px[y * w + x] = snow && (y === y0 || (y === y0 + 1 && Math.abs(dx) < hw - 1.5 && n > 0.4)) ? (side < 0.3 ? '#f4faff' : '#c8d8ec') : T[t]; } } }); }
+// a boulder or two (the rocky lands), 16 x 18 (2 pixels into the tile above)
+function owRockArt(id, v, c, c2) { return owArtCv('rock' + id + v, 16, 18, (px, w, h) => { const T = [owMix(townShade(c, -0.4), '#22203a', 0.25), c, c2, owMix(townShade(c2, 0.25), '#fff0d0', 0.15)], R = k => wwHash(v * 5 + 1, k, 61);
+  const big = [7 + R(1) * 2, 11.5, 6.5, 5.2], small = R(2) > 0.4 ? [R(3) > 0.5 ? 13 : 3, 14.5, 3, 2.6] : null; owBall(px, w, h, ...big, T, v * 11, false); if (small) owBall(px, w, h, ...small, T, v * 17 + 3, false);
+  for (let k = 0; k < 2; k++) { const x0 = Math.floor(4 + R(4 + k) * 7), y0 = Math.floor(9 + R(6 + k) * 4); for (let j = 0; j < 3; j++) { const i = (y0 + j) * w + x0 + (j > 1 ? 1 : 0); if (px[i]) px[i] = T[0]; } } }); }   // cracks
+// soft patches of lighter and darker ground, from a value noise four tiles across, in 4-pixel blocks (runs of one tone drawn as one rect)
+function owNoise(x, y) { const X = Math.floor(x / 4), Y = Math.floor(y / 4), fx = x / 4 - X, fy = y / 4 - Y, s = t => t * t * (3 - 2 * t), a = wwHash(X, Y, 31), b = wwHash(X + 1, Y, 31), c = wwHash(X, Y + 1, 31), d = wwHash(X + 1, Y + 1, 31);
+  return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); }
 function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
   if (G.dg) return owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect);
@@ -23891,7 +23948,11 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
   const edge = (same, c, d, top) => sides.forEach(([a, b], k) => { if (same.includes(nb(a, b))) return; const n = k === 0 && top ? top : d; if (k === 0) rect(c, 0, 0, 16, n); else if (k === 1) rect(c, 16 - n, 0, n, 16); else if (k === 2) rect(c, 0, 16 - n, 16, n); else rect(c, 0, 0, n, 16); });
   const round = (same, c) => { const out = (a, b) => !same.includes(nb(a, b)); for (const [a, b, cx, cy] of [[-1, -1, 0, 0], [1, -1, 13, 0], [-1, 1, 0, 13], [1, 1, 13, 13]]) if (out(a, 0) && out(0, b)) { rect(c, cx, cy, 3, 3); rect(c, a < 0 ? 0 : 11, b < 0 ? 0 : 15, 5, 1); rect(c, a < 0 ? 0 : 15, b < 0 ? 0 : 11, 1, 5); } };
-  const ground = c => { c = c || P.g; rect(c, 0, 0, 16, 16); if (odd) { rect(sh(c, -0.07), 3, 4, 3, 1); rect(sh(c, 0.1), 11, 11, 2, 1); } else { rect(sh(c, 0.1), 9, 3, 2, 1); rect(sh(c, -0.07), 4, 12, 3, 1); } };
+  const ground = c => { c = c || P.g; rect(c, 0, 0, 16, 16);
+    { const lo = sh(c, -0.055), hi = sh(c, 0.05); for (let j = 0; j < 4; j++) { let run = null, from = 0; for (let i = 0; i <= 4; i++) { let tone = null; if (i < 4) { const n = owNoise(x + (i + 0.5) / 4, y + (j + 0.5) / 4) + (wwHash(x * 4 + i, y * 4 + j, 5) - 0.5) * 0.16; tone = n < 0.36 ? lo : n > 0.64 ? hi : null; }
+      if (tone !== run) { if (run) rect(run, from * 4, j * 4, (i - from) * 4, 4); run = tone; from = i; } } } }   // v0.99.167 soft patches
+    if (R(50) < 0.3) { const a = 2 + Math.floor(R(51) * 11), b = 3 + Math.floor(R(52) * 9); rect(sh(c, -0.14), a, b + 1, 1, 2); rect(sh(c, 0.12), a + 1, b, 1, 3); rect(sh(c, -0.08), a + 2, b + 1, 1, 2); }   // a few blades
+    if (odd) { rect(sh(c, -0.07), 3, 4, 3, 1); rect(sh(c, 0.1), 11, 11, 2, 1); } else { rect(sh(c, 0.1), 9, 3, 2, 1); rect(sh(c, -0.07), 4, 12, 3, 1); } };
   const water = () => { rect(P.wa, 0, 0, 16, 16);
     if (id === 'F') { rect(sh(P.wa, 0.18), odd ? 2 : 8, 4, 6, 1); rect(P.wa2, odd ? 9 : 3, 11, 4, 1); }   // ice
     else if (id === 'Z') { for (let k = 0; k < 2; k++) { const tw = Math.floor(ts / 500 + R(7 + k) * 5) % 5; if (tw) rect(tw === 1 ? '#ffffff' : P.wa2, Math.floor(R(10 + k) * 15), Math.floor(R(20 + k) * 15), 1, 1); } }   // the void, with stars
@@ -23911,7 +23972,8 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
       else if (id === 'F') { rect(P.tuft, odd ? 1 : 7, 3, 7, 2); rect(sh(P.w, -0.14), odd ? 1 : 7, 5, 7, 1); rect(P.tuft, odd ? 8 : 2, 10, 6, 2); rect(sh(P.w, -0.14), odd ? 8 : 2, 12, 6, 1); }   // drifts of snow
       else if (id === 'A') { rect('#5a5048', 2, 3, 5, 3); rect(P.tuft, 3, 4, 2, 1); rect('#5a5048', 9, 9, 4, 4); rect(P.w, 10, 10, 2, 2); rect('#b8b4ac', odd ? 10 : 3, odd ? 3 : 11, 3, 1); }   // scrap
       else if (id === 'Z') { const gl = Math.floor(ts / 400 + x) % 3; for (const [a, b] of [[3, 4], [11, 3], [7, 10]]) { rect(P.tuft, a, b, 1, 4); rect(gl === a % 3 ? '#ffffff' : sh(P.tuft, 0.3), a, b, 1, 1); rect(sh(P.w, -0.25), a - 1, b + 4, 3, 1); } }   // shards
-      else for (const [a, b] of [[3, 3], [11, 3], [7, 9], [15, 9], [-1, 9]]) { const d = sh(P.w, -0.25); if (a > 0) rect(d, a - 1, b + 2, 1, 3); if (a >= 0 && a < 16) rect(P.tuft, a, b, 1, 5); if (a < 15) rect(d, a + 1, b + 2, 1, 3); }   // tufts in even rows
+      else { const d = sh(P.w, -0.25), dk = sh(P.w, -0.4), lt = sh(P.tuft, 0.25); for (let k = 0; k < 4; k++) { const a = 1 + Math.floor(R(30 + k) * 13), b = 1 + Math.floor(R(40 + k) * 8), tall = 4 + Math.floor(R(45 + k) * 3);   // v0.99.167 tufts here and there, of different heights (in rows before)
+        rect(dk, a - 1, b + tall - 1, 4, 1); rect(d, a - 1, b + 2, 1, tall - 2); rect(P.tuft, a, b, 1, tall); rect(lt, a, b, 1, 1); rect(sh(P.tuft, -0.12), a + 1, b + 1, 1, tall - 1); if (a < 14) rect(d, a + 2, b + 3, 1, tall - 3); } }
       round(',', P.g); edge(',', sh(P.w, -0.2), 1); return; }
     case '=': road(); return;
     case 'E': road(); rect('#5a3a24', 6, 3, 4, 8); rect('#5a3a24', 4, 9, 8, 2); rect('#fff4d6', 7, 12, 2, 2); return;
@@ -23929,13 +23991,13 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'T': case 'h': {
       const wood = OW_TREEY.includes(nb(0, 1)) && OW_TREEY.includes(nb(0, -1)); ground(id === 'U' || id === 'Z' ? P.g : sh(P.g, wood ? -0.3 : -0.14));
       if (id === 'K' || id === 'Q') { rect('#8a6a3a', 7, 6, 2, 10); rect(sh('#8a6a3a', 0.2), 7, 6, 1, 10); rect(P.tr, 2, 2, 12, 3); rect(P.tr2, 4, 1, 8, 2); rect(P.tr, 1, 4, 3, 3); rect(P.tr, 12, 4, 3, 3); rect('#6a4a2a', 6, 5, 4, 2); if (id === 'K') rect('#c8a050', 3, 14, 10, 2); }   // v0.99.154 palms
-      else if (id === 'R' || id === 'P') { rect(sh(P.tr, -0.25), 1, 13, 14, 2); rect(P.tr, 1, 5, 14, 9); rect(P.tr2, 3, 2, 10, 6); rect(sh(P.tr2, 0.2), 4, 3, 4, 2); rect(sh(P.tr, -0.2), 9, 7, 1, 6); }
+      else if (id === 'R' || id === 'P') ctx.drawImage(owRockArt(id, Math.floor(R(1) * 5), P.tr, P.tr2), px, py - 2);   // v0.99.167 rounded boulders
       else if (id === 'A') { rect(P.tr, 1, 7, 14, 8); rect(P.tr2, 3, 3, 8, 6); rect('#c87a4a', 9, 8, 4, 3); rect('#b8b4ac', 4, 5, 3, 2); rect(sh(P.tr, -0.3), 1, 14, 14, 1); }
       else if (id === 'Z') { rect(P.tr, 3, 6, 10, 10); rect(P.tr2, 5, 1, 6, 12); rect(sh(P.tr2, 0.35), 6, 2, 2, 8); }
       else if (id === 'B' || id === 'M') { rect('#221c1a', 7, 4, 3, 12); rect('#221c1a', 3, 6, 4, 2); rect('#221c1a', 10, 8, 4, 1); rect('#221c1a', 3, 2, 1, 4); rect('#221c1a', 13, 5, 1, 3); rect(P.tr2, 1, 14, 14, 2); }
       else if (id === 'U') { rect('#7a5228', 7, 6, 2, 10); rect(P.tr2, 2, 3, 12, 3); rect(P.tr, 4, 1, 8, 3); rect(P.tr, 1, 5, 3, 2); rect(P.tr, 12, 5, 3, 2); }
-      else if (id === 'F') { rect('#4a3020', 7, 12, 2, 4); for (const [a, b, w] of [[6, 1, 4], [4, 4, 8], [2, 8, 12]]) { rect(P.tr, a, b, w, 4); rect('#f4faff', a, b, w, 1); } rect(P.tr2, 5, 6, 2, 1); }
-      else { rect('#4a3020', 7, 12, 2, 4); rect(P.tr, 1, 3, 14, 9); rect(P.tr, 3, 1, 10, 12); rect(P.tr2, 3, 3, 6, 4); rect(sh(P.tr2, 0.18), 4, 3, 3, 2); rect(sh(P.tr, -0.25), 3, 11, 10, 2); }
+      else if (id === 'F') ctx.drawImage(owPineArt(id, Math.floor(R(1) * 4), P.tr, P.tr2, true), px, py - 4);   // v0.99.167 pines with snow on each tier
+      else ctx.drawImage(owTreeArt(id, Math.floor(R(1) * 10), P.tr, P.tr2), px, py - 4);   // v0.99.167 a crown of shaded clumps, into the tile above
       if (t === 'h') { rect(sh(P.g, -0.45), 5, 10, 6, 6); rect(sh(P.g, -0.2), 6, 14, 4, 2); } return; }   // a way between the trunks, if you look closely
     case 'S': ground(); rect('#5a3a1a', 7, 8, 2, 8); rect('#a0703c', 2, 2, 12, 6); rect('#7a5228', 2, 7, 12, 1); rect('#f4e3b0', 4, 4, 8, 1); return;
     case 'f': { ground(); const c = id === 'B' ? '#4a4450' : id === 'X' || id === 'W' ? '#8a5a2a' : '#6a5a4a', l = 'f'.includes(nb(-1, 0)), r = 'f'.includes(nb(1, 0)), v = nb(0, -1) === 'f' || nb(0, 1) === 'f';
@@ -25002,6 +25064,8 @@ const OW_PAL = {
   M: { g: '#6a7a5a', w: '#6a5a70', tr: '#2a3428', tr2: '#3a4636', wa: '#35524f', wa2: '#6a8a7a', road: '#8a8278', tuft: '#b88ac8' },
   K: { g: '#e8c890', w: '#dcb878', tr: '#4a8a3a', tr2: '#6aa84a', wa: '#2a7ac0', wa2: '#7ac0f0', road: '#d0b080', tuft: '#f4dca0' },
 };
+// v0.99.167 once, at load: every land's colours (not the water's sparkle) a fifth less saturated and 7% darker
+for (const P of Object.values(OW_PAL)) for (const k of Object.keys(P)) P[k] = owGrade(P[k], k === 'wa2' || k === 'tuft' ? 0.12 : 0.2, k === 'wa2' ? 0.97 : 0.93);
 const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: '#5a9ae0', p: '#6a4a24' }, R: { wall: '#3a2420', floor: '#5a3a2a', wa: '#d8502a', wa2: '#ffb347', p: '#ffb347' },
   W: { wall: '#8a8478', floor: '#c8bca0', wa: '#3f7fc5', wa2: '#7ab0e8', p: '#e8e0d0' }, B: { wall: '#2a2430', floor: '#3e3646', wa: '#35524f', wa2: '#6a8a7a', p: '#8a8a9a' }, U: { wall: '#2a4a5a', floor: '#4a7a7a', wa: '#2f6fb5', wa2: '#7ab8f0', p: '#9fe8ff' },
   F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' },

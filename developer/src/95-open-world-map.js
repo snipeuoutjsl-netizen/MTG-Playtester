@@ -4,6 +4,51 @@
 // The Map (M, or the Map button): the lands you have seen, what is left in each, and, at a waystone or the camp, the way to any waystone you touched.
 const OW_WATERY = '~Bbsjz', OW_ROADY = '=BEIrbd', OW_TREEY = 'Th';
 const sh2 = (c, k) => townShade(c, k);
+// ---- v0.99.167 a better look (the owner, 18 December 2026: "take a look at everything and make it better. Just all the visuals"; before that: "a
+// darker theme for the world instead of so saturated", "we're also going to need to update the trees and more to fit the new art style").
+// The lands' colours are graded once, a little darker and less saturated. Trees, pines and boulders are small pictures made once per land and
+// kind (cached): clumps of leaves lit from the top left in four tones, hue-shifted like the figures (shadows cool, lights warm), with a leafy
+// speckle and a soft outline; a tree reaches 4 pixels into the tile above, so a wood is rows of crowns overlapping like a real canopy.
+const owHexRgb = c => { c = c.replace('#', ''); if (c.length === 3) c = c.split('').map(k => k + k).join(''); return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)); };
+const owRgbHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const owMix = (a, b, t) => owRgbHex(owHexRgb(a).map((v, i) => v + (owHexRgb(b)[i] - v) * t));
+function owGrade(c, sat, dark) { if (typeof c !== 'string' || c[0] !== '#' || c.length > 7) return c; const [r, g, b] = owHexRgb(c), l = r * 0.3 + g * 0.59 + b * 0.11;
+  return owRgbHex([r, g, b].map(v => (v + (l - v) * sat) * dark)); }
+const OW_ART = new Map();
+// four tones from a land's two tree colours: deep (cool), dark, mid, light (warm)
+function owTones(tr, tr2) { return [owMix(townShade(tr, -0.35), '#22203a', 0.3), tr, tr2, owMix(townShade(tr2, 0.22), '#fff0c0', 0.18)]; }
+function owArtCv(key, w, h, paint) { let cv = OW_ART.get(key); if (cv) return cv; cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h), px = new Array(w * h).fill(null);
+  paint(px, w, h); for (let i = 0; i < px.length; i++) if (px[i]) { const [r, g, b] = owHexRgb(px[i]); img.data.set([r, g, b, 255], i * 4); }
+  // a soft outline: the deepest tone darkened, on the outside of the shape (not at the canvas top, where the crown meets the tile above)
+  const out = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (px[y * w + x]) continue; const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (px[(y + b) * w + x + a] && x + a >= 0 && x + a < w) ? px[(y + b) * w + x + a] : null).find(Boolean); if (n) out.push([x, y, n]); }
+  for (const [x, y, n] of out) { const [r, g, b] = owHexRgb(townShade(n, -0.55)); img.data.set([r, g, b, 200], (y * w + x) * 4); }
+  ctx.putImageData(img, 0, 0); OW_ART.set(key, cv); return cv; }
+const OW_LIGHT_DIR = [-0.5, -0.72, 0.48];
+function owBall(px, w, h, cx, cy, rx, ry, tones, seed, flatTop) { const [lx, ly, lz] = OW_LIGHT_DIR;
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d2 = dx * dx + dy * dy; if (d2 > 1) continue; if (flatTop && dy < -0.55) continue;
+    const nz = Math.sqrt(1 - d2), l = dx * lx + dy * ly + nz * lz, n = wwHash(x + seed, y * 3 + seed, 77);
+    let t = l > 0.78 ? 3 : l > 0.42 ? 2 : l > 0.08 ? 1 : 0; if (n < 0.14 && t < 3) t++; else if (n > 0.88 && t > 0) t--;   // a leafy speckle
+    px[y * w + x] = tones[t]; } }
+// a broadleaf tree, 16 x 20 (its crown 4 pixels into the tile above): three or four clumps, the lower in front
+function owTreeArt(id, v, tr, tr2) { return owArtCv('tree' + id + v, 16, 20, (px, w, h) => { const R = k => wwHash(v * 7 + 3, k, 191), s = Math.round(R(1) * 2) - 1, tint = R(8) < 0.5 ? '#8a9a3a' : '#2a5a5a', tk = R(9) * 0.16, T = owTones(owMix(tr, tint, tk), owMix(tr2, tint, tk)), big = 0.85 + R(10) * 0.25;
+  const bark = ['#3a2618', '#5a3a22', '#7a5230']; for (let y = 13; y < 20; y++) for (let x = 7; x < 9; x++) px[y * w + x] = x === 7 ? bark[2] : bark[1]; px[19 * w + 6] = bark[0]; px[19 * w + 9] = bark[0]; px[16 * w + 8] = bark[0];
+  const clumps = [[8 + s, 4.5 + R(2) + (1 - big) * 6, (4 + R(3)) * big, 3.8 * big], [8 + s, 8 + (1 - big) * 4, 7 * big, 5.6 * big], [4 + s, 10.5, (4.2 + R(4)) * big, 3.6], [12 + s, 10.5, (4.2 + R(5)) * big, 3.6]]; if (R(6) > 0.5) clumps.push([8 + s + (R(7) > 0.5 ? 2 : -2), 12, 4, 3]);
+  for (const [cx, cy, rx, ry] of clumps.sort((a, b) => a[1] - b[1])) owBall(px, w, h, cx, cy, rx, ry, T, v * 13, false); }); }
+// a pine with snow on each tier (the Frostfang Heights), 16 x 20
+function owPineArt(id, v, tr, tr2, snow) { return owArtCv('pine' + id + v + (snow ? 's' : ''), 16, 20, (px, w, h) => { const T = owTones(tr, tr2), top = 1 + Math.round(wwHash(v, 1, 5) * 2);
+  for (let y = 16; y < 20; y++) { px[y * w + 7] = '#6a4a30'; px[y * w + 8] = '#4a3020'; }
+  const tiers = [[top, 4, 3], [top + 4, 6, 4], [top + 8, 7.5, 5]];
+  for (const [y0, half, tall] of tiers) for (let y = y0; y < y0 + tall + 1; y++) { const k = (y - y0 + 1) / (tall + 1), hw = Math.max(0.6, half * k); for (let x = 0; x < w; x++) { const dx = x + 0.5 - 8; if (Math.abs(dx) > hw) continue;
+      const side = dx / hw, n = wwHash(x + v, y, 9); let t = side < -0.35 ? 2 : side < 0.35 ? 1 : 0; if (y === y0 + tall) t = 0; if (n < 0.12 && t < 2) t++;
+      px[y * w + x] = snow && (y === y0 || (y === y0 + 1 && Math.abs(dx) < hw - 1.5 && n > 0.4)) ? (side < 0.3 ? '#f4faff' : '#c8d8ec') : T[t]; } } }); }
+// a boulder or two (the rocky lands), 16 x 18 (2 pixels into the tile above)
+function owRockArt(id, v, c, c2) { return owArtCv('rock' + id + v, 16, 18, (px, w, h) => { const T = [owMix(townShade(c, -0.4), '#22203a', 0.25), c, c2, owMix(townShade(c2, 0.25), '#fff0d0', 0.15)], R = k => wwHash(v * 5 + 1, k, 61);
+  const big = [7 + R(1) * 2, 11.5, 6.5, 5.2], small = R(2) > 0.4 ? [R(3) > 0.5 ? 13 : 3, 14.5, 3, 2.6] : null; owBall(px, w, h, ...big, T, v * 11, false); if (small) owBall(px, w, h, ...small, T, v * 17 + 3, false);
+  for (let k = 0; k < 2; k++) { const x0 = Math.floor(4 + R(4 + k) * 7), y0 = Math.floor(9 + R(6 + k) * 4); for (let j = 0; j < 3; j++) { const i = (y0 + j) * w + x0 + (j > 1 ? 1 : 0); if (px[i]) px[i] = T[0]; } } }); }   // cracks
+// soft patches of lighter and darker ground, from a value noise four tiles across, in 4-pixel blocks (runs of one tone drawn as one rect)
+function owNoise(x, y) { const X = Math.floor(x / 4), Y = Math.floor(y / 4), fx = x / 4 - X, fy = y / 4 - Y, s = t => t * t * (3 - 2 * t), a = wwHash(X, Y, 31), b = wwHash(X + 1, Y, 31), c = wwHash(X, Y + 1, 31), d = wwHash(X + 1, Y + 1, 31);
+  return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); }
 function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   const t = owTile(G, x, y), R = k => wwHash(x, y, k), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
   if (G.dg) return owDrawDgTile(ctx, G, st, t, x, y, px, py, ts, R, rect);
@@ -14,7 +59,11 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
   // a line along each side where the neighbour is not one of these (d: how deep), and the corners of a field rounded off
   const edge = (same, c, d, top) => sides.forEach(([a, b], k) => { if (same.includes(nb(a, b))) return; const n = k === 0 && top ? top : d; if (k === 0) rect(c, 0, 0, 16, n); else if (k === 1) rect(c, 16 - n, 0, n, 16); else if (k === 2) rect(c, 0, 16 - n, 16, n); else rect(c, 0, 0, n, 16); });
   const round = (same, c) => { const out = (a, b) => !same.includes(nb(a, b)); for (const [a, b, cx, cy] of [[-1, -1, 0, 0], [1, -1, 13, 0], [-1, 1, 0, 13], [1, 1, 13, 13]]) if (out(a, 0) && out(0, b)) { rect(c, cx, cy, 3, 3); rect(c, a < 0 ? 0 : 11, b < 0 ? 0 : 15, 5, 1); rect(c, a < 0 ? 0 : 15, b < 0 ? 0 : 11, 1, 5); } };
-  const ground = c => { c = c || P.g; rect(c, 0, 0, 16, 16); if (odd) { rect(sh(c, -0.07), 3, 4, 3, 1); rect(sh(c, 0.1), 11, 11, 2, 1); } else { rect(sh(c, 0.1), 9, 3, 2, 1); rect(sh(c, -0.07), 4, 12, 3, 1); } };
+  const ground = c => { c = c || P.g; rect(c, 0, 0, 16, 16);
+    { const lo = sh(c, -0.055), hi = sh(c, 0.05); for (let j = 0; j < 4; j++) { let run = null, from = 0; for (let i = 0; i <= 4; i++) { let tone = null; if (i < 4) { const n = owNoise(x + (i + 0.5) / 4, y + (j + 0.5) / 4) + (wwHash(x * 4 + i, y * 4 + j, 5) - 0.5) * 0.16; tone = n < 0.36 ? lo : n > 0.64 ? hi : null; }
+      if (tone !== run) { if (run) rect(run, from * 4, j * 4, (i - from) * 4, 4); run = tone; from = i; } } } }   // v0.99.167 soft patches
+    if (R(50) < 0.3) { const a = 2 + Math.floor(R(51) * 11), b = 3 + Math.floor(R(52) * 9); rect(sh(c, -0.14), a, b + 1, 1, 2); rect(sh(c, 0.12), a + 1, b, 1, 3); rect(sh(c, -0.08), a + 2, b + 1, 1, 2); }   // a few blades
+    if (odd) { rect(sh(c, -0.07), 3, 4, 3, 1); rect(sh(c, 0.1), 11, 11, 2, 1); } else { rect(sh(c, 0.1), 9, 3, 2, 1); rect(sh(c, -0.07), 4, 12, 3, 1); } };
   const water = () => { rect(P.wa, 0, 0, 16, 16);
     if (id === 'F') { rect(sh(P.wa, 0.18), odd ? 2 : 8, 4, 6, 1); rect(P.wa2, odd ? 9 : 3, 11, 4, 1); }   // ice
     else if (id === 'Z') { for (let k = 0; k < 2; k++) { const tw = Math.floor(ts / 500 + R(7 + k) * 5) % 5; if (tw) rect(tw === 1 ? '#ffffff' : P.wa2, Math.floor(R(10 + k) * 15), Math.floor(R(20 + k) * 15), 1, 1); } }   // the void, with stars
@@ -34,7 +83,8 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
       else if (id === 'F') { rect(P.tuft, odd ? 1 : 7, 3, 7, 2); rect(sh(P.w, -0.14), odd ? 1 : 7, 5, 7, 1); rect(P.tuft, odd ? 8 : 2, 10, 6, 2); rect(sh(P.w, -0.14), odd ? 8 : 2, 12, 6, 1); }   // drifts of snow
       else if (id === 'A') { rect('#5a5048', 2, 3, 5, 3); rect(P.tuft, 3, 4, 2, 1); rect('#5a5048', 9, 9, 4, 4); rect(P.w, 10, 10, 2, 2); rect('#b8b4ac', odd ? 10 : 3, odd ? 3 : 11, 3, 1); }   // scrap
       else if (id === 'Z') { const gl = Math.floor(ts / 400 + x) % 3; for (const [a, b] of [[3, 4], [11, 3], [7, 10]]) { rect(P.tuft, a, b, 1, 4); rect(gl === a % 3 ? '#ffffff' : sh(P.tuft, 0.3), a, b, 1, 1); rect(sh(P.w, -0.25), a - 1, b + 4, 3, 1); } }   // shards
-      else for (const [a, b] of [[3, 3], [11, 3], [7, 9], [15, 9], [-1, 9]]) { const d = sh(P.w, -0.25); if (a > 0) rect(d, a - 1, b + 2, 1, 3); if (a >= 0 && a < 16) rect(P.tuft, a, b, 1, 5); if (a < 15) rect(d, a + 1, b + 2, 1, 3); }   // tufts in even rows
+      else { const d = sh(P.w, -0.25), dk = sh(P.w, -0.4), lt = sh(P.tuft, 0.25); for (let k = 0; k < 4; k++) { const a = 1 + Math.floor(R(30 + k) * 13), b = 1 + Math.floor(R(40 + k) * 8), tall = 4 + Math.floor(R(45 + k) * 3);   // v0.99.167 tufts here and there, of different heights (in rows before)
+        rect(dk, a - 1, b + tall - 1, 4, 1); rect(d, a - 1, b + 2, 1, tall - 2); rect(P.tuft, a, b, 1, tall); rect(lt, a, b, 1, 1); rect(sh(P.tuft, -0.12), a + 1, b + 1, 1, tall - 1); if (a < 14) rect(d, a + 2, b + 3, 1, tall - 3); } }
       round(',', P.g); edge(',', sh(P.w, -0.2), 1); return; }
     case '=': road(); return;
     case 'E': road(); rect('#5a3a24', 6, 3, 4, 8); rect('#5a3a24', 4, 9, 8, 2); rect('#fff4d6', 7, 12, 2, 2); return;
@@ -52,13 +102,13 @@ function owDrawTile(ctx, G, st, x, y, px, py, ts) {
     case 'T': case 'h': {
       const wood = OW_TREEY.includes(nb(0, 1)) && OW_TREEY.includes(nb(0, -1)); ground(id === 'U' || id === 'Z' ? P.g : sh(P.g, wood ? -0.3 : -0.14));
       if (id === 'K' || id === 'Q') { rect('#8a6a3a', 7, 6, 2, 10); rect(sh('#8a6a3a', 0.2), 7, 6, 1, 10); rect(P.tr, 2, 2, 12, 3); rect(P.tr2, 4, 1, 8, 2); rect(P.tr, 1, 4, 3, 3); rect(P.tr, 12, 4, 3, 3); rect('#6a4a2a', 6, 5, 4, 2); if (id === 'K') rect('#c8a050', 3, 14, 10, 2); }   // v0.99.154 palms
-      else if (id === 'R' || id === 'P') { rect(sh(P.tr, -0.25), 1, 13, 14, 2); rect(P.tr, 1, 5, 14, 9); rect(P.tr2, 3, 2, 10, 6); rect(sh(P.tr2, 0.2), 4, 3, 4, 2); rect(sh(P.tr, -0.2), 9, 7, 1, 6); }
+      else if (id === 'R' || id === 'P') ctx.drawImage(owRockArt(id, Math.floor(R(1) * 5), P.tr, P.tr2), px, py - 2);   // v0.99.167 rounded boulders
       else if (id === 'A') { rect(P.tr, 1, 7, 14, 8); rect(P.tr2, 3, 3, 8, 6); rect('#c87a4a', 9, 8, 4, 3); rect('#b8b4ac', 4, 5, 3, 2); rect(sh(P.tr, -0.3), 1, 14, 14, 1); }
       else if (id === 'Z') { rect(P.tr, 3, 6, 10, 10); rect(P.tr2, 5, 1, 6, 12); rect(sh(P.tr2, 0.35), 6, 2, 2, 8); }
       else if (id === 'B' || id === 'M') { rect('#221c1a', 7, 4, 3, 12); rect('#221c1a', 3, 6, 4, 2); rect('#221c1a', 10, 8, 4, 1); rect('#221c1a', 3, 2, 1, 4); rect('#221c1a', 13, 5, 1, 3); rect(P.tr2, 1, 14, 14, 2); }
       else if (id === 'U') { rect('#7a5228', 7, 6, 2, 10); rect(P.tr2, 2, 3, 12, 3); rect(P.tr, 4, 1, 8, 3); rect(P.tr, 1, 5, 3, 2); rect(P.tr, 12, 5, 3, 2); }
-      else if (id === 'F') { rect('#4a3020', 7, 12, 2, 4); for (const [a, b, w] of [[6, 1, 4], [4, 4, 8], [2, 8, 12]]) { rect(P.tr, a, b, w, 4); rect('#f4faff', a, b, w, 1); } rect(P.tr2, 5, 6, 2, 1); }
-      else { rect('#4a3020', 7, 12, 2, 4); rect(P.tr, 1, 3, 14, 9); rect(P.tr, 3, 1, 10, 12); rect(P.tr2, 3, 3, 6, 4); rect(sh(P.tr2, 0.18), 4, 3, 3, 2); rect(sh(P.tr, -0.25), 3, 11, 10, 2); }
+      else if (id === 'F') ctx.drawImage(owPineArt(id, Math.floor(R(1) * 4), P.tr, P.tr2, true), px, py - 4);   // v0.99.167 pines with snow on each tier
+      else ctx.drawImage(owTreeArt(id, Math.floor(R(1) * 10), P.tr, P.tr2), px, py - 4);   // v0.99.167 a crown of shaded clumps, into the tile above
       if (t === 'h') { rect(sh(P.g, -0.45), 5, 10, 6, 6); rect(sh(P.g, -0.2), 6, 14, 4, 2); } return; }   // a way between the trunks, if you look closely
     case 'S': ground(); rect('#5a3a1a', 7, 8, 2, 8); rect('#a0703c', 2, 2, 12, 6); rect('#7a5228', 2, 7, 12, 1); rect('#f4e3b0', 4, 4, 8, 1); return;
     case 'f': { ground(); const c = id === 'B' ? '#4a4450' : id === 'X' || id === 'W' ? '#8a5a2a' : '#6a5a4a', l = 'f'.includes(nb(-1, 0)), r = 'f'.includes(nb(1, 0)), v = nb(0, -1) === 'f' || nb(0, 1) === 'f';

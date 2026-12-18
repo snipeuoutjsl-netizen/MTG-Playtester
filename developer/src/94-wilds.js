@@ -928,7 +928,8 @@ function wildsDrawScene(cv, stop) {
   const rect = (c, x, y, w, hh) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(hh))); };
   const tri = (cx, base, th, c, hl, down) => { for (let j = 0; j < th; j++) { const w = 1 + 2 * Math.floor(j * 0.45); rect(j % 4 === 1 ? hl : c, cx - Math.floor(w / 2), down ? base + th - 1 - j : base - th + j, w, 1); } };
   const ridge = (c, base, amp, per, ph, top) => { for (let x = 0; x < W; x++) { const y = Math.round(base - amp * (0.5 + 0.5 * Math.sin(x / per + ph))); rect(c, x, y, 1, (top == null ? hz : top) - y + 1); } };
-  S.sky.forEach((c, k) => rect(c, 0, Math.floor(hz * k / 3), W, Math.ceil(hz / 3) + 1));
+  // v0.99.167 the sky as one smooth gradient through its three colours (three flat bands before)
+  const skyAt = t => t < 0.5 ? owMix(S.sky[0], S.sky[1], t * 2) : owMix(S.sky[1], S.sky[2], t * 2 - 1); for (let y = 0; y <= hz; y++) rect(skyAt(y / hz), 0, y, W, 1);
   const f = S.farC, fl = townShade(f, 0.2), fd = townShade(f, -0.25), g = S.ground;
   if (S.far === 'peak') { for (let k = 0; k < W * hz / 45; k++) rect(R() < 0.8 ? '#fff4d6' : '#9fd3ff', R() * W, R() * hz * 0.7, 1, 1); rect('#f4ecd8', W * 0.14, hz * 0.18, 6, 6); rect(S.sky[0], W * 0.14 + 2, hz * 0.18 - 1, 5, 5); }
   else if (S.far !== 'cave') for (let k = 0; k < 3; k++) { const cx = R() * W, cy = hz * (0.12 + R() * 0.4), w = 10 + R() * 14; rect('#ffffffb0', cx, cy, w, 3); rect('#ffffffb0', cx + 3, cy - 2, w - 6, 2); }
@@ -955,8 +956,10 @@ function wildsDrawScene(cv, stop) {
     for (let x = 0; x < W; x += 9 + Math.floor(R() * 10)) { const th = 6 + Math.floor(R() * 9); rect(fd, x, hz - th, 3, th + 1); } }
   else if (S.far === 'meadow') { ridge(townShade(f, 0.1), hz - 6, 4, 13, 0.4); for (const [tx2, th] of [[0.1, 0.8], [0.85, 0.95]]) { const cx = W * tx2, hh = Math.round(hz * th); rect('#6a4a2a', cx - 3, hz - hh * 0.55, 7, hh * 0.55 + 1); for (let k = 0; k < 3; k++) rect(k === 1 ? fl : f, cx - 14 + k * 4, hz - hh + k * 6, 28 - k * 8, 12); }
     for (const hx of [0.38, 0.55]) { const cx = W * hx; rect('#e8dcb8', cx - 5, hz - 8, 10, 8); tri(cx, hz - 8, 7, '#c8904c', '#e0a860'); rect('#5a3a24', cx - 1, hz - 4, 3, 4); } }
-  // the ground: darker toward the horizon, with specks
-  for (let k = 0; k < 4; k++) rect(townShade(g, [-0.18, -0.1, -0.03, 0.04][k]), 0, hz + Math.floor((H - hz) * k / 4), W, Math.ceil((H - hz) / 4) + 1);
+  // v0.99.167 a haze over the far scenery (things far off fade into the sky)
+  { const hc = owHexRgb(S.sky[2]); for (let k = 0; k < 14; k++) rect(`rgba(${hc.join(',')},${(0.3 * k / 13).toFixed(3)})`, 0, hz - 13 + k, W, 1); }
+  // the ground: darker toward the horizon, then a little darker again at the very front (one smooth ramp; four bands before), with specks
+  for (let y = hz; y < H; y++) { const t = (y - hz) / (H - hz); rect(townShade(g, -0.2 + 0.26 * Math.min(1, t / 0.75) - (t > 0.82 ? (t - 0.82) * 0.5 : 0)), 0, y, W, 1); }
   for (let k = 0; k < W * (H - hz) / 30; k++) rect(townShade(g, R() < 0.5 ? -0.14 : 0.12), R() * W, hz + 1 + R() * (H - hz), R() < 0.5 ? 1 : 2, 1);
   if (S.far === 'bog') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8), w = 12 + R() * 16; rect('#35524f', px, py, w, 3); rect('#35524f', px + 2, py - 1, w - 4, 5); rect('#6a8a8a', px + 3, py, 4, 1); }
   if (S.far === 'cave' || S.far === 'camp') for (let k = 0; k < 5; k++) rect(S.far === 'cave' ? '#e8dcb8' : '#7a6040', R() * W, hz + 3 + R() * (H - hz - 4), 3, 1);
@@ -965,6 +968,8 @@ function wildsDrawScene(cv, stop) {
   if (S.far === 'dunes') for (let k = 0; k < 5; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 6); rect(townShade(g, 0.12), px, py, 18 + R() * 14, 1); rect(townShade(g, -0.1), px + 4, py + 1, 12, 1); }
   if (S.far === 'moor') for (let k = 0; k < 8; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#9a6aa8', px, py, 2, 1); rect('#3a2a3e', px, py + 1, 2, 1); }
   if (S.far === 'spires') for (let k = 0; k < 4; k++) { const px = R() * W, py = hz + 4 + R() * (H - hz - 8); rect('#8a7860', px, py, 7, 3); rect('#c8b890', px + 1, py, 5, 1); }
+  // v0.99.167 a soft light from the upper left (none in a cave)
+  if (S.far !== 'cave') { const gl = ctx.createRadialGradient(W * 0.12, -H * 0.1, 0, W * 0.12, -H * 0.1, W * 0.75); gl.addColorStop(0, 'rgba(255,236,190,0.28)'); gl.addColorStop(1, 'rgba(255,236,190,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H); }
   if (S.far === 'trees' || S.far === 'hills' || S.far === 'meadow') for (let k = 0; k < 6; k++) { const px = R() * W, py = hz + 3 + R() * (H - hz - 4); rect('#3f8a35', px, py, 1, 2); rect('#3f8a35', px + 2, py, 1, 2); rect(['#ffd447', '#ff7fa8', '#ffffff'][k % 3], px + 1, py - 1, 1, 1); }
 }
 // anchor points (the bottom centre of each unit) for n units in a zone of the ground: columns of up to 2 (3 or 4 when crowded), every other column

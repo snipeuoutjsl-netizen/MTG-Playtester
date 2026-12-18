@@ -77,6 +77,14 @@ function owDrawCritters(ctx, r, st, ox, oy, ts) {
     owCritterArt(ctx, c.kind, px, py - lift, c.flip, frame, moving, c.land);
   }
 }
+// v0.99.167 the dog is a black-and-tan chihuahua with a big head (the owner, 18 December 2026: "change the dog to a black and brown chihuahua ... With a
+// big cute head", then "Make the size of the dog more proportional to other assets"): 9 pixels tall to the hero's 16, its head and ears five of them
+const OW_CHI = ['.....K....K.', '.....KKKKKK.', '.....KWKKWK.', '.....TETTET.', '.K....TNNT..', '..KkkkKTT...', '...KKKKKT...', '...T.T.T.T..', '...t.t.t.t..'];
+const OW_CHI_PAL = { K: '#221c22', k: '#3d3238', T: '#c98a4e', t: '#8e5a2c', E: '#0c0a0e', W: '#ffffff', N: '#0c0a0e' };
+function owChihuahua(ctx, px, py, flip, frame, moving) { const g = OW_CHI.map(r => r.split(''));
+  if (frame && !moving) { g[4][1] = '.'; g[4][2] = 'K'; }   // a wag
+  if (frame && moving) for (const y of [7, 8]) { const a = g[y][3], b = g[y][9]; g[y][3] = '.'; g[y][4] = a; g[y][9] = '.'; g[y][8] = b; }   // a step
+  g.forEach((r, y) => r.forEach((c, x) => { const col = OW_CHI_PAL[c]; if (!col) return; ctx.fillStyle = col; ctx.fillRect(px + (flip ? 13 - x : x + 2), py + 6 + y, 1, 1); })); }
 // tiny pixel critters (16 by 16, feet at the bottom); flip: facing left; frame 1: pecking, stepping or a tail flick
 function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
   const R = (col, a, b, w, hh) => { ctx.fillStyle = col; ctx.fillRect(px + (flip ? 16 - a - w : a), py + b, w, hh); }, leg = moving && frame;
@@ -86,9 +94,7 @@ function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
   if (kind === 'cat') { const C = OW_CAT_COAT[land] || '#e08a3a', D = townShade(C, -0.25);
     R(C, 3, 9, 8, 4); R(C, 10, 6, 4, 4); R(C, 10, 5, 1, 1); R(C, 13, 5, 1, 1); R('#9ff07a', 11, 7, 1, 1); R('#9ff07a', 13, 7, 1, 1); R(D, 4, 10, 1, 2); R(D, 7, 10, 1, 2);
     R(C, 2, frame ? 5 : 6, 1, frame ? 5 : 4); R(C, 1, frame ? 4 : 5, 1, 2); R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 9 - (leg ? 1 : 0), 13, 1, 2); return; }
-  if (kind === 'dog') { const C = '#8a5a34', D = '#5a3a20';
-    R(C, 3, 8, 9, 5); R(C, 10, 5, 5, 5); R(D, 10, 5, 2, 4); R('#1c1a22', 14, 7, 1, 1); R('#1c1a22', 12, 6, 1, 1); R(C, 2, frame ? 5 : 6, 1, 3);
-    R(D, 4 + (leg ? 1 : 0), 13, 1, 2); R(D, 6, 13, 1, 2); R(D, 9, 13, 1, 2); R(D, 11 - (leg ? 1 : 0), 13, 1, 2); return; }
+  if (kind === 'dog') { owChihuahua(ctx, px, py, flip, frame, moving); return; }   // v0.99.167 a black-and-tan chihuahua (the owner's ask)
   if (kind === 'goat') { const C = '#e8e0d0', D = '#a89a88', dn = frame && !moving ? 2 : 0;
     R(C, 3, 7, 9, 5); R(C, 10, 4 + dn, 4, 4); R(D, 10, 3 + dn, 1, 2); R(D, 12, 3 + dn, 1, 2); R('#1c1a22', 12, 5 + dn, 1, 1); R(C, 13, 8 + dn, 1, 2); R(C, 2, 6, 2, 2);
     R(D, 4 + (leg ? 1 : 0), 12, 1, 3); R(D, 6, 12, 1, 3); R(D, 9, 12, 1, 3); R(D, 11 - (leg ? 1 : 0), 12, 1, 3); return; }

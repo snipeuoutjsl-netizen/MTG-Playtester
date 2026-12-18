@@ -126,6 +126,8 @@ const OW_PAL = {
   M: { g: '#6a7a5a', w: '#6a5a70', tr: '#2a3428', tr2: '#3a4636', wa: '#35524f', wa2: '#6a8a7a', road: '#8a8278', tuft: '#b88ac8' },
   K: { g: '#e8c890', w: '#dcb878', tr: '#4a8a3a', tr2: '#6aa84a', wa: '#2a7ac0', wa2: '#7ac0f0', road: '#d0b080', tuft: '#f4dca0' },
 };
+// v0.99.167 once, at load: every land's colours (not the water's sparkle) a fifth less saturated and 7% darker
+for (const P of Object.values(OW_PAL)) for (const k of Object.keys(P)) P[k] = owGrade(P[k], k === 'wa2' || k === 'tuft' ? 0.12 : 0.2, k === 'wa2' ? 0.97 : 0.93);
 const OW_DG_PAL = { G: { wall: '#3a2a1a', floor: '#5a4a32', wa: '#2f6fb5', wa2: '#5a9ae0', p: '#6a4a24' }, R: { wall: '#3a2420', floor: '#5a3a2a', wa: '#d8502a', wa2: '#ffb347', p: '#ffb347' },
   W: { wall: '#8a8478', floor: '#c8bca0', wa: '#3f7fc5', wa2: '#7ab0e8', p: '#e8e0d0' }, B: { wall: '#2a2430', floor: '#3e3646', wa: '#35524f', wa2: '#6a8a7a', p: '#8a8a9a' }, U: { wall: '#2a4a5a', floor: '#4a7a7a', wa: '#2f6fb5', wa2: '#7ab8f0', p: '#9fe8ff' },
   F: { wall: '#5a7088', floor: '#b8c8da', wa: '#7fb4d8', wa2: '#e8f6ff', p: '#e8f6ff' }, A: { wall: '#4a443e', floor: '#7a7268', wa: '#d8702a', wa2: '#ffb347', p: '#b8b4ac' }, Z: { wall: '#2a2448', floor: '#5a5284', wa: '#0c0a1c', wa2: '#6a5fb4', p: '#ffd447' },

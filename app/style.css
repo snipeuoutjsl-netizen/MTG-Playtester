@@ -3697,3 +3697,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 @keyframes owCard { 0% { opacity: 0; } 22% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
 /* v0.99.166 the battle hero is the new figure: its 22 x 26 frame scaled so the figure (about 18 pixels of it, feet at 24) stands as tall as the old one */
 .wd-hero .wd-spr2 { position: absolute; width: calc(var(--s) * 22 / 18); height: calc(var(--s) * 26 / 18); left: calc(50% - var(--s) * 11 / 18); bottom: calc(var(--s) * -2 / 18); }
+/* v0.99.167 the battle scenery a little darker and less saturated, like the world (the creatures keep their colours) */
+.wd-bg { filter: saturate(.8) brightness(.92) contrast(1.04); }
