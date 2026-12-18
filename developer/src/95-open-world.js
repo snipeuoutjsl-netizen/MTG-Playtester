@@ -67,6 +67,17 @@ const WW_CAMP = [WW_RW + 7, WW_RH * 2 + 14];          // where you wake up after
 const WW_ARRIVE = [WW_RW + 14, WW_RH * 2 + 18];       // where you arrive from town (the road just inside the Crossroads' south edge)
 // a hash for the details drawn on a tile (the same every visit)
 const wwHash = (x, y, k) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(k + 3, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// v0.99.166 a street lamp where people stand (the owner: "The towns should have street lamps where people stand"): beside each person outdoors in a
+// town, unless a lamp is already within two tiles, on open grass (a tile with at least three open tiles around it) or at the dead end of a pier (a fisher
+// at its end), so no way is ever closed
+function owLampsByFolk(W) {
+  const g = W.g, open = (x, y) => '.=,*'.includes((g[y] || [])[x] || 'T'), walk = (x, y) => '.=,*B'.includes((g[y] || [])[x] || 'T');
+  for (const k of Object.keys(W.npcs)) { const [x, y] = k.split(',').map(Number); if (!wwRegionAt(x, y).town) continue;
+    let near = false; for (let b = -2; b <= 2 && !near; b++) for (let a = -2; a <= 2; a++) if ((g[y + b] || [])[x + a] === 'l') { near = true; break; } if (near) continue;
+    for (const [a, b] of [[-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, c = (g[Y] || [])[X]; if (Math.floor(X / WW_RW) !== Math.floor(x / WW_RW) || Math.floor(Y / WW_RH) !== Math.floor(y / WW_RH)) continue;
+      const around = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([p, q]) => [X + p, Y + q]).filter(([p, q]) => p !== x || q !== y);
+      if (c === '.' && around.filter(([p, q]) => open(p, q)).length >= 3 || c === 'B' && around.filter(([p, q]) => walk(p, q)).length <= 1) { g[Y][X] = 'l'; break; } } }
+}
 // ---- the world, put together once from the lands' maps. signs, npcs, caches and legends: what is at 'x,y'; springs, doors and ways (waystones): where
 // each land's is. A chest's digit becomes '$' on the grid.
 let wwWorldCache = null;
@@ -77,6 +88,7 @@ function wwBuild() {
     L.map.forEach((row, yy) => [...row].forEach((c, xx) => { const x = x0 + xx, y = y0 + yy, k = x + ',' + y; g[y][x] = c;
       if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
+  owLampsByFolk(W);
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
@@ -190,10 +202,23 @@ function owSay(text) { wildsSay(text); }
 function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (st.room) return owRoom(st.room).name; const reg = wwRegionAt(st.x, st.y); return reg.town && reg.town !== reg.name && owInTown(st.x, st.y) ? `${reg.town}, ${owLow(reg.name)}` : reg.name; }
 // near a town's buildings (for the place's name)
 function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
+// v0.99.166 coming into a town (the owner: "a pop up when entering a new area"): its name large across the middle of the screen, between two thin gold
+// rules, with its plane and land under it; it fades in, stays a moment and fades out. Once each time you come in (not again for a minute).
+const OW_CARD = { at: '', t: {} };
+function owTownCard(st) {
+  const reg = st.dg || st.room ? null : wwRegionAt(st.x, st.y), town = reg && reg.town && owInTown(st.x, st.y) ? reg.town : '';
+  if (town === OW_CARD.at) return false; OW_CARD.at = town; if (!town || Date.now() - (OW_CARD.t[town] || 0) < 60000) return false;
+  OW_CARD.t[town] = Date.now(); return owTitleCard(document.getElementById('wildsRoot'), town, [reg.plane, reg.name !== town ? reg.name : ''].filter(Boolean).join(' · '));
+}
+function owTitleCard(root, name, sub) {
+  if (!root) return false; const old = root.querySelector('.ow-card'); if (old) old.remove();
+  const el = h('div', { class: 'ow-card', role: 'status', 'aria-label': name + (sub ? ', ' + sub : '') }, h('i', { class: 'ow-card-rule' }), h('div', { class: 'ow-card-name', text: name }), sub ? h('div', { class: 'ow-card-sub', text: sub }) : null, h('i', { class: 'ow-card-rule' }));
+  root.append(el); setTimeout(() => el.remove(), 4600); return true;
+}
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
   const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st);
-  if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } }   // v0.99.158 the place's name shows for a moment
+  if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; const big = owTownCard(st); t.classList.remove('on'); if (!big) { void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } } }   // v0.99.158 the place's name shows for a moment (v0.99.166 a town gets its title card instead)
   const mb = document.getElementById('owMenuBtn'); if (mb) { const due = [owQuestsDue(st).length ? 'quests' : '', owPagesDue(st).length ? 'pages' : ''].filter(Boolean); mb.classList.toggle('due', due.length > 0); mb.dataset.due = due.join(' '); mb.setAttribute('aria-label', 'Menu' + (due.length ? ': ' + due.map(d => d === 'quests' ? 'a quest is ready to hand in' : 'a Bestiary reward is waiting').join(', ') : '')); }
   if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
   const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
@@ -221,7 +246,7 @@ function owView() {
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
   cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
   owHud();
-  const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); owRun.raf = requestAnimationFrame(loop); };
+  const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); if (owRun && owRun.cv === cv) owRun.raf = requestAnimationFrame(loop); };   // v0.99.166 a step can leave the Open World (into a town): then stop
   owRun.raf = requestAnimationFrame(loop);
 }
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it

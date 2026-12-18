@@ -2991,9 +2991,9 @@ const { setup } = require('./common.js');
       // the hero wears the coat on the trail map and in a battle (the coat's red is 168,42,30)
       d.closeTown(); d.openWilds(); await W(80);
       const px = (cv, x, y) => Array.from(cv.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3)).join(',');
-      out.map = px(Q('#wildsRoot .wm-cv'), 3, 169);
+      { const cv = Q('#wildsRoot .wm-cv'), d = cv.getContext('2d').getImageData(0, 140, 40, 40).data; let hit = ''; for (let i = 0; i < d.length && !hit; i += 4) if (d[i] === 168 && d[i + 1] === 42 && d[i + 2] === 30) hit = '168,42,30'; out.map = hit || px(cv, 3, 169); }   // v0.99.166 anywhere on the new figure, which stands where the old sprite did
       d.wildsStopDlg(0); await W(30); QA('#wildsRoot .town-dlg button').find(b => /^Fight!$/.test(b.textContent)).click(); await W(80);
-      out.battle = px(Q('#wdBox .wd-hero canvas'), 9, 7);
+      { const cv = Q('#wdBox .wd-hero canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let hit = ''; for (let i = 0; i < d.length && !hit; i += 4) if (d[i] === 168 && d[i + 1] === 42 && d[i + 2] === 30) hit = '168,42,30'; out.battle = hit || px(cv, 9, 7); }   // v0.99.166 the new figure
       d.closeWilds(false);
       if (decks0 === null) localStorage.removeItem('mtgpt.decks'); else localStorage.setItem('mtgpt.decks', decks0);
       localStorage.removeItem('mtgpt.wilds'); localStorage.removeItem('mtgpt.town');
@@ -4612,6 +4612,67 @@ const { setup } = require('./common.js');
       X('wildsEnd')(D, true); return o; });
     return owCheck(r, { none: true, open: true, list: true, gy: true, used: true }); });
   // v0.99.151 game controllers (src/97-gamepad.js), driven by a stand-in for navigator.getGamepads with one standard pad
+  // v0.99.166 the new figures (src/95-open-world-hero.js): walking in eight directions, idle and walking frames, the lantern, what people say
+  await T('UI wilds 25', 'Walking in eight directions: a diagonal step needs both tiles beside it clear (no cutting corners), with one blocked you slide along the other, with both blocked you stay; straight into something you bump it; a walked path takes diagonals; two arrows held together walk the diagonal and letting go stops; the D-pad and the stick give all eight; in the Open World a diagonal step goes one tile each way, takes 1.41 times as long and faces that way (using things goes to its side)', async () => {
+    const r = await owTest(async ({ X, o, W, until, shut, begin }) => {
+      await begin({ clock: 60 }); X('openWorld')(); await W(200); shut();
+      const P = X('owPlanStep'), N = X('owPathNext'), Hd = X('owHeldDir'), J = v => JSON.stringify(v), none = () => false, s1 = (x, y) => x === 6 && y === 5, s2 = (x, y) => x === 6 && y === 6, s3 = (x, y) => s1(x, y) || (x === 5 && y === 6);
+      o.diag = J(P(none, 5, 5, 'down-right')); o.slide = J(P(s1, 5, 5, 'down-right')); o.slideH = J(P(s2, 5, 5, 'down-right')); o.stuck = J(P(s3, 5, 5, 'down-right')); o.bump = J(P(s1, 5, 5, 'right'));
+      o.next = N(none, 5, 5).length + ' ' + N(s1, 5, 5).length;
+      o.keys = [Hd(['up', 'right']), Hd(['up', 'down']), Hd(['left']), Hd(['down', 'left', 'left'])].join();
+      const pd = X('padDir8Of'); o.pad = [pd({ b: { 12: 1, 15: 1 }, ax: [0, 0] }), pd({ b: {}, ax: [0.7, 0.7] }), pd({ b: {}, ax: [0.05, 0] }), pd({ b: {}, ax: [-1, 0] })].join();
+      const r = X('owRun'), st = X('owState')(), G = r.G, home = G.g[r.y][r.x], free = (x, y) => !X('owSolid')(G, st, x, y) && '.='.includes((G.g[y] || [])[x] || '#'); let at = null;
+      for (let y = r.y - 14; y < r.y + 14 && !at; y++) for (let x = r.x - 14; x < r.x + 14 && !at; x++) { let ok = true; for (let dy = -1; dy <= 4 && ok; dy++) for (let dx = -1; dx <= 4 && ok; dx++) if (!free(x + dx, y + dy)) ok = false; if (ok) at = [x, y]; }
+      o.spot = !!at; if (!at) return; void home;
+      Object.assign(r, { x: at[0], y: at[1], fx: at[0], fy: at[1], moving: null, path: [], after: null, lock: null, held: null, keys: [] });
+      const ms = r.ms || 150; o.try = X('owTry')('down-right'); o.moved = (r.x - at[0]) + ',' + (r.y - at[1]); o.face = r.face + ' ' + r.dir; o.slow = Math.round(r.moving.ms / ms * 100);
+      await until(() => !r.moving, 3000);
+      X('owWalkTo')(r.x + 3, r.y + 3); o.path = r.path.length; await until(() => !r.moving && !r.path.length, 4000);
+      const kd = (k, t) => document.dispatchEvent(new KeyboardEvent(t, { key: k, bubbles: true, cancelable: true }));
+      kd('ArrowUp', 'keydown'); kd('ArrowRight', 'keydown'); o.held = r.held; kd('ArrowUp', 'keyup'); o.half = r.held; kd('ArrowRight', 'keyup'); o.let = r.held; await until(() => !r.moving, 3000); });
+    return owCheck(r, { diag: '{"to":[6,6],"dir":"down-right","diag":true}', slide: '{"to":[5,6],"dir":"down"}', slideH: '{"to":[6,5],"dir":"right"}', stuck: '{}', bump: '{"bump":[6,5]}', next: '8 6',
+      keys: 'up-right,,left,down-left', pad: 'up-right,down-right,,left', spot: true, try: true, moved: '1,1', face: 'se right', slow: 141, path: 3, held: 'up-right', half: 'right', let: null }); });
+  await T('UI wilds 26', 'The new figures: a frame of 22 x 26 with the figure one tile tall and its outline; eight different facings; an eight-frame walk; breathing and blinking change the standing frame; your sword shows on your back; townsfolk turn to look at you; the lantern hangs at your belt by day, at dusk you unhook it, lift it, strike a spark and hold it out, and the night\'s light then comes from it; in the morning you blow it out and hang it back; indoors it stays at your belt', async () => {
+    const r = await owTest(async ({ X, o, W, until, shut, begin }) => {
+      const F = X('hero2Frame'), pal = X('townHeroPal')('traveler'), sig = cv => cv.toDataURL(), f0 = F(pal, 's', {}); o.size = f0.width + 'x' + f0.height;
+      { const d = f0.getContext('2d').getImageData(0, 0, f0.width, f0.height).data; let t = -1, b = -1; for (let y = 0; y < f0.height; y++) for (let x = 0; x < f0.width; x++) if (d[(y * f0.width + x) * 4 + 3]) { if (t < 0) t = y; b = y; } o.tall = b - t + 1; }
+      o.faces = new Set(['s', 'se', 'e', 'ne', 'n', 'nw', 'w', 'sw'].map(f => sig(F(pal, f, {})))).size;
+      { const w = [0, 1, 2, 3, 4, 5, 6, 7].map(i => sig(F(pal, 'se', { pose: 'walk', ph: i }))); o.walk = w.map(s => w.indexOf(s)).join(); }   // a stride, passing, the other stride, passing (the two passings of each half match)
+      o.idle = sig(F(pal, 's', {})) !== sig(F(pal, 's', { low: 1 })) && sig(F(pal, 's', {})) !== sig(F(pal, 's', { blink: 1 }));
+      o.sword = sig(F(pal, 'n', { sword: 1 })) !== sig(F(pal, 'n', {}));
+      const L = X('owHeroLook'), MS = X('OW_LAMP_MS'), R = { face: 's' }, day = { clock: 60 }, night = { clock: 300 }, at = (st, t, ind) => { const a = L(R, st, t, ind); return a.o.lamp.at + (a.o.lamp.lit ? '+' : '') + (a.o.lamp.spark ? '*' : '') + (a.o.lamp.puff ? '~' : ''); };
+      o.calm = X('owStill')();
+      o.dusk = [at(day, 1000), at(night, 5000), at(night, 5000 + MS * 0.3), at(night, 5000 + MS * 0.5), at(night, 5000 + MS * 1.1)].join(' ');
+      o.dawn = [at(day, 9000), at(day, 9000 + MS * 0.35), at(day, 9000 + MS * 1.1)].join(' ');
+      { const a = L({ face: 's' }, night, 0, true); o.inside = a.o.lamp.at + ' ' + a.light; }
+      await begin({ clock: 300 }); X('openWorld')(); await W(200); shut(); const r = X('owRun');
+      await until(() => r.lampAt && r.lampAt[2] >= 1, 5000); const Ls = X('owLights')(r, X('owState')(), 0, 0); o.light = !!r.lampAt && Ls[0][0] === r.lampAt[0] && Ls[0][1] === r.lampAt[1];
+      o.folk = X('owPersonLook')(3, r.x + 2, r.y, 1000).face + X('owPersonLook')(3, r.x, r.y - 2, 1000).face; });
+    return owCheck(r, { size: '22x26', tall: /^1[78]$/, faces: 8, walk: '0,1,2,1,0,5,6,5', idle: true, sword: true, calm: false, dusk: 'hip hip chest chest+* hold+', dawn: 'chest+ chest~ hip', inside: 'hip 0', light: true, folk: 'ws' }); });
+  await T('UI wilds 27', 'What people say: with the lighting off the bubble is the same parchment and serif as with it on, on a sharp canvas of its own, and gone when they stop; with the lighting on or off it stays on the part of the map you can see, even at the edge of the screen; there are lines for the hour, the weather and every land with townsfolk, and none of the old ones are gone', async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); const keep = X('settings').owLight; X('openWorld')(); await W(200); shut(); const r = X('owRun'), C = X('OW_CHATTER');
+      const edge = () => { const c = X('owCam')(r), b = r.cv.getBoundingClientRect(); return Math.floor(c[0] + (innerWidth - b.left) / b.width * r.vw) - 1; };
+      const inView = o2 => { const v = X('owChatView')(r, o2), d = o2.getContext('2d').getImageData(0, 0, o2.width, o2.height).data; let x0 = 1e9, x1 = -1; for (let y = 0; y < o2.height; y += 2) for (let x = 0; x < o2.width; x++) if (d[(y * o2.width + x) * 4 + 3] > 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; } return x1 >= 0 && x0 >= v[0] && x1 <= v[2]; };
+      X('settings').owLight = 'off'; X(`owChat = { G: owRun.G, x: ${edge()}, y: owRun.y, text: 'Light your lantern, traveller.', t0: performance.now() - 500, until: performance.now() + 60000 }`); await W(300);
+      const oc = document.querySelector('#wildsRoot .ow-chat'); o.off = !!oc && oc.style.display === 'block' && inView(oc);
+      X('owChat = null'); await W(200); o.gone = !!oc && !oc.getContext('2d').getImageData(0, 0, oc.width, oc.height).data.some((v, i) => i % 4 === 3 && v);
+      X('settings').owLight = 'full'; X('OW_HD').eased = false; X(`owChat = { G: owRun.G, x: ${edge()}, y: owRun.y, text: 'Light your lantern, traveller.', t0: performance.now() - 500, until: performance.now() + 60000 }`); await W(300);
+      const hd = document.querySelector('#wildsRoot .ow-hd:not(.ow-chat)'); X('owDraw')(performance.now()); o.on = !!hd && oc.style.display === 'none';
+      X('owChat = null'); X('settings').owLight = keep;
+      o.lines = ['dusk', 'rain', 'snow', 'fog', 'G', 'R', 'W', 'B', 'U', 'F', 'A', 'P'].every(k => (C[k] || []).length > 0) && C.K.includes('Hydrate!') && C.any.includes('Busy, busy.'); });
+    return owCheck(r, { off: true, gone: true, on: true, lines: true }); });
+  // v0.99.166 the owner: "The towns should have street lamps where people stand", and "we can just apply the updated hero model for now and leave the creatures the same"
+  await T('UI wilds 28', 'Street lamps and the battle hero: everyone standing outdoors in a town has a street lamp within two tiles (the fisher at the end of the Saltwind pier one on the pier), which you cannot walk through, and every one of them can still be walked up to; in a battle you are the new figure (its 22 x 26 frame, facing the foes) while the creatures keep their art', async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      await begin({ clock: 60 }); X('openWorld')(); await W(200); shut(); const G = X('owRun').G, Wd = X('wwWorld')(), st = X('owState')();
+      const folk = Object.keys(Wd.npcs).map(k => k.split(',').map(Number)).filter(([x, y]) => X('wwRegionAt')(x, y).town), lamp = [];
+      for (const [x, y] of folk) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if ((Wd.g[y + b] || [])[x + a] === 'l') lamp.push([x + a, y + b]);
+      o.lamps = folk.length + ' ' + folk.every(([x, y]) => lamp.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2)) + ' ' + lamp.every(([x, y]) => X('owSolid')(G, st, x, y));
+      o.reach = folk.every(([x, y]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => '.=,*B'.includes((Wd.g[y + b] || [])[x + a])));
+      const el = X('wildsHeroEl')({ hits: [], life: 20, phase: 'main' }, { x: 100, y: 100, w: 40, s: 40 }), cv = el.querySelector('canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; o.hero = cv.width + 'x' + cv.height + ' ' + (n > 120) + ' ' + cv.classList.contains('wd-spr2'); });
+    return owCheck(r, { lamps: '5 true true', reach: true, hero: '22x26 true true' }); });
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
       const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };

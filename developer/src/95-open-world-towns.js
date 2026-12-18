@@ -212,7 +212,7 @@ const OW_FOLK_CV = new Map();
 function owFolk(name, land, ts, x, y) {
   const key = name + '|' + land; let F = OW_FOLK_CV.get(key);
   if (!F) { F = owFolkMake(name, land, key); OW_FOLK_CV.set(key, F); } if (F.cv) return F.cv;
-  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair }));
+  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair, sword: F.top === 'helm' }));
   if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; g.ss = cv.ss; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
 }
 const OW_FOLK_GHOST = new WeakMap();

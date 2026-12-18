@@ -767,7 +767,7 @@ function wildsDrawMap(cv, st, at) {
   });
   const [hx, hy] = at, r = { G, dir: 'down', moving: null, step: 0 }, fr = TOWN_HERO.down[0], pal = townHeroPal();
   if (owLightLive()) owDrawHeroShadow(ctx, r, clk, hx * TS, hy * TS, fr, pal, false); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx * TS + 3, hy * TS + 13, 10, 3); }
-  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', {})), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
+  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', { sword: 1 })), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
   // the light layer, while the trail is on screen
   const run = { cv, G }, V = { key: 'trail', ox: 0, oy: 0, out: true, clock: clk.clock, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T', lights: () => [[hx * TS + 8, hy * TS + 8, clk.lantern ? 86 : 50]], lantern: [hx * TS + 8, hy * TS + 8] };
   const frame = ts => { if (!cv.isConnected) { if (run.hd) run.hd.remove(); return; } const o = owHdCanvas(run); if (o) owLightLayer(o, cv, Object.assign(V, { ts }), ts); requestAnimationFrame(frame); };
@@ -1009,8 +1009,9 @@ function wildsUnitEl(D, c, at, ghost) {
 }
 // you, at the far right facing the enemies, in the outfit you wear in town
 function wildsHeroEl(D, at) {
-  const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'wd-spr';
-  townSprite(cv.getContext('2d'), TOWN_HERO.side[0], townHeroPal(), 0, 0, 1, true);
+  // v0.99.166 the new figure (the owner: "we can just apply the updated hero model for now and leave the creatures the same"), facing the foes, sword on its back
+  const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = HERO2_W; cv.height = HERO2_H; cv.className = 'wd-spr wd-spr2';
+  cv.getContext('2d').drawImage(hero2Frame(townHeroPal(), 'w', { sword: 1 }), 0, 0);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
     h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
     (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136

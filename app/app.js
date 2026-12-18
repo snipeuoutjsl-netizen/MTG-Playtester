@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.165';
+const APP_VERSION = '0.99.166';
 const CHANGELOG = [
+  { v: '0.99.166', title: 'New people, eight directions and a lantern', notes: ["NEW PEOPLE: you and everyone in the Open World and Alexandria have a new look, picked by you from several tries: one tile tall like the trees and fence posts around them, shaded in three flat tones like the tiles with a soft outline, built so all eight directions are the same person turned. You carry a sword on your back. Townsfolk wear what fits their trade (helms for guards and knights, straw hats for farmers and fishers, hoods for trappers and foresters) and have different hairstyles.","ALIVE: standing still you breathe and blink, and townsfolk do too, each in their own time, and turn to look at you when you come close. Walking is an eight-frame stride.","EIGHT DIRECTIONS: hold two arrows (or WASD keys) together, press two D-pad arrows or tilt the stick to walk diagonally. A diagonal never cuts a corner: with one side blocked you slide along the other. Tapping a spot to walk there takes diagonal shortcuts too. A diagonal step covers more ground, so it takes a little longer.","THE LANTERN: by day it hangs at your belt. As night falls you unhook it, lift it, strike a spark and hold it out, and the night's light now comes from the lantern in your hand, swaying as you walk. In the morning you blow it out and hang it back. The Lantern from Thraben's shop makes it brass and lights further. Indoors it stays at your belt; with Calm motion it just appears.","IN BATTLE you are the new figure too, facing the foes with your sword on your back. The creatures keep their look for now.", "STREET LAMPS: everyone standing outdoors in a town now has a street lamp beside them (the fisher at the end of the Saltwind pier has one on the pier). They light up at night, and none of them closes a way.", "TOWN TITLE CARDS: coming into a town, its name appears large across the screen between thin gold lines, with its plane and land under it, then fades away. Alexandria has one too.","SPEECH AND CONVERSATIONS: what people say over their heads is on a lighter, see-through parchment with a thinner border, and with Lighting set to Off it now uses the same parchment and serif (it was a blurry monospace) and stays on screen at the edges. Talking with someone opens a parchment scroll in the same style. People have more to say: about the hour, the weather, and their own land.","FIXES: stepping from the Open World into a town no longer causes a hidden error."] },
   { v: '0.99.165', title: 'Elixirs in fights, softer light and easy-to-read speech', notes: ["SPEECH YOU CAN READ: what people in the Open World say now appears on a parchment bubble in a storybook serif, written sharp at your screen's own resolution over the light (it was tiny pixel text, smeared by the light layer).", "SOFTER LIGHT: the shafts of light are soft-edged, fainter and fewer, and there are none in rain, snow, fog, a sandstorm or ash, when the motes stop too and the warm sunlight fades. The light layer is shown pixel-sharp, and the night is drawn at half size to use less memory.", "ELIXIRS IN FIGHTS: in an Open World fight the Bag now holds your Elixirs too. Choose one and pick a card you have used on this expedition, before this fight or in it: every used copy is shuffled back into your library and no longer counts as used. Like a Potion, it costs no mana and no turn."] },
   { v: '0.99.164', title: 'Light in Alexandria and on the Wilds trail', notes: ["THE LIGHT STAYS PUT: motes, fireflies, falling leaves and shafts of light now stay where they are on the map as you walk, the way the birds do, instead of sliding along with the screen. Leaves fall from the trees around you and lie a moment before they fade; fireflies wander; shafts of light stand on the ground and brighten and fade as clouds pass.", "ALEXANDRIA TOWN, REBUILT: the town is now drawn the way the Open World is: its houses are built in the Open World's style in each place's colours, a paved square holds a new fountain, lamps stand along the roads, and the pier is planked. Everything casts the same pixel shadows, and the light layer lies over the town. The town keeps the Open World's time of day: come back at night and the windows, doors and lamps are lit.", "THE WILDS TRAIL, REBUILT: the trail's seven lands are drawn as lands of the Open World (the forest's trees, the goblins' tents, the bog's dead trees and pools, the hills, the grey crags, the wurm's rocky den and the snowy firs of Dragon peak), meeting raggedly, with shadows and the light layer."] },
   { v: '0.99.163', title: 'Light over the Open World', notes: ["SHADOWS: everything standing in the Open World casts a shadow of its own shape, in the map's own pixels: houses, trees, wells, waystones, lamps, signs, stalls, statues and the people, and you too. The sun moves through the day: shadows fall to the west in the morning, short at noon and long to the east at dusk, and only faintly under the moon. Houses, walls, cliffs and trees stand there in three dimensions: their sides and backs, though out of sight, cast shadow too, so a house in the morning shades the whole of its west side, and a building's shadow falls across the well beside it. Smoke and flames cast none.", "LIGHT: soft cloud shadows drift over the ground, bright things glow a little, the morning and evening light is warm, soft shafts of light lean with the sun, the water glints, motes drift by day and fireflies and embers by night, leaves fall, and the top and bottom of the view soften like a lens. At night the lamps, fires and doors and your lantern light the dark smoothly.", "LIGHTING in the Start menu: Full, Simple (shadows and the light of lamps at night) or Off (the map as before). If Full is too slow on a device it eases to Simple by itself. Calm motion (Settings, Accessibility) keeps the light still."] },
@@ -20496,12 +20497,13 @@ function openTown() {
       dkTab(), h('button', { class: 'town-btn', text: 'Places', onclick: townPlaces }), h('button', { class: 'town-btn', text: 'Leave town', onclick: closeTown })),
     h('div', { class: 'town-view' }, stage), pad, h('div', { class: 'town-say', id: 'townSay', 'aria-live': 'polite' }));
   document.body.append(root); document.body.classList.add('town-on');
+  setTimeout(() => owTitleCard(document.getElementById('townRoot'), 'Alexandria', 'The town at the start of every road'), 250);   // v0.99.166 its title card
   townRun = { x: t.x, y: t.y, fx: t.x, fy: t.y, dir: t.dir, step: 0, moving: null, path: [], held: null, raf: 0, last: 0, cv, view: root.querySelector('.town-view'), stage, follow: false, pal: townHeroPal(), G: townOwGrid(), vw: TOWN_W, vh: TOWN_H };
   townLayout(); requestAnimationFrame(townLayout); window.addEventListener('resize', townSettle); document.addEventListener('visibilitychange', townSettle);
   if (window.ResizeObserver) { townRun.ro = new ResizeObserver(() => townLayout()); townRun.ro.observe(townRun.view, { box: 'border-box' }); }
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const tx = Math.floor((e.clientX - r.left) / r.width * TOWN_W), ty = Math.floor((e.clientY - r.top) / r.height * TOWN_H); const door = townDoorAt(tx, ty) || (townPlaceAt(tx, ty) ? (() => { const p = townPlaceAt(tx, ty); return { door: p.door }; })() : null); if (door && door.door) townWalkTo(door.door[0], door.door[1], true); else if (townDoorAt(tx, ty)) townWalkTo(tx, ty, true); else townWalkTo(tx, ty, false); });
   townHud(); townSay(`Welcome to Alexandria. You have ${t.coins} coins. Walk to a door to go in.`);
-  const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); townRun.raf = requestAnimationFrame(loop); };
+  const loop = ts => { if (!townRun) return; townStep(ts); townDraw(ts); if (townRun) townRun.raf = requestAnimationFrame(loop); };   // v0.99.166 a step can leave town
   townRun.raf = requestAnimationFrame(loop);
 }
 function closeTown() {
@@ -21709,7 +21711,7 @@ function wildsDrawMap(cv, st, at) {
   });
   const [hx, hy] = at, r = { G, dir: 'down', moving: null, step: 0 }, fr = TOWN_HERO.down[0], pal = townHeroPal();
   if (owLightLive()) owDrawHeroShadow(ctx, r, clk, hx * TS, hy * TS, fr, pal, false); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx * TS + 3, hy * TS + 13, 10, 3); }
-  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', {})), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
+  void fr; ctx.drawImage(hero2Lo(hero2Frame(pal, 's', { sword: 1 })), hx * TS + HERO2_DX, hy * TS + HERO2_DY);   // v0.99.166 the new figure
   // the light layer, while the trail is on screen
   const run = { cv, G }, V = { key: 'trail', ox: 0, oy: 0, out: true, clock: clk.clock, water: (x, y) => (G.g[y] || [])[x] === '~', tree: (x, y) => (G.g[y] || [])[x] === 'T', lights: () => [[hx * TS + 8, hy * TS + 8, clk.lantern ? 86 : 50]], lantern: [hx * TS + 8, hy * TS + 8] };
   const frame = ts => { if (!cv.isConnected) { if (run.hd) run.hd.remove(); return; } const o = owHdCanvas(run); if (o) owLightLayer(o, cv, Object.assign(V, { ts }), ts); requestAnimationFrame(frame); };
@@ -21951,8 +21953,9 @@ function wildsUnitEl(D, c, at, ghost) {
 }
 // you, at the far right facing the enemies, in the outfit you wear in town
 function wildsHeroEl(D, at) {
-  const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; cv.className = 'wd-spr';
-  townSprite(cv.getContext('2d'), TOWN_HERO.side[0], townHeroPal(), 0, 0, 1, true);
+  // v0.99.166 the new figure (the owner: "we can just apply the updated hero model for now and leave the creatures the same"), facing the foes, sword on its back
+  const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = HERO2_W; cv.height = HERO2_H; cv.className = 'wd-spr wd-spr2';
+  cv.getContext('2d').drawImage(hero2Frame(townHeroPal(), 'w', { sword: 1 }), 0, 0);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
     h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
     (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136
@@ -22527,18 +22530,39 @@ function owCritterArt(ctx, kind, px, py, flip, frame, moving, land) {
 // ---- now and then, someone near you says something
 const OW_CHATTER = { any: ['♪', '…', 'Hm?', 'Lovely day.', 'Hello!', '♪ ♫', 'Busy, busy.', 'Morning!'], night: ['zZ', 'Yawn…', 'Late, isn’t it?', 'zZz'],
   X: ['Safe travels!', 'Mind the grass.'], J: ['For the Families!', 'Serra watch over us.', 'Polish your armour!'], O: ['Seen my scarecrow?', 'Mind the boggarts!', 'Fresh bread!'],
-  Q: ['Fair winds!', 'The hedrons hum.', 'Fish for sale!'], M: ['Did you hear that?', 'Silver keeps them off.', 'Lock your door.'], K: ['Hot one today.', 'Hydrate!', 'The trials begin soon.'] };
+  Q: ['Fair winds!', 'The hedrons hum.', 'Fish for sale!'], M: ['Did you hear that?', 'Silver keeps them off.', 'Lock your door.'], K: ['Hot one today.', 'Hydrate!', 'The trials begin soon.'],
+  // v0.99.166 more to say: the lands that had nothing of their own, the hour, the weather
+  G: ['The old trees remember.', 'Hush, the deer.'], R: ['Struck a good vein.', 'Mind the drop.'], W: ['Rain’s due.', 'Good soil, this.'], B: ['Ferry’s running.', 'River’s high.'],
+  U: ['They’re biting today.', 'Smell that salt.'], F: ['Fresh tracks out there.', 'Wolves about.'], A: ['Gears and grease!', 'Built it myself.'], P: ['Ruins further on.', 'Found a map once.'],
+  morning: ['Off to market.', 'Early start?', 'Fresh day.'], afternoon: ['Warm out.', 'Long road behind you?'], dusk: ['Getting dark.', 'Light your lantern, traveller.', 'Home before the moon.'],
+  rain: ['This rain…', 'Good for the crops.', 'Soaked through.'], snow: ['Cold enough for you?', 'Mind the ice.'], fog: ['Can’t see a thing.', 'Stay on the road.'], sand: ['Sand in everything.'], ash: ['The air tastes of ash.'],
+  any2: ['Off somewhere?', 'Good to see a new face.', 'Roads are busy today.', 'Safe roads to you.'] };
 let owChat = null, owChatNext = 2500;
+// v0.99.166 the bubble's own canvas when the lighting is off: the size of the map on screen, cleared each frame, the bubble written by owDrawChatHd
+function owChatSharp(r) {
+  let o = r.chatCv; if (!o || !o.isConnected) { o = r.chatCv = h('canvas', { class: 'ow-hd ow-chat', 'aria-hidden': 'true' }); r.cv.after(o); }
+  const b = r.cv.getBoundingClientRect(), pb = r.cv.parentNode.getBoundingClientRect(), par = r.cv.parentNode, dpr = Math.min(1.5, devicePixelRatio || 1), W = Math.max(1, Math.round(b.width * dpr)), H = Math.max(1, Math.round(b.height * dpr));
+  if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  Object.assign(o.style, { display: 'block', left: (b.left - pb.left - par.clientLeft) + 'px', top: (b.top - pb.top - par.clientTop) + 'px', width: b.width + 'px', height: b.height + 'px' });
+  o.getContext('2d').clearRect(0, 0, W, H); owDrawChatHd(o, W / (r.vw * TS), W, owChatView(r, o)); return true;
+}
+// the part of the map's canvas that is on screen, in the pixels of o (the canvas covers the screen, so an edge can fall off it)
+function owChatView(r, o) {
+  const b = r.cv.getBoundingClientRect(), f = o.width / Math.max(1, b.width), vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
+  return [Math.max(0, -b.left) * f, Math.max(0, -b.top) * f, Math.min(b.width, vw - b.left) * f, Math.min(b.height, vh - b.top) * f];
+}
 function owDrawChatter(ctx, r, st, ox, oy, ts) {
   const G = r.G, npcs = G.inside ? G.npcs : G.dg ? null : G.W.npcs; if (!npcs) return;
   if (owChat && (ts > owChat.until || owChat.G !== G)) owChat = null;
   if (!owChat && ts > owChatNext) { owChatNext = ts + 3500 + Math.random() * 3500;
     const near = Object.entries(npcs).map(([k, p]) => [k.split(',').map(Number), p]).filter(([[x, y], p]) => Math.max(Math.abs(x - r.x), Math.abs(y - r.y)) <= 5 && !p.role && !owQuestMark(p, G.inside ? G.inside[0] : wwRegionAt(x, y).id, st));
     if (near.length) { const [[x, y]] = near[Math.floor(Math.random() * near.length)], land = G.inside ? G.inside[0] : wwRegionAt(x, y).id, night = owIsNight(st) && !G.inside;
-      const pool = night ? OW_CHATTER.night : OW_CHATTER.any.concat(OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState())); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+      const wx = G.inside ? '' : owWeatherHere(st), pool = night ? OW_CHATTER.night.concat(OW_CHATTER[wx] || []) : OW_CHATTER.any.concat(OW_CHATTER.any2, OW_CHATTER[land] || [], OW_CHATTER[land] || [], owRenownChat(owState()), owRenownChat(owState()), OW_CHATTER[owHour(st.clock || 0)] || [], OW_CHATTER[wx] || [], OW_CHATTER[wx] || []); owChat = { G, x, y, text: pool[Math.floor(Math.random() * pool.length)], t0: ts, until: ts + 2800 }; } }
+  if (r.chatCv) { if (owLightLive()) r.chatCv.style.display = 'none'; else if (!owChat) r.chatCv.getContext('2d').clearRect(0, 0, r.chatCv.width, r.chatCv.height); }
   if (!owChat) return;
   const px = owChat.x * TS - ox + 8, py = owChat.y * TS - oy - 6, k = Math.min(1, (ts - owChat.t0) / 140);
-  if (owLightLive()) { owChat.hd = { px, py, k }; return; }   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
+  owChat.hd = { px, py, k }; if (owLightLive()) return;   // v0.99.165 with the lighting on, the light layer writes it at the screen's own sharpness (owDrawChatHd)
+  if (owChatSharp(r)) return;   // v0.99.166 with it off, the same parchment bubble on a sharp canvas of its own (the old one was a blurry monospace)
   ctx.save(); ctx.font = 'bold 7px monospace'; const w = Math.ceil(ctx.measureText(owChat.text).width) + 8, x = Math.max(1, Math.min(r.vw * TS - w - 1, Math.round(px - w / 2))), y = Math.round(py - 10 - (1 - k) * 3);
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
@@ -22550,9 +22574,11 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
 //   a cape, arms with hands, legs with boots, and the lantern), lit from the upper left like the map's sun, and turned into pixels: each pixel
 //   takes one of four shades of its colour, then the edge gets a dark line in a shade of what it borders, and a step inside the figure (an arm
 //   in front of the body) a softer one. So every direction of the eight is the same figure turned, and the walk swings real legs and arms.
-// - 18 to 20 pixels tall on the map's 16-pixel tiles, so they fit the world (the owner: not too tall); the feet on the tile's foot, in a 22 x 26 frame.
-// - The owner's second steer: Adventures of Elliot as the reference (its general look only): big heads with big eyes, strong shapes from hair, hoods
-//   and hats, soft shading. FIG_STYLES holds the four looks offered (A hooded, B wide-brim hat, C bold ink outline, D storybook); FIG_STYLE is the one in use.
+// - 16 pixels tall and a pixel of outline (a tile, like a tree or a fence post), the feet on the tile's foot, in a 22 x 26 frame.
+// - The owner's steers: Adventures of Elliot and HD-2D games as the reference (their general look only), and the people must fit the world, in size
+//   and in look, not stand out. Of the looks tried (hooded, wide-brim hat, bold ink outline, storybook, kitted out, double detail) the owner chose
+//   'one tile tall, clean' with the kitted-out look's sword on the back: three flat tones like the tiles, a soft coloured outline. FIG_STYLES keeps
+//   the shape numbers of the look in use (FIG_STYLE); the builder still takes the others' switches (hoods, hats, a coat, double density).
 // - The palette letters are the outfits' own (h hair, f skin, k eyes, r clothes, R trim, b boots); the trousers, the cape and the shades are
 //   worked out from them, so every outfit and every townsperson gets them.
 // - Standing still you breathe (the body dips a pixel and rises) and blink now and then; walking is an eight-frame cycle: a stride, passing,
@@ -22566,15 +22592,7 @@ const FIG_YAW = { s: 0, se: 45, e: 90, ne: 135, n: 180, nw: 225, w: 270, sw: 315
 const FIG_LIGHT = (() => { const v = [-0.55, 0.7, 0.55], n = Math.hypot(...v); return v.map(x => x / n); })(), FIG_TILT = 0.2;   // the light from the upper left; the camera looks down a little
 // the looks to choose from (the owner's pick decides): proportions in pixels, eyes, hair, what is on the head, shading and outline
 const FIG_STYLES = {
-  A: { name: 'Hooded wanderer', leg: 4.2, torso: 4.6, head: 4.7, tw: 2.7, eyes: 'big', hair: 'tufts', top: 'hood', shades: 4, dither: false, line: -0.62, inner: true, scarf: false },
-  B: { name: 'Wide-brim traveller', leg: 4.0, torso: 4.4, head: 4.6, tw: 2.6, eyes: 'big', hair: 'tufts', top: 'hat', shades: 5, dither: true, line: -0.6, inner: true, scarf: true },
-  C: { name: 'Bold adventurer', leg: 4.4, torso: 4.6, head: 4.9, tw: 2.8, eyes: 'big', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: true },
-  E: { name: 'Bold adventurer, kitted out', leg: 4.4, torso: 4.6, head: 4.6, tw: 2.8, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: false, collar: true, gear: true, hue: true, hairTex: true },
-  F: { name: 'Bold adventurer, taller and kitted out', leg: 5.2, torso: 5.0, head: 4.1, tw: 2.7, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: 'ink', inner: true, scarf: false, collar: true, gear: true, hue: true, hairTex: true },
-  G: { name: 'HD adventurer', ss: 2, leg: 6.2, torso: 5.6, head: 3.55, tw: 2.55, eyes: 'hd', hair: 'spiky', top: null, shades: 5, dither: false, line: -0.72, inner: true, scarf: true, collar: false, gear: true, hue: true, hairTex: true, coat: true },
-  H: { name: 'Fits the world', leg: 4.3, torso: 4.5, head: 4.2, tw: 2.6, eyes: 'small', hair: 'spiky', top: null, shades: 3, dither: false, line: -0.5, inner: false, scarf: true, collar: false, gear: true, hue: true, hairTex: true, coat: true },
-  I: { name: 'One tile tall, clean', leg: 3.4, torso: 3.9, head: 3.9, tw: 2.45, eyes: 'small', hair: 'tufts', top: null, shades: 3, dither: false, line: -0.5, inner: false, scarf: true, collar: false, gear: false, hue: true, hairTex: false, coat: false },
-  D: { name: 'Storybook', leg: 4.6, torso: 5.0, head: 4.4, tw: 2.6, eyes: 'soft', hair: 'tufts', top: null, shades: 5, dither: true, line: -0.4, inner: false, scarf: true, longcape: true },
+  I: { name: 'One tile tall, clean, with a sword', leg: 3.4, torso: 3.9, head: 3.9, tw: 2.45, eyes: 'small', hair: 'tufts', top: null, shades: 3, dither: false, line: -0.5, inner: false, scarf: true, collar: false, gear: false, hue: true, hairTex: false, coat: false },
 };
 let FIG_STYLE = 'I';
 // the frame: o = { pose 'walk' (ph 0-7) or standing (low: breathing out, blink), lamp: { at 'hip' | 'chest' | 'hold', lit, spark, puff 1-2 }, long }
@@ -22586,7 +22604,7 @@ const hero2Put = (ctx, cv, x, y) => ctx.drawImage(cv, x, y, HERO2_W, HERO2_H);
 function hero2Lo(cv) { if (!(cv.ss > 1)) return cv; if (!cv.lo) { const c = document.createElement('canvas'); c.width = HERO2_W; c.height = HERO2_H; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, HERO2_W, HERO2_H); cv.lo = c; } return cv.lo; }
 function hero2Frame(pal, face, o) {
   o = o || {}; const L = o.lamp;
-  const key = [FIG_STYLE, pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0, o.top === undefined ? '-' : o.top || '', o.hair || ''].join('|');
+  const key = [FIG_STYLE, pal.r, pal.h, pal.f, pal.R, pal.b, pal.k, pal.brass ? 1 : 0, face, o.pose === 'walk' ? o.ph % 8 : 'i', o.low ? 1 : 0, o.blink ? 1 : 0, L ? [L.at, L.lit ? 1 : 0, L.spark ? 1 : 0, L.puff || 0].join('.') : '', o.long ? 1 : 0, o.top === undefined ? '-' : o.top || '', o.hair || '', o.sword ? 1 : 0].join('|');
   let cv = HERO2_CV.get(key); if (!cv) { cv = figRender(pal, face, o, FIG_STYLES[FIG_STYLE] || FIG_STYLES.A); if (HERO2_CV.size > 2000) HERO2_CV.clear(); HERO2_CV.set(key, cv); } return cv;
 }
 function figTone(hex, k) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], to = k < 0 ? [34, 26, 64] : [255, 238, 190], t = Math.min(1, Math.abs(k) * (k < 0 ? 1.12 : 1.0));
@@ -22611,9 +22629,10 @@ function figRender(pal, face, o, S) {
   for (const sd of [-1, 1]) { const ang = (walk && !(holds && sd === 1) ? -sd * a * 0.55 : 0) + (holds && sd === 1 ? (Lm.at === 'chest' ? -1.25 : -0.35) : 0), piv = [sd * (tw + 0.7), neck - 0.6 + B, 0], rot = ang ? { ang, piv } : null;   // the arms swing against the legs
     add([sd * (tw + 0.75), neck - S.torso * 0.42 + B, 0], [0.95, S.torso * 0.42, 1.0], 'r', rot); add([sd * (tw + 0.8), neck - S.torso * 0.85 + B, 0.1], [0.9, 0.9, 0.9], S.gear ? 'gl' : 'f', rot); }
   if (S.collar) add([0, neck + 0.35 + B, -1.1], [tw * 0.95, 1.0, tw * 0.8], 'collar');   // the hood, folded down at the back of the neck
-  if (S.gear) { add([-(tw + 0.55), hip + 0.5 + B, 0.35], [0.8, 1.05, 1.15], 'sat');
-    const sa = 0.7, sc = [0.3, hip + S.torso * 0.45 + B, -tw * 0.72 - 0.55], at = k => [sc[0] - Math.sin(sa) * k, sc[1] + Math.cos(sa) * k, sc[2]], zr = c => ({ ang: sa, piv: c, ax: 'z' });   // the sword on your back, hilt over the right shoulder
-    add(sc, [0.5, 4.3, 0.45], 'scab', zr(sc)); const g = at(4.1); add(g, [1.25, 0.32, 0.42], 'st', zr(g)); const h = at(5.2); add(h, [0.4, 1.0, 0.4], 'hilt', zr(h)); const pm = at(6.3); add(pm, [0.45, 0.45, 0.45], 'st'); }
+  if (S.gear) add([-(tw + 0.55), hip + 0.5 + B, 0.35], [0.8, 1.05, 1.15], 'sat');
+  if (S.gear || o.sword) { const f = S.torso / 4.6;
+    const sa = 0.7, sc = [0.3, hip + S.torso * 0.45 + B, -tw * 0.72 - 0.5], at = k => [sc[0] - Math.sin(sa) * k, sc[1] + Math.cos(sa) * k, sc[2]], zr = c => ({ ang: sa, piv: c, ax: 'z' });   // the sword on your back, hilt over the right shoulder
+    add(sc, [0.5, 4.3 * f, 0.45], 'scab', zr(sc)); const g = at(4.1 * f); add(g, [1.25, 0.32, 0.42], 'st', zr(g)); const h = at(5.2 * f); add(h, [0.4, 1.0 * f, 0.4], 'hilt', zr(h)); const pm = at(6.3 * f); add(pm, [0.45, 0.45, 0.45], 'st'); }
   add(hc, [HR, HR * 0.98, HR * 0.92], 'head');
   const T = (x, y, z, r, m) => add([hc[0] + x * HR, hc[1] + y * HR, hc[2] + z * HR], [r * HR, r * HR, r * HR], m || 'h');
   if (top !== 'hood' && top !== 'helm') add([hc[0], hc[1] + HR * 0.22, hc[2] - HR * 0.18], [HR * 1.06, HR * 0.95, HR * 1.02], 'hair');
@@ -22664,7 +22683,8 @@ function figRender(pal, face, o, S) {
 // what a part shows where the ray meets it (u: the point on its unit sphere, in its own space; +z its front, +y up)
 function figMat(m, u, o, S) {
   if (m === 'head') {
-    for (const sx of [-0.4, 0.4]) { const ex = (u[0] - sx) / (S.eyes === 'soft' ? 0.15 : S.eyes === 'small' ? 0.1 : S.eyes === 'hd' ? 0.085 : 0.19), ey = (u[1] + 0.08) / (o.blink ? 0.06 : S.eyes === 'soft' ? 0.2 : S.eyes === 'small' ? 0.2 : S.eyes === 'hd' ? 0.18 : 0.27);
+    if (!(o.blink && S.eyes === 'small')) for (const sx of [-0.4, 0.4]) {   // small eyes close right up when you blink
+      const ex = (u[0] - sx) / (S.eyes === 'soft' ? 0.15 : S.eyes === 'small' ? 0.1 : S.eyes === 'hd' ? 0.085 : 0.19), ey = (u[1] + 0.08) / (o.blink ? 0.06 : S.eyes === 'soft' ? 0.2 : S.eyes === 'small' ? 0.2 : S.eyes === 'hd' ? 0.18 : 0.27);
       if (u[2] > 0.4 && Math.abs(ex) <= 1 && Math.abs(ey) <= 1) { if (o.blink || S.eyes !== 'big') return 'k'; return ey > 0.35 ? 'k' : ex * (sx < 0 ? 1 : -1) < -0.1 && ey > -0.3 ? 'w' : 'i'; } }   // the eyes: a dark lid, the iris and a glint
     if (u[2] > 0.4 && Math.abs(Math.abs(u[0]) - 0.6) < 0.13 && u[1] < -0.3 && u[1] > -0.48 && S.eyes === 'big') return 'blush';
     if (u[1] > 0.5 - Math.max(0, -u[2]) * 1.3 - (Math.abs(u[0]) > 0.62 && u[2] < 0.15 ? 0.25 : 0)) return 'h';   // the hairline: lower at the back and the sides
@@ -22685,7 +22705,7 @@ function figMat(m, u, o, S) {
   return m;
 }
 // a figure in a square canvas, for a portrait (the menu, the wardrobe, a secret character's window)
-function hero2Portrait(pal, k, face) { k = (k || 1) * (FIG_STYLES[FIG_STYLE].ss || 1); const s = 26, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', {}), 2 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
+function hero2Portrait(pal, k, face) { k = (k || 1) * (FIG_STYLES[FIG_STYLE].ss || 1); const s = 26, cv = document.createElement('canvas'); cv.width = cv.height = s * k; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(hero2Frame(pal, face || 's', { sword: 1 }), 2 * k, 0, HERO2_W * k, HERO2_H * k); return cv; }
 // ---- walking in 8 directions
 const OW_DIR8 = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], 'up-left': [-1, -1], 'up-right': [1, -1], 'down-left': [-1, 1], 'down-right': [1, 1] };
 const OW_FACE = { up: 'n', down: 's', left: 'w', right: 'e', 'up-left': 'nw', 'up-right': 'ne', 'down-left': 'sw', 'down-right': 'se' };
@@ -22722,7 +22742,7 @@ function owHeroLook(r, st, ts, indoors) {
     else if (k < 0.75) { o.lamp = { at: 'chest', lit: 1 }; light = 1 + 0.3 * Math.sin((k - 0.55) / 0.2 * Math.PI); } else { o.lamp = { at: 'hold', lit: 1 }; light = 1; } }
   else if (k < 0.25) { o.lamp = { at: 'chest', lit: 1 }; light = 1; } else if (k < 0.5) { o.lamp = { at: 'chest', puff: 1 }; light = Math.max(0, 1 - (k - 0.25) / 0.15); }
   else if (k < 0.7) { o.lamp = { at: 'chest', puff: 2 }; light = 0; } else { o.lamp = { at: 'hip' }; light = 0; }
-  return { face, o, light };
+  o.sword = 1; return { face, o, light };   // the sword on your back (the owner's pick)
 }
 // draw yourself (and your shadow) with your tile's corner at (hx, hy); keeps where the lantern's light is (r.lampAt: [x, y, strength]) for owLights
 const OW_SH_FIG = new WeakMap();
@@ -23753,21 +23773,22 @@ function owDrawLight(r, st, ts) {
   owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
     water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
     lights: () => owLights(r, st, ox, oy), lantern: owLampCut(r, [r.fx * TS - ox + 8, r.fy * TS - oy + 8]), grey: out && ['rain', 'snow', 'fog', 'sand', 'ash'].includes(owWeatherHere(st)) }, ts);
-  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width);
+  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width, owChatView(r, o));
 }
 // what a person says, written sharp over the light layer (in the map's pixels it was too small to read under the light): a storybook serif on
 // parchment, in a brown frame, with a tail down to whoever speaks (the owner's pick, 17 December 2026)
-function owDrawChatHd(o, S, vw) {
+function owDrawChatHd(o, S, vw, view) {   // view: [x0, y0, x1, y1], the part on screen (v0.99.166: it was kept inside the canvas, which can be wider than the screen)
+  const V = view || [0, 0, vw, o.height];
   const C = owChat && owChat.hd; if (!C) return; owChat.hd = null; const c = o.getContext('2d'), f = Math.max(14, Math.round(5.4 * S)), pad = Math.round(f * 0.62), u = Math.max(1, Math.round(f / 13));
   c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = C.k; c.font = `italic 600 ${f}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; c.textBaseline = 'middle';
-  const w = Math.ceil(c.measureText(owChat.text).width) + pad * 2, hh = Math.round(f * 1.55), px = Math.round(C.px * S), x = Math.max(6 * u, Math.min(vw - w - 6 * u, Math.round(px - w / 2))), y = Math.round(C.py * S - hh - 9 * u - (1 - C.k) * 3 * S);
-  const box = (x0, y0, w0, h0, r0) => { c.beginPath(); c.moveTo(x0 + r0, y0); c.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, r0); c.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, r0); c.arcTo(x0, y0 + h0, x0, y0, r0); c.arcTo(x0, y0, x0 + w0, y0, r0); c.closePath(); };
-  const tail = (d, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(px - 7 * u - d, y + hh - u); c.lineTo(px + 7 * u + d, y + hh - u); c.lineTo(px, y + hh + 8 * u + d * 1.4); c.closePath(); c.fill(); };
-  c.fillStyle = 'rgba(0,0,0,0.32)'; box(x + 3 * u, y + 4 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill();   // its shadow
-  c.fillStyle = '#1c1830'; box(x - 4 * u, y - 4 * u, w + 8 * u, hh + 8 * u, 7 * u); c.fill(); tail(4 * u, '#1c1830');   // the dark outline
-  c.fillStyle = '#6b4a22'; box(x - 2 * u, y - 2 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill(); tail(2 * u, '#6b4a22');   // the brown frame
-  const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, '#fbf1d8'); g.addColorStop(1, '#efdcae'); c.fillStyle = g; box(x, y, w, hh, 4 * u); c.fill(); tail(0, '#efdcae');   // the parchment
-  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 4 * u, y + u, w - 8 * u, u);   // a soft light along its top
+  const w = Math.ceil(c.measureText(owChat.text).width) + pad * 2, hh = Math.round(f * 1.55), px = Math.round(C.px * S), x = Math.max(V[0] + 6 * u, Math.min(V[2] - w - 6 * u, Math.round(px - w / 2))), y = Math.max(V[1] + 6 * u, Math.round(C.py * S - hh - 9 * u - (1 - C.k) * 3 * S));
+  // v0.99.166 (the owner: the back a little see-through, not the words, and a thinner dark border): the bubble and its tail are one shape, filled
+  // with parchment at 80%, then edged in brown and a thin dark line
+  const tx = Math.max(x + 10 * u, Math.min(x + w - 10 * u, px)), shape = () => { const r0 = 5 * u, y1 = y + hh; c.beginPath(); c.moveTo(x + r0, y); c.arcTo(x + w, y, x + w, y1, r0); c.arcTo(x + w, y1, x, y1, r0);
+    c.lineTo(tx + 6 * u, y1); c.lineTo(px, y1 + 8 * u); c.lineTo(tx - 6 * u, y1); c.arcTo(x, y1, x, y, r0); c.arcTo(x, y, x + w, y, r0); c.closePath(); };
+  c.save(); c.translate(2 * u, 3 * u); c.fillStyle = 'rgba(0,0,0,0.18)'; shape(); c.fill(); c.restore();   // a faint shadow
+  const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, 'rgba(251,241,216,0.8)'); g.addColorStop(1, 'rgba(239,220,174,0.8)'); c.fillStyle = g; shape(); c.fill();   // the parchment
+  c.lineJoin = 'round'; c.strokeStyle = 'rgba(28,24,48,0.85)'; c.lineWidth = 3 * u; shape(); c.stroke(); c.strokeStyle = '#7a5428'; c.lineWidth = 1.6 * u; shape(); c.stroke();   // the thin dark edge, the brown frame inside it
   c.fillStyle = '#2c1d0e'; c.fillText(owChat.text, x + pad, y + hh / 2 + u); c.restore();
 }
 // the light layer over any pixel scene (the Open World, Alexandria Town, the Wilds trail). o: the layer's canvas, laid over base (the scene's
@@ -24536,7 +24557,7 @@ const OW_FOLK_CV = new Map();
 function owFolk(name, land, ts, x, y) {
   const key = name + '|' + land; let F = OW_FOLK_CV.get(key);
   if (!F) { F = owFolkMake(name, land, key); OW_FOLK_CV.set(key, F); } if (F.cv) return F.cv;
-  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair }));
+  const { face, o } = ts == null ? { face: 's', o: {} } : owPersonLook(F.seed, x, y, ts), cv = hero2Frame(F.pal, face, Object.assign(o, { long: F.long, top: F.top, hair: F.hair, sword: F.top === 'helm' }));
   if (!F.ghost) return cv; let g = OW_FOLK_GHOST.get(cv); if (!g) { g = document.createElement('canvas'); g.width = cv.width; g.height = cv.height; g.ss = cv.ss; const c = g.getContext('2d'); c.globalAlpha = 0.72; c.drawImage(cv, 0, 0); OW_FOLK_GHOST.set(cv, g); } return g;
 }
 const OW_FOLK_GHOST = new WeakMap();
@@ -24922,6 +24943,17 @@ const WW_CAMP = [WW_RW + 7, WW_RH * 2 + 14];          // where you wake up after
 const WW_ARRIVE = [WW_RW + 14, WW_RH * 2 + 18];       // where you arrive from town (the road just inside the Crossroads' south edge)
 // a hash for the details drawn on a tile (the same every visit)
 const wwHash = (x, y, k) => { let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(k + 3, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// v0.99.166 a street lamp where people stand (the owner: "The towns should have street lamps where people stand"): beside each person outdoors in a
+// town, unless a lamp is already within two tiles, on open grass (a tile with at least three open tiles around it) or at the dead end of a pier (a fisher
+// at its end), so no way is ever closed
+function owLampsByFolk(W) {
+  const g = W.g, open = (x, y) => '.=,*'.includes((g[y] || [])[x] || 'T'), walk = (x, y) => '.=,*B'.includes((g[y] || [])[x] || 'T');
+  for (const k of Object.keys(W.npcs)) { const [x, y] = k.split(',').map(Number); if (!wwRegionAt(x, y).town) continue;
+    let near = false; for (let b = -2; b <= 2 && !near; b++) for (let a = -2; a <= 2; a++) if ((g[y + b] || [])[x + a] === 'l') { near = true; break; } if (near) continue;
+    for (const [a, b] of [[-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, c = (g[Y] || [])[X]; if (Math.floor(X / WW_RW) !== Math.floor(x / WW_RW) || Math.floor(Y / WW_RH) !== Math.floor(y / WW_RH)) continue;
+      const around = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([p, q]) => [X + p, Y + q]).filter(([p, q]) => p !== x || q !== y);
+      if (c === '.' && around.filter(([p, q]) => open(p, q)).length >= 3 || c === 'B' && around.filter(([p, q]) => walk(p, q)).length <= 1) { g[Y][X] = 'l'; break; } } }
+}
 // ---- the world, put together once from the lands' maps. signs, npcs, caches and legends: what is at 'x,y'; springs, doors and ways (waystones): where
 // each land's is. A chest's digit becomes '$' on the grid.
 let wwWorldCache = null;
@@ -24932,6 +24964,7 @@ function wwBuild() {
     L.map.forEach((row, yy) => [...row].forEach((c, xx) => { const x = x0 + xx, y = y0 + yy, k = x + ',' + y; g[y][x] = c;
       if (c === 'S' || c === 'q') W.signs[k] = L.signs[s++]; else if (c === 'd' && L.rooms && L.rooms[d]) { const id = reg.id + d++; W.rdoors[id] = [x, y]; W.doorAt[k] = id; } else if (c === 'N') W.npcs[k] = L.npcs[n++]; else if (c === '1' || c === '2') { g[y][x] = '$'; W.caches[k] = reg.id + c; } else if (c === 'L') W.legends[k] = reg.id;
       else if (c === 'V') W.springs[reg.id] = [x, y]; else if (c === 'D') W.doors[reg.id] = [x, y]; else if (c === 'Y') W.ways[reg.id] = [x, y]; })); }
+  owLampsByFolk(W);
   return W;
 }
 const wwRegionAt = (x, y) => WILDS_REGIONS.find(r => r.cell[0] === Math.floor(x / WW_RW) && r.cell[1] === Math.floor(y / WW_RH)) || WILDS_REGIONS[0];
@@ -25045,10 +25078,23 @@ function owSay(text) { wildsSay(text); }
 function owPlaceName(st) { if (st.dg) return WILDS_DUNGEONS[st.dg.id].name; if (st.room) return owRoom(st.room).name; const reg = wwRegionAt(st.x, st.y); return reg.town && reg.town !== reg.name && owInTown(st.x, st.y) ? `${reg.town}, ${owLow(reg.name)}` : reg.name; }
 // near a town's buildings (for the place's name)
 function owInTown(x, y) { const g = wwWorld().g; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = (g[y + b] || [])[x + a]; if (t === 'R' || t === 'd') return true; } return false; }
+// v0.99.166 coming into a town (the owner: "a pop up when entering a new area"): its name large across the middle of the screen, between two thin gold
+// rules, with its plane and land under it; it fades in, stays a moment and fades out. Once each time you come in (not again for a minute).
+const OW_CARD = { at: '', t: {} };
+function owTownCard(st) {
+  const reg = st.dg || st.room ? null : wwRegionAt(st.x, st.y), town = reg && reg.town && owInTown(st.x, st.y) ? reg.town : '';
+  if (town === OW_CARD.at) return false; OW_CARD.at = town; if (!town || Date.now() - (OW_CARD.t[town] || 0) < 60000) return false;
+  OW_CARD.t[town] = Date.now(); return owTitleCard(document.getElementById('wildsRoot'), town, [reg.plane, reg.name !== town ? reg.name : ''].filter(Boolean).join(' · '));
+}
+function owTitleCard(root, name, sub) {
+  if (!root) return false; const old = root.querySelector('.ow-card'); if (old) old.remove();
+  const el = h('div', { class: 'ow-card', role: 'status', 'aria-label': name + (sub ? ', ' + sub : '') }, h('i', { class: 'ow-card-rule' }), h('div', { class: 'ow-card-name', text: name }), sub ? h('div', { class: 'ow-card-sub', text: sub }) : null, h('i', { class: 'ow-card-rule' }));
+  root.append(el); setTimeout(() => el.remove(), 4600); return true;
+}
 function owHud() {
   const st = owState(), t = document.getElementById('owTitle'), c = document.getElementById('owCoins'), e = document.getElementById('owEmb');
   const w = document.getElementById('owTime'); if (w) { w.textContent = owTimeText(st) + owWeatherTag(st); w.title = owTimeNext(st) + (owWeatherHere(st) ? ` ${OW_WX[owWeatherHere(st)][0]} here today.` : ''); w.classList.toggle('night', owIsNight(st)); } owQuestNotice(st);
-  if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } }   // v0.99.158 the place's name shows for a moment
+  if (t) { const name = owPlaceName(st); if (t.textContent !== name) { t.textContent = name; const big = owTownCard(st); t.classList.remove('on'); if (!big) { void t.offsetWidth; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2600); } } }   // v0.99.158 the place's name shows for a moment (v0.99.166 a town gets its title card instead)
   const mb = document.getElementById('owMenuBtn'); if (mb) { const due = [owQuestsDue(st).length ? 'quests' : '', owPagesDue(st).length ? 'pages' : ''].filter(Boolean); mb.classList.toggle('due', due.length > 0); mb.dataset.due = due.join(' '); mb.setAttribute('aria-label', 'Menu' + (due.length ? ': ' + due.map(d => d === 'quests' ? 'a quest is ready to hand in' : 'a Bestiary reward is waiting').join(', ') : '')); }
   if (c) c.textContent = `● ${townState().coins} coins`; if (e) e.textContent = `Emblems ${owEmblems(st)}/5${st.repel ? ` · Repel ${st.repel}` : ''}`;
   const x = document.getElementById('owStat'); if (x) { const p = owExp(st); x.textContent = `Lv ${p.L} · ♥ ${p.life}/${p.max} · Cards ${p.avail}/${p.deckN} · Mana ${p.mana}`; x.title = `Level ${p.L}${p.next ? ` (${st.xp}/${p.next} experience to the next)` : ' (the highest)'}. Life ${p.life} of ${p.max}. ${p.avail} of your ${p.deckN} cards are left to cast until you rest. Your mana level: the next fight starts with ${p.mana}.`; }
@@ -25076,7 +25122,7 @@ function owView() {
   if (owSolid(owRun.G, st, owRun.x, owRun.y)) { const [ax, ay] = st.dg ? owDgStart(st.dg.id) : st.room ? owRoomStart(st.room) : WW_ARRIVE; owRun.x = owRun.fx = ax; owRun.y = owRun.fy = ay; }
   cv.addEventListener('click', e => { const r = owRun; if (!r) return; const b = cv.getBoundingClientRect(), cam = owCam(r), tx = Math.floor(cam[0] + (e.clientX - b.left) / b.width * r.vw), ty = Math.floor(cam[1] + (e.clientY - b.top) / b.height * r.vh); owWalkTo(tx, ty); });
   owHud();
-  const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); owRun.raf = requestAnimationFrame(loop); };
+  const loop = ts => { if (!owRun || owRun.cv !== cv) return; owStepFrame(ts); owDraw(ts); if (owRun && owRun.cv === cv) owRun.raf = requestAnimationFrame(loop); };   // v0.99.166 a step can leave the Open World (into a town): then stop
   owRun.raf = requestAnimationFrame(loop);
 }
 // ---- walking: a tile at a time (150 ms), like the town; walking into a sign, the shrine, the camp, a guard or a boss reads or uses it

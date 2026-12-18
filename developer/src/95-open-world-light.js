@@ -163,21 +163,22 @@ function owDrawLight(r, st, ts) {
   owLightLayer(o, r.cv, { key: 'ow:' + (G.dg || (G.inside ? 'in' : 'out')), ox, oy, out, clock: st.clock, ts,
     water: (x, y) => '~z'.includes(owTile(G, x, y)), tree: (x, y) => out && OW_TREEY.includes(owTile(G, x, y)),
     lights: () => owLights(r, st, ox, oy), lantern: owLampCut(r, [r.fx * TS - ox + 8, r.fy * TS - oy + 8]), grey: out && ['rain', 'snow', 'fog', 'sand', 'ash'].includes(owWeatherHere(st)) }, ts);
-  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width);
+  owDrawChatHd(o, o.width / (r.cv.width / (r.cv.ss || 1)), o.width, owChatView(r, o));
 }
 // what a person says, written sharp over the light layer (in the map's pixels it was too small to read under the light): a storybook serif on
 // parchment, in a brown frame, with a tail down to whoever speaks (the owner's pick, 17 December 2026)
-function owDrawChatHd(o, S, vw) {
+function owDrawChatHd(o, S, vw, view) {   // view: [x0, y0, x1, y1], the part on screen (v0.99.166: it was kept inside the canvas, which can be wider than the screen)
+  const V = view || [0, 0, vw, o.height];
   const C = owChat && owChat.hd; if (!C) return; owChat.hd = null; const c = o.getContext('2d'), f = Math.max(14, Math.round(5.4 * S)), pad = Math.round(f * 0.62), u = Math.max(1, Math.round(f / 13));
   c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = C.k; c.font = `italic 600 ${f}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; c.textBaseline = 'middle';
-  const w = Math.ceil(c.measureText(owChat.text).width) + pad * 2, hh = Math.round(f * 1.55), px = Math.round(C.px * S), x = Math.max(6 * u, Math.min(vw - w - 6 * u, Math.round(px - w / 2))), y = Math.round(C.py * S - hh - 9 * u - (1 - C.k) * 3 * S);
-  const box = (x0, y0, w0, h0, r0) => { c.beginPath(); c.moveTo(x0 + r0, y0); c.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, r0); c.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, r0); c.arcTo(x0, y0 + h0, x0, y0, r0); c.arcTo(x0, y0, x0 + w0, y0, r0); c.closePath(); };
-  const tail = (d, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(px - 7 * u - d, y + hh - u); c.lineTo(px + 7 * u + d, y + hh - u); c.lineTo(px, y + hh + 8 * u + d * 1.4); c.closePath(); c.fill(); };
-  c.fillStyle = 'rgba(0,0,0,0.32)'; box(x + 3 * u, y + 4 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill();   // its shadow
-  c.fillStyle = '#1c1830'; box(x - 4 * u, y - 4 * u, w + 8 * u, hh + 8 * u, 7 * u); c.fill(); tail(4 * u, '#1c1830');   // the dark outline
-  c.fillStyle = '#6b4a22'; box(x - 2 * u, y - 2 * u, w + 4 * u, hh + 4 * u, 6 * u); c.fill(); tail(2 * u, '#6b4a22');   // the brown frame
-  const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, '#fbf1d8'); g.addColorStop(1, '#efdcae'); c.fillStyle = g; box(x, y, w, hh, 4 * u); c.fill(); tail(0, '#efdcae');   // the parchment
-  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 4 * u, y + u, w - 8 * u, u);   // a soft light along its top
+  const w = Math.ceil(c.measureText(owChat.text).width) + pad * 2, hh = Math.round(f * 1.55), px = Math.round(C.px * S), x = Math.max(V[0] + 6 * u, Math.min(V[2] - w - 6 * u, Math.round(px - w / 2))), y = Math.max(V[1] + 6 * u, Math.round(C.py * S - hh - 9 * u - (1 - C.k) * 3 * S));
+  // v0.99.166 (the owner: the back a little see-through, not the words, and a thinner dark border): the bubble and its tail are one shape, filled
+  // with parchment at 80%, then edged in brown and a thin dark line
+  const tx = Math.max(x + 10 * u, Math.min(x + w - 10 * u, px)), shape = () => { const r0 = 5 * u, y1 = y + hh; c.beginPath(); c.moveTo(x + r0, y); c.arcTo(x + w, y, x + w, y1, r0); c.arcTo(x + w, y1, x, y1, r0);
+    c.lineTo(tx + 6 * u, y1); c.lineTo(px, y1 + 8 * u); c.lineTo(tx - 6 * u, y1); c.arcTo(x, y1, x, y, r0); c.arcTo(x, y, x + w, y, r0); c.closePath(); };
+  c.save(); c.translate(2 * u, 3 * u); c.fillStyle = 'rgba(0,0,0,0.18)'; shape(); c.fill(); c.restore();   // a faint shadow
+  const g = c.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, 'rgba(251,241,216,0.8)'); g.addColorStop(1, 'rgba(239,220,174,0.8)'); c.fillStyle = g; shape(); c.fill();   // the parchment
+  c.lineJoin = 'round'; c.strokeStyle = 'rgba(28,24,48,0.85)'; c.lineWidth = 3 * u; shape(); c.stroke(); c.strokeStyle = '#7a5428'; c.lineWidth = 1.6 * u; shape(); c.stroke();   // the thin dark edge, the brown frame inside it
   c.fillStyle = '#2c1d0e'; c.fillText(owChat.text, x + pad, y + hh / 2 + u); c.restore();
 }
 // the light layer over any pixel scene (the Open World, Alexandria Town, the Wilds trail). o: the layer's canvas, laid over base (the scene's
