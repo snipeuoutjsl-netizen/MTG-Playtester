@@ -78,7 +78,7 @@ function padPoll(ts) {
 const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1']];
 function padDo(name, walker) {
   const battle = !walker && padBattle();
-  if (name === 'A') { if (walker) walker.use(); else padA(); }
+  if (name === 'A') { if (walker) walker.use(); else if (battle && wildsTimedPress()) { /* v0.99.170 a timed hit */ } else padA(); }
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
@@ -108,7 +108,9 @@ const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 
 const padKeys = d => d ? d.split('-') : [];   // v0.99.166 a diagonal is two arrows held
 const PAD_WALK = { walk(d, was) { const A = padKeys(was), B = padKeys(d); for (const k of A) if (!B.includes(k)) padSend(PAD_ARROW[k], 'keyup'); for (const k of B) if (!A.includes(k)) padSend(PAD_ARROW[k]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
-const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
+// v0.99.170 laid out as in Pokémon (the owner: "A is to interact, B is to run, start brings up the menu, select brings up the map. X can also act as
+// Start"): A looks and talks, hold B to run (src/95-open-world-life.js), Start or X the menu, Select the map, Y your items, L1 the Journal, R1 ride
+const PAD_OW = Object.assign({}, PAD_WALK, { back() {}, x() { owMenu(); }, y() { owItems(); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
   if (document.querySelector('#modalRoot > *')) return null;
   try {
@@ -294,7 +296,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride · hold R2: run. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · hold ${B}: run · Start or ${X}: the menu · ${Y}: items · Select: map · L1: Journal · R1: ride. In a battle, ${A} as a hit lands: 1 more damage, or 1 less to you. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`

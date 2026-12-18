@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.169';
+const APP_VERSION = '0.99.170';
 const CHANGELOG = [
+  { v: '0.99.170', title: 'Timed hits and Pokémon-style buttons', notes: ["TIMED HITS: in a battle, press A (or Space, or tap the battle scene) just as a hit lands. Your creature's attack deals 1 more, and an enemy's hit on you deals 1 less. A gold ring closing on the one about to be hit shows when; too soon or too late is a miss, and each hit can be tried once. You can turn them off in the Open World's menu (Timed hits: Off).","CONTROLLER, AS IN POKEMON: in the Open World A looks and talks, hold B to run, Start or X opens the menu, Select the map, Y your items, L1 the Journal and R1 rides. In windows B still goes back."] },
   { v: '0.99.169', title: 'Height on the map and battles that move', notes: ["HEIGHT: the wild lands now have raised ground. Cliffs block the way, stone stairs climb them where a road goes up, rivers fall over them as waterfalls (lava in the Ember Peaks), and in the grassy lands you can hop down a bank but not climb back up it. Tapping a spot to walk there goes round by the stairs. The towns stay flat for now.","BATTLES THAT MOVE: creatures at the back of the field stand smaller than those at the front, flyers hover over their shadows, and everyone breathes instead of ticking. An attacker winds up, dashes in with a trail, holds on the hit with a spark and knocks its target back, and several attackers go one after another. Damage numbers pop and float up, and life bars drain after a hit; you have a life bar too now. A banner says whose turn it is.","FEWER STOPS: when none of your creatures can block, the enemy turn plays out without asking you to press Done blocking.","BATTLE SPEED: Normal or Fast, in the Open World's menu."] },
   { v: '0.99.168', title: 'Running, action hints, a quest tracker and townsfolk who walk about', notes: ["RUNNING: hold Shift (or R2 on a controller) to run at 1.6 times the speed. Tapping a far-off spot to walk there runs by itself.","ACTION HINTS: standing next to something you can use and facing it, a hint at the bottom of the screen says what A or Enter will do: talk to someone, read a sign, open a chest, rest at the camp, touch a waystone, fish, face a guard. On a phone, tap the hint to do it.","QUEST TRACKER: your quests in progress show under the time, with how far along each is, and turn green with who to go back to once they are done.","TOWNS COME ALIVE: in Benalia, the Goldmeadow, the Saltwind Coast, the Moorland and the Sunscorched Desert, townsfolk walk the roads and squares on their own, stop, look about, turn to you when you come close and say something now and then. At night they carry lit lanterns. Walk into one and they step aside; they never block your way.","FIXES: a step with no direction could stop the Open World from drawing; it is now ignored."] },
   { v: '0.99.167', title: 'A better look: trees, ground, colours, a chihuahua and calmer battles', notes: ["A DARKER, CALMER WORLD: every land's colours are a little darker and less saturated, so the world and its people sit together and the light at dusk and night reads better.","NEW TREES: trees are crowns of leafy clumps lit from the upper left, with warm lights and cool shadows like the people, each a little different in size and colour. Their crowns reach over the row behind, so a wood is layers of overlapping trees instead of a grid. The Frostfang Heights have pines with snow on every tier, and the Ember Peaks and the Hedron Fields rounded, cracked boulders.","GROUND: grass has soft lighter and darker patches and a few blades here and there; tall grass grows in tufts of different heights instead of rows.","THE DOG is a black-and-tan chihuahua with a big head and ears, sized to the world: about half as tall as you. It wags its tail standing still.","BATTLES: the sky is one smooth gradient, a haze lies over the far trees and hills, the ground darkens smoothly toward the horizon, a soft light falls from the upper left, and the scenery is toned to match the world. The creatures keep their look."] },
@@ -22002,6 +22003,7 @@ function wildsDrain(D, id, now) { const was = D.hpWas && D.hpWas[id]; return was
 // target and bursts there (its numbers show as it lands), a creature you cast arrives in a ring of light, and the winners jump for joy.
 const WILDS_FX_COL = { W: '#fff1a8', U: '#5fb8ff', B: '#b77cff', R: '#ff6a2a', G: '#5fdc5a', '': '#d8d8ec' };
 function wildsMotion(D, stage) {
+  D.timing = [];   // v0.99.170 the moments for timed hits (src/95-wilds-timing.js): none unless something moves
   if (document.body.classList.contains('a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const sr = stage.getBoundingClientRect(), z = sr.width / (stage.offsetWidth || 1) || 1;
   const unitEl = id => id === 'you' ? stage.querySelector('.wd-hero') : stage.querySelector(`[data-id="${id}"]`) || stage.querySelector(`[data-gid="${id}"]`);
@@ -22009,16 +22011,18 @@ function wildsMotion(D, stage) {
   const fx = (cls, x, y, c, extra) => { const e = h('span', Object.assign({ class: 'wd-fx ' + cls, 'aria-hidden': 'true', style: `left:${Math.round(x)}px;top:${Math.round(y)}px;--c:${c}` }, extra || {})); stage.append(e); return e; };
   let hd = 0; const prev = D.lastIds; D.lastIds = new Set(D.mine.concat(D.foes).map(c => c.id));   // who was here before (for tokens that just arrived)
   if (!D.entered) { D.entered = true; stage.querySelectorAll('.wd-unit, .wd-hero').forEach(el => el.classList.add('enter')); }
-  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(); let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
+  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(), timed = []; let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
   (D.dash || []).forEach((d, i) => {   // it winds up, runs at its enemy (most of the way), holds on the hit and arcs back
     const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) return; const [x0, y0] = at(a), [x1, y1, bw] = at(b), t0 = i * 0.42 * sp, t = t0 + 0.34 * sp;
     a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.style.setProperty('--tdir', x1 > x0 ? 1 : -1); a.style.setProperty('--dd', t0.toFixed(2) + 's');
     a.classList.remove('lunge'); a.classList.add('dash'); if (!hitAt.has(d.to)) hitAt.set(d.to, []); hitAt.get(d.to).push(t); last = Math.max(last, t);
+    timed.push({ from: d.id, to: d.to, t }); if (wildsTimedOn()) fx('cue', x1, y1, '#ffd447', { style: `left:${Math.round(x1)}px;top:${Math.round(y1)}px;--hd:${Math.max(0, t - 0.36 * sp).toFixed(2)}s` });   // v0.99.170 a ring closing on the moment to press
     fx('spark', x1 - (x1 > x0 ? 1 : -1) * bw * 0.25, y1 - bw * 0.1, '#ffd447', { style: `left:${Math.round(x1 - (x1 > x0 ? 1 : -1) * bw * 0.25)}px;top:${Math.round(y1 - bw * 0.1)}px;--hd:${t.toFixed(2)}s` });
   });
   for (const [id, ts] of hitAt) { const el = unitEl(id); if (!el) continue; el.style.setProperty('--hd', ts[0].toFixed(2) + 's'); el.querySelectorAll('.wd-pop:not(.heal)').forEach((p, k) => p.style.setProperty('--hd', (ts[Math.min(k, ts.length - 1)]).toFixed(2) + 's'));
     if (id === 'you') { stage.classList.remove('thud'); void stage.offsetWidth; stage.style.setProperty('--hd2', ts[0].toFixed(2) + 's'); stage.classList.add('thud'); } }
   if (last) hd = Math.max(hd, last);
+  wildsTimedSet(D, timed);
   const hero = unitEl('you'), [hx, hy] = hero ? at(hero) : [stage.clientWidth * 0.9, stage.clientHeight * 0.7];
   for (const f of D.fx || []) {
     const c = WILDS_FX_COL[f.col] || WILDS_FX_COL[''], to = f.to === 'each' || f.to === 'you' ? null : unitEl(f.to);
@@ -23786,7 +23790,7 @@ function owRunning(r) {
   if (!r || r.rider) return false;
   if (r.shift) return true;
   if (r.path && r.path.length >= 8) return true;
-  try { for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) if (gp && gp.buttons[7] && gp.buttons[7].pressed) return true; } catch (e) { /* no pads */ }
+  try { for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) if (gp && (gp.buttons[1] && gp.buttons[1].pressed || gp.buttons[7] && gp.buttons[7].pressed)) return true; } catch (e) { /* no pads */ }   // v0.99.170 hold B to run (as in Pokémon), or R2
   return false;
 }
 // ---- action hints
@@ -24352,6 +24356,7 @@ function owMenu() {
     ...(st.mounts.length ? [item(owRiding(st) ? 'Get down' : 'Ride', () => owRide(), { stay: true, disabled: !owRiding(st) && !!(st.dg || st.room), title: !owRiding(st) && (st.dg || st.room) ? 'Only outdoors' : '' })] : []),
     item(`Lighting: ${OW_LIGHT_NAMES[owLightMode()]}${OW_HD.eased && owLightMode() === 'full' ? ' (eased)' : ''}`, () => { owLightCycle(); owMenu(); }, { stay: true, title: 'Full, Simple or Off: the shadows, light and effects over the map' }),
     item(`Battle speed: ${settings.wdFast ? 'Fast' : 'Normal'}`, () => { settings.wdFast = !settings.wdFast; saveSettings(); owMenu(); }, { stay: true, title: 'Normal or Fast: how quickly attacks and spells play out in a battle' }),   // v0.99.169
+    item(`Timed hits: ${settings.wdTimed === false ? 'Off' : 'On'}`, () => { settings.wdTimed = settings.wdTimed === false; saveSettings(); owMenu(); }, { stay: true, title: 'In a battle, press A just as a hit lands: 1 more damage from your creature, 1 less to you' }),   // v0.99.170
     item('Save', () => { owSave(owState()); owSay('Your journey is saved. (It also saves itself as you go.)'); sgJingle('quest'); }, { stay: true }),
     item('To town', () => owClose(true), { stay: true, title: 'Back to Alexandria' }), h('button', { class: 'ow-mi close', role: 'menuitem', text: 'Close', onclick: close }));
   let hero = h('canvas', { class: 'ow-menu-hero', width: 20, height: 20, 'aria-hidden': 'true' }); try { hero = hero2Portrait((owRun && owRun.pal) || TOWN_HERO_PAL); hero.className = 'ow-menu-hero'; hero.setAttribute('aria-hidden', 'true'); } catch (err) { /* no sprite */ }   // v0.99.166 the new figure
@@ -25973,6 +25978,53 @@ function wildsToggleLog() {
   const D = wildsDuel; if (!D || D.pend || (D.phase !== 'main' && D.phase !== 'block')) return false;
   D.ui = D.ui === 'log' ? (D.phase === 'block' ? 'block' : 'spells') : 'log'; D.sel = null; D.into = true; wildsRender(); return true;
 }
+// ---- v0.99.170 timed hits (the owner: "I like the press A for extra or less damage idea as well"): as a hit lands, press A (Space or Enter, or tap
+// the battle scene) at the right moment. Your creature's attack deals 1 more; an enemy's hit on you deals 1 less. A shrinking ring on the one about to
+// be hit shows when. The moment is about a tenth of a second either side of the hit; a press too early or too late is a miss, and each hit can be
+// tried once. The rules decide every hit first; a good press then adds the 1 (through the same damage rules, so it can finish a creature) or gives
+// back 1 life (not after a blow has already beaten you). Off with "Timed hits: Off" in the Open World's menu, and with calm motion (nothing moves to
+// time against).
+const WD_TIME_WIN = 110, WD_TIME_EARLY = 220, WD_TIME_LATE = 150;   // ms: how close counts; how long before the first and after the last hit a press counts
+const wildsTimedOn = () => settings.wdTimed !== false;
+// the moments to press for this drawing of the battle (from wildsMotion): each hit that one of your creatures lands, or that an enemy lands on you
+function wildsTimedSet(D, list) {
+  D.timing = []; if (!wildsTimedOn() || !list.length) return;
+  const now = performance.now(), toYou = (D.hits || []).filter(x => x.id === 'you' && !x.heal && x.n > 0); let k = 0;
+  for (const w of list) {
+    const from = wildsFind(D, w.from) || (D.fell || []).map(f => f.c).find(c => c.id === w.from), mine = from && !from.foe;
+    if (mine && w.to !== 'you') D.timing.push({ at: now + w.t * 1000, kind: 'strike', from: w.from, to: w.to });
+    else if (from && from.foe && w.to === 'you') { const hit = toYou[k++]; if (hit) D.timing.push({ at: now + w.t * 1000, kind: 'guard', from: w.from, to: 'you', n: hit.n }); }
+  }
+  if (D.timing.length && !settings.wdTimedTip) { settings.wdTimedTip = true; saveSettings(); wildsLog(D, 'Tip: press A (or Space, or tap the scene) just as a hit lands: your creature deals 1 more, an enemy deals 1 less to you.'); }
+}
+// a press: true if it was taken as a timed press (so it does nothing else)
+function wildsTimedPress() {
+  const D = wildsDuel; if (!D || !D.timing || !D.timing.length || D.phase === 'won' || D.phase === 'lost') return false;
+  const now = performance.now(), open = D.timing.filter(w => !w.used); if (!open.length) return false;
+  const first = Math.min(...open.map(w => w.at)), last = Math.max(...open.map(w => w.at)); if (now < first - WD_TIME_EARLY || now > last + WD_TIME_LATE) return false;
+  const w = open.sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0]; w.used = true;
+  const stage = document.querySelector('#wdBox .wd-stage'), el = id => stage && (id === 'you' ? stage.querySelector('.wd-hero') : stage.querySelector(`[data-id="${id}"]`));
+  const pop = (id, t, cls) => { const e = el(id); if (e) e.append(h('span', { class: 'wd-pop wd-tpop ' + cls, style: '--k:0;--hd:0s', text: t })); };
+  if (Math.abs(now - w.at) > WD_TIME_WIN) { pop(w.to, now < w.at ? 'Too soon' : 'Too late', 'miss'); return true; }
+  if (w.kind === 'guard') {
+    if (D.phase === 'lost') return true;
+    D.life += 1; wildsLog(D, 'You brace in time: 1 less damage.'); pop('you', 'Guard! +1', 'good');
+    const e = el('you'); if (e) { const L = e.querySelector('.wd-life'); if (L) L.textContent = `♥ ${D.life}`; const b = e.querySelector('.wd-lifebar i'); if (b) b.style.width = Math.max(0, Math.min(100, Math.round(D.life / (D.maxLife || 20) * 100))) + '%'; e.setAttribute('aria-label', `You, ${D.life} life`); }
+  } else {
+    const a = wildsFind(D, w.from) || (D.fell || []).map(f => f.c).find(c => c.id === w.from), b = D.foes.find(c => c.id === w.to);
+    if (!b) { pop(w.to, 'Nice!', 'good'); return true; }   // it fell to the hit itself
+    wildsDeal(D, a, b, 1); D.hits = D.hits.filter(x => !(x.id === b.id && x.n === 1)); pop(b.id, 'Critical! +1', 'good');
+    const e = el(b.id); if (e) { const hp = Math.max(0, wHPMax(b) - b.dmg), bar = e.querySelector('.wd-hp i'), n = e.querySelector('.wd-hpn'); if (bar) bar.style.width = Math.round(hp / Math.max(1, wHPMax(b)) * 100) + '%'; if (n) n.textContent = String(hp); }
+    if (wDead(b)) { wildsSweep(D); setTimeout(() => { if (wildsDuel === D) wildsRender(); }, 450); }
+  }
+  try { sgJingle('parry'); } catch (e) { /* no sound */ }
+  return true;
+}
+// the keys and taps (the A button: src/97-gamepad.js)
+document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && wildsDuel && wildsTimedPress()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+let wdTimedSwallow = 0;
+document.addEventListener('pointerdown', e => { if (e.isTrusted && e.target && e.target.closest && e.target.closest('#wdBox .wd-stage') && wildsTimedPress()) wdTimedSwallow = performance.now(); }, true);
+document.addEventListener('click', e => { if (wdTimedSwallow && performance.now() - wdTimedSwallow < 600) { wdTimedSwallow = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 // ---- v0.99.138 The Open World as an expedition (the owner's design, 9 December 2026). Only out here: the Wilds trail stays fresh training.
 //  - Your life carries over from fight to fight, and so does your mana level: a fight that ends at 5 mana means the next starts at 5 (full), still
 //    growing by 1 a turn.
@@ -26221,7 +26273,8 @@ const SG_JINGLES = {
   win: [[72, 0, 0.12], [72, 0.13, 0.12], [72, 0.26, 0.12], [72, 0.39, 0.5], [68, 0.95, 0.4], [70, 1.4, 0.4], [72, 1.85, 0.22], [70, 2.1, 0.12], [72, 2.25, 1.1]],
   level: [[67, 0, 0.1], [72, 0.1, 0.1], [76, 0.2, 0.1], [79, 0.3, 0.1], [84, 0.4, 0.6], [88, 0.55, 0.6]],
   quest: [[76, 0, 0.14], [79, 0.15, 0.14], [84, 0.3, 0.5]],
-  hop: [[74, 0, 0.06], [79, 0.07, 0.08]],   // v0.99.169 hopping down a bank
+  hop: [[74, 0, 0.06], [79, 0.07, 0.08]],
+  parry: [[84, 0, 0.05], [91, 0.05, 0.14]],   // v0.99.170 a timed hit   // v0.99.169 hopping down a bank
   lose: [[64, 0, 0.35], [63, 0.38, 0.35], [62, 0.76, 0.35], [59, 1.14, 1.0]],
   foil: [[84, 0, 0.08], [88, 0.07, 0.08], [91, 0.14, 0.08], [96, 0.21, 0.3], [91, 0.4, 0.08], [96, 0.47, 0.5]],   // v0.99.158
   boss: [[45, 0, 0.3], [46, 0.32, 0.3], [45, 0.64, 0.3], [52, 0.96, 0.9]],
@@ -26450,7 +26503,7 @@ function padPoll(ts) {
 const PAD_BUTTONS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [9, 'Start'], [8, 'Select'], [4, 'L1'], [5, 'R1']];
 function padDo(name, walker) {
   const battle = !walker && padBattle();
-  if (name === 'A') { if (walker) walker.use(); else padA(); }
+  if (name === 'A') { if (walker) walker.use(); else if (battle && wildsTimedPress()) { /* v0.99.170 a timed hit */ } else padA(); }
   else if (name === 'B') { if (walker) walker.back(); else padKey('Escape'); }
   else if (name === 'X') { if (walker) walker.x(); else if (battle) padBattleKey('e'); else padX(); }
   else if (name === 'Y') { if (walker) walker.y(); else if (battle) padBattleKey('p'); else padTable('d'); }
@@ -26480,7 +26533,9 @@ const padSend = (key, type) => document.dispatchEvent(new KeyboardEvent(type || 
 const padKeys = d => d ? d.split('-') : [];   // v0.99.166 a diagonal is two arrows held
 const PAD_WALK = { walk(d, was) { const A = padKeys(was), B = padKeys(d); for (const k of A) if (!B.includes(k)) padSend(PAD_ARROW[k], 'keyup'); for (const k of B) if (!A.includes(k)) padSend(PAD_ARROW[k]); }, use() { padSend('Enter'); }, back() { padSend('Escape'); }, x() {}, y() {}, start() {}, select() {}, l1() {}, r1() {} };
 const PAD_TOWN = Object.assign({}, PAD_WALK, { start() { townPlaces(); } });
-const PAD_OW = Object.assign({}, PAD_WALK, { x() { owItems(); }, y() { wildsDeckDlg(owDeckLock()); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
+// v0.99.170 laid out as in Pokémon (the owner: "A is to interact, B is to run, start brings up the menu, select brings up the map. X can also act as
+// Start"): A looks and talks, hold B to run (src/95-open-world-life.js), Start or X the menu, Select the map, Y your items, L1 the Journal, R1 ride
+const PAD_OW = Object.assign({}, PAD_WALK, { back() {}, x() { owMenu(); }, y() { owItems(); }, select() { owMapDlg(); }, start() { owMenu(); }, l1() { owJournal(); }, r1() { owRide(); } });   // v0.99.155 R1 ride; v0.99.156 L1 the Journal (the curios are in it)
 function padWalker() {
   if (document.querySelector('#modalRoot > *')) return null;
   try {
@@ -26666,7 +26721,7 @@ function padHello() {
   const host = ['townRoot', 'wildsRoot', 'ltRoot'].map(id => document.getElementById(id)).find(Boolean) || document.body;
   const old = document.getElementById('padTip'); if (old) old.remove();
   const A = 'A', B = 'B', X = 'X', Y = 'Y';   // v0.99.152 as printed on the pad: the swap setting makes the printed A choose, wherever it is
-  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · Start or ${B}: the menu · ${X}: items · ${Y}: deck · Select: map · L1: Journal · R1: ride · hold R2: run. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
+  const what = padWalker() === PAD_OW ? `D-pad or stick: walk · ${A}: look, talk or fish · hold ${B}: run · Start or ${X}: the menu · ${Y}: items · Select: map · L1: Journal · R1: ride. In a battle, ${A} as a hit lands: 1 more damage, or 1 less to you. In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padWalker() ? `D-pad or stick: walk · ${A}: look or go in · ${B}: leave · Start: places (in town). In a window: the D-pad moves, ${A} presses, ${B} goes back.`
     : padBattle() ? `D-pad or stick: move · ${A}: choose · ${B}: back · ${X}: end turn · ${Y}: Potion · L1/R1: switch list · Start: best blocks · Select: battle log`
     : !padOnTable() ? `D-pad or stick: move · ${A}: press · ${B}: back · right stick: scroll`

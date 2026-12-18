@@ -1055,6 +1055,7 @@ function wildsDrain(D, id, now) { const was = D.hpWas && D.hpWas[id]; return was
 // target and bursts there (its numbers show as it lands), a creature you cast arrives in a ring of light, and the winners jump for joy.
 const WILDS_FX_COL = { W: '#fff1a8', U: '#5fb8ff', B: '#b77cff', R: '#ff6a2a', G: '#5fdc5a', '': '#d8d8ec' };
 function wildsMotion(D, stage) {
+  D.timing = [];   // v0.99.170 the moments for timed hits (src/95-wilds-timing.js): none unless something moves
   if (document.body.classList.contains('a11y-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const sr = stage.getBoundingClientRect(), z = sr.width / (stage.offsetWidth || 1) || 1;
   const unitEl = id => id === 'you' ? stage.querySelector('.wd-hero') : stage.querySelector(`[data-id="${id}"]`) || stage.querySelector(`[data-gid="${id}"]`);
@@ -1062,16 +1063,18 @@ function wildsMotion(D, stage) {
   const fx = (cls, x, y, c, extra) => { const e = h('span', Object.assign({ class: 'wd-fx ' + cls, 'aria-hidden': 'true', style: `left:${Math.round(x)}px;top:${Math.round(y)}px;--c:${c}` }, extra || {})); stage.append(e); return e; };
   let hd = 0; const prev = D.lastIds; D.lastIds = new Set(D.mine.concat(D.foes).map(c => c.id));   // who was here before (for tokens that just arrived)
   if (!D.entered) { D.entered = true; stage.querySelectorAll('.wd-unit, .wd-hero').forEach(el => el.classList.add('enter')); }
-  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(); let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
+  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(), timed = []; let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
   (D.dash || []).forEach((d, i) => {   // it winds up, runs at its enemy (most of the way), holds on the hit and arcs back
     const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) return; const [x0, y0] = at(a), [x1, y1, bw] = at(b), t0 = i * 0.42 * sp, t = t0 + 0.34 * sp;
     a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.style.setProperty('--tdir', x1 > x0 ? 1 : -1); a.style.setProperty('--dd', t0.toFixed(2) + 's');
     a.classList.remove('lunge'); a.classList.add('dash'); if (!hitAt.has(d.to)) hitAt.set(d.to, []); hitAt.get(d.to).push(t); last = Math.max(last, t);
+    timed.push({ from: d.id, to: d.to, t }); if (wildsTimedOn()) fx('cue', x1, y1, '#ffd447', { style: `left:${Math.round(x1)}px;top:${Math.round(y1)}px;--hd:${Math.max(0, t - 0.36 * sp).toFixed(2)}s` });   // v0.99.170 a ring closing on the moment to press
     fx('spark', x1 - (x1 > x0 ? 1 : -1) * bw * 0.25, y1 - bw * 0.1, '#ffd447', { style: `left:${Math.round(x1 - (x1 > x0 ? 1 : -1) * bw * 0.25)}px;top:${Math.round(y1 - bw * 0.1)}px;--hd:${t.toFixed(2)}s` });
   });
   for (const [id, ts] of hitAt) { const el = unitEl(id); if (!el) continue; el.style.setProperty('--hd', ts[0].toFixed(2) + 's'); el.querySelectorAll('.wd-pop:not(.heal)').forEach((p, k) => p.style.setProperty('--hd', (ts[Math.min(k, ts.length - 1)]).toFixed(2) + 's'));
     if (id === 'you') { stage.classList.remove('thud'); void stage.offsetWidth; stage.style.setProperty('--hd2', ts[0].toFixed(2) + 's'); stage.classList.add('thud'); } }
   if (last) hd = Math.max(hd, last);
+  wildsTimedSet(D, timed);
   const hero = unitEl('you'), [hx, hy] = hero ? at(hero) : [stage.clientWidth * 0.9, stage.clientHeight * 0.7];
   for (const f of D.fx || []) {
     const c = WILDS_FX_COL[f.col] || WILDS_FX_COL[''], to = f.to === 'each' || f.to === 'you' ? null : unitEl(f.to);
