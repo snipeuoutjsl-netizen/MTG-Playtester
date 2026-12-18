@@ -3751,3 +3751,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 @keyframes wd-banner { 0% { opacity: 0; translate: -30% 0; } 18% { opacity: 1; translate: 0 0; } 70% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 30% 0; } }
 body.a11y-calm .wd-fx.spark, body.a11y-calm .wd-fx.banner { display: none; } body.a11y-calm .wd-hp u { display: none; }
 @media (prefers-reduced-motion: reduce) { .wd-spr, .wd-unit.fly .wd-spr, .wd-pop, .wd-hp u, .wd-stage.thud { animation: none !important; } .wd-pop { opacity: 1; transform: translate(-50%, -12px); } .wd-hp u { display: none; } }
+
+/* v0.99.170 timed hits: a ring closing on the one about to be hit, and the word for how the press went */
+.wd-fx.cue { z-index: 955; }
+.wd-fx.cue::before { content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; box-sizing: border-box; border: 3px solid #ffd447; border-radius: 50%; box-shadow: 0 0 8px #ffd447, inset 0 0 6px #ffd44788; opacity: 0;
+  animation: wd-cue calc(.36s * var(--wsp)) linear backwards; animation-delay: var(--hd, 0s); }
+@keyframes wd-cue { 0% { transform: scale(2.2); opacity: 0; } 20% { opacity: .9; } 99% { transform: scale(.55); opacity: 1; } 100% { transform: scale(.55); opacity: 0; } }
+.wd-tpop { z-index: 6; font-size: 15px; white-space: nowrap; } .wd-tpop.good { color: #7dffa8; } .wd-tpop.miss { color: #c9c2e0; font-size: 13px; }
+body.a11y-calm .wd-fx.cue { display: none; }

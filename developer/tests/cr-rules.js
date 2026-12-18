@@ -4450,7 +4450,7 @@ const { setup } = require('./common.js');
       d.owClose && d.owClose(true); localStorage.removeItem('mtgpt.world'); localStorage.removeItem('mtgpt.wilds');
       return o; });
     const want = { full: 'true true true true', down: 'Items', items: 'true Items', back: true, shut: true, due: 'true quests', btn: true, tap: 'true' };
-    const bad = Object.keys(want).filter(k => r[k] !== want[k]); if (!/^Journal,Items,Gear,Deck,Map,Bestiary,Curios,Lighting: (Full|Simple|Off)( \(eased\))?,Battle speed: (Normal|Fast),Save,To town,Close \| Journal \| true true 5$/.test(r.menu)) bad.push('menu'); if (!/^true \S/.test(r.place || '')) bad.push('place');
+    const bad = Object.keys(want).filter(k => r[k] !== want[k]); if (!/^Journal,Items,Gear,Deck,Map,Bestiary,Curios,Lighting: (Full|Simple|Off)( \(eased\))?,Battle speed: (Normal|Fast),Timed hits: (On|Off),Save,To town,Close \| Journal \| true true 5$/.test(r.menu)) bad.push('menu'); if (!/^true \S/.test(r.place || '')) bad.push('place');
     return { ok: !bad.length, why: bad.join() + ' ' + JSON.stringify(r) }; });
   await T('UI wilds 19', "Duelists, the hound, great beasts, companions and renown (v0.99.159): a duelist stands by a road in every land; step into their sight and they see you (a !), walk up and challenge you; beating one pays coins and renown, and they will only duel again the next day, for half; a stray hound by the camp follows you once you whistle, takes the tile you leave, and with it you dig up treasure buried that day; with an emblem a great beast stands in a land you have walked, its fight has two lives and pays a pack; a companion hired at an inn starts every fight on your side with a tip about the strongest enemy, counts the wins and leaves if it falls; enough renown gives a new title on the menu card and free inns", async () => {
     const r = await ev(async () => { const d = __d, X = window.__live, W = ms => new Promise(r => setTimeout(r, ms)), o = {}, q = s => document.querySelector('#wildsRoot ' + s), all = s => [...document.querySelectorAll('#wildsRoot ' + s)];
@@ -4731,6 +4731,29 @@ const { setup } = require('./common.js');
       await W(2500); const S = X('settings'); S.wdFast = true; X('wildsRender')(); o.fast = document.querySelector('.wd-stage').classList.contains('fast'); S.wdFast = false; X('wildsRender')();
       return o; });
     return owCheck(r, { lands: true, cliff: true, hop: true, noback: true, climb: true, path: true, edge: true, fly: true, flow: true, inTurn: true, banner: 'Enemy turn|Your turn', drain: true, fast: true }); });
+  await T('UI wilds 32', 'Timed hits and the Pokémon buttons (v0.99.170): when an enemy attacks you a ring closes on you, and Space pressed as the hit lands gives back 1 life (Guard!), while a press well before it is a miss and the hit stands; your creature\'s attack with A pressed as it lands deals 1 more; Timed hits: Off in the menu turns them off; in the Open World on a controller X opens the menu, Y your items, B does not open the menu, and holding B runs', async () => {
+    const r = await owTest(async ({ X, o, W, shut, begin }) => {
+      const d = window.__d, key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const at = async w => { const dt = w.at - performance.now(); if (dt > 0) await W(dt); };
+      const fight = async () => { if (X('wildsDuel')) { X('wildsDuel').phase = 'lost'; } document.querySelectorAll('#wildsRoot').forEach(e => e.remove()); X('wildsDuel') && (window.__live('wildsDuel').phase = 'lost'); d.openWilds(); await W(100); X('wildsStart')(0, X('wildsDeckCards')(), { deck: 'Your Wilds deck' }); X('wildsDuelView')(); await W(2700); return X('wildsDuel'); };
+      let D = await fight(); D.foes.forEach(c => { c.kw = c.kw.filter(k => k !== 'flying'); }); document.getElementById('wdEnd').click(); await W(20);
+      const g = (D.timing || []).filter(w => w.kind === 'guard'); o.cue = !!document.querySelector('.wd-stage .wd-fx.cue') && g.length >= 1;
+      if (g.length) { const life = D.life; await at(g[0]); key(' '); o.guard = D.life === life + 1 && /Guard!/.test(document.querySelector('.wd-hero').textContent); }
+      if (g.length > 1) { const life = D.life; await W(Math.max(0, g[1].at - performance.now() - 180)); key(' '); o.miss = D.life === life && g[1].used; } else o.miss = true;
+      await W(1500); D = await fight(); D.hand = ['Grizzly Bears']; D.mana = 5; d.wildsRender(); document.querySelector('#wdBox .wd-card[data-i="0"]').click(); await W(60);
+      const bear = D.mine[0]; bear.sick = false; const foe = D.foes.slice().sort((a, b) => (X('wHPMax')(b) - b.dmg) - (X('wHPMax')(a) - a.dmg))[0], hp0 = X('wHPMax')(foe) - foe.dmg;
+      X('wildsFight')(bear.id, foe.id); d.wildsRender(); const st = (D.timing || []).find(w => w.kind === 'strike');
+      if (st) { await at(st); X('padPress')('A'); X('padMode')(false); o.strike = (X('wHPMax')(foe) - foe.dmg) === Math.max(0, hp0 - X('wP')(bear) - 1) || !D.foes.includes(foe); } else o.strike = 'no window';
+      const S = X('settings'); S.wdTimed = false; await W(1500); D = await fight(); document.getElementById('wdEnd').click(); await W(20); o.off = !(D.timing || []).length; S.wdTimed = true;
+      if (X('wildsDuel')) X('wildsDuel').phase = 'lost'; document.querySelectorAll('#wildsRoot').forEach(e => e.remove());
+      await begin({ clock: 120 }); X('openWorld')(); await W(200); shut(); const P = X('padPress');
+      P('X'); await W(80); o.padX = !!document.querySelector('.ow-menu'); shut(); document.querySelectorAll('.ow-menu').forEach(e => e.remove()); X('padMode')(false);
+      P('B'); await W(80); o.padB = !document.querySelector('.ow-menu'); X('padMode')(false);
+      const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 1, value: i === 1 ? 1 : 0 })), axes: [0, 0, 0, 0] }, orig = Object.getOwnPropertyDescriptor(Navigator.prototype, 'getGamepads');
+      Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [pad] }); o.runB = X('owRunning')(X('owRun')); if (orig) Object.defineProperty(Navigator.prototype, 'getGamepads', orig); else delete Navigator.prototype.getGamepads;
+      P('Y'); await W(120); o.padY = /item/i.test((document.querySelector('#wildsRoot .town-dlg') || {}).textContent || ''); X('padMode')(false);
+      return o; });
+    return owCheck(r, { cue: true, guard: true, miss: true, strike: true, off: true, padX: true, padB: true, runB: true, padY: true }); });
   await T('UI gamepad', 'Game controller: once a pad is used a tip lists its buttons; the first D-pad press shows a highlight and down reaches the hand; A twice on a land in hand plays it and the highlight follows that card onto the battlefield; X opens its card menu with the first item highlighted and B closes it; Y draws and L1 undoes; Start goes to the next phase; Select opens the gear menu with its first item highlighted and B closes it; Nintendo-style buttons make X draw; in the life tracker right from a "−" is the same panel\'s "+" and A adds 1 life; in town the stick walks and stops when let go, Start opens Places highlighted and B closes it then leaves the town; a touch hides the highlight, and the next A only brings it back (it presses nothing)', async () => { await reset(); await toMain();
     const r = await ev(async () => { const d = __d, W = ms => new Promise(r => setTimeout(r, ms)), P = () => window.__live('PAD'), out = {};
       const pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
