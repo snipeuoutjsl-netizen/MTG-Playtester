@@ -632,8 +632,15 @@ function wildsEndTurn() {
   if (D.extra > 0) { D.extra--; wildsLog(D, 'An extra turn (Time Walk): the enemies don\u2019t get a turn.'); wildsNextTurn(D); return true; }   // v0.99.136
   D.attackers = D.foes.filter(c => !wHas(c, 'defender') && wP(c) > 0).map(c => c.id); D.blocks = {};
   if (!D.attackers.length) { wildsLog(D, 'Enemy turn: nothing attacks.'); wildsNextTurn(D); return true; }
-  D.phase = 'block'; const names = D.attackers.map(id => D.foes.find(c => c.id === id).name);
+  D.phase = 'block'; (D.banners = D.banners || []).push('Enemy turn'); const names = D.attackers.map(id => D.foes.find(c => c.id === id).name);   // v0.99.169 a banner says whose turn it is
   wildsLog(D, `Enemy turn: ${wildsList(names)} attack${names.length === 1 ? 's' : ''} you!`); return true;
+}
+// v0.99.169 nothing of yours can block any of them: no stop to press Done blocking (the owner: "make it feel more fluid")
+function wildsNoBlockers() {
+  const D = wildsDuel; if (!D || D.phase !== 'block' || D.pend) return false;
+  const att = D.attackers.map(id => D.foes.find(c => c.id === id)).filter(Boolean);
+  if (D.mine.some(c => att.some(a => !wildsCanBlock(D, c, a)))) return false;
+  return wildsDoneBlocking();
 }
 function wildsCanBlock(D, c, a) {
   if (D.phase !== 'block') return 'you block while the enemies attack';
@@ -682,7 +689,7 @@ function wildsDoneBlocking() {
   wildsNextTurn(D); return true;
 }
 function wildsNextTurn(D) {
-  D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {};
+  D.turn++; D.max = Math.min(10, D.max + 1); D.mana = D.max; D.phase = 'main'; D.attackers = []; D.blocks = {}; (D.banners = D.banners || []).push('Your turn');
   for (const c of D.mine) { c.tapped = false; c.sick = false; }
   wildsLog(D, `Your turn ${D.turn}: ${D.max} mana.`); wildsDraw(D);
   const regen = (D.gear && D.gear.regen) || 0, cap = D.maxLife || 20; if (regen && D.life < cap) { D.life = Math.min(cap, D.life + regen); wildsLog(D, `Your charm: +${regen} life.`); }   // v0.99.156
@@ -990,6 +997,7 @@ function wildsUnitEl(D, c, at, ghost) {
   const hpMax = wHPMax(c), hp = Math.max(0, hpMax - c.dmg), blk = !c.foe ? wildsBlockOf(D, c.id) : null, blockers = c.foe ? (D.blocks[c.id] || []) : [];
   const hits = D.hits.filter(x => x.id === c.id), sick = !c.foe && c.sick && !wHas(c, 'haste'), cls = [ghost ? 'wd-ghost' : 'wd-unit', c.foe ? 'foe' : 'mine'];
   if (c.boss) cls.push('boss'); if (c.foil) cls.push('foil');   // v0.99.158 a foil creature shimmers
+  if (wHas(c, 'flying')) cls.push('fly');   // v0.99.169 a flyer hovers over its shadow
   if (!ghost) {
     if (c.tapped) cls.push('tapped'); if (D.sel === c.id) cls.push('sel');
     if (D.pend && wildsLegal(D, D.pend.fx[D.pend.got.length]).includes(c)) cls.push('tgt');
@@ -1002,12 +1010,12 @@ function wildsUnitEl(D, c, at, ghost) {
   const label = `${c.foe ? '' : 'Your '}${c.name} ${wP(c)}/${wT(c)}, HP ${hp} of ${hpMax}${c.kw.length ? ', ' + c.kw.join(', ') : ''}${c.boss ? `, ${c.lives} li${c.lives === 1 ? 'fe' : 'ves'}` : ''}${full ? ', ' + full : ''}`;
   const intent = !ghost && c.foe && D.phase === 'main' && wildsWillAttack(D, c);   // v0.99.160 it will attack you next, for this much
   return h('div', { class: cls.join(' '), 'data-id': ghost ? null : c.id, 'data-gid': ghost ? c.id : null, role: ghost ? null : 'button', tabindex: ghost ? null : '0', 'aria-label': ghost ? null : label, 'aria-hidden': ghost ? 'true' : null, title: ghost ? null : label,
-      style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.13}s`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
+      style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px;--d:${(c.id % 7) * 0.29}s;--z:${(at.z || 1).toFixed(2)}`, onclick: ghost ? null : () => wildsUnitClick(c.id) },
     st ? h('span', { class: 'wd-st', text: st }) : null, intent ? h('span', { class: 'wd-intent', title: `${c.name} will attack you for ${wP(c)} next turn`, text: `\u2694${wP(c)}` }) : null,
     ghost && c.foe ? h('span', { class: 'wd-ko', 'aria-hidden': 'true', text: 'KO!' }) : null,
     h('span', { class: 'wd-body' }, wildsSpriteCv(c)),
     h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: c.name }),
-      h('span', { class: 'wd-stat' }, h('span', { class: 'wd-pt', text: `${wP(c)}/${wT(c)}` }), h('span', { class: 'wd-hp' }, h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-hpn', text: String(hp) })),
+      h('span', { class: 'wd-stat' }, h('span', { class: 'wd-pt', text: `${wP(c)}/${wT(c)}` }), h('span', { class: 'wd-hp' }, wildsDrain(D, c.id, Math.round(hp / Math.max(1, hpMax) * 100)), h('i', { style: `width:${Math.round(hp / Math.max(1, hpMax) * 100)}%` })), h('span', { class: 'wd-hpn', text: String(hp) })),
       c.boss ? h('span', { class: 'wd-lives', text: '♥'.repeat(Math.max(0, c.lives)) }) : null, c.kw.length ? h('span', { class: 'wd-kw', text: c.kw.join(', ') }) : null),
     !ghost && !c.foe && c.mana ? h('button', { class: 'wd-mana', text: `Tap: +${c.mana} mana`, disabled: c.tapped || sick || (D.phase !== 'main' && D.phase !== 'block'), onclick: e => { e.stopPropagation(); wildsTapMana(c.id); wildsRender(); } }) : null,
     ...wildsPops(hits));
@@ -1018,7 +1026,7 @@ function wildsHeroEl(D, at) {
   const hits = D.hits.filter(x => x.id === 'you'), cv = document.createElement('canvas'); cv.width = HERO2_W; cv.height = HERO2_H; cv.className = 'wd-spr wd-spr2';
   cv.getContext('2d').drawImage(hero2Frame(townHeroPal(), 'w', { sword: 1 }), 0, 0);
   return h('div', { class: 'wd-hero' + (hits.some(x => !x.heal) ? ' hit' : '') + (D.phase === 'lost' ? ' down' : ''), role: 'img', 'aria-label': `You, ${D.life} life`, style: `left:${Math.round(at.x)}px;top:${Math.round(at.y)}px;width:${Math.round(at.w)}px;z-index:${Math.round(at.y)};--s:${at.s}px` },
-    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
+    h('span', { class: 'wd-body' }, cv), h('span', { class: 'wd-plate' }, h('b', { class: 'wd-name', text: 'You' }), h('span', { class: 'wd-life', text: `♥ ${D.life}` }), (p => h('span', { class: 'wd-hp wd-lifebar' }, wildsDrain(D, 'you', p), h('i', { style: `width:${p}%` })))(Math.max(0, Math.min(100, Math.round(D.life / (D.maxLife || 20) * 100)))), (n => n ? h('span', { class: 'wd-inc' + (n >= D.life ? ' lethal' : ''), text: `\u2212${n}` }) : null)(D.phase === 'block' ? wildsIncoming(D) : 0)), ...wildsPops(hits),
     (D.relics || []).length ? h('span', { class: 'wd-relics', 'aria-label': 'Relics: ' + D.relics.join(', ') }, ...D.relics.map((n, k) => h('span', { class: 'wd-relic ' + WILDS_RELICS[n], title: `${n}: ${WILDS_RELIC_TEXT[WILDS_RELICS[n]]}`, style: `--k:${k};--n:${D.relics.length}` }))) : null);   // v0.99.136
 }
 // lays out the scene in the stage's own size, in pixels: the backdrop at a third of it (so each of its pixels is 3 by 3), then everyone on the ground
@@ -1031,13 +1039,18 @@ function wildsStage(D, stage) {
     const bw = foes.length > 1 ? (fx1 - fx0) * 0.42 : fx1 - fx0, k = Math.max(3, Math.min(7, Math.floor(Math.min((y1 - y0) * 0.8 - 40, bw - 8) / 16)));
     const [b, ghost] = foes.shift(); kids.push(wildsUnitEl(D, b, { x: fx0 + bw / 2, y: (y0 + y1) / 2 + (16 * k + 40) / 2, w: Math.max(16 * k, Math.min(bw - 4, 150)), s: 16 * k }, ghost)); fx0 += bw;
   }
-  wildsSlots(foes.length, fx0, fx1, y0, y1, false).forEach((at, i) => kids.push(wildsUnitEl(D, foes[i][0], at, foes[i][1])));
-  if (mine.length) wildsSlots(mine.length, W * 0.51, W * 0.8, y0, y1, true).forEach((at, i) => kids.push(wildsUnitEl(D, mine[i][0], at, mine[i][1])));
+  const deep = at => { at.z = 0.84 + 0.28 * Math.max(0, Math.min(1, (at.y - y0) / Math.max(1, y1 - y0))); return at; };   // v0.99.169 depth: further back, smaller
+  wildsSlots(foes.length, fx0, fx1, y0, y1, false).forEach((at, i) => kids.push(wildsUnitEl(D, foes[i][0], deep(at), foes[i][1])));
+  if (mine.length) wildsSlots(mine.length, W * 0.51, W * 0.8, y0, y1, true).forEach((at, i) => kids.push(wildsUnitEl(D, mine[i][0], deep(at), mine[i][1])));
   else kids.push(h('span', { class: 'wd-empty', style: `left:${Math.round(W * 0.655)}px;top:${Math.round(H * 0.62)}px`, text: 'Your creatures stand here' }));
   const hk = Math.max(3, Math.min(6, Math.floor(Math.min(H * 0.32, W * 0.13) / 12)));
   kids.push(wildsHeroEl(D, { x: W * 0.905, y: H * 0.86, w: Math.max(12 * hk, W * 0.16), s: 12 * hk }));
+  stage.classList.toggle('fast', !!settings.wdFast);   // v0.99.169 battle speed (the Open World's menu)
   stage.replaceChildren(...kids); wildsMotion(D, stage);
+  D.hpWas = {}; for (const c of D.mine.concat(D.foes)) D.hpWas[c.id] = Math.round(Math.max(0, wHPMax(c) - c.dmg) / Math.max(1, wHPMax(c)) * 100); D.hpWas.you = Math.max(0, Math.min(100, Math.round(D.life / (D.maxLife || 20) * 100))); D.banners = [];
 }
+// v0.99.169 the pale part of a bar that drains away after a hit (from what it was at the last drawing)
+function wildsDrain(D, id, now) { const was = D.hpWas && D.hpWas[id]; return was != null && was > now ? h('u', { style: `width:${was}%;--to:${now}%` }) : null; }
 // ---- v0.99.153 the scene moves: everyone walks in at the start of a fight, an attacker runs at its enemy and back, a spell flies from you to its
 // target and bursts there (its numbers show as it lands), a creature you cast arrives in a ring of light, and the winners jump for joy.
 const WILDS_FX_COL = { W: '#fff1a8', U: '#5fb8ff', B: '#b77cff', R: '#ff6a2a', G: '#5fdc5a', '': '#d8d8ec' };
@@ -1049,10 +1062,16 @@ function wildsMotion(D, stage) {
   const fx = (cls, x, y, c, extra) => { const e = h('span', Object.assign({ class: 'wd-fx ' + cls, 'aria-hidden': 'true', style: `left:${Math.round(x)}px;top:${Math.round(y)}px;--c:${c}` }, extra || {})); stage.append(e); return e; };
   let hd = 0; const prev = D.lastIds; D.lastIds = new Set(D.mine.concat(D.foes).map(c => c.id));   // who was here before (for tokens that just arrived)
   if (!D.entered) { D.entered = true; stage.querySelectorAll('.wd-unit, .wd-hero').forEach(el => el.classList.add('enter')); }
-  for (const d of D.dash || []) {   // it runs at its enemy (most of the way) and back
-    const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) continue; const [x0, y0] = at(a), [x1, y1] = at(b);
-    a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.classList.remove('lunge'); a.classList.add('dash'); hd = Math.max(hd, 0.2);
-  }
+  const sp = settings.wdFast ? 0.55 : 1, hitAt = new Map(); let last = 0;   // v0.99.169 each attacker in turn (sp: battle speed); hitAt: when each one hit is first struck
+  (D.dash || []).forEach((d, i) => {   // it winds up, runs at its enemy (most of the way), holds on the hit and arcs back
+    const a = unitEl(d.id), b = unitEl(d.to); if (!a || !b) return; const [x0, y0] = at(a), [x1, y1, bw] = at(b), t0 = i * 0.42 * sp, t = t0 + 0.34 * sp;
+    a.style.setProperty('--dx', Math.round((x1 - x0) * 0.8) + 'px'); a.style.setProperty('--dy', Math.round((y1 - y0) * 0.8) + 'px'); a.style.setProperty('--tdir', x1 > x0 ? 1 : -1); a.style.setProperty('--dd', t0.toFixed(2) + 's');
+    a.classList.remove('lunge'); a.classList.add('dash'); if (!hitAt.has(d.to)) hitAt.set(d.to, []); hitAt.get(d.to).push(t); last = Math.max(last, t);
+    fx('spark', x1 - (x1 > x0 ? 1 : -1) * bw * 0.25, y1 - bw * 0.1, '#ffd447', { style: `left:${Math.round(x1 - (x1 > x0 ? 1 : -1) * bw * 0.25)}px;top:${Math.round(y1 - bw * 0.1)}px;--hd:${t.toFixed(2)}s` });
+  });
+  for (const [id, ts] of hitAt) { const el = unitEl(id); if (!el) continue; el.style.setProperty('--hd', ts[0].toFixed(2) + 's'); el.querySelectorAll('.wd-pop:not(.heal)').forEach((p, k) => p.style.setProperty('--hd', (ts[Math.min(k, ts.length - 1)]).toFixed(2) + 's'));
+    if (id === 'you') { stage.classList.remove('thud'); void stage.offsetWidth; stage.style.setProperty('--hd2', ts[0].toFixed(2) + 's'); stage.classList.add('thud'); } }
+  if (last) hd = Math.max(hd, last);
   const hero = unitEl('you'), [hx, hy] = hero ? at(hero) : [stage.clientWidth * 0.9, stage.clientHeight * 0.7];
   for (const f of D.fx || []) {
     const c = WILDS_FX_COL[f.col] || WILDS_FX_COL[''], to = f.to === 'each' || f.to === 'you' ? null : unitEl(f.to);
@@ -1072,6 +1091,7 @@ function wildsMotion(D, stage) {
   }
   if (D.phase === 'won') stage.querySelectorAll('.wd-unit.mine, .wd-hero').forEach(el => el.classList.add('cheer'));
   if (hd) stage.style.setProperty('--hd', hd + 's');
+  (D.banners || []).forEach((t, k) => { const e = fx('banner', 0, stage.clientHeight * 0.36, '#fff4d6'); e.textContent = t; e.style.setProperty('--bd', (k ? hd + 0.45 * sp : 0).toFixed(2) + 's'); });   // v0.99.169 whose turn it is
 }
 // a new window size lays the scene out again (with no numbers or steps replayed)
 let wildsResizeT = 0;
@@ -1154,7 +1174,7 @@ function wildsCmds(D, view) {
   const live = D.phase === 'main' || D.phase === 'block'; let cmds = [];
   if (live && D.pend) cmds = D.pend.spell ? [b('Cancel', { 'data-cmd': 'cancel', cls: 'wide', onclick: () => { D.pend = null; wildsRender(); } })] : [h('p', { class: 'wd-none', text: 'Choose first.' })];
   else if (live) cmds = [tab('spells', `Spells ${D.hand.length}`), D.phase === 'block' ? tab('block', 'Block') : tab('fight', 'Fight'), tab('bag', 'Bag'), b('Run', { 'data-cmd': 'run', onclick: wildsFlee }),
-    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide' + (wildsIdle(D) ? ' nudge' : ''), onclick: () => { wildsEndTurn(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
+    D.phase === 'main' ? b('End turn', { id: 'wdEnd', cls: 'primary wide' + (wildsIdle(D) ? ' nudge' : ''), onclick: () => { wildsEndTurn(); wildsNoBlockers(); wildsRender(); } }) : b('Done blocking', { id: 'wdDone', cls: 'primary wide', onclick: () => { wildsDoneBlocking(); wildsRender(); } })];
   return h('div', { class: 'wd-cmds', role: 'group', 'aria-label': 'Commands' },
     h('div', { class: 'wd-me' }, h('span', { class: 'wd-manab' }, h('span', { text: `Mana ${D.mana}/${D.max} ` }), h('span', { class: 'wd-pips' }, ...pips)), h('span', { class: 'wd-lib', text: `Library ${D.lib.length}` })),
     h('div', { class: 'wd-grid' }, ...cmds));

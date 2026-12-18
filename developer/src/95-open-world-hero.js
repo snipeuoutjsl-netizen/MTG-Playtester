@@ -180,7 +180,7 @@ const OW_SH_FIG = new WeakMap();
 function owDrawHero2(ctx, r, st, hx, hy, ts, pal, indoors) {
   const { face, o, light } = owHeroLook(r, st, ts, indoors), p = st.lantern ? Object.assign({}, pal, { brass: 1 }) : pal, cv = hero2Frame(p, face, o), dx = hx + HERO2_DX, dy = hy + HERO2_DY;
   if (owLightLive()) owDrawFigureShadow(ctx, st, r.G, cv, dx, dy); else { ctx.fillStyle = '#00000040'; ctx.fillRect(hx + 3, hy + 13, 10, 3); }
-  hero2Put(ctx, cv, dx, dy);
+  hero2Put(ctx, cv, dx, dy + (r.hopY || 0));   // v0.99.169 r.hopY: hopping down a bank
   if (light > 0.04 && cv.lampXY) { const [lx, ly] = cv.lampXY; r.lampAt = [dx + lx, dy + ly, light]; } else r.lampAt = null; r.lampOff = !r.lampAt;
   return cv;
 }

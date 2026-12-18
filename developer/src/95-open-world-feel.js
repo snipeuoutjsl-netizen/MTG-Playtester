@@ -43,7 +43,7 @@ let owCrit = null;
 function owCritterList(r, st) {
   const G = r.G; if (G.dg || G.inside) return null;
   if (owCrit && owCrit.W === G.W) return owCrit.list;
-  const W = G.W, list = [], ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y));
+  const W = G.W, list = [], ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz/'.includes(owTile(G, x, y));
   for (const [land, kinds] of Object.entries(OW_CRITTERS)) {
     let folk = Object.keys(W.npcs).map(k => k.split(',').map(Number)).filter(([x, y]) => wwRegionAt(x, y).id === land);
     folk = folk.concat(Object.entries(W.rdoors || {}).filter(([id]) => id[0] === land).map(([, at]) => [at[0], at[1] + 1]));   // and by the town's doors (some towns' people are all indoors)
@@ -57,7 +57,7 @@ function owCritterList(r, st) {
 // a step: wander near home, or scatter from you
 function owCritterMove(c, r, st, ts) {
   if (ts - c.t0 < c.dur || owStill()) return;
-  const G = r.G, near = Math.abs(r.x - c.x) + Math.abs(r.y - c.y) <= 1, ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz'.includes(owTile(G, x, y)) && !(x === r.x && y === r.y) && Math.abs(x - c.hx) <= 4 && Math.abs(y - c.hy) <= 3;
+  const G = r.G, near = Math.abs(r.x - c.x) + Math.abs(r.y - c.y) <= 1, ok = (x, y) => !owSolid(G, st, x, y) && !'~Bbsjz/'.includes(owTile(G, x, y)) && owHgt(G, x, y) === owHgt(G, c.x, c.y) && !(x === r.x && y === r.y) && Math.abs(x - c.hx) <= 4 && Math.abs(y - c.hy) <= 3;
   if (!near && ts < c.next) return;
   const fly = c.kind === 'gull' || c.kind === 'crow', far = near && fly ? 2 : 1, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.x + a * far, c.y + b * far]).filter(([x, y]) => ok(x, y));
   if (!dirs.length) { c.next = ts + 1500; return; }

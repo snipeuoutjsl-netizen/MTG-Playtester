@@ -25,7 +25,7 @@ const owHuntOut = (st, b) => !(owHuntOf(b.n) || {}).night || owIsNight(st);
 // the tiles you can walk to from where you come in, with the ways that are open to you
 function owReach(st) {
   const s = Object.assign({}, st, { dg: null, hunts: [] }), G = owGrid(s), seen = new Set([WW_ARRIVE.join()]), q = [WW_ARRIVE];
-  while (q.length) { const [x, y] = q.pop(); for (const [a, b] of Object.values(TOWN_DIRS)) { const k = (x + a) + ',' + (y + b); if (x + a < 0 || y + b < 0 || x + a >= G.w || y + b >= G.h || seen.has(k) || owSolid(G, s, x + a, y + b)) continue; seen.add(k); q.push([x + a, y + b]); } }
+  while (q.length) { const [x, y] = q.pop(); for (const [a, b] of Object.values(TOWN_DIRS)) { const k = (x + a) + ',' + (y + b); if (x + a < 0 || y + b < 0 || x + a >= G.w || y + b >= G.h || seen.has(k) || owSolid(G, s, x + a, y + b) || owHgtBlocks(G, x, y, x + a, y + b)) continue; seen.add(k); q.push([x + a, y + b]); } }
   return seen;
 }
 // where in a land a creature can stand: wild ground you can reach with open ground all round it, so it never closes a way
