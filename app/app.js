@@ -22608,87 +22608,54 @@ function owDrawChatter(ctx, r, st, ox, oy, ts) {
   ctx.globalAlpha = k; ctx.fillStyle = '#1c1830'; ctx.fillRect(x - 1, y - 1, w + 2, 11); ctx.fillStyle = '#fff8e8'; ctx.fillRect(x, y, w, 9); ctx.fillRect(px - 1, y + 9, 3, 2); ctx.fillStyle = '#1c1830'; ctx.fillRect(px, y + 11, 1, 1);
   ctx.fillStyle = '#1c1830'; ctx.textBaseline = 'top'; ctx.fillText(owChat.text, x + 4, y + 1); ctx.restore();
 }
-// ---- v0.99.169 height (the owner: "We need to find a way to add verticality to the game as well so it doesn't feel so flat"). The ten wild lands
-// (not the towns) get raised ground: a plateau is a block of tiles one level up, and the row just under its south edge becomes its face, drawn
-// standing up as in Pokémon: a cliff '^' (solid), stone stairs '/' where a road climbs it, a waterfall '|' where a river falls over it, or in the
-// grassy lands a bank ')' you can hop down (walk into it from above) but not climb. You only change level on stairs (straight up or down) or by
-// hopping a bank. A plateau is only kept if every two tiles you could walk between before (with the ways still shut, and with them all open) can
-// still be walked between; if not, stairs are cut into its face, and if that is not enough it is not made. Nothing that stands where a plateau
-// would touch it (a person, a sign, a chest, a door) is ever on its edge, so everything is still used from the same tiles.
+// ---- v0.99.169 height (the owner: "We need to find a way to add verticality to the game as well so it doesn't feel so flat"), drawn by hand for each
+// land since v0.99.173 (the owner: "If were adding cliffs or height it needs to fit into the world. Not just placed randomly"; before that a
+// generator put blocks wherever they closed no path). How the high ground is laid out, so the next land fits in with it:
+//  - It belongs to something: the ridge the wood grows on, the hill a keep stands on, a mesa, the wall a foundry stands behind. It runs back (north) to
+//    the land's own trees, rocks or sea, so what you see of it is its front.
+//  - A cliff ends in trees, rocks, water or the land's edge, never in the open. A field, a lake or a yard is all on one level.
+//  - A road climbs straight up it, the full width of the road; water comes over it as a fall into the water below; the way to a door has its stairs.
+//  - Flat country stays flat: the fen, the towns.
+// OW_HGT: per land, blocks of [level, first column, last column, first row, last row]; the highest that covers a tile counts. Under the south edge of
+// high ground as many rows as it is levels high become its face: '^' cliff (solid), '/' stairs where the map has a road, '|' a fall where it has water,
+// or in the plains ')' a grassy bank you can hop down (walk into it from above) but not climb. Trees and buildings there stay as they are.
+// You change level only on stairs (straight up or down), by hopping a bank, or through a way that opens in a cliff (cracked rock).
 const OW_FACES = '^/)|';
-// n: plateaus wanted; lv2: one more level on top of one; ledge: grassy banks rather than cliffs; fall: its water (or lava) may fall over a cliff
-// (not the ice of the Frostfang Heights or the void of the Rift); stone: the rock of its cliffs; lip: the grass (or snow) along a cliff's top
-const OW_HGT_STYLE = {
-  X: { n: 2, ledge: 1, fall: 1 }, W: { n: 3, ledge: 1, fall: 1 }, B: { n: 2, ledge: 1, stone: '#5a5040' },
-  G: { n: 3, fall: 1, stone: '#5e6650' }, U: { n: 2, fall: 1, stone: '#a8946e' }, R: { n: 3, lv2: 1, fall: 1, stone: '#5a3e36' },
-  F: { n: 3, lv2: 1, stone: '#7c8494', lip: '#e8eff6' }, A: { n: 3, stone: '#6e5a4a' }, Z: { n: 2, stone: '#4e4460' }, P: { n: 3, lv2: 1, fall: 1, stone: '#9a9284' },
+const OW_HGT = {
+  X: [[1, 18, 29, 2, 7]],                                                             // the Shrine of Five on its terrace
+  G: [[1, 0, 17, 0, 6], [1, 18, 29, 0, 5]],                                                         // the wooded ridge; the river falls from it by the Hollow Oak
+  W: [[1, 0, 16, 0, 4], [1, 17, 29, 0, 5]],                                           // the upland Sunspire Keep looks out from
+  R: [[1, 0, 29, 0, 14], [1, 0, 7, 0, 15], [1, 26, 29, 0, 15], [3, 0, 8, 0, 5], [3, 9, 11, 0, 4], [2, 18, 19, 0, 0], [2, 20, 29, 0, 1]],                        // a pass between a high mesa and the crater's rim; the south a step down
+  B: [[1, 18, 25, 0, 5], [1, 26, 29, 0, 4]],                                                          // the crypt's mound, over the bog
+  U: [[1, 20, 28, 4, 5], [1, 21, 27, 3, 6], [1, 23, 26, 3, 7]],                       // the grotto's island, a rock in the sea
+  F: [[1, 0, 16, 0, 12], [1, 17, 21, 0, 11], [1, 22, 29, 0, 12], [2, 0, 29, 0, 5], [2, 0, 6, 0, 7], [2, 22, 29, 0, 7], [3, 0, 29, 0, 3]],   // up past the tarn and the snowfield to the Frozen Hall
+  A: [[2, 0, 29, 0, 4]],                                                              // the Foundry's yard behind its wall, over the oil
+  P: [[1, 0, 4, 0, 7], [1, 5, 17, 0, 6], [1, 18, 24, 0, 4], [1, 25, 29, 0, 3]],                                           // the escarpment, with the camp in its lee
 };
-const OW_HGT_EDGE = '.T*,=_~';   // what may stand on a plateau's edge, its face and beside it (a road may run alongside, but only climbs at the face)
+// stone: the rock of its cliffs; lip: the grass (or snow) along the top; bank: grassy banks rather than cliffs; sea: its cliffs stand in the sea
+const OW_HGT_STYLE = {
+  X: { stone: '#8a8694' }, W: { bank: 1 }, B: { stone: '#565044' }, G: { stone: '#6a6a5a' }, U: { stone: '#a8946e', sea: 1 }, R: { stone: '#6a4438' },
+  F: { stone: '#7c8494', lip: '#e8eff6' }, A: { stone: '#6e5a4a', wall: 1 }, Z: { stone: '#5a5080' }, P: { stone: '#9a9284' },
+};
 const owHgt = (G, x, y) => { const H = G && !G.dg && !G.inside && G.W && G.W.hgt; return H && x >= 0 && y >= 0 && x < WW_W && y < WW_H ? H[y * WW_W + x] : 0; };
+// how much lower a tile beside this one is (0 if it is in another land: each land's levels are its own)
+const owHgtDrop = (G, x, y, a, b) => Math.floor(x / WW_RW) !== Math.floor((x + a) / WW_RW) || Math.floor(y / WW_RH) !== Math.floor((y + b) / WW_RH) ? 0 : owHgt(G, x, y) - owHgt(G, x + a, y + b);
 // is a step from one tile to the next (side by side or corner to corner) blocked by a change of level? Stairs join the levels straight up and down.
+const OW_HGT_WAYS = '/voxgi';   // (a way that opens in a cliff's face is a way through it: shut, it is solid anyway)
 function owHgtStep(W, fx, fy, tx, ty) {
+  if (Math.floor(fx / WW_RW) !== Math.floor(tx / WW_RW) || Math.floor(fy / WW_RH) !== Math.floor(ty / WW_RH)) return false;
   const H = W.hgt, a = H[fy * WW_W + fx], b = H[ty * WW_W + tx]; if (a === b) return false;
-  return !(fx === tx && (W.g[fy][fx] === '/' || W.g[ty][tx] === '/'));
+  return !(fx === tx && (OW_HGT_WAYS.includes(W.g[fy][fx]) || OW_HGT_WAYS.includes(W.g[ty][tx])));
 }
 const owHgtBlocks = (G, fx, fy, tx, ty) => !!(G && !G.dg && !G.inside && G.W && G.W.hgt) && tx >= 0 && ty >= 0 && tx < WW_W && ty < WW_H && fx >= 0 && fy >= 0 && fx < WW_W && fy < WW_H && owHgtStep(G.W, fx, fy, tx, ty);
-// a tile you can stand on, as far as the map alone says (people who wander, hunted creatures and the like aside); open: every way that opens later open
-const wwHgtSolid = (c, open) => 'T~KSCHFVYNfpn$Rwlmqcjz^|)'.includes(c) || (!open && 'vioxgsbIrL'.includes(c));
-// which tiles of a land are joined to which (each gets the number of its group), walking in the four directions
-function wwHgtGroups(W, x0, y0, open) {
-  const L = new Int32Array(WW_RW * WW_RH).fill(-1), g = W.g; let n = 0;
-  for (let j = 0; j < WW_RH; j++) for (let i = 0; i < WW_RW; i++) { if (L[j * WW_RW + i] >= 0 || wwHgtSolid(g[y0 + j][x0 + i], open)) continue;
-    const q = [[i, j]]; L[j * WW_RW + i] = n;
-    while (q.length) { const [a, b] = q.pop();
-      for (const [p, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = a + p, d = b + s; if (c < 0 || d < 0 || c >= WW_RW || d >= WW_RH || L[d * WW_RW + c] >= 0) continue;
-        if (wwHgtSolid(g[y0 + d][x0 + c], open) || owHgtStep(W, x0 + a, y0 + b, x0 + c, y0 + d)) continue; L[d * WW_RW + c] = n; q.push([c, d]); } }
-    n++; }
-  return L;
-}
-// nothing that was joined before is apart now (tiles that became a face aside)
-function wwHgtKept(before, after, gone) {
-  for (const open of [0, 1]) { const A = before[open], B = after[open], map = new Map();
-    for (let k = 0; k < A.length; k++) { if (A[k] < 0 || gone.has(k)) continue; if (B[k] < 0) return false; const was = map.get(A[k]); if (was === undefined) map.set(A[k], B[k]); else if (was !== B[k]) return false; } }
-  return true;
-}
-// try one plateau (seed picks its size and place); base: the level it stands on (1 for a second level on top of a first)
-function wwPlateau(W, reg, S, x0, y0, seed, base) {
-  const g = W.g, H = W.hgt, rnd = k => wwHash(seed, reg.cell[0] * 7 + reg.cell[1] * 3, k), ri = (k, a, b) => a + Math.floor(rnd(k) * (b - a + 1));
-  const big = !base && seed % 400 < 200, w = base ? ri(1, 3, 6) : big ? ri(1, 6, 12) : ri(1, 4, 8), hh = base ? 2 : big ? ri(2, 4, S.lv2 ? 7 : 6) : ri(2, 3, 5);   // big ones first, then smaller if (WW_RW - 4 - w < 2 || WW_RH - 5 - hh < 2) return false;
-  const px = x0 + ri(3, 2, WW_RW - 2 - w), py = y0 + ri(4, 2, WW_RH - 4 - hh);   // two tiles in from the land's edges, its face and the tile below it inside
-  const top = [], bot = []; let t = 0, b = 0;   // the edges a little ragged: a column's top or bottom moves by a tile now and then
-  for (let i = 0; i < w; i++) { if (i && rnd(10 + i) < 0.28) t = t ? 0 : 1; if (i && rnd(40 + i) < 0.28) b = b ? 0 : 1; top.push(py + t); bot.push(py + hh - 1 - b); }
-  const inP = (x, y) => x >= px && x < px + w && y >= top[x - px] && y <= bot[x - px], cells = [], face = [], side = new Set(), at = (x, y) => y * WW_W + x;
-  for (let i = 0; i < w; i++) { for (let y = top[i]; y <= bot[i]; y++) cells.push([px + i, y]); face.push([px + i, bot[i] + 1]); }
-  const isFace = (x, y) => face.some(([a, b2]) => a === x && b2 === y), clear = (x, y) => H[at(x, y)] === base && !OW_FACES.includes(g[y][x]);
-  let open = 0, trees = 0;
-  for (const [x, y] of cells) { if (!clear(x, y)) return false; const c = g[y][x]; if (c !== 'T') open++; else trees++;
-    for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b2; if (inP(X, Y)) continue; if (!OW_HGT_EDGE.includes(c)) return false; if (isFace(X, Y)) continue; side.add(at(X, Y)); if ('=_'.includes(c) && '=_'.includes(g[Y][X])) return false; } }
-  if (open < cells.length * 0.4) return false;   // a plateau of forest would hardly show
-  for (const k of side) { const x = k % WW_W, y = Math.floor(k / WW_W); if (!clear(x, y) || !OW_HGT_EDGE.includes(g[y][x])) return false; }
-  let shows = 0, falls = 0; for (const [x, y] of face) { if (!clear(x, y) || !OW_HGT_EDGE.includes(g[y][x]) || !clear(x, y + 1) || isFace(x, y + 1)) return false; if (g[y][x] !== 'T') shows++; if (g[y][x] === '~') falls++; }
-  if (shows < 3 || falls > (S.fall ? 2 : 0)) return false;   // a waterfall is a river's, not a lake's
-  const near = (x, y) => W.keep.has(x + ',' + y); if (cells.some(([x, y]) => near(x, y)) || face.some(([x, y]) => near(x, y) || near(x, y + 1)) || [...side].some(k => near(k % WW_W, Math.floor(k / WW_W)))) return false;
-  // keep track of what was there, to put it back
-  const before = [wwHgtGroups(W, x0, y0, false), wwHgtGroups(W, x0, y0, true)], old = [], gone = new Set();
-  const set = (x, y, c, v) => { old.push([x, y, g[y][x], H[at(x, y)]]); if (c) g[y][x] = c; H[at(x, y)] = v; };
-  for (const [x, y] of cells) set(x, y, null, base + 1);
-  for (const [x, y] of face) { const c = g[y][x], f = '=_'.includes(c) ? '/' : c === '~' ? '|' : S.ledge ? (c === 'T' ? null : ')') : '^'; set(x, y, f, base); if (f && f !== '/') gone.add((y - y0) * WW_RW + (x - x0)); }
-  const ok = () => wwHgtKept(before, [wwHgtGroups(W, x0, y0, false), wwHgtGroups(W, x0, y0, true)], gone);
-  // not joined? cut stairs into its face (in the middle first), up to three
-  const can = face.filter(([x, y]) => '^)'.includes(g[y][x]) && !wwHgtSolid(g[y - 1][x], true) && !wwHgtSolid(g[y + 1][x], true) && inP(x, y - 1));
-  can.sort((p, q) => Math.abs(p[0] - (px + w / 2)) - Math.abs(q[0] - (px + w / 2)));
-  let good = ok();
-  for (let i = 0; !good && i < Math.min(3, can.length); i++) { const [x, y] = can[i === 1 ? can.length - 1 : i === 2 ? 1 : 0]; g[y][x] = '/'; gone.delete((y - y0) * WW_RW + (x - x0)); good = ok(); }
-  if (!good) { for (let i = old.length - 1; i >= 0; i--) { const [x, y, c, v] = old[i]; g[y][x] = c; H[at(x, y)] = v; } return false; }
-  W.plateaus.push({ land: reg.id, x: px, y: py, w, h: hh, lv: base + 1 });
-  return true;
-}
+// the levels, and the faces under them
 function wwHeights(W) {
-  W.hgt = new Int8Array(WW_W * WW_H); W.plateaus = []; W.keep = new Set();   // keep: the spots of curios and secret folk (no plateau comes near them)
-  for (const L of [OW_CURIOS, OW_SECRETS]) for (const s of L) { const reg = s && s.land && s.at && wwLand(s.land); if (reg) W.keep.add((reg.cell[0] * WW_RW + s.at[0]) + ',' + (reg.cell[1] * WW_RH + s.at[1])); }
-  for (const reg of WILDS_REGIONS) { const S = OW_HGT_STYLE[reg.id]; if (!S || reg.town) continue; const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH;
-    let made = 0; for (let a = 0; a < 400 && made < S.n; a++) if (wwPlateau(W, reg, S, x0, y0, a, 0)) made++;
-    if (S.lv2) for (let a = 0; a < 300; a++) if (wwPlateau(W, reg, S, x0, y0, 1000 + a, 1)) break; }
+  W.hgt = new Int8Array(WW_W * WW_H); const g = W.g, H = W.hgt;
+  for (const reg of WILDS_REGIONS) { const blocks = OW_HGT[reg.id]; if (!blocks) continue; const x0 = reg.cell[0] * WW_RW, y0 = reg.cell[1] * WW_RH, S = OW_HGT_STYLE[reg.id] || {};
+    for (const [lv, a, b, c, d] of blocks) for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) { const k = (y0 + y) * WW_W + x0 + x; H[k] = Math.max(H[k], lv); }
+    for (let x = x0; x < x0 + WW_RW; x++) for (let y = y0; y < y0 + WW_RH - 1; y++) { const drop = H[y * WW_W + x] - H[(y + 1) * WW_W + x];
+      for (let k = 1; k <= drop && y + k < y0 + WW_RH; k++) { const c = g[y + k][x]; g[y + k][x] = '=_'.includes(c) ? '/' : c === '~' ? (S.sea ? '^' : '|') : '.,*'.includes(c) ? (S.bank ? ')' : '^') : c; }
+      if (drop > 0) y += drop; } }
 }
 // ---- drawing: a face stands up in its own tile (drawn instead of the tile)
 function owDrawFace(ctx, G, x, y, px, py, t, ts, P, R) {
@@ -22722,22 +22689,28 @@ function owDrawFace(ctx, G, x, y, px, py, t, ts, P, R) {
   if (!OW_FACES.includes(nb(0, -1))) { rect(sh(lip, -0.06), 0, 0, 16, 2); for (let i = 0; i < 6; i++) rect(sh(lip, -0.1 - 0.06 * (i % 3)), Math.floor(R(90 + i) * 15), 2, 1, 1 + Math.floor(R(100 + i) * 4)); }
   for (let s = 0; s < 16; s += 2) rect(`rgba(10,8,24,${(0.2 * s / 16).toFixed(3)})`, 0, s, 16, 2);
   if (!OW_FACES.includes(nb(-1, 0))) rect('#ffffff1f', 0, 0, 1, 16); if (!OW_FACES.includes(nb(1, 0))) rect('#00000059', 14, 0, 2, 16);
-  rect('#00000047', 0, 14, 16, 2);
+  if (S.wall) { for (let i = 0; i < 16; i += 8) { rect(sh(stone, -0.3), i, 0, 1, 16); rect(sh(stone, 0.22), i + 3, 5, 1, 1); rect(sh(stone, 0.22), i + 3, 12, 1, 1); } rect(sh(stone, -0.34), 0, 8, 16, 1); }   // plates and rivets
+  if (!OW_FACES.includes(nb(0, 1))) rect('#00000047', 0, 14, 16, 2);
+  if (S.sea && nb(0, 1) === '~') { const w = still ? 0 : Math.floor(ts / 400 + x) % 3; rect(sh(P.wa, -0.1), 0, 14, 16, 2); rect('#dff2f8', 0, 13, 16, 1); for (let i = 0; i < 4; i++) rect('#ffffff', (i * 4 + w) % 15, 12 + (i + w) % 2, 2, 1); }   // surf at its foot
 }
 // drawn over each tile once it is drawn: the shadow a face casts onto the ground below it, and on raised ground its light and its edges
 function owDrawHgt(ctx, G, x, y, px, py) {
   if (!G || G.dg || G.inside || !G.W || !G.W.hgt) return;
   const t = owTile(G, x, y), up = owTile(G, x, y - 1), rect = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(px + a, py + b, w, hh); };
   if (!OW_FACES.includes(t) && OW_FACES.includes(up)) { const bank = up === ')', k = bank ? 0.2 : up === '|' ? 0.16 : 0.34, n = bank ? 5 : 10; for (let i = 0; i < n; i++) rect(`rgba(20,16,40,${(k * (1 - i / n)).toFixed(3)})`, 0, i, 16, 1); }
-  const h = owHgt(G, x, y);
-  if (!OW_FACES.includes(t) && owHgt(G, x - 1, y) > h && !OW_FACES.includes(owTile(G, x - 1, y))) for (let i = 0; i < 6; i++) rect(`rgba(20,16,40,${(0.3 * (1 - i / 6)).toFixed(3)})`, i, 0, 1, 16);   // raised ground to the west shades this tile
+  const h = owHgt(G, x, y), id = wwRegionAt(x, y).id, S = OW_HGT_STYLE[id] || {}, stone = S.stone || '#6e6252', sh = townShade;
+  if (id === 'Z' && t === '~' && up !== '~' && up !== 'T' && up !== 'B' && y % WW_RH) {   // the Rift's islands float: the rock under each hangs over the void
+    const deep = i => 7 + Math.floor(wwHash(x * 16 + i, y, 9) * 5) - (owTile(G, x - 1, y - 1) === '~' ? Math.max(0, 6 - i) : 0) - (owTile(G, x + 1, y - 1) === '~' ? Math.max(0, i - 9) : 0);
+    for (let i = 0; i < 16; i++) { const d = Math.max(2, deep(i)); rect(sh(stone, -0.12 - 0.1 * (i % 3)), i, 0, 1, d); rect(sh(stone, -0.5), i, Math.floor(d * 0.6), 1, d - Math.floor(d * 0.6)); } rect(sh(stone, 0.3), 0, 0, 16, 1); }
+  if (!OW_FACES.includes(t) && owHgtDrop(G, x, y, -1, 0) < 0 && !OW_FACES.includes(owTile(G, x - 1, y))) for (let i = 0; i < 6; i++) rect(`rgba(20,16,40,${(0.3 * (1 - i / 6)).toFixed(3)})`, i, 0, 1, 16);   // raised ground to the west shades this tile
   if (h <= 0 || OW_FACES.includes(t)) return;
-  const S = OW_HGT_STYLE[wwRegionAt(x, y).id] || {}, stone = S.stone || '#6e6252', sh = townShade, low = (a, b) => owHgt(G, x + a, y + b) < h && !OW_FACES.includes(owTile(G, x + a, y + b));
-  rect(`rgba(255,236,190,${(0.09 * h).toFixed(2)})`, 0, 0, 16, 16);   // a level up catches more light
+  const low = (a, b) => owHgtDrop(G, x, y, a, b) > 0 && !OW_FACES.includes(owTile(G, x + a, y + b));
+  rect(`rgba(255,236,190,${(0.03 * h).toFixed(2)})`, 0, 0, 16, 16);   // a level up catches more light
+  if (OW_TREEY.includes(t) && !'RP'.includes(id)) return;   // trees hide the edge they stand on
   if (low(0, -1)) { rect('#1c1a2299', 0, 0, 16, 1); rect('#ffffff3a', 0, 1, 16, 1); }   // the back edge
-  if (low(-1, 0)) { rect(sh(stone, 0.05), 0, 0, 3, 16); rect(sh(stone, -0.25), 0, 0, 1, 16); rect('#ffffff30', 3, 0, 1, 16); }   // the sides: a strip of rock
-  if (low(1, 0)) { rect(sh(stone, -0.3), 13, 0, 3, 16); rect(sh(stone, -0.5), 15, 0, 1, 16); }
-  if (OW_FACES.includes(owTile(G, x, y + 1)) && owHgt(G, x, y + 1) < h) rect('#fff4c855', 0, 15, 16, 1);   // the lip above a face catches the light
+  if (low(-1, 0)) { for (let j = 0; j < 16; j += 2) { const d = 3 + Math.floor(wwHash(x, y * 8 + j, 3) * 2); rect(sh(stone, j % 4 ? 0.04 : -0.08), 0, j, d, 2); rect('#ffffff30', d, j, 1, 2); } rect(sh(stone, -0.3), 0, 0, 1, 16); }   // the sides: a strip of rock
+  if (low(1, 0)) { for (let j = 0; j < 16; j += 2) { const d = 3 + Math.floor(wwHash(x, y * 8 + j, 4) * 2); rect(sh(stone, j % 4 ? -0.24 : -0.34), 16 - d, j, d, 2); } rect(sh(stone, -0.5), 15, 0, 1, 16); }
+  if (OW_FACES.includes(owTile(G, x, y + 1)) && owHgtDrop(G, x, y, 0, 1) > 0) rect('#fff4c855', 0, 15, 16, 1);   // the lip above a face catches the light
 }
 // ---- v0.99.166 The new hero and people (the owner, 17 December 2026: "better sprites" in the new HD look, idle and walking animations, walking in
 // all 8 directions, and a lantern like a traveller's: drawn at dusk with a little animation, the night's light coming from it in your hand, put
@@ -23290,6 +23263,7 @@ function owDrawSweep(ctx, r, ts) {
 // The characters: T trees or rocks   . ground   , wild ground   = road   B bridge   ~ water, lava, bog, ice water or the void   _ paving   * flowers
 //   f fence   p pillar   n gravestone   S signpost   N someone to talk to   C tent   F campfire   H the shrine   V revival spring   Y waystone
 //   K dungeon wall   D dungeon door   E the road to town   b the broken bridge   1 2 a chest (caches)   L a legend (legend)
+//   ^ a cliff (v0.99.173: where the ground steps down; which ground is high is in OW_HGT, src/95-open-world-height.js)
 //   ways that open later: v thorns (green emblem)   i ice and o cracked rock (red)   x shadow (white)   g a grave gate (black)   s sunken stones and
 //   b the broken bridge (blue)   I the iron gate (four emblems)   r the rift's seal (the Spirit Dragon beaten)   h looks like a tree, but you can walk through
 const WW_RW = 30, WW_RH = 20;
@@ -23364,7 +23338,7 @@ const WW_LANDS = {
     'T~~..ssssss...==..T.*_____*..T',
     'T~~~~~~~~~z...==..T.*_____*..T',
     'TT~~~~~~~*....==..T..p_=_p...T',
-    'TT..*...*.....==..fffff=fffffT',
+    'TT..*...*.....==..^^^^^=^^^^^T',
     '==============================',
     '==============================',
     'T............S==.............T',
@@ -23386,10 +23360,10 @@ const WW_LANDS = {
     'TTTTTTT~~TT,,S==,,,TTTT...TTTT',
     'TTTTTTT~~T,,,,==,,,,TTT.1.TTTT',
     'TTTTTTT~~T,,,,==,,,,TTT...TTTT',
-    'TTTTTT~~TT,,,,==,,,,,hhh..TTTT',
-    'TTTTTT~~TTT,,,==,,,.TTTTTTTTTT',
-    'TTTKKKT~~TTT..==...TTTTTTTTTTT',
-    'TTTKDKTT~~T..Y==.V..TTTTTTTTTT',
+    'TTTTTTT~~T,,,,==,,,,,hhh..TTTT',
+    'TTTTTTT~~TT,,,==,,^^^TTTTTTTTT',
+    'TTTKKKT~~^^^^^==^^..TTTTTTTTTT',
+    'TTTKDKT~~~T..Y==.V..TTTTTTTTTT',
     'TT.....,~z..==================',
     'TT..,,,,BB====================',
     'TTT,,,,,~~.......,,,,....S..TT',
@@ -23407,13 +23381,13 @@ const WW_LANDS = {
     hunts: [{ name: 'Greater Basilisk', lives: 2, escort: [] }, { name: 'Terrian, World Tyrant', lives: 1, escort: [] }] },
   R: { map: [
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
-    'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
-    'TT,,,,,,TTTT.S==..TTTTTTT~~TTT',
+    'TTTTTTTTTTTTT.==.T^^TTTTT~~TTT',
+    'TT,,,,,,TTTT.S==..TT^^^^^~~^^^',
     'T,,,,,,,,TTT..==..TTT~~~~~~~TT',
     'T,,,,1,,,,TT..==..TT~~~KKK~~TT',
-    'T,,,,,,,,,TT..==..TT~~~KDK~~TT',
-    'TT,,,,,,,TTT..==..TT~~,,,,~~TT',
-    'TTTT,,TTTT....==....~~,,,,~~TT',
+    'T,,,,,,,,^^^..==..TT~~~KDK~~TT',
+    '^^^^==^^^^^^..==..TT~~,,,,~~TT',
+    '^^^^==^^^.....==....~~,,,,~~TT',
     'TS.....T...Y..==....~~BB~~~~TT',
     '==============================',
     '==============================',
@@ -23421,9 +23395,9 @@ const WW_LANDS = {
     'TT,,,,,,,,,,,..,,,,,,,,,,,.TTT',
     'TT,,,,,,,,,,,..,,,,,,,,,,,..TT',
     'TTT,,,,,TTTTT..TTTT,,,,,,,..TT',
-    'TTTTTTTTTTTT.N..TTTTToTTTTTTTT',
-    'TTTTTTTTTTT....TTTT.......TTTT',
-    'TTTTTTTTTTT.2...TTT.p.L.p.TTTT',
+    'TTTTTTTT^^^^^==^^^^^^o^^^^TTTT',
+    '^^^^^^^^TTT....TTTT.......^^^^',
+    'TTTTTTTTTTT.2..NTTT.p.L.p.TTTT',
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTT==TTTTTTTTTTTTTT'],
     signs: ['North: the Gloomfen, the black land. Danger ★★★★☆.', 'The Ember Peaks, the red land. Danger ★★☆☆☆. The Cinder Forge burns at the end of the road, over the lava. East: the Saltwind Coast and Sea Gate. South, past the miner: the Goldmeadow.'],
@@ -23434,9 +23408,9 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTTiiTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
     'T..KKKKK..TT.S==.,,,,,,,,,,,.T',
-    'T..KKDKK......==.,,,,,,,,,,,.T',
-    'T...p_p.......==.,,,,,2,,,,,.T',
-    'T,,,,,,,,,....==.,,,,,,,,,,,.T',
+    'T.pKKDKKp.....==.,,,,,,,,,,,.T',
+    'T....===========.,,,,,2,,,,,.T',
+    'T,,,,,,,,,=...==.,,,,,,,,,,,.T',
     'T,,,,,,,,,======.............T',
     'T,,,,,,,,,,,..==..,,,,,,,,,,.T',
     'T,,,,,,,,,,,..==Y.,,,,,,,,,,ST',
@@ -23459,10 +23433,10 @@ const WW_LANDS = {
     'TTTTTTTTTTTTTTIITTTTTTTTTTTTTT',
     'TTTTTTTTTTTTT.==.TTTTTTTTTTTTT',
     'TT~~~~~~~~~T.S==..T..KKKKK..TT',
-    'T~~~,,,,~~~~..==..T..KKDKK..TT',
-    'T~~,,,,,,~~~..==..T.n..=..n.TT',
-    'T~~,,1,,,~~~..==..T....,....TT',
-    'T~~,,,,,,~~~..==..ff.n.,.n.fTT',
+    'T~~~,,,,~~~~..==..Tn.KKDKK.nTT',
+    'T~~,,,,,,~~~..==..T....=....TT',
+    'T~~,,1,,,~~~..==..Tn...=.n^^^^',
+    'T~~,,,,,,~~~..==..^^^^^=^^..TT',
     'TT~~,,,~~~~~..==......,,,...~T',
     'TS~~~B~~~~~z.Y==V.,,,,,,,..~~T',
     '================,,,,,,,,...BB=',
@@ -23489,7 +23463,7 @@ const WW_LANDS = {
     '~.,,,,,,.~~~~zBB~~~~.,,,,,,,.~',
     '~.,,1,,,.~~~..==..~~~.,,,,,.~~',
     '~~.,,,,.~~~...==...~~~~.,,.~~~',
-    '~~~~BB~~~~.S..==..Y.~~~~BB~~~~',
+    '~~~~BB~~~~.S..==..Y.~~~~==~~~~',
     'BBBB==BBBB==========BBBB==BBBB',
     'BBBB==BBBB==========BBBB==BBBB',
     '~~~~..~~~~.V..==..N.~~~~..~~~~',
@@ -23508,18 +23482,18 @@ const WW_LANDS = {
   F: { map: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'TTTTTTTTTTTKKKKKKKTTTTTTTTTTTT',
-    'TTTTTT.....KKKDKKK.....TTTTTTT',
-    'TTTTT..p...p..=..p...p..TTTTTT',
-    'TTTT,,,,,,,,,,,,,,,,,,,,.TTTTT',
+    'TTTTTT....pKKKDKKKp....TTTTTTT',
+    'TTTTT..p......=......p..TTTTTT',
+    'TTTT^^^^^^^^^===^^^^^^^^^TTTTT',
     'TTT,,,,,,,,,,,,,,,,,,,,,,.TTTT',
-    'TTTT,,,,TTTTTTTTTTTTT,,,,.TTTT',
+    'TTTT,,,^^^^^^^^^^^^^^^,,,.TTTT',
     'TTT,,,,TT~~~~~~~~~~TTT,,,..TTT',
-    'TTT,,,TT~~~~~~~~~~~~TT,,,..TTT',
+    'TTT^^=^T~~~~~~~~~~~~TT^=^^^TTT',
     'TTT..=TT~~~~~~~~~~~~TT.=...TTT',
     'TTT2.=TT~~~~1.z~~~~~TT.=...TTT',
     'TTT..=TTT~~~~s~~~~~TTT.=..TTTT',
-    'TTTT.=TTTT~~~s~~~TTTTT.=..TTTT',
-    'TTTT.=...TTT...TTTTT...=..TTTT',
+    'TTTT.=TTTT~~~s~~~^^^^^.=..TTTT',
+    'TTTT^=^^^^^^^=^^^TTT..^=^^TTTT',
     'TTTT.===================.TTTTT',
     'TTTT.....,,,,.==.,,,,....hhTTT',
     'TTTTTT..,,,,,S==Y,,,,,.TTThTTT',
@@ -23535,9 +23509,9 @@ const WW_LANDS = {
     'TTTTTTTTTTKKKKKKKKKKTTTTTTTTTT',
     'TT......p.KKKKDKKKKK.p......TT',
     'TT,,,,,,,.....=......,,,,,,,TT',
-    'TT,,,,,,,,,,,,,,,,,,,,,,,,,,TT',
-    'TT,,,,,,,.....==.....,,,,,,,TT',
-    'TTTTTTTT......==......TTTTTTTT',
+    'TT,,,,,,,,,,,,==,,,,,,,,,,,,TT',
+    '^^^^^^^^^^^^^^==^^^^^^^^^^^^^^',
+    '^^^^^^^^^^^^^^==^^^^^^^^^^^^^^',
     '~~~~~~~~~~~~~~BB~~~~~~~~~~~~~~',
     '~~~~~~~~~~~~~zBB~~~~~~~~~~~~~~',
     'TT,,,,,,,,...Y==....,,,,,,,,TT',
@@ -23683,11 +23657,11 @@ const WW_LANDS = {
     'TT,,,,,,,,,,..==..,,,,,,,,,,TT',
     'T,,,,,,,,,,,..==..,,,,,,,,,,,T',
     'T,,,,q,,,,,,..==..,,,,q,,,,,,T',
-    'T,,,,,,,,,,,..==..,,,,,,,,,,,T',
-    'T,,,,,,,,q,,..==..,,,,,,,,,,TT',
+    'T,,,,,,,,,,,..==..,,,,,,,^^^^^',
+    'T,,,,,,,,q,,..==..^^^^^^^,,,TT',
     'T,,1,,,,,,,,..==..C.C...,,,,,T',
-    'TT,,,,,,,,,,..==........,,,,,T',
-    'T.............==S..F..N.,,,,,T',
+    'TT,,,^^^^^^^^^==^^......,,,,,T',
+    '^^^^^.........==S..F..N.,,,,,T',
     '================........,,,,,T',
     '================Y....c..,,,,,T',
     'T.......................,,,,TT',
