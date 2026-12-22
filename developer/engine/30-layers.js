@@ -25,6 +25,9 @@
   };
 
   // What an object is before any continuous effect (613.1): its copiable values, with layer 1 (copy effects) already in them.
+  // A face's abilities with their numbers, worked out once per face. They are never changed, only listed, added to or left out.
+  const lists = new WeakMap();
+  const numbered = f => { let l = lists.get(f); if (!l) lists.set(f, l = (f.abilities || []).map((a, i) => Object.freeze(Object.assign({}, a, { idx: i })))); return l.slice(); };
   E.baseChars = (g, o) => {
     if (o.ability) return { name: o.ability.name, names: [], cost: null, manaValue: 0, colors: [], types: [], supertypes: [], subtypes: [], power: null, toughness: null, loyalty: null, abilities: [] };   // 113.7
     const def = E.def(g, o);
@@ -38,7 +41,7 @@
     const mvCost = !o.copy && E.isDoubleFaced(def) && E.faceIndex(g, o) === 1 ? def.faces[0].cost : f.cost;
     const c = { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(mvCost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
       supertypes: f.supertypes.slice(), subtypes: f.subtypes.slice(), power: num(f.power), toughness: num(f.toughness), loyalty: num(f.loyalty),
-      abilities: (f.abilities || []).map((a, i) => Object.assign({}, a, { idx: i })) };
+      abilities: numbered(f) };
     const prep = !o.copy && def.layout === 'prepare' ? def.faces[1] : f.prepare; if (prep) c.prepare = prep;
     if (o.bestowed) {   // 702.103b: an Aura enchantment with enchant creature, and not a creature
       c.types = c.types.filter(t => t !== 'creature'); c.subtypes = c.subtypes.filter(s => E.subtypeTypes(s).some(t => c.types.includes(t))).concat('Aura'); c.power = c.toughness = null;
@@ -73,9 +76,9 @@
     const o = g.obj[id]; if (!o) return g.lki[id] ? g.lki[id].chars : null;
     // Off the battlefield: its own characteristic-defining abilities, and effects that name this very object (e.g. a card in a graveyard that gains flashback).
     if (o.zone !== 'battlefield' || o.phasedOut) return applyLayers(g, [o], E.ownCdas(g, o).concat(g.effects.filter(e => e.layer && e.ids && e.ids.includes(o.id))))[o.id];
-    return applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p))))[o.id];
+    return E.allChars(g)[o.id];
   };
-  E.allChars = g => applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p))));
+  E.allChars = g => E.steadyChars(g, () => applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p)))));
 
   E.ownCdas = (g, o) => { const out = []; for (const a of E.baseChars(g, o).abilities) if (a.kind === 'static' && a.cda) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: 0, cda: true, self: true, abIdx: a.idx }, L)); return out; };
 

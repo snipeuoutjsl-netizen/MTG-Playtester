@@ -95,7 +95,8 @@
   function flashbackCost(fb, f) { return fb.cost === 'manaCost' ? (f.cost ? { mana: f.cost.slice() } : null) : fb.cost; }
 
   // What a player may do with priority now (117.1): play a land, cast spells, activate abilities, or pass.
-  E.actions = (g, p) => {
+  E.actions = (g, p) => E.steady(g, () => actions(g, p));
+  const actions = (g, p) => {
     const out = [{ act: 'pass' }];
     if (g.turn.priority !== p) return out;
     out.push(...E.castOptions(g, p));
@@ -111,7 +112,7 @@
   function loyaltyOk(g, p, o, a) { return a.cost.loyalty == null || (E.sorceryTime(g, p) && o.loyaltyTurn !== g.turn.n); }
 
   // Puts the state back as it was (when a cast or activation turns out to be illegal).
-  E.restore = (g, snap) => { for (const k of Object.keys(g)) delete g[k]; Object.assign(g, E.clone(snap)); };
+  E.restore = (g, snap) => { for (const k of Object.keys(g)) delete g[k]; Object.assign(g, E.fork(snap)); };
 
   E.playLand = function* (g, p, id, face = 0) {
     const pl = g.players[p];
@@ -135,7 +136,7 @@
   // 601.2a-i. Returns { ok, why } (when not ok the game is as it was).
   // opts.duringResolution: an effect lets the player cast it as it resolves (608.2g), so its timing and priority don't matter; 'free' casts it without paying its mana cost (118.9).
   E.cast = function* (g, p, id, face = 0, alt = null, opts = {}) {
-    const snap = E.clone(g);
+    const snap = E.fork(g);
     try {
       const o0 = g.obj[id]; if (!o0) throw E.fail('no such card');
       const def = E.def(g, o0), f = def.faces[face], from = o0.zone;
@@ -218,7 +219,7 @@
 
   // 602.2: activating an activated ability.
   E.activate = function* (g, p, id, idx) {
-    const snap = E.clone(g);
+    const snap = E.fork(g);
     try {
       const src = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
       if (!a || a.kind !== 'activated' || src.controller !== p || src.phasedOut || !E.def(g, src).playable) throw E.fail('not an ability you can activate');
@@ -232,7 +233,8 @@
       if (!(yield* E.chooseModesAndTargets(g, o, a, p, { src: id }))) throw E.fail('it has no legal targets');
       if (!E.canPayNonMana(g, src, c, a.cost)) throw E.fail('its cost can\'t be paid');
       const mana = a.costLess && a.cost.mana ? E.lessGeneric(a.cost.mana, E.costReduction(g, { src: id, controller: p, targets: o.targets, bound: {} }, a.costLess)) : a.cost.mana;
-      if (mana && !(yield* E.payMana(g, p, mana))) throw E.fail('the cost wasn\'t paid');
+      if (mana && !(yield* E.payMana(g, p, mana, { keep: a.cost.tap ? id : null }))) throw E.fail('the cost wasn\'t paid');
+      if (g.obj[id] !== src || !E.canPayNonMana(g, src, c, a.cost)) throw E.fail('its cost can\'t be paid');   // what was tapped or sacrificed for the mana can't pay again (602.2b)
       o.ability.srcLki = E.lookup(g, id);   // as it was when the cost was paid (it may be sacrificed as part of the cost)
       if (a.cost.loyalty != null) src.loyaltyTurn = g.turn.n;
       yield* E.payNonMana(g, p, src, a.cost);
@@ -297,7 +299,7 @@
     if ((!symbols || !symbols.length) && !opts.delve) return { exiled: [] };
     if (!symbols || !symbols.length) return { exiled: [] };
     const generic = symbols.filter(s => /^\d+$/.test(s)).reduce((a, s) => a + +s, 0);
-    const req = { who: p, type: 'pay', cost: symbols.slice() }, purpose = opts.spell != null ? { spell: opts.spell } : null; if (purpose) req.purpose = purpose;
+    const req = { who: p, type: 'pay', cost: symbols.slice() }, purpose = opts.spell != null ? { spell: opts.spell } : null; if (purpose) req.purpose = purpose; if (opts.keep != null) req.keep = opts.keep;
     const phy = symbols.filter(s => /\/P$/.test(s)).length; if (phy) req.phyrexian = phy;   // the answer may say how many of them are paid with 2 life each (107.4f)
     if (opts.delve) req.delve = { max: generic, from: g.players[p].zones.graveyard.slice() };
     // Improvise (702.126a): each untapped artifact tapped for it pays {1} of the generic mana; it isn't tapped for mana, and it can be one that just came in

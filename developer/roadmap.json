@@ -1,6 +1,6 @@
 {
   "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
-  "updated": "2026-12-16",
+  "updated": "2026-12-22",
   "phases": [
     {
       "id": "fixes",
@@ -70,9 +70,18 @@
     {
       "id": "pvp",
       "name": "Opponent and PvP",
-      "started": false,
+      "started": true,
       "gate": "Done when a full 1v1 game plays out",
-      "reported": []
+      "reported": [
+        {
+          "name": "New engine: the computer opponent plays whole games by the full rules, for two to four players (not in the app yet)",
+          "done": true
+        },
+        {
+          "name": "New engine: a shared game between two people, each seeing only their own hand",
+          "done": false
+        }
+      ]
     },
     {
       "id": "commander",

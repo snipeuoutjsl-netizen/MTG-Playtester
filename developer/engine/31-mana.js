@@ -78,7 +78,8 @@
     if (!E.activationAllowed(g, o, a)) throw E.fail('it can\'t be activated now (602.5b)');
     if (!E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');
     const srcLki = E.lookup(g, id);
-    if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
+    if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana, { keep: a.cost.tap ? id : null }))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
+    if (g.obj[id] !== o || !E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');   // what was tapped or sacrificed for the mana can't pay again
     yield* E.payNonMana(g, p, o, a.cost);
     // "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount." (106.12: tapped for mana = {T} is in the cost)
     const damp = !!a.cost.tap && c.types.includes('land') && E.staticsWith(g, 'dampLands').length > 0; if (damp) g.manaHold = [];
@@ -150,10 +151,12 @@
 
   // A simple payment plan, used by test players and the computer opponent: which mana abilities to activate and what to spend.
   // It only uses abilities that add one fixed mana symbol.
-  E.planPayment = (g, p, symbols, purpose) => {
+  // keep: a permanent whose own {T} is part of the cost being paid, so it isn't tapped for this mana.
+  E.planPayment = (g, p, symbols, purpose, keep) => E.steady(g, () => planPayment(g, p, symbols, purpose, keep));
+  const planPayment = (g, p, symbols, purpose, keep) => {
     // Sources that cost only {T} and add one mana: a fixed one, one of two ("{U} or {B}") or any color. Those with fewer choices are used first.
     const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.COLORS.slice() : []; };
-    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && E.manaFits(g, p, { spec: m.ability.effect[0].spec, src: m.id }, purpose) && !m.ability.cost.exert && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && !m.ability.cost.tapOther && !m.ability.cost.discard && !m.ability.cost.exileGraveyard && makes(m).length)
+    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.id !== keep && m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && E.manaFits(g, p, { spec: m.ability.effect[0].spec, src: m.id }, purpose) && !m.ability.cost.exert && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && !m.ability.cost.tapOther && !m.ability.cost.discard && !m.ability.cost.exileGraveyard && makes(m).length)
       .sort((a, b) => makes(a).length - makes(b).length);
     for (const m of g.players[p].special) if (E.manaFits(g, p, m, purpose)) pool[m.s]++;
     const used = new Set(), activate = [], spend = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };

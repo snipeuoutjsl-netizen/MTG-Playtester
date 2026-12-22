@@ -8,6 +8,19 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
   E.CR_DATE = '6 November 2026';   // the Comprehensive Rules these files follow
 
   E.clone = o => (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
+  // A copy of a game to try something on, or to go back to. What never changes once it's made is shared, not copied: card definitions,
+  // what has happened, last known information, and the instructions of an ability.
+  const SHARED = new Set(['token', 'effect', 'srcLki']);
+  const copy = o => {
+    if (o === null || typeof o !== 'object') return o;
+    if (Array.isArray(o)) { const a = new Array(o.length); for (let i = 0; i < o.length; i++) a[i] = copy(o[i]); return a; }
+    const x = {}; for (const k in o) x[k] = SHARED.has(k) ? o[k] : copy(o[k]); return x;
+  };
+  E.fork = g => { const x = {}; for (const k in g) x[k] = k === 'cards' ? g.cards : k === 'log' ? g.log.slice() : k === 'lki' ? Object.assign({}, g.lki) : copy(g[k]); return x; };
+  // While f looks at a game without changing it, what each permanent is gets worked out only once.
+  let still = null;
+  E.steady = (g, f) => { if (still && still.g === g) return f(); const was = still; still = { g, all: null }; try { return f(); } finally { still = was; } };
+  E.steadyChars = (g, make) => (still && still.g === g ? still.all || (still.all = make()) : make());
   E.fail = (msg, extra) => { const e = new Error(msg); e.engine = true; if (extra) Object.assign(e, extra); return e; };
 
   // A seeded random number generator kept in the state (mulberry32), so a game replays the same way from the same seed.

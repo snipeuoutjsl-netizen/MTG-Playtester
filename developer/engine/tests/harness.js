@@ -56,7 +56,7 @@ function player(answers = {}) {
     const a = answers[q.type];
     if (typeof a === 'function') return a(g, q);
     if (a !== undefined) return a;
-    if (q.type === 'pay' || q.type === 'payOptional') { const plan = E.planPayment(g, q.who, q.cost, q.purpose); if (q.type === 'payOptional') return { pay: false }; return plan; }
+    if (q.type === 'pay' || q.type === 'payOptional') { const plan = E.planPayment(g, q.who, q.cost, q.purpose, q.keep); if (q.type === 'payOptional') return { pay: false }; return plan; }
     if (q.type === 'priority') return { act: 'pass' };
     if (q.type === 'mulligan') return false;
     if (q.type === 'yesNo') return true;

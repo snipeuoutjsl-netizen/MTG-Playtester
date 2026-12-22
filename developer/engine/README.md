@@ -26,8 +26,20 @@ The files are joined in name order, like `src/`.
 | `60-turns.js` | Rules core | Starting the game and mulligans (103), turns and steps, priority (117), combat (506-511) |
 | `70-translator.js` | Translator, Grammar | Splits the text, reads it with the grammar, checks every word and builds the actions |
 | `80-view.js` | Board view | What the board shows for each object: its values now, after every effect (a `*` power shows its number, added types, copies, the face that is up), with the printed values so changes can be marked |
+| `90-opponent.js` | Computer opponent | Answers every request for one seat (`E.opponent(seat)` is a decider for `E.run`), by written strategy rules |
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
+
+## The computer opponent
+
+`E.opponent(p)` plays seat p by the same rules and requests as a person, so it can't make a play a person couldn't. It isn't an AI model.
+
+- **What it knows:** only `E.imagine(g, p)`, that player's own view (`E.viewFor`). Hidden cards are blank. A test swaps the hidden cards at every decision and checks that it pictures the same game.
+- **How it decides:** it tries each legal play, target, mode and attack on a copy of the game as it knows it, lets the rules core carry it out, and scores the board (`E.gameValue`: life, permanents, cards in hand). Nothing is written for a single card, so it can play any card the engine reads.
+- **Written rules on top:** lands first; creatures that can't attack yet after combat; instants, flash and counterspells wait for another player's turn; chump blocks only to stay alive; enough blockers kept home.
+- **Limits:** each decision gets a fixed number of tries. It looks one play ahead, doesn't plan several turns, and doesn't guess what is in a hand.
+
+It works for two to four players. Against a simple player (casts its biggest spell, attacks with everything) with the same decks and seats swapped, it won 64 of 86 games.
 
 ## The release bar: the most played cards
 
