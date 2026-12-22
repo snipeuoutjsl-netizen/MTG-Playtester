@@ -62,9 +62,11 @@
       return set.size;
     }
     if (q.twice) return 2 * E.quantity(g, ctx, q.twice);
+    if (q.graveyardTypes) { const set = new Set(); for (const id of g.players[ctx.controller].zones.graveyard) for (const t of E.baseChars(g, g.obj[id]).types) set.add(t); return set.size; }
     if (q.countersOnSelf) { const o = g.obj[ctx.src] || g.lki[ctx.src]; return o ? o.counters[q.countersOnSelf] || 0 : 0; }
     if (q.count) return E.refs(g, ctx, q.count).length;
     if (q.countIn) return (ctx.bound[q.countIn] || []).filter(r => { const l = E.lookup(g, r.obj); return l && E.inGroup(g, l.chars, q.group, ctx); }).length;   // "for each nonland card discarded this way"
+    if (q.exiledFromHand) return ctx.exiledFromHand || 0;
     if (q.per) return Math.floor(E.quantity(g, ctx, q.per[0]) / q.per[1]);   // "for every seven ..."
     if (q.graveyardSize) return g.players[ctx.controller].zones.graveyard.length;
     // "each land your opponents control that could produce {C}" (106.7): what its mana abilities would add, whatever they cost or whether they can be activated
@@ -77,6 +79,7 @@
     if (q.librarySize) { const p = E.players(g, ctx, q.librarySize)[0]; return p == null ? 0 : g.players[p].zones.library.length; }
     // "for each instant and sorcery card exiled with it": the cards exiled to pay for the spell this permanent was (400.7d, 400.7j), still in exile
     if (q.exiledWith) { const o = g.obj[ctx.src]; return ((o && o.cast && o.cast.exiled) || []).filter(id => g.obj[id] && g.obj[id].zone === 'exile' && E.inGroup(g, E.chars(g, id), q.exiledWith, ctx)).length; }
+    if (q.replicated) { const l = E.lookup(g, ctx.src); return (l && l.cast && l.cast.replicated) || 0; }
     if (q.energyPaid) return ctx.energyPaid || 0;
     if (q.colorsSpent) { const l = E.lookup(g, ctx.src), sp = (l && l.cast && l.cast.spent) || {}; return E.COLORS.filter(c => sp[c] > 0).length; }   // converge: colors of mana, not colorless
     throw E.fail('unknown quantity ' + JSON.stringify(q));
@@ -99,6 +102,8 @@
     if (o.zone === 'battlefield' && E.hasKeyword(c, 'shroud')) return false;   // 702.18a
     if (f.kind === 'any') return o.zone === 'battlefield' && (c.types.includes('creature') || c.types.includes('planeswalker') || c.types.includes('battle'));   // 115.4
     if (f.kind === 'spell') return o.zone === 'stack' && !o.ability && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
+    // "target instant spell, sorcery spell, or triggered ability"
+    if (f.kind === 'stack') return o.zone === 'stack' && (o.ability ? (f.ability || []).includes(o.ability.kind) : !!f.spells && E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.spells, { src: ctx.src, controller: ctx.controller }));
     if (f.kind === 'spellOrPermanent') return o.zone === 'battlefield' || (o.zone === 'stack' && !o.ability);
     if (f.kind === 'permanent') return o.zone === 'battlefield' && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
     if (f.kind === 'card') return o.zone === f.zone && !o.token && (!f.owner || (f.owner === 'you' ? o.owner === ctx.controller : o.owner !== ctx.controller)) && (!f.group || E.inGroup(g, c, f.group, ctx));
@@ -325,8 +330,27 @@
       const z = g.players[l.owner].zones, same = id => (E.chars(g, id).names || []).some(n => (l.chars ? l.chars.names || [l.chars.name] : E.chars(g, r.obj).names).includes(n));
       E.lookAt(g, ctx.controller, z.hand.concat(z.library));
       const pool = z.graveyard.concat(z.hand, z.library).filter(same), pick = pool.length ? checkPick(yield { who: ctx.controller, type: 'chooseCards', from: pool, min: 0, max: pool.length, why: 'exile any number of them' }, pool, 0, pool.length) : [];
-      E.logEvent(g, { type: 'search', player: ctx.controller, of: l.owner, found: pick.length });
+      E.logEvent(g, { type: 'search', player: ctx.controller, of: l.owner, found: pick.length }); ctx.exiledFromHand = pick.filter(id => g.obj[id].zone === 'hand').length;
       yield* E.moveTogether(g, pick, 'exile', { cause: ctx.src });
+    },
+    toGraveyard: function* (g, ctx, s) { yield* E.moveTogether(g, objIds(g, ctx, s.what), 'graveyard', { cause: ctx.src }); },
+    // "exile a card from an opponent's graveyard": you pick it as this resolves; it isn't targeted
+    exileFromGraveyard: function* (g, ctx, s) {
+      const pool = [].concat(...E.opponents(g, ctx.controller).map(p => g.players[p].zones.graveyard)); ctx.bound[s.bind] = []; if (!pool.length) return;
+      const pick = checkPick(yield { who: ctx.controller, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'exile from a graveyard' }, pool, 1, 1), nid = yield* E.move(g, pick[0], 'exile', { cause: ctx.src }); if (nid != null) ctx.bound[s.bind] = [{ obj: nid }];
+    },
+    // "Return up to two creature cards with total mana value 4 or less from your graveyard to the battlefield." (not targeted)
+    returnTotal: function* (g, ctx, s) {
+      const mv = id => E.chars(g, id).manaValue, pool = g.players[ctx.controller].zones.graveyard.filter(id => E.inGroup(g, E.chars(g, id), s.group, ctx) && mv(id) <= s.total); if (!pool.length) return;
+      const pick = checkPick(yield { who: ctx.controller, type: 'chooseCards', from: pool, min: 0, max: Math.min(s.max, pool.length), total: s.total, why: 'return to the battlefield' }, pool, 0, s.max);
+      if (pick.reduce((a, id) => a + mv(id), 0) > s.total) throw E.fail('their total mana value must be ' + s.total + ' or less');
+      yield* E.moveTogether(g, pick, 'battlefield', { cause: ctx.src, controller: ctx.controller });
+    },
+    // Copying a spell (707.10); "for each time its replicate cost was paid"
+    copySpell: function* (g, ctx, s) { for (const r of E.refsKnown(g, ctx, s.what)) { const n = s.times ? E.quantity(g, ctx, s.times) : 1; for (let i = 0; i < n; i++) yield* E.copySpell(g, ctx.controller, r.obj, !!s.newTargets); } },
+    // Warp (702.185a): exile the permanent; its owner may cast it from exile once this turn is over
+    warpExile: function* (g, ctx, s) {
+      for (const id of objIds(g, ctx, s.what)) if (g.obj[id].zone === 'battlefield') { const nid = yield* E.move(g, id, 'exile', { cause: ctx.src }); if (nid != null && g.obj[nid] && g.obj[nid].zone === 'exile' && !g.obj[nid].token) g.permissions.push({ player: g.obj[nid].owner, ids: [nid], cast: true, afterTurn: g.turn.n, duration: null, ts: ++g.ts }); }
     },
     // Mill N (701.17a): the top N cards of the library go to the graveyard, all at once; as many as there are.
     mill: function* (g, ctx, s) {
@@ -437,8 +461,8 @@
     search: function* (g, ctx, s) {
       const p = E.players(g, ctx, s.who)[0]; ctx.bound[s.bind] = []; if (p == null) return;
       const lib = g.players[p].zones.library; E.lookAt(g, p, lib.slice());
-      const pool = lib.filter(id => E.inGroup(g, Object.assign({}, E.chars(g, id), { id }), s.group || {}, ctx)), max = Math.min(s.n, pool.length);
-      const pick = max ? checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 0, max, why: 'search your library' }, pool, 0, max) : [];
+      const pool = lib.filter(id => E.inGroup(g, Object.assign({}, E.chars(g, id), { id }), s.group || {}, ctx)), max = Math.min(s.n, pool.length), min = Object.keys(s.group || {}).length ? 0 : max;   // a card with no stated quality must be found (701.23d)
+      const pick = max ? checkPick(yield { who: p, type: 'chooseCards', from: pool, min, max, why: 'search your library' }, pool, min, max) : [];
       ctx.bound[s.bind] = pick.map(id => ({ obj: id }));
       E.logEvent(g, { type: 'search', player: p, found: pick.length });
     },
@@ -477,6 +501,10 @@
     }
     if (c.noManaSpent) { const r = E.refs(g, ctx, c.noManaSpent)[0], l = r ? E.lookup(g, r.obj) : null; return !!l && !Object.values((l.cast && l.cast.spent) || {}).some(n => n > 0); }   // paying life or exiling cards isn't spending mana
     if (c.returned) return (ctx.bound.returned || []).length > 0;   // "If a permanent was returned this way"
+    if (c.extraPaid) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.extraPaid); }   // bargain, blight, collect evidence
+    if (c.replicated) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.replicated > 0); }
+    if (c.manaSpent) { const l = E.lookup(g, ctx.src), sp = (l && l.cast && l.cast.spent) || {}; return Object.keys(c.manaSpent).every(k => (sp[k] || 0) >= c.manaSpent[k]); }   // "if {U}{U} was spent to cast it"
+    if (c.castAnother) return E.events(g, 'cast', e => e.player === ctx.controller && e.id !== ctx.src).length > 0;
     if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
     if (c.kicked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.kicked); }   // 702.33d
     // "if it has mana value 2 or less": the object as it is now, or as it last existed (608.2h)
@@ -545,6 +573,8 @@
 
   // Drawing (121): one card at a time. Drawing from an empty library makes the player lose the next time state-based actions are checked (704.5b).
   E.draw = function* (g, p, n) {
+    // "As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead." (614.1a)
+    if (n > 0) for (const x of E.staticsWith(g, 'drawPlusOne')) if (x.controller === p && g.players[p].zones.hand.length <= x.v.handMax) n++;
     for (let i = 0; i < n; i++) {
       const lib = g.players[p].zones.library;
       if (!lib.length) { g.players[p].drewFromEmpty = true; E.logEvent(g, { type: 'drawEmpty', player: p }); continue; }
@@ -562,6 +592,25 @@
     E.logEvent(g, { type: 'countered', id, card: o.card, by: ctx && ctx.src });
     if (o.ability) { E.remember(g, id); g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; return; }
     yield* E.move(g, id, opts.exileInstead ? 'exile' : 'graveyard', { cause: ctx && ctx.src });
+  };
+
+  // A copy of a spell (707.10): put on the stack, not cast, with the same choices; no mana was spent on it. If the spell has left the stack, it is copied as it last was there.
+  // A copy of a permanent spell becomes a token as it resolves (608.3f); any other copy stops existing when it leaves the stack (704.5e).
+  E.copySpell = function* (g, p, id, newTargets) {
+    const o = g.obj[id] || g.lki[id]; if (!o || o.zone !== 'stack' || o.ability) return null;
+    const nid = E.makeObject(g, { card: null, token: E.clone(o.token || g.cards[o.card]), owner: p, controller: p, zone: 'stack' }), c = g.obj[nid];
+    Object.assign(c, { castFace: o.castFace, x: o.x, modes: o.modes ? o.modes.slice() : undefined, targets: E.clone(o.targets || {}), divide: o.divide ? E.clone(o.divide) : undefined, bound: {}, madeSeq: g.seq,
+      cast: Object.assign({}, E.clone(o.cast || {}), { from: null, spent: {}, exiled: [] }) });
+    if (newTargets) for (const spec of (E.spellAbility(g, c).targets || [])) {   // 707.10c: any of the targets may be changed, not how many
+      const now = c.targets[spec.id] || []; if (!now.length) continue;
+      const options = E.targetOptions(g, spec, { src: nid, controller: p }), ans = yield { who: p, type: 'chooseNewTargets', spec: spec.id, filter: spec.filter, current: now, options };
+      if (!Array.isArray(ans)) continue;
+      if (ans.length !== now.length || ans.some((r, i) => !same(r, now[i]) && !options.some(x => same(x, r))) || ans.some((r, i) => ans.findIndex(x => same(x, r)) !== i)) throw E.fail('choose legal new targets, or keep the old ones');
+      if (c.divide && c.divide[spec.id]) c.divide[spec.id].forEach((d, i) => { d.ref = ans[now.findIndex(x => same(x, d.ref))] || d.ref; });
+      c.targets[spec.id] = ans;
+    }
+    E.logEvent(g, { type: 'copySpell', player: p, id: nid, of: id }); E.logTargeted(g, c, true);
+    return nid;
   };
 
   // Counters (122). Each kind is a name: '+1/+1', 'loyalty', 'charge' ...

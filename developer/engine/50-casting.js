@@ -19,10 +19,18 @@
 
   // Can the non-mana part of an alternative cost be paid at all? (Evoke's "Exile a white card from your hand": a card other than this one.)
   function otherCostPayable(g, p, cost, selfId) {
-    if (!cost || !cost.exileFromHand) return true;
+    if (!cost) return false;
+    if (cost.returnTapped) return tappedCreatures(g, p).length > 0;
+    if (cost.escape) { const gy = g.players[p].zones.graveyard.filter(id => id !== selfId); return cost.escape.types ? typesAmong(g, gy) >= cost.escape.types : gy.length >= cost.escape.n; }
+    if (!cost.exileFromHand) return true;
     return g.players[p].zones.hand.filter(id => id !== selfId && E.inGroup(g, E.chars(g, id), cost.exileFromHand.group, { controller: p })).length >= cost.exileFromHand.n;
   }
 
+  const tappedCreatures = (g, p) => E.permanents(g).filter(o => o.controller === p && o.tapped && E.chars(g, o.id).types.includes('creature')).map(o => o.id);
+  const typesAmong = (g, ids) => new Set([].concat(...ids.map(id => E.chars(g, id).types))).size;
+  // An optional additional cost (601.2b): bargain (702.166), blight N, collect evidence N (701.59). Can it be paid?
+  const evidenceOf = (g, p) => g.players[p].zones.graveyard.reduce((a, id) => a + E.chars(g, id).manaValue, 0);
+  const optionalPayable = (g, p, sid, c) => (c.sacrifice ? E.sacrificeChoices(g, { id: sid, controller: p }, c.sacrifice).length > 0 : c.blight ? E.sacrificeChoices(g, { id: sid, controller: p }, { types: ['creature'] }).length > 0 : c.evidence ? evidenceOf(g, p) >= c.evidence : false);
   const staticWith = (f, k) => f.abilities.find(a => a.kind === 'static' && a[k]);
   // One part of an additional cost (118.8), e.g. "discard a card" or "pay 3 life". The spell itself is on the stack by then, so it can't be discarded.
   const addPayable = (g, p, c, selfId) => (c.discard ? g.players[p].zones.hand.filter(id => id !== selfId).length >= c.discard : c.life ? E.canPayLife(g, p, c.life) : false);
@@ -35,9 +43,10 @@
     for (const id of pl.zones.hand) seen.push({ id, from: 'hand', perm: null });
     for (const id of pl.zones.graveyard) seen.push({ id, from: 'graveyard', perm: null });
     for (const perm of g.permissions) if (perm.player === p) for (const id of perm.ids) if (g.obj[id]) { const x = seen.find(y => y.id === id); if (!x) seen.push({ id, from: g.obj[id].zone, perm }); else if (!x.perm) x.perm = perm; }
-    const noCast = E.cantCast(g, p);
+    const noCast = E.cantCast(g, p), slow = E.sorcerySpeedOnly(g, p), caged = E.staticsWith(g, 'noCastFromGraveyard').length > 0;
     for (const { id, from, perm } of seen) {
       const o = g.obj[id]; if (!o || o.token) continue;
+      if (perm && perm.afterTurn != null && g.turn.n <= perm.afterTurn) continue;   // warp: "after the current turn has ended"
       const def = E.def(g, o);
       if (!def.playable) continue;   // a card the translator can't fully read is never played (design: "No guessing")
       for (const fi of castableFaces(def, perm)) {
@@ -46,8 +55,8 @@
           if ((from === 'hand' || (perm && perm.play)) && E.sorceryTime(g, p) && pl.landsThisTurn < 1) out.push({ act: 'land', id });
           continue;
         }
-        if (noCast) continue;
-        const quick = f.types.includes('instant') || !!keyword(f.abilities, 'flash');
+        if (noCast || (caged && (from === 'graveyard' || from === 'library'))) continue;
+        const quick = !slow && (f.types.includes('instant') || !!keyword(f.abilities, 'flash') || (f.types.includes('sorcery') && E.sorceryFlash(g, p)));
         if (!quick && !E.sorceryTime(g, p)) continue;
         const add = staticWith(f, 'additionalCost'); if (add && !add.additionalCost.oneOf.some(c => addPayable(g, p, c, id))) continue;
         const ways = [];
@@ -55,12 +64,15 @@
           if (f.cost) ways.push(null);   // a card with no mana cost can't be cast by paying it (118.6, 202.1b)
           const dash = keyword(f.abilities, 'dash'), evoke = keyword(f.abilities, 'evoke');
           if (dash) ways.push('dash');
+          if (from === 'hand') for (const k of ['warp', 'web-slinging']) { const w = keyword(f.abilities, k); if (w && otherCostPayable(g, p, w.cost, id)) ways.push(k); }
+          if (from === 'hand' && fi === 0 && def.layout === 'split' && def.faces.every(x => keyword(x.abilities, 'fuse'))) ways.push('fuse');   // 702.102: both halves, from your hand
           if (evoke && otherCostPayable(g, p, evoke.cost, id)) ways.push('evoke');
           const ac = staticWith(f, 'altCost'); if (ac && E.condition(g, { src: id, controller: p, bound: {} }, ac.altCost.cond) && otherCostPayable(g, p, ac.altCost.cost, id)) ways.push('altCost');   // 118.9
         }
         if (from === 'graveyard') {   // flashback: from the graveyard, if the spell is an instant or sorcery (702.34a); its own or a granted one
           const fb = keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback');
           if (fb && (f.types.includes('instant') || f.types.includes('sorcery')) && flashbackCost(fb, f)) ways.push('flashback');
+          const esc = keyword(f.abilities, 'escape'); if (esc && otherCostPayable(g, p, esc.cost, id)) ways.push('escape');   // 702.139
         }
         for (const alt of ways) out.push({ act: 'cast', id, face: fi, name: f.name, alt });
       }
@@ -101,6 +113,7 @@
 
   // The ability that makes a spell do something as it resolves: an instant's or sorcery's text, or an Aura's target (303.4a, 702.5a).
   E.spellAbility = (g, o) => {
+    if (o.castFace === 'both') return E.mergeSpell(...E.def(g, o).faces.map(f => E.clone(f.abilities.find(a => a.kind === 'spell'))));   // a fused spell: the left half's instructions, then the right half's (702.102d)
     const c = E.chars(g, o.id), sp = c.abilities.find(a => a.kind === 'spell');
     if (sp) return sp;
     const enchant = c.subtypes.includes('Aura') && keyword(c.abilities, 'enchant');
@@ -115,18 +128,22 @@
     try {
       const o0 = g.obj[id]; if (!o0) throw E.fail('no such card');
       const def = E.def(g, o0), f = def.faces[face], from = o0.zone;
-      if (opts.duringResolution) { if (!def.playable || !f || f.types.includes('land') || E.cantCast(g, p)) throw E.fail('you can\'t cast that'); }
+      if (opts.duringResolution) { if (!def.playable || !f || f.types.includes('land') || E.cantCast(g, p) || E.sorcerySpeedOnly(g, p) || (['graveyard', 'library'].includes(from) && E.staticsWith(g, 'noCastFromGraveyard').length)) throw E.fail('you can\'t cast that'); }
       else if (!E.actions(g, p).some(a => a.act === 'cast' && a.id === id && a.face === face && (a.alt || null) === (alt || null))) throw E.fail('you can\'t cast ' + (f ? f.name : 'that') + (alt ? ' for its ' + alt + ' cost' : '') + ' now');
       const fb = alt === 'flashback' ? (keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback')) : null;
       // 601.2a: the card moves to the stack, with the face being cast up
       const sid = E.moveRaw(g, id, 'stack', { controller: p, cause: 'cast', cast: { alt, from, adventure: def.layout === 'adventure' && face === 1 } });
-      const o = g.obj[sid]; o.castFace = face; o.controller = p; o.madeSeq = g.seq;
+      const o = g.obj[sid]; o.castFace = alt === 'fuse' ? 'both' : face; o.controller = p; o.madeSeq = g.seq;
       // 601.2b: the cost to pay — the mana cost or one alternative cost (118.9)
-      const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'dash' ? keyword(f.abilities, 'dash').cost : alt === 'evoke' ? keyword(f.abilities, 'evoke').cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
+      const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'fuse' ? { mana: [].concat(...def.faces.map(x => x.cost)) } : ['dash', 'evoke', 'warp', 'web-slinging', 'escape'].includes(alt) ? keyword(f.abilities, alt).cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
       if (!cost) throw E.fail('it has no cost that can be paid');
       // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
       const kick = keyword(f.abilities, 'kicker'); let extra = [];
       if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
+      const rep = keyword(f.abilities, 'replicate');   // 702.56a: any number of times
+      if (rep) { const n = yield { who: p, type: 'chooseNumber', min: 0, max: null, why: 'how many times to pay the replicate cost' }; if (!(Number.isInteger(n) && n >= 0)) throw E.fail('choose a whole number'); if (n) { o.cast.replicated = n; for (let i = 0; i < n; i++) extra.push(...rep.cost.mana); } }
+      const opt = staticWith(f, 'optionalCost'), oc = opt && opt.optionalCost;
+      if (oc && optionalPayable(g, p, sid, oc) && (yield { who: p, type: 'yesNo', why: oc.sacrifice ? 'bargain: sacrifice an artifact, enchantment or token' : oc.blight ? 'blight ' + oc.blight : 'collect evidence ' + oc.evidence, optionalCost: true })) o.cast.extraPaid = true;
       // An additional cost with a choice (601.2b, 118.8): the player says which way it will be paid
       const add = staticWith(f, 'additionalCost'); let addPick = null;
       if (add) {
@@ -141,9 +158,15 @@
       }
       const spell = E.spellAbility(g, o);
       if (!(yield* E.chooseModesAndTargets(g, o, spell, p, { src: sid }))) throw E.fail('it has no legal targets');   // 601.2c
+      const modal = (spell.effect || []).find(s => s.t === 'modal'); if (modal && modal.costs) for (const m of o.modes) extra.push(...modal.costs[m]);   // spree (702.172), tiered (702.183)
       let total = E.withX((cost.mana || []).concat(extra), o.x);   // 601.2f
-      for (const x of E.staticsWith(g, 'spellsCostMore')) if (E.inGroup(g, Object.assign({}, E.chars(g, sid), { id: sid, controller: p }), x.v.group, x)) total = total.concat(String(x.v.n));   // increases first, then reductions
+      for (const x of E.staticsWith(g, 'spellsCostMore')) if (E.inGroup(g, Object.assign({}, E.chars(g, sid), { id: sid, controller: p }), x.v.group, x)) { const n = x.v.n * (x.v.perOtherSpell ? E.events(g, 'cast', e => e.player === p).length : 1); if (n) total = total.concat(String(n)); }   // increases first, then reductions
+      for (const x of E.staticsWith(g, 'firstSpellCostsLess')) {   // "The first ... spell you cast during each of your turns costs {1} less to cast."
+        const fits = (id, c) => E.inGroup(g, Object.assign({}, c, { id, controller: p }), x.v.group, x);
+        if (x.controller === p && g.turn.active === p && fits(sid, E.chars(g, sid)) && !E.events(g, 'cast', e => e.player === p && (l => l && fits(e.id, l.chars))(E.lookup(g, e.id))).length) total = E.lessGeneric(total, x.v.n);
+      }
       for (const a of f.abilities) if (a.kind === 'static' && a.costLess) total = E.lessGeneric(total, E.costReduction(g, { src: sid, controller: p, targets: o.targets, bound: {} }, a.costLess));
+      for (const x of E.staticsWith(g, 'spellsCostAtLeast')) if (!g.obj[x.src].tapped) { const n = total.reduce((a, s) => a + (/^\d+$/.test(s) ? +s : 1), 0); if (n < x.v) total = total.concat(String(x.v - n)); }   // after every other change (Trinisphere)
       // 601.2g-h: mana abilities, then the payment. Delve (702.66) lets cards from the graveyard pay generic mana.
       const delve = keyword(f.abilities, 'delve');
       const paid = yield* E.payMana(g, p, total, { delve: !!delve, improvise: !!keyword(f.abilities, 'improvise'), spell: sid });
@@ -152,6 +175,23 @@
       o.cast.spent = paid.spent || {};   // the mana spent to cast it, by color (converge)
       if (addPick && addPick.life) E.payLife(g, p, addPick.life);
       if (addPick && addPick.discard) yield* E.discardCost(g, p, addPick.discard);
+      if (o.cast.extraPaid) {
+        if (oc.sacrifice || oc.blight) {
+          const pool = E.sacrificeChoices(g, { id: sid, controller: p }, oc.sacrifice || { types: ['creature'] }); if (!pool.length) throw E.fail('the additional cost can\'t be paid');
+          const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: oc.blight ? 'the creature that gets the -1/-1 counters' : 'sacrifice to bargain' }, pool, 1, 1);
+          if (oc.blight) yield* E.putCounters(g, pick[0], '-1/-1', oc.blight, p, false, { notEffect: true }); else yield* E.sacrifice(g, p, pick[0], { cost: true });
+        } else {
+          const pool = g.players[p].zones.graveyard.slice(), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: pool.length, total: { atLeast: oc.evidence }, why: 'collect evidence ' + oc.evidence }, pool, 1, pool.length);
+          if (pick.reduce((a, id) => a + E.chars(g, id).manaValue, 0) < oc.evidence) throw E.fail('exile cards with total mana value ' + oc.evidence + ' or more');
+          yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' });
+        }
+      }
+      if (cost.returnTapped) { const pool = tappedCreatures(g, p); if (!pool.length) throw E.fail('you need a tapped creature to return'); const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'return to its owner\'s hand to pay the cost' }, pool, 1, 1); yield* E.move(g, pick[0], 'hand', { cause: 'cost' }); }   // web-slinging
+      if (cost.escape) {
+        const pool = g.players[p].zones.graveyard.slice(), n = cost.escape.n || 1, max = cost.escape.n || pool.length, pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: n, max, typesMin: cost.escape.types, why: 'exile to escape' }, pool, n, max);
+        if (pick.length < n || (cost.escape.types && typesAmong(g, pick) < cost.escape.types)) throw E.fail('exile cards with ' + cost.escape.types + ' or more card types among them');
+        yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' });
+      }
       if (cost.exileFromHand) {   // evoke's "Exile a white card from your hand"
         const pool = g.players[p].zones.hand.filter(h => E.inGroup(g, E.chars(g, h), cost.exileFromHand.group, { controller: p }));
         const n = cost.exileFromHand.n;
@@ -198,9 +238,10 @@
     o.targets = o.targets || {}; o.bound = o.bound || {};
     const modal = (ab.effect || []).find(s => s.t === 'modal');
     if (modal) {
-      const ans = yield { who: p, type: 'chooseModes', count: modal.n, of: modal.modes.length, why: 'choose ' + modal.n };
+      const min = modal.nPaid && o.cast && o.cast.extraPaid ? modal.nPaid : modal.n, max = Math.max(min, modal.max || 0);   // "If this spell's additional cost was paid, choose both instead."; spree: one or more
+      const ans = yield Object.assign({ who: p, type: 'chooseModes', count: min, max, of: modal.modes.length, why: 'choose ' + min + (max > min ? ' or more' : '') }, modal.costs ? { costs: modal.costs } : {});
       const ms = Array.isArray(ans) ? ans : [];
-      if (ms.length !== modal.n || new Set(ms).size !== ms.length || ms.some(m => !(m >= 0 && m < modal.modes.length))) throw E.fail('choose ' + modal.n + ' different modes');   // 700.2d
+      if (ms.length < min || ms.length > max || new Set(ms).size !== ms.length || ms.some(m => !(m >= 0 && m < modal.modes.length))) throw E.fail('choose ' + min + ' different modes');   // 700.2d
       o.modes = ms.slice().sort((a, b) => a - b);
     }
     const ctx = { src: extra.src, controller: p };
@@ -228,7 +269,7 @@
   E.targetOptions = (g, spec, ctx) => {
     const out = [];
     for (const pl of g.players) if (!pl.lost && E.targetLegal(g, spec, { player: pl.id }, ctx)) out.push({ player: pl.id });
-    const zone = spec.filter.kind === 'spell' ? 'stack' : spec.filter.kind === 'card' ? spec.filter.zone : 'battlefield';
+    const zone = spec.filter.kind === 'spell' || spec.filter.kind === 'stack' ? 'stack' : spec.filter.kind === 'card' ? spec.filter.zone : 'battlefield';
     if (spec.filter.kind === 'spellOrPermanent') for (const id of g.zones.stack) if (id !== ctx.src && E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
     const ids = zone === 'battlefield' || zone === 'stack' || zone === 'exile' ? g.zones[zone] : [].concat(...g.players.map(pl => pl.zones[zone]));
     for (const id of ids) if (id !== ctx.src || spec.canTargetSelf) if (E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });

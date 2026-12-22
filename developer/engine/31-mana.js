@@ -3,7 +3,7 @@
   'use strict';
   const KEYS = ['W', 'U', 'B', 'R', 'G', 'C'];
 
-  E.addMana = (g, p, symbols, src) => { for (const s of symbols) g.players[p].pool[s]++; E.logEvent(g, { type: 'mana', player: p, mana: symbols.slice(), src }); };
+  E.addMana = (g, p, symbols, src) => { if (g.manaHold) { g.manaHold.push(...symbols); return; } for (const s of symbols) g.players[p].pool[s]++; E.logEvent(g, { type: 'mana', player: p, mana: symbols.slice(), src }); };
   E.emptyPools = g => { for (const p of g.players) for (const k of KEYS) p.pool[k] = 0; };   // 106.4
   E.poolTotal = pool => KEYS.reduce((a, k) => a + pool[k], 0);
 
@@ -62,7 +62,10 @@
     const srcLki = E.lookup(g, id);
     if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
     yield* E.payNonMana(g, p, o, a.cost);
+    // "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount." (106.12: tapped for mana = {T} is in the cost)
+    const damp = !!a.cost.tap && c.types.includes('land') && E.staticsWith(g, 'dampLands').length > 0; if (damp) g.manaHold = [];
     yield* E.doEffect(g, { src: id, controller: p, srcLki, targets: {}, bound: {}, manaChoice: choice }, a.effect);
+    if (damp) { const made = g.manaHold; delete g.manaHold; if (made.length) E.addMana(g, p, made.length >= 2 ? ['C'] : made, id); }
   };
 
   // {T} and other costs that aren't mana. A creature's {T} ability needs it to have been under its controller's control since their turn began (302.6).

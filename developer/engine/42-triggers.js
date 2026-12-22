@@ -5,10 +5,12 @@
   // Does a trigger condition match an event? src is the ability's source (its id), you its controller.
   E.triggerMatches = (g, t, ev, src, you) => {
     switch (t.on) {
-      case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true) && !entersQuietly(g, ev.newId);
+      case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true)
+        && (!t.group || (!!g.obj[ev.newId] && E.inGroup(g, Object.assign({}, E.chars(g, ev.newId), { id: ev.newId, controller: g.obj[ev.newId].controller }), t.group, { src, controller: you }))) && !entersQuietly(g, ev.newId);
       case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || ev.to === t.to) && (t.self ? ev.oldId === src : true) && (!t.dies || diedAsCreature(g, ev));   // "dies": a creature put into a graveyard from the battlefield (700.4)
       case 'cast': {
         if (ev.type !== 'cast') return false;
+        if (t.self) return ev.id === src;   // "When you cast this spell"
         if (t.by === 'opponent' && ev.player === you) return false;
         if (t.by === 'you' && ev.player !== you) return false;
         if (t.spell && t.spell.group && !E.inGroup(g, Object.assign({}, E.chars(g, ev.id), { id: ev.id, controller: ev.player }), t.spell.group, { src, controller: you })) return false;
@@ -54,6 +56,8 @@
     if (ev.type === 'replaced' || ev.type === 'mana' || ev.type === 'look') return;
     const sources = [];
     if (g.zones.battlefield.length) { const all = E.allChars(g); for (const o of E.permanents(g)) sources.push({ id: o.id, controller: o.controller, abilities: all[o.id].abilities }); }
+    // "When you cast this spell" works on the stack (113.6)
+    if (ev.type === 'cast' && g.obj[ev.id]) { const own = E.chars(g, ev.id).abilities.filter(a => a.kind === 'triggered' && a.trigger.on === 'cast' && a.trigger.self); if (own.length) sources.push({ id: ev.id, controller: ev.player, abilities: own }); }
     // Leaves-the-battlefield abilities look back in time (603.10a): the object that left, and others that left with it, still count.
     if (ev.type === 'move' && ev.from === 'battlefield') { const l = g.lki[ev.oldId]; if (l && !sources.some(s => s.id === ev.oldId)) sources.push({ id: ev.oldId, controller: l.controller, abilities: l.chars.abilities, gone: true }); for (const x of g.leftTogether || []) if (!sources.some(s => s.id === x.id)) sources.push(Object.assign({ gone: true }, x)); }
     for (const s of sources) for (const a0 of s.abilities) {
