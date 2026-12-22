@@ -878,6 +878,162 @@ module.exports = async () => {
     const g = mk('graveyard'), id = find(g, 'Wear // Tear', 0, 'graveyard'); g.permissions.push({ player: 0, ids: [id], cast: true, duration: null, ts: ++g.ts }); ok(canCast(g, 0, id, null)); ok(!canCast(g, 0, id, 'fuse'), 'fuse works only from your hand');
   });
 
+
+  // ---------- batch 8: equip, "whenever you attack", "when you do", counters that do something ----------
+  const stepOf = (g, name, d = both()) => { const k = E.STEPS.findIndex(s => s[1] === name); steps(g, k, k, d); };
+  const pt = (g, id) => { const c = E.chars(g, id); return c.power + '/' + c.toughness; };
+  const has = (g, id, k) => E.hasKeyword(E.chars(g, id), k);
+  const bf = (g, p, name) => find(g, name, p, 'battlefield');
+  const put = (g, id, kind, n) => E.run(g, E.putCounters(g, id, kind, n, g.obj[id].controller), both());
+  const at = pick => ({ chooseTargets: (g2, q) => [].concat(pick(g2, q)).map(id => (id && id.player != null ? id : { obj: id })) });
+  const isEquip = a => a.name === 'equip';
+
+  await C('Shadowspear', 'equipped creature gets +1/+1, trample and lifelink; {1}: opponents\' permanents lose hexproof and indestructible this turn; equip {2} at sorcery speed (702.6a, 301.5)', () => {
+    const g = game({ p0: { battlefield: ['Shadowspear', 'Grizzly Bears', 'Storm Crow'].concat(lands('Wastes', 6)) }, p1: { battlefield: ['Darksteel Myr', 'Gladecover Scout', 'Hill Giant'] } }), s = bf(g, 0, 'Shadowspear'), b = bf(g, 0, 'Grizzly Bears'), c = bf(g, 0, 'Storm Crow'); let n;
+    ok(useAbility(g, 0, s, isEquip, both(at((g2, q) => { n = q.options.length; return b; })))); eq(n, 2, 'only creatures you control can be targeted'); eq([pt(g, b), has(g, b, 'trample'), has(g, b, 'lifelink')], ['3/3', true, true]);
+    ok(useAbility(g, 0, s, isEquip, both(at(() => c)))); eq([pt(g, b), pt(g, c), has(g, b, 'lifelink')], ['2/2', '2/3', false], 'it moved');
+    const m = bf(g, 1, 'Darksteel Myr'), sc = bf(g, 1, 'Gladecover Scout'); ok(has(g, m, 'indestructible') && has(g, sc, 'hexproof')); ok(useAbility(g, 0, s, a => !isEquip(a), both())); ok(!has(g, m, 'indestructible') && !has(g, sc, 'hexproof')); cleanup(g); ok(has(g, m, 'indestructible') && has(g, sc, 'hexproof'), 'only this turn');
+    killIt(g, c); eq([g.obj[s].zone, g.obj[s].attachedTo], ['battlefield', null], 'it stays when the creature dies (704.5n)');
+    const g2 = game({ step: 'upkeep', p0: { battlefield: ['Shadowspear', 'Grizzly Bears', 'Wastes', 'Wastes'] } }); ok(!useAbility(g2, 0, bf(g2, 0, 'Shadowspear'), isEquip, both(at(() => bf(g2, 0, 'Grizzly Bears')))), 'not in the upkeep');
+  });
+  await C('Cori-Steel Cutter', 'your second spell each turn makes a 1/1 white Monk with prowess that you may attach it to; equipped: +1/+1, trample, haste; equip {1}{R}', () => {
+    const mk = () => game({ p0: { hand: ['Shock', 'Shock', 'Shock'], battlefield: ['Cori-Steel Cutter'].concat(lands('Mountain', 5)) } }), face = at(() => ({ player: 1 }));
+    const g = mk(), e = bf(g, 0, 'Cori-Steel Cutter'), d = both(face); castAndResolve(g, 0, 'Shock', d); eq(bfOf(g, 0, 'Monk Token').length, 0, 'not the first'); castAndResolve(g, 0, 'Shock', d);
+    const m = bfOf(g, 0, 'Monk Token')[0].id; eq([g.obj[e].attachedTo.obj, pt(g, m), has(g, m, 'haste'), has(g, m, 'trample'), has(g, m, 'prowess'), E.chars(g, m).colors.join('')], [m, '2/2', true, true, true, 'W']);
+    castAndResolve(g, 0, 'Shock', d); eq([bfOf(g, 0, 'Monk Token').length, pt(g, m)], [1, '3/3'], 'not the third; prowess');
+    const g2 = mk(), d2 = both(Object.assign({ yesNo: false }, face)); castAndResolve(g2, 0, 'Shock', d2); castAndResolve(g2, 0, 'Shock', d2); const m2 = bfOf(g2, 0, 'Monk Token')[0].id; eq([g2.obj[bf(g2, 0, 'Cori-Steel Cutter')].attachedTo, pt(g2, m2)], [null, '1/1']);
+    const paid = []; ok(useAbility(g2, 0, bf(g2, 0, 'Cori-Steel Cutter'), isEquip, both(costs(paid, at(() => m2))))); eq([paid, pt(g2, m2)], [['1R'], '2/2']);
+  });
+  await C('Obsessive Pursuit', 'enters and your upkeep: lose 1 life, make a Clue; whenever you attack: X +1/+1 counters on an attacker, X the permanents you\'ve sacrificed this turn, lifelink with 3 or more', () => {
+    const run = n => {
+      const g = game({ p0: { hand: ['Obsessive Pursuit'], battlefield: ['Grizzly Bears', 'Hill Giant'].concat(lands('Swamp', 2), lands('Wastes', 6)), library: lands('Opt', 9) } }); castAndResolve(g, 0, 'Obsessive Pursuit', both()); eq([g.players[0].life, bfOf(g, 0, 'Clue Token').length], [19, 1]);
+      upkeepOf(g, 0, both()); upkeepOf(g, 0, both()); eq([g.players[0].life, bfOf(g, 0, 'Clue Token').length], [17, 3]); for (const o of E.permanents(g)) o.tapped = false;
+      for (let i = 0; i < n; i++) ok(useAbility(g, 0, bfOf(g, 0, 'Clue Token')[0].id, () => true, both()));
+      const b = bf(g, 0, 'Grizzly Bears'); let opts; attackWith(g, [b], at((g2, q) => { opts = q.options.length; return b; })); eq(opts, 1, 'only an attacking creature'); return [pt(g, b), has(g, b, 'lifelink')];
+    };
+    eq([run(0), run(2), run(3)], [['2/2', false], ['4/4', false], ['5/5', true]]);
+  });
+  await C('Guide of Souls', 'another creature entering: 1 life and {E}; whenever you attack you may pay {E}{E}{E}; when you do, two +1/+1 counters and a flying counter on an attacker, which becomes an Angel too', () => {
+    const g = game({ p0: { hand: ['Memnite', 'Memnite', 'Ornithopter'], battlefield: ['Guide of Souls', 'Grizzly Bears'] } }), b = bf(g, 0, 'Grizzly Bears'); castAndResolve(g, 0, 'Memnite', both()); castAndResolve(g, 0, 'Memnite', both()); eq([g.players[0].life, g.players[0].energy], [22, 2]);
+    const g1 = E.clone(g); let asked = 0; attackWith(g1, [b], { yesNo: () => { asked++; return true; } }); eq([asked, pt(g1, b)], [0, '2/2'], 'two energy isn\'t enough');
+    castAndResolve(g, 0, 'Ornithopter', both()); const g2 = E.clone(g); attackWith(g2, [b], { yesNo: false }); eq([g2.players[0].energy, pt(g2, b)], [3, '2/2'], 'may');
+    attackWith(g, [b], at(() => b)); eq([g.players[0].energy, pt(g, b), has(g, b, 'flying'), g.obj[b].counters.flying, E.chars(g, b).subtypes], [0, '4/4', true, 1, ['Bear', 'Angel']]); cleanup(g); ok(has(g, b, 'flying') && E.chars(g, b).subtypes.includes('Angel'), 'it lasts');
+  });
+  await C('Dalkovan Encampment', 'tapped unless you control a Swamp or Mountain; {2}{W}, {T}: whenever you attack this turn, two 1/1 red Warriors enter tapped and attacking, sacrificed at the next end step', () => {
+    const land = l => { const g = game({ p0: { hand: ['Dalkovan Encampment'], battlefield: [l] } }), id = playLand(g, 0, 'Dalkovan Encampment', both()); return [g.obj[id].tapped, colorsFrom(Object.assign(g, {}), 0, id).join('')]; }; eq([land('Plains')[0], land('Swamp'), land('Mountain')], [true, [false, 'W'], [false, 'W']]);
+    const g = game({ p0: { battlefield: ['Dalkovan Encampment', 'Grizzly Bears'].concat(lands('Plains', 3)) } }), b = bf(g, 0, 'Grizzly Bears'); ok(useAbility(g, 0, bf(g, 0, 'Dalkovan Encampment'), a => !a.mana, both()));
+    const g2 = E.clone(g); attackWith(g, [b], { chooseDefender: (g3, q) => q.options[0] }); const w = bfOf(g, 0, 'Warrior Token'); eq([w.length, w.every(o => o.tapped), g.combat.attackers.length, pt(g, w[0].id), E.chars(g, w[0].id).colors.join('')], [2, true, 3, '1/1', 'R']); endStep(g); eq(bfOf(g, 0, 'Warrior Token').length, 0);
+    cleanup(g2); nextTurnOf(g2, 0); attackWith(g2, [b]); eq(bfOf(g2, 0, 'Warrior Token').length, 0, 'only this turn');
+  });
+  await C('Guiding Hydra', 'enters with X +1/+1 counters; at the beginning of combat on your turn you may remove one to put one on each other creature you control', () => {
+    const g = game({ p0: { hand: ['Guiding Hydra'], battlefield: ['Grizzly Bears', 'Storm Crow'].concat(lands('Plains', 3)) }, p1: { battlefield: ['Hill Giant'] } }); castAndResolve(g, 0, 'Guiding Hydra', both({ chooseX: 2 })); const h = bf(g, 0, 'Guiding Hydra'); eq(pt(g, h), '3/2');
+    const all = () => [h, bf(g, 0, 'Grizzly Bears'), bf(g, 0, 'Storm Crow'), bf(g, 1, 'Hill Giant')].map(id => pt(g, id)); stepOf(g, 'beginning of combat', both({ yesNo: false })); eq(all(), ['3/2', '2/2', '1/2', '3/3']); stepOf(g, 'beginning of combat'); eq(all(), ['2/1', '3/3', '2/3', '3/3']);
+    g.obj[h].counters['+1/+1'] = 0; g.obj[h].damage = 0; const g2 = game({ p0: { hand: ['Guiding Hydra'], battlefield: ['Grizzly Bears'] } }); eq(g2.obj[bf(g2, 0, 'Grizzly Bears')].counters['+1/+1'] || 0, 0);
+    const g3 = game({ active: 1, p0: { battlefield: ['Guiding Hydra', 'Grizzly Bears'] } }); put(g3, bf(g3, 0, 'Guiding Hydra'), '+1/+1', 1); stepOf(g3, 'beginning of combat'); eq(pt(g3, bf(g3, 0, 'Grizzly Bears')), '2/2', 'only on your turn');
+  });
+  await C('Leatherhead, Swamp Stalker', 'trample, enters with a hexproof counter; combat damage to a player: you may remove a counter; when you do, destroy an artifact or enchantment that player controls', () => {
+    const mk = () => { const g = game({ p0: { hand: ['Leatherhead, Swamp Stalker', 'Memnite'], battlefield: lands('Forest', 4).concat(['Mox Opal']) }, p1: { hand: ['Shock'], battlefield: ['Shadowspear', 'Blood Moon', 'Grizzly Bears', 'Mountain'] } }); castAndResolve(g, 0, 'Leatherhead, Swamp Stalker', both()); return g; };
+    const g = mk(), l = bf(g, 0, 'Leatherhead, Swamp Stalker'); eq([g.obj[l].counters.hexproof, has(g, l, 'hexproof'), has(g, l, 'trample'), pt(g, l)], [1, true, true, '5/4']);
+    ok(!E.targetLegal(g, { filter: { kind: 'permanent', group: { types: ['creature'] } } }, { obj: l }, { src: find(g, 'Shock', 1, 'hand'), controller: 1 }), 'opponents can\'t target it');
+    const hit = (g2, d) => { const id = bf(g2, 0, 'Leatherhead, Swamp Stalker'); g2.obj[id].controlSince = 0; const k = E.STEPS.findIndex(s => s[1] === 'declare attackers'); steps(g2, k, k + 2, both(Object.assign({ declareAttackers: [{ id, defender: { player: 1 } }] }, d))); };
+    let n; hit(g, at((g2, q) => { n = q.options.length; return bf(g2, 1, 'Blood Moon'); })); eq([n, g.players[1].life, names(g, 'graveyard', 1), has(g, l, 'hexproof')], [2, 15, ['Blood Moon'], false], 'only that player\'s');
+    const g2 = mk(); hit(g2, { yesNo: false }); eq([names(g2, 'graveyard', 1), has(g2, bf(g2, 0, 'Leatherhead, Swamp Stalker'), 'hexproof')], [[], true]);
+    const g3 = mk(); g3.obj[bf(g3, 0, 'Leatherhead, Swamp Stalker')].counters = {}; hit(g3, {}); eq(names(g3, 'graveyard', 1), [], 'no counter to remove');
+  });
+  await C('Moonshadow', 'menace; a 7/7 with six -1/-1 counters; loses one whenever one or more permanent cards are put into your graveyard, once for all at the same time (603.2c)', () => {
+    const g = game({ p0: { hand: ['Moonshadow', 'Damnation'], battlefield: ['Swamp', 'Evolving Wilds'].concat(lands('Swamp', 4)), library: ['Opt', 'Grizzly Bears', 'Forest', 'Shock', 'Shock', 'Shock'] } }); castAndResolve(g, 0, 'Moonshadow', both()); const m = bf(g, 0, 'Moonshadow'); eq([pt(g, m), g.obj[m].counters['-1/-1'], has(g, m, 'menace')], ['1/1', 6, true]);
+    const mill = n => { E.run(g, E.moveTogether(g, g.players[0].zones.library.slice(0, n), 'graveyard', {}), both()); E.run(g, E.priority(g), both()); }; mill(3); eq(pt(g, m), '2/2', 'two permanent cards at once: one counter'); mill(3); eq(pt(g, m), '2/2', 'no permanent card');
+    const g2 = game({ p0: { battlefield: ['Moonshadow'] }, p1: { battlefield: ['Grizzly Bears', 'Hill Giant'] } }), a = bf(g2, 0, 'Moonshadow'), b1 = bf(g2, 1, 'Grizzly Bears'), b2 = bf(g2, 1, 'Hill Giant'), k = E.STEPS.findIndex(s => s[1] === 'declare attackers');
+    const blockWith = list => { const h = E.clone(g2); try { steps(h, k, k + 1, both({ declareAttackers: [{ id: a, defender: { player: 1 } }] }, { declareBlockers: list.map(id => ({ id, blocks: a })) })); return h.combat.blockers.length; } catch (e) { return e.engine ? 'refused' : String(e); } }; eq([blockWith([b1]), blockWith([b1, b2])], ['refused', 2]);
+    killIt(g2, b1); eq(pt(g2, a), '1/1', 'another player\'s graveyard');
+  });
+  await C('Seasoned Cryomancer', 'enters: draw two, discard two; when nonland cards are discarded this way, tap up to that many creatures and put a stun counter on each (122.1d); {3}{U}{U}, exile from graveyard: draw two', () => {
+    const run = hand => {
+      const g = game({ p0: { hand: ['Seasoned Cryomancer'].concat(hand), battlefield: lands('Island', 3), library: lands('Opt', 5) }, p1: { battlefield: ['Grizzly Bears', 'Hill Giant', 'Storm Crow'] } }); let max = null;
+      castAndResolve(g, 0, 'Seasoned Cryomancer', both(Object.assign({ chooseCards: (g2, q) => q.from.filter(id => hand.includes(g2.obj[id].card)).slice(0, 2) }, { chooseTargets: (g2, q) => { max = q.max; return q.options.filter(r => g2.obj[r.obj].controller === 1).slice(0, q.max); } }))); return [g, max];
+    };
+    const [g, max] = run(['Shock', 'Annul']); eq(max, 2); const t = E.permanents(g).filter(o => o.controller === 1 && o.tapped); eq([t.length, t.every(o => o.counters.stun === 1), names(g, 'hand', 0)], [2, true, ['Opt', 'Opt']]);
+    const unt = () => { g.turn.n++; g.turn.active = 1; stepOf(g, 'untap'); return t.map(o => [o.tapped, o.counters.stun || 0]); }; eq([unt(), unt()], [[[true, 0], [true, 0]], [[false, 0], [false, 0]]], 'a stun counter is removed instead of untapping');
+    eq([run(['Shock', 'Forest'])[1], run(['Forest', 'Island'])[1]], [1, null], 'no trigger with no nonland card');
+    const g2 = game({ p0: { battlefield: lands('Island', 5), graveyard: ['Seasoned Cryomancer'], library: lands('Opt', 3) } }); ok(useAbility(g2, 0, find(g2, 'Seasoned Cryomancer', 0, 'graveyard'), () => true, both())); eq([names(g2, 'hand', 0).length, names(g2, 'exile')], [2, ['Seasoned Cryomancer']]);
+  });
+  await C('Ba Sing Se', 'tapped unless you control a basic land; earthbend 2: a land you control is a 0/0 creature with haste and two +1/+1 counters, and returns tapped when it dies or is exiled (701.66a)', () => {
+    const land = l => { const g = game({ p0: { hand: ['Ba Sing Se'], battlefield: [l] } }); return g.obj[playLand(g, 0, 'Ba Sing Se', both())].tapped; }; eq([land('Watery Grave'), land('Swamp')], [true, false]);
+    for (const zone of ['graveyard', 'exile']) {
+      const g = game({ p0: { battlefield: ['Ba Sing Se', 'Watery Grave'].concat(lands('Forest', 3)) } }), w = bf(g, 0, 'Watery Grave'); ok(useAbility(g, 0, bf(g, 0, 'Ba Sing Se'), a => !a.mana, both(at(() => w)))); const c = E.chars(g, w); eq([pt(g, w), c.types.slice().sort(), has(g, w, 'haste')], ['2/2', ['creature', 'land'], true]); cleanup(g); eq(pt(g, w), '2/2', 'it lasts');
+      E.run(g, E.move(g, w, zone, {}), both()); E.run(g, E.priority(g), both()); const w2 = bf(g, 0, 'Watery Grave'); eq([g.obj[w2].tapped, E.chars(g, w2).types, g.obj[w2].counters], [true, ['land'], {}], zone);
+    }
+    const g = game({ step: 'upkeep', p0: { battlefield: ['Ba Sing Se'].concat(lands('Forest', 3)) } }); ok(!useAbility(g, 0, bf(g, 0, 'Ba Sing Se'), a => !a.mana, both(at(() => bf(g, 0, 'Forest')))), 'only as a sorcery');
+  });
+  await C('Emperor of Bones', 'beginning of combat: exile up to one card from a graveyard; adapt 2 (701.46a); counters put on it: an exiled creature card enters with a finality counter and haste, sacrificed at the next end step', () => {
+    const g = game({ p0: { battlefield: ['Emperor of Bones'].concat(lands('Swamp', 4)) }, p1: { graveyard: ['Hill Giant', 'Shock'] } }), e = bf(g, 0, 'Emperor of Bones'), exile = n => stepOf(g, 'beginning of combat', both(at(g2 => find(g2, n, 1, 'graveyard')))); exile('Hill Giant'); exile('Shock'); eq(names(g, 'exile').sort(), ['Hill Giant', 'Shock']); g.turn.step = 'main'; g.turn.phase = 'main1';
+    const adapt = () => useAbility(g, 0, e, a => !a.mana, both()); let from; g.turn.priority = 0; const a = E.chars(g, e).abilities.find(x => x.kind === 'activated'); ok(E.run(g, E.activate(g, 0, e, a.idx), both()).ok); E.run(g, E.priority(g), both({ chooseCards: (g2, q) => { from = q.from.map(x => g2.obj[x].card); return q.from.slice(0, 1); } }));
+    const h = E.permanents(g).find(o => o.card === 'Hill Giant'); eq([pt(g, e), from, h.controller, h.owner, h.counters.finality, has(g, h.id, 'haste')], ['4/4', ['Hill Giant'], 0, 1, 1, true]);
+    ok(adapt()); eq(pt(g, e), '4/4', 'adapt does nothing with a +1/+1 counter on it'); endStep(g); eq([E.permanents(g).some(o => o.card === 'Hill Giant'), names(g, 'exile').filter(n => n === 'Hill Giant').length, names(g, 'graveyard', 1)], [false, 1, []], 'finality: exiled instead (122.1h)');
+  });
+  await C('Ghost Vacuum', '{T}: exile a card from a graveyard; {6}, {T}, sacrifice: each creature card exiled with it enters under your control with a flying counter, a 1/1 Spirit too; only as a sorcery', () => {
+    const g = game({ p0: { battlefield: ['Ghost Vacuum'].concat(lands('Wastes', 6)), graveyard: ['Grizzly Bears'] }, p1: { graveyard: ['Hill Giant', 'Shock'] } }), v = bf(g, 0, 'Ghost Vacuum'), first = a => !a.cost.sacrificeSelf;
+    for (const [n, p] of [['Hill Giant', 1], ['Shock', 1], ['Grizzly Bears', 0]]) { ok(useAbility(g, 0, v, first, both(at(g2 => find(g2, n, p, 'graveyard'))))); g.obj[v].tapped = false; } eq(names(g, 'exile').length, 3);
+    const g2 = E.clone(g); g2.turn.step = 'upkeep'; ok(!useAbility(g2, 0, v, a => a.cost.sacrificeSelf, both()), 'only as a sorcery'); ok(useAbility(g, 0, v, a => a.cost.sacrificeSelf, both()));
+    const c = E.permanents(g).filter(o => ['Hill Giant', 'Grizzly Bears'].includes(o.card)); eq([c.length, c.every(o => o.controller === 0 && o.counters.flying === 1 && pt(g, o.id) === '1/1' && has(g, o.id, 'flying')), E.chars(g, c.find(o => o.card === 'Hill Giant').id).subtypes, names(g, 'exile')], [2, true, ['Giant', 'Spirit'], ['Shock']]);
+  });
+  await C('The Ooze', 'a creature you control with +1/+1 counters leaving: a Mutagen token for each; {T}: exile a card from a graveyard and make a Mutagen', () => {
+    const g = game({ p0: { battlefield: ['The Ooze', 'Grizzly Bears', 'Storm Crow'] }, p1: { battlefield: ['Hill Giant'], graveyard: ['Shock'] } }), n = () => bfOf(g, 0, 'Mutagen Token').length; put(g, bf(g, 0, 'Grizzly Bears'), '+1/+1', 3); put(g, bf(g, 1, 'Hill Giant'), '+1/+1', 2);
+    killIt(g, bf(g, 0, 'Storm Crow')); eq(n(), 0, 'no counter on it'); killIt(g, bf(g, 1, 'Hill Giant')); eq(n(), 0, 'not yours'); E.run(g, E.move(g, bf(g, 0, 'Grizzly Bears'), 'hand', {}), both()); E.run(g, E.priority(g), both()); eq(n(), 3, 'leaving counts, not only dying');
+    ok(useAbility(g, 0, bf(g, 0, 'The Ooze'), () => true, both(at(g2 => find(g2, 'Shock', 1, 'graveyard'))))); eq([n(), names(g, 'exile')], [4, ['Shock']]);
+  });
+  await C('Subtlety', 'flash, flying; enters: up to one creature or planeswalker spell goes on the top or bottom of its owner\'s library, as they choose; evoke by exiling a blue card', () => {
+    const run = (spell, land, where) => {
+      const g = game({ active: 1, p0: { hand: ['Subtlety', 'Opt', 'Shock'] }, p1: { hand: [spell], battlefield: land, library: ['Wastes'] } }); castOnly(g, 1, spell, both()); let who, n; g.turn.priority = 0; ok(E.run(g, E.cast(g, 0, find(g, 'Subtlety', 0, 'hand'), 0, 'evoke'), both({ chooseCards: (g2, q) => { eq(q.from.map(x => g2.obj[x].card), ['Opt']); return q.from; } })).ok);
+      const d = both({ chooseTargets: (g2, q) => { n = q.options.length; return q.options; } }, {}), opt = (g2, q) => { who = q.who; return where; }; E.run(g, E.priority(g), { 0: (g2, q) => (q.type === 'chooseOption' ? opt(g2, q) : d[0](g2, q)), 1: (g2, q) => (q.type === 'chooseOption' ? opt(g2, q) : d[1](g2, q)) }); return [n, who, names(g, 'library', 1), names(g, 'graveyard', 0)];
+    };
+    eq(run('Hill Giant', lands('Mountain', 4), 'top'), [1, 1, ['Hill Giant', 'Wastes'], ['Subtlety']]); eq(run('Teferi, Time Raveler', ['Plains', 'Island', 'Island'], 'bottom').slice(0, 3), [1, 1, ['Wastes', 'Teferi, Time Raveler']]);
+    const g = game({ p0: { hand: ['Subtlety'], battlefield: lands('Island', 4) } }); castAndResolve(g, 0, 'Subtlety', both({ chooseTargets: [] })); const s = bf(g, 0, 'Subtlety'); eq([pt(g, s), has(g, s, 'flying'), has(g, s, 'flash')], ['3/3', true, true]);
+  });
+  await C('Sphinx of False Conclusions', 'attacks: draw, then discard; dies, if it isn\'t a token: a token that\'s a copy of it', () => {
+    const g = game({ p0: { battlefield: ['Sphinx of False Conclusions'], library: ['Opt', 'Opt'], hand: ['Shock'] } }), s = bf(g, 0, 'Sphinx of False Conclusions'); attackWith(g, [s], { chooseCards: (g2, q) => [q.from.find(x => g2.obj[x].card === 'Shock')] }); eq([names(g, 'hand', 0), names(g, 'graveyard', 0)], [['Opt'], ['Shock']]);
+    killIt(g, s); const t = bfOf(g, 0, 'Sphinx of False Conclusions'); eq([t.length, !!t[0].token, pt(g, t[0].id), has(g, t[0].id, 'flying'), has(g, t[0].id, 'flash')], [1, true, '4/2', true, true]); killIt(g, t[0].id); eq(bfOf(g, 0, 'Sphinx of False Conclusions').length, 0, 'the token makes no copy');
+  });
+  await C('Wan Shi Tong, Librarian', 'enters: X +1/+1 counters, then draw half X rounded down (X from the spell, 107.3m); an opponent searching their library: a counter and a card', () => {
+    const g = game({ p0: { hand: ['Wan Shi Tong, Librarian'], battlefield: ['Evolving Wilds'].concat(lands('Island', 7)), library: ['Opt', 'Opt', 'Opt', 'Opt', 'Forest'] }, p1: { battlefield: ['Evolving Wilds'], library: ['Forest', 'Shock'] } }); castAndResolve(g, 0, 'Wan Shi Tong, Librarian', both({ chooseX: 5 })); const w = bf(g, 0, 'Wan Shi Tong, Librarian'), n = () => [pt(g, w), names(g, 'hand', 0).length]; eq([n(), has(g, w, 'flying'), has(g, w, 'vigilance')], [['6/6', 2], true, true]);
+    const pick = { chooseCards: (g2, q) => q.from.slice(0, 1) }; ok(useAbility(g, 1, bf(g, 1, 'Evolving Wilds'), () => true, both(pick, pick))); eq(n(), ['7/7', 3]); ok(useAbility(g, 0, bf(g, 0, 'Evolving Wilds'), () => true, both(pick, pick))); eq(n(), ['7/7', 3], 'your own search doesn\'t count');
+  });
+  await C('Captain James T. Kirk', 'enters or attacks: choose one; with no cards in hand, one or more', () => {
+    const run = (hand, modes, how) => {
+      const g = game({ p0: { hand: ['Captain James T. Kirk'].concat(hand), battlefield: ['Grizzly Bears'].concat(lands('Mountain', 3)), library: lands('Opt', 3) } }); let q0; const d = { chooseModes: (g2, q) => { q0 = [q.count, q.max]; return modes; } };
+      if (how === 'enter') castAndResolve(g, 0, 'Captain James T. Kirk', both(d)); else { E.run(g, E.move(g, find(g, 'Captain James T. Kirk', 0, 'hand'), 'battlefield', {}), both()); g.pending = []; const k = bf(g, 0, 'Captain James T. Kirk'); g.obj[k].controlSince = 0; attackWith(g, [k], d); }
+      return [q0, names(g, 'hand', 0), names(g, 'graveyard', 0), bfOf(g, 0, 'Officer Token').length, pt(g, bf(g, 0, 'Grizzly Bears'))];
+    };
+    eq(run(['Shock'], [0], 'enter'), [[1, 1], ['Opt'], ['Shock'], 0, '2/2']); eq(run([], [1, 2], 'enter'), [[1, 3], [], [], 1, '3/2']); eq(run(['Shock'], [2], 'attack'), [[1, 1], ['Shock'], [], 0, '3/2']); eq(run([], [0, 1, 2], 'attack'), [[1, 3], ['Opt'], [], 1, '3/2']);
+  });
+  await C('Kozilek\'s Command', 'choose two: X Eldrazi Spawn for a player, a player scries X and draws, exile a creature with mana value X or less, exile up to X cards from graveyards', () => {
+    const mk = () => game({ p0: { hand: ["Kozilek's Command"], battlefield: lands('Wastes', 4), library: ['Shock', 'Opt', 'Annul'] }, p1: { battlefield: ['Grizzly Bears', 'Hill Giant'], graveyard: ['Shock', 'Opt', 'Annul'] } });
+    const g = mk(); castAndResolve(g, 0, "Kozilek's Command", both({ chooseX: 2, chooseModes: [0, 1], chooseTargets: [{ player: 0 }], chooseCards: (g2, q) => (/bottom/.test(q.why) && q.min === 0 ? q.from : q.from.slice(0, q.min)) })); const sp = bfOf(g, 0, 'Eldrazi Spawn Token'); eq([sp.length, pt(g, sp[0].id), E.chars(g, sp[0].id).colors.length, colorsFrom(g, 0, sp[0].id), names(g, 'hand', 0), names(g, 'library', 0)], [2, '0/1', 0, ['C'], ['Annul'], ['Shock', 'Opt']]);
+    const g2 = mk(), n = []; castAndResolve(g2, 0, "Kozilek's Command", both({ chooseX: 2, chooseModes: [2, 3], chooseTargets: (g3, q) => { n.push([q.options.length, q.min, q.max]); return q.options.slice(0, q.max); } })); eq([n, names(g2, 'exile').sort(), names(g2, 'graveyard', 1).length, onField(g2, 1)], [[[1, 1, 1], [3, 0, 2]], ['Grizzly Bears', 'Opt', 'Shock'], 1, ['Hill Giant']], 'Hill Giant costs 4');
+  });
+  await C('Fear of Missing Out', 'enters: discard, then draw; first attack each turn with delirium: untap a creature and an additional combat phase follows this one (500.8)', () => {
+    const run = (gy, both2) => {
+      const g = game({ p0: { battlefield: ['Fear of Missing Out'], graveyard: gy, library: lands('Opt', 5) }, p1: { life: 20, library: lands('Opt', 5) } }), f = bf(g, 0, 'Fear of Missing Out'); g.turn.n = 1; let combats = 0, unt = 0;
+      const d = both({ declareAttackers: (g2, q) => { combats++; return q.options.length ? [{ id: f, defender: { player: 1 } }] : []; }, chooseTargets: () => { unt++; return [{ obj: f }]; } }); g.turn.active = 1; E.run(g, E.playTurn(g), d); return [combats, unt, g.players[1].life, g.turn.active];
+    };
+    eq(run(['Shock', 'Opt', 'Grizzly Bears'])[0], 1, 'three types: no'); const r = run(['Shock', 'Preordain', 'Grizzly Bears', 'Mox Opal']); eq(r.slice(0, 3), [2, 1, 16], 'attacks twice, triggers once');
+    const g = game({ p0: { hand: ['Fear of Missing Out', 'Shock'], battlefield: ['Mountain', 'Mountain'], library: ['Opt'] } }); castAndResolve(g, 0, 'Fear of Missing Out', both()); eq([names(g, 'hand', 0), names(g, 'graveyard', 0)], [['Opt'], ['Shock']]);
+  });
+  await C('Deadly Cover-Up', 'destroy all creatures; with evidence 6 collected: exile a card from an opponent\'s graveyard and any number with its name from its owner\'s graveyard, hand and library; they draw for each from hand', () => {
+    const run = evidence => {
+      const g = game({ p0: { hand: ['Deadly Cover-Up'], battlefield: ['Storm Crow'].concat(lands('Swamp', 5)), graveyard: ['Hill Giant', 'Hill Giant', 'Shock'] }, p1: { hand: ['Shock', 'Annul'], battlefield: ['Grizzly Bears'], graveyard: ['Shock', 'Shock'], library: ['Shock', 'Opt', 'Opt', 'Opt'] } });
+      castAndResolve(g, 0, 'Deadly Cover-Up', both({ yesNo: evidence, chooseCards: (g2, q) => (q.total ? q.from.filter(x => g2.obj[x].card === 'Hill Giant') : /any number/.test(q.why) ? q.from : q.from.filter(x => g2.obj[x].card === 'Shock').slice(0, 1)) })); return [names(g, 'exile').sort(), names(g, 'graveyard', 1).sort(), names(g, 'hand', 1).sort(), names(g, 'library', 1).length, onField(g, 0).includes('Storm Crow')];
+    };
+    eq(run(false), [[], ['Grizzly Bears', 'Shock', 'Shock'], ['Annul', 'Shock'], 4, false]); eq(run(true), [['Hill Giant', 'Hill Giant', 'Shock', 'Shock', 'Shock', 'Shock'], ['Grizzly Bears'], ['Annul', 'Opt'], 2, false]);
+  });
+  await C('The Theorist, Jace Beleren', 'each opponent\'s draw step: you draw; +1: a 1/1 blue Illusion; -2: for each opponent, up to one artifact or creature to hand; -6: draw three, then X counters on each creature, X the cards in your hand', () => {
+    const J = 'The Theorist, Jace Beleren', g = game({ p0: { battlefield: [J], library: lands('Opt', 9) }, p1: { battlefield: ['Hill Giant', 'Mox Opal', 'Blood Moon'], library: lands('Shock', 3) }, p2: { battlefield: ['Storm Crow', 'Memnite'], library: lands('Shock', 3) } }), j = bf(g, 0, J), d = a => ({ 0: player(a || {}), 1: player(), 2: player() });
+    g.turn.active = 1; stepOf(g, 'draw', d()); eq([names(g, 'hand', 0).length, names(g, 'hand', 1).length], [1, 1]); g.turn.n++; g.turn.active = 0; stepOf(g, 'draw', d()); eq(names(g, 'hand', 0).length, 2, 'your own draw step: only your draw');
+    g.turn.step = 'main'; g.turn.phase = 'main1'; const loy = (n, a) => { g.turn.n++; return useAbility(g, 0, j, x => x.cost.loyalty === n, d(a)); }; ok(loy(1)); const il = bfOf(g, 0, 'Illusion Token')[0].id; eq([pt(g, il), E.chars(g, il).colors, g.obj[j].counters.loyalty], ['1/1', ['U'], 4]);
+    let n; const g2 = E.clone(g); g2.turn.n++; const two = useAbility(g2, 0, j, x => x.cost.loyalty === -2, d(at(g3 => [bf(g3, 1, 'Hill Giant'), bf(g3, 1, 'Mox Opal')]))); ok(!two, 'at most one for each opponent');
+    ok(loy(-2, { chooseTargets: (g3, q) => { n = [q.options.length, q.min, q.max]; return [{ obj: bf(g3, 1, 'Hill Giant') }, { obj: bf(g3, 2, 'Storm Crow') }]; } })); eq([n, names(g, 'hand', 1).includes('Hill Giant'), names(g, 'hand', 2)], [[4, 0, 2], true, ['Storm Crow']]);
+    g.obj[j].counters.loyalty = 6; ok(loy(-6)); eq([names(g, 'hand', 0).length, pt(g, il)], [5, '6/6']);
+  });
   // ---------- the count ----------
   await T('top cards', 'every card counted as proven reads in full and was played by a test', () => {
     for (const n of PROVEN_ELSEWHERE) ok(def(n).playable, n + ' no longer reads in full');

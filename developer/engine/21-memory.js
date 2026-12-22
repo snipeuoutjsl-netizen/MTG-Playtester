@@ -6,6 +6,7 @@
   // Every event goes into the log, by turn and step, and is checked for triggered abilities at once (603.2).
   E.logEvent = (g, ev) => {
     ev.seq = ++g.seq; ev.turn = g.turn.n; ev.step = g.turn.step; ev.active = g.turn.active;
+    if (g.batch != null) ev.batch = g.batch;   // things that happen at the same time, for "whenever one or more ..." (603.2c)
     g.log.push(ev);
     if (E.matchTriggers) E.matchTriggers(g, ev);
     return ev;

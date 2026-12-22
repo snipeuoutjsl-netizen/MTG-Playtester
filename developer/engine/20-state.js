@@ -68,7 +68,7 @@
     const o = g.obj[id];
     g.lki[id] = { id, card: o.card, token: o.token, owner: o.owner, controller: o.controller, zone: o.zone, counters: Object.assign({}, o.counters), tapped: o.tapped,
       chars: E.chars(g, id), turn: g.turn.n, x: o.x, castFace: o.castFace, face: o.face, cast: o.cast ? E.clone(o.cast) : null, targets: o.targets ? E.clone(o.targets) : null, modes: o.modes ? o.modes.slice() : null, divide: o.divide ? E.clone(o.divide) : null, ability: o.ability ? true : undefined,
-      attachedTo: o.attachedTo, phasedOut: o.phasedOut };
+      attachedTo: o.attachedTo, phasedOut: o.phasedOut, copy: o.copy ? E.clone(o.copy) : null, chosen: o.chosen ? E.clone(o.chosen) : null };
   };
 
   // An object now, or how it last was if it has left its zone.

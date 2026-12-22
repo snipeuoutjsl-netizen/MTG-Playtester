@@ -8,6 +8,7 @@
     for (const o of E.permanents(g)) for (const a of all[o.id].abilities) if (a.kind === 'static' && a.replace && fits(g, a.replace, ev, o, all)) out.push({ key: o.id + ':' + a.idx, r: a.replace, src: o.id, controller: o.controller });
     // "If a permanent dealt damage by ~ would die this turn, exile it instead."
     if (ev.type === 'move' && ev.from === 'battlefield' && ev.to === 'graveyard') for (const e of g.effects) if (e.rule === 'exileIfDies' && E.events(g, 'damage', d => d.src === e.src && d.to.obj === ev.id).length) out.push({ key: 'exileIfDies:' + e.ts, r: { ev: 'move', moveTo: 'exile' }, src: e.src, controller: e.controller });
+    if (ev.type === 'move' && ev.from === 'battlefield' && ev.to === 'graveyard') { const o = g.obj[ev.id]; if (o && o.counters.finality > 0) out.push({ key: 'finality:' + ev.id, r: { ev: 'move', moveTo: 'exile' }, src: ev.id, controller: o.controller }); }   // 122.1h
     // Flashback (702.34a): "If the flashback cost was paid, exile this card instead of putting it anywhere else any time it would leave the stack."
     if (ev.type === 'move' && ev.from === 'stack' && ev.to !== 'exile') { const o = g.obj[ev.id]; if (o && o.cast && o.cast.alt === 'flashback') out.push({ key: 'flashback:' + ev.id, r: { ev: 'move', moveTo: 'exile' }, src: ev.id, controller: o.controller }); }
     return out;
@@ -56,6 +57,10 @@
   // Moves one object with replacement effects applied. Returns its new id (or null if it didn't move).
   E.move = function* (g, id, to, opts = {}) { const ids = yield* E.moveTogether(g, [id], to, opts); return ids[0] != null ? ids[0] : null; };
 
+  // Events that happen at the same time share a batch number, so "whenever one or more ..." triggers once for them (603.2c).
+  E.startBatch = g => { if (g.batch != null) return false; g.batch = ++g.seq; g.batched = []; return true; };
+  E.endBatch = (g, own) => { if (own) g.batch = null; };
+
   // Moves objects at the same time (e.g. "Destroy all creatures"): every abilities that looks back sees them all leave together (603.10a).
   E.moveTogether = function* (g, ids, to, opts = {}) {
     const plans = [];
@@ -70,13 +75,13 @@
     }
     const leaving = plans.filter(p => p.from === 'battlefield').map(p => p.id);
     g.leftTogether = leaving.map(id => ({ id, abilities: E.chars(g, id).abilities, controller: g.obj[id].controller }));
-    const out = [];
+    const out = [], own = E.startBatch(g);
     for (const p of plans) {
       const extra = p.to === 'battlefield' ? { copy: p.copy || null, chosen: p.chosen || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
       const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
       out.push(nid);
     }
-    g.leftTogether = null;
+    g.leftTogether = null; E.endBatch(g, own);
     for (const nid of out) if (g.obj[nid] && g.obj[nid].zone === 'battlefield') yield* E.entering(g, nid, opts);
     if (leaving.length && g.untils.some(u => leaving.includes(u.event.leaves))) yield* E.checkUntils(g, { left: leaving });   // "until ~ leaves the battlefield" (610.3)
     return out;

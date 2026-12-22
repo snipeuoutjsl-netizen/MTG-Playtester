@@ -16,7 +16,7 @@
     // 608.2b: targets are checked again. If every target is now illegal, the spell or ability doesn't resolve.
     const specs = ((ab && ab.targets) || []).filter(s => (s.mode == null || (o.modes || []).includes(s.mode)) && (ctx.targets[s.id] || []).length);
     ctx.legal = Object.assign({}, ctx.targets);   // what a delayed ability remembers isn't targeted (603.7c); real targets are checked again below
-    for (const s of specs) ctx.legal[s.id] = ctx.targets[s.id].filter(r => E.targetLegal(g, s, r, { src: ctx.src, controller: ctx.controller }));
+    for (const s of specs) ctx.legal[s.id] = ctx.targets[s.id].filter(r => E.targetLegal(g, s, r, { src: ctx.src, controller: ctx.controller, event: ctx.event, bound: ctx.bound, x: ctx.x }));
     const fizzle = specs.length && specs.every(s => !ctx.legal[s.id].length);
 
     if (fizzle) E.logEvent(g, { type: 'fizzle', id, card: o.card });

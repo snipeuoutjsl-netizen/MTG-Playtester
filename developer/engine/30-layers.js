@@ -42,6 +42,9 @@
 
   const LAYERS = ['1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '7d'];
 
+  // Counters that give a keyword (122.1b), for the keywords the engine carries out. They apply in layer 6 with the counter's timestamp (613.1f, 613.7c).
+  E.KEYWORD_COUNTERS = ['flying', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance'];
+
   // Every continuous effect that applies now: static abilities of permanents on the battlefield (611.3) and effects from resolved spells and abilities (611.2).
   E.continuousEffects = g => {
     const out = [];
@@ -52,6 +55,7 @@
       if (o.cast && o.cast.alt === 'dash' && abs.some(a => a.kind === 'keyword' && a.name === 'dash'))
         out.push({ src: o.id, controller: o.controller, ts: o.ts, self: true, layer: '6', op: { addAbilities: [{ kind: 'keyword', name: 'haste' }] } });
     }
+    for (const o of E.permanents(g)) for (const k of E.KEYWORD_COUNTERS) if (o.counters[k] > 0) out.push({ src: o.id, controller: o.controller, ts: (o.counterTs || {})[k] || 0, ids: [o.id], layer: '6', op: { addAbilities: [{ kind: 'keyword', name: k }] } });
     for (const e of g.effects) out.push(e);
     return out;
   };
@@ -120,6 +124,7 @@
       c.abilities = [];
     }
     if (op.loseAll) c.abilities = [];
+    if (op.loseKeywords) c.abilities = c.abilities.filter(a => !(a.kind === 'keyword' && op.loseKeywords.includes(a.name)));
     if (op.addAbilities) op.addAbilities.forEach((a, k) => c.abilities.push(a.idx != null ? a : Object.assign({}, a, { idx: 'gained-' + (e.src || 0) + '-' + e.ts + '-' + k })));   // each has its own index, so it can be activated
     if (op.pt) { c.power = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[0]); c.toughness = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[1]); }
     if (op.basePtFromManaValue) { c.power = c.manaValue; c.toughness = c.manaValue; }
@@ -190,6 +195,8 @@
     if (!grp) return false;
     if (grp.other && c.id === ctx.src) return false;
     if (grp.self) return c.id === ctx.src;
+    if (grp.attacking && !(g.combat && g.combat.attackers.some(a => a.id === c.id))) return false;
+    if (grp.hasCounter) { const o = g.obj[c.id] || g.lki[c.id]; if (!o || !(o.counters[grp.hasCounter] > 0)) return false; }
     if (grp.types && !grp.types.every(t => c.types.includes(t))) return false;
     if (grp.anyType && !grp.anyType.some(t => c.types.includes(t))) return false;
     if (grp.anyOf && !grp.anyOf.some(x => E.inGroup(g, c, x, ctx, w))) return false;   // "artifact, enchantment, or nonbasic land"

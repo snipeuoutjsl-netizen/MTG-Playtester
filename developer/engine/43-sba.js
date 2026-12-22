@@ -39,6 +39,8 @@
       if (legal && at.player != null) legal = E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.player === at.player);
       if (!legal) dies.push(o.id);
     }
+    // 704.5n, 704.5p: an Equipment attached to something it can't equip, or any other permanent that isn't an Aura, becomes unattached and stays
+    for (const o of E.permanents(g)) if (o.attachedTo && !all[o.id].subtypes.includes('Aura') && !E.canEquip(g, o.id, o.attachedTo, all)) { o.attachedTo = null; E.logEvent(g, { type: 'unattach', id: o.id }); did = true; }
     // 704.5s: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of it waiting or on the stack, is sacrificed
     const sagas = [];
     for (const o of E.permanents(g)) {
@@ -60,7 +62,7 @@
     if (toGrave.length || sagas.length) {
       // all at once (704.3); a sacrificed Saga is still put into the graveyard at the same time
       yield* E.moveTogether(g, toGrave.concat(sagas.filter(id => !toGrave.includes(id))), 'graveyard', { cause: 'sba' });
-      for (const id of sagas) E.logEvent(g, { type: 'sacrifice', oldId: id, sba: true });
+      for (const id of sagas) E.logEvent(g, { type: 'sacrifice', player: (g.lki[id] || {}).controller, oldId: id, sba: true });
       did = true;
     }
     return did;
