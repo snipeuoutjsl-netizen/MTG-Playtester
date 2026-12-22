@@ -39,22 +39,34 @@
     const ap = g.players[g.turn.active];
     ap.lastTurnStart = g.turn.n; for (const p of g.players) p.landsThisTurn = 0;
     E.logEvent(g, { type: 'turn', player: g.turn.active });
+    g.extraPhases = [];
     for (let i = 0; i < E.STEPS.length && !g.over; i++) {
-      const [phase, step] = E.STEPS[i];
-      g.turn.phase = phase; g.turn.step = step; g.turn.stepIndex = i;
-      if (step === 'declare blockers' || step === 'combat damage') if (!g.combat || !g.combat.attackers.length) continue;   // 508.8
-      yield* E.runStep(g, phase, step, i);
-      E.emptyPools(g);   // 106.4
+      yield* oneStep(g, i);
+      if (!E.STEPS[i + 1] || E.STEPS[i + 1][0] !== E.STEPS[i][0]) yield* extraPhases(g, E.STEPS[i][0]);
     }
     g.combat = null;
   };
+  function* oneStep(g, i) {
+    const [phase, step] = E.STEPS[i];
+    g.turn.phase = phase; g.turn.step = step; g.turn.stepIndex = i;
+    if (step === 'declare blockers' || step === 'combat damage') if (!g.combat || !g.combat.attackers.length) return;   // 508.8
+    yield* E.runStep(g, phase, step, i);
+    E.emptyPools(g);   // 106.4
+  }
+  // Phases an effect added after this one: they come directly after it, the most recently added first (500.8).
+  function* extraPhases(g, after) {
+    while (!g.over) {
+      const k = g.extraPhases.map(x => x.after).lastIndexOf(after); if (k < 0) return;
+      for (const ph of g.extraPhases.splice(k, 1)[0].phases) { for (let i = 0; i < E.STEPS.length && !g.over; i++) if (E.STEPS[i][0] === ph) yield* oneStep(g, i); yield* extraPhases(g, ph); }
+    }
+  }
 
   E.runStep = function* (g, phase, step, i) {
     const ap = g.turn.active;
     if (step === 'untap') {   // 502: no player gets priority
       E.logEvent(g, { type: 'step', step, phase, stepIndex: i });
       E.phaseInFor(g, ap);   // 502.1 (no permanent has the phasing keyword yet, so nothing phases out here)
-      for (const o of E.permanents(g)) if (o.controller === ap && o.tapped) { o.tapped = false; E.logEvent(g, { type: 'untap', id: o.id }); }
+      for (const o of E.permanents(g)) if (o.controller === ap && o.tapped) E.untap(g, o.id);
       return;
     }
     if (step === 'cleanup') return yield* cleanup(g, i);
@@ -84,7 +96,7 @@
       }
       for (const id of g.zones.battlefield) { const o = g.obj[id]; o.damage = 0; o.deathtouched = false; }   // 514.2, phased-out permanents too
       const lasts = e => e.duration !== 'eot' && !(e.duration && e.duration.endOfTurnOf === g.turn.active && g.turn.n > e.duration.after);   // "until the end of your next turn": not the turn it was made in
-      g.effects = g.effects.filter(lasts); g.permissions = g.permissions.filter(lasts);
+      g.effects = g.effects.filter(lasts); g.permissions = g.permissions.filter(lasts); g.delayed = g.delayed.filter(d => d.repeat !== 'eot');
       // 514.3a: if state-based actions or triggers happen now, players get priority and there's another cleanup step
       const sba = yield* E.stateBasedActions(g); if (g.over) return;
       if (!sba && !g.pending.length) return;
@@ -141,6 +153,7 @@
     }
     for (const a of g.combat.attackers) { const o = g.obj[a.id]; if (!E.hasKeyword(E.chars(g, a.id), 'vigilance')) o.tapped = true; }   // 508.1f
     for (const a of g.combat.attackers) E.logEvent(g, { type: 'attacks', id: a.id, defender: a.defender, player: g.obj[a.id].controller });   // 508.3a
+    if (g.combat.attackers.length) E.logEvent(g, { type: 'youAttack', player: ap, n: g.combat.attackers.length });   // 508.3d
   }
 
   // 509.1: each defending player declares blockers. Flying: only creatures with flying or reach can block it (702.9b, 702.17b).
@@ -161,6 +174,7 @@
         g.combat.blockers.push({ id: b.id, blocks: a.id }); a.blockedBy.push(b.id); a.blocked = true;
       }
     }
+    for (const a of g.combat.attackers) if (a.blockedBy.length === 1 && E.hasKeyword(E.chars(g, a.id), 'menace')) throw E.fail('a creature with menace can\'t be blocked except by two or more creatures');   // 702.111b
     for (const b of g.combat.blockers) E.logEvent(g, { type: 'blocks', id: b.id, attacker: b.blocks });
   }
 

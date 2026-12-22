@@ -7,12 +7,14 @@
     switch (t.on) {
       case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true)
         && (!t.group || (!!g.obj[ev.newId] && E.inGroup(g, Object.assign({}, E.chars(g, ev.newId), { id: ev.newId, controller: g.obj[ev.newId].controller }), t.group, { src, controller: you }))) && !entersQuietly(g, ev.newId);
-      case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || ev.to === t.to) && (t.self ? ev.oldId === src : true) && (!t.dies || diedAsCreature(g, ev));   // "dies": a creature put into a graveyard from the battlefield (700.4)
+      case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || (Array.isArray(t.to) ? t.to.includes(ev.to) : ev.to === t.to)) && (t.self ? ev.oldId === src : t.obj != null ? ev.oldId === t.obj : true) && (!t.dies || diedAsCreature(g, ev))
+        && (!t.group || (l => !!(l && l.chars) && E.inGroup(g, Object.assign({}, l.chars, { id: ev.oldId, controller: l.controller }), t.group, { src, controller: you }))(g.lki[ev.oldId]));   // "dies": a creature put into a graveyard from the battlefield (700.4)
       case 'cast': {
         if (ev.type !== 'cast') return false;
         if (t.self) return ev.id === src;   // "When you cast this spell"
         if (t.by === 'opponent' && ev.player === you) return false;
         if (t.by === 'you' && ev.player !== you) return false;
+        if (t.nth && E.events(g, 'cast', e => e.player === ev.player).length !== t.nth) return false;   // "your second spell each turn"
         if (t.spell && t.spell.group && !E.inGroup(g, Object.assign({}, E.chars(g, ev.id), { id: ev.id, controller: ev.player }), t.spell.group, { src, controller: you })) return false;
         if (t.spell && t.spell.mvEqualsCounters) { const o = g.obj[src]; if (!o || ev.manaValue !== (o.counters[t.spell.mvEqualsCounters] || 0)) return false; }
         return true;
@@ -33,7 +35,16 @@
         if (ev.type !== 'move' || ev.from !== t.from || (t.cardsOnly && ev.token) || (t.owner === 'you' && ev.owner !== you)) return false;
         const l = g.lki[ev.oldId]; return !t.group || (!!l && E.inGroup(g, l.chars, t.group, { src, controller: you }));
       }
-      case 'attacks': return ev.type === 'attacks' && (t.self ? ev.id === src : true);
+      case 'attacks': return ev.type === 'attacks' && (t.self ? ev.id === src : true) && (!t.firstEachTurn || E.events(g, 'attacks', e => e.id === ev.id).length === 1);
+      case 'youAttack': return ev.type === 'youAttack' && ev.player === you;   // once for each declaration, however many attack (508.3d)
+      case 'searches': return ev.type === 'search' && ev.player !== you && (ev.of == null || ev.of === ev.player);   // "an opponent searches their library"
+      case 'countersPut': return ev.type === 'counters' && ev.kind === t.kind && ev.id === src;
+      // "cards are put into your graveyard from anywhere" is never a leaves-the-battlefield ability (603.6c)
+      case 'toYourGraveyard': {
+        if (ev.type !== 'move' || ev.to !== 'graveyard' || ev.owner !== you || ev.token || !g.obj[ev.newId]) return false;
+        if (t.whileCounter && !(g.obj[src] && g.obj[src].counters[t.whileCounter] > 0)) return false;
+        return !t.group || E.inGroup(g, Object.assign({}, E.chars(g, ev.newId), { id: ev.newId }), t.group, { src, controller: you });
+      }
       // A chapter ability (715.2b): lore counters went from fewer than N to at least N.
       case 'chapter': return ev.type === 'counters' && ev.kind === 'lore' && ev.id === src && t.n.some(N => ev.before < N && ev.before + ev.n >= N);
       case 'any': return t.of.some(x => E.triggerMatches(g, x, ev, src, you));
@@ -65,6 +76,7 @@
       if (a.kind !== 'triggered' || !E.triggerMatches(g, a.trigger, ev, s.id, s.controller)) continue;
       if (s.gone && a.trigger.on !== 'leaves') continue;
       if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {}, event: eventFacts(ev) }, a.ifCond)) continue;   // intervening "if" (603.4)
+      if (a.trigger.batch && ev.batch != null) { const k = s.id + ':' + a0.idx; if (g.batched.includes(k)) continue; g.batched.push(k); }   // "one or more": once for everything that happens at the same time
       g.pending.push({ src: s.id, controller: s.controller, ability: a, event: eventFacts(ev), srcLki: E.lookup(g, s.id) });
     }
     // The monarch's two triggered abilities have no source and are controlled by the monarch when they trigger (726.2).
@@ -80,7 +92,7 @@
       const ok = t.on === 'nextMainPhase' ? ev.type === 'step' && ev.step === 'main' && ev.active === d.controller && ev.seq > 0 && !(ev.turn === t.afterTurn && ev.stepIndex <= t.afterStepIndex)
         : E.triggerMatches(g, t, ev, d.src, d.controller);
       if (!ok) continue;
-      g.delayed.splice(g.delayed.indexOf(d), 1);
+      if (!d.repeat) g.delayed.splice(g.delayed.indexOf(d), 1);   // "Whenever you attack this turn" keeps working until the turn ends
       g.pending.push({ src: d.src, controller: d.controller, ability: { kind: 'triggered', name: 'delayed', effect: d.effect, trigger: t, delayed: true }, event: eventFacts(ev), srcLki: d.srcLki, targets: d.targets, bound: d.bound, createdSeq: d.createdSeq });
     }
   };
@@ -90,6 +102,7 @@
     if (ev.player != null) f.player = ev.player;
     if (ev.type === 'cast') { f.player = ev.player; f.objRef = { obj: ev.id }; }
     if (ev.newId != null) f.objRef = { obj: ev.newId };
+    if (ev.oldId != null) f.oldRef = { obj: ev.oldId };
     if (ev.type === 'damage') { if (ev.to.player != null) f.player = ev.to.player; f.srcRef = { obj: ev.src }; }   // "that player" = the player dealt damage
     if (ev.type === 'targeted') { f.objRef = { obj: ev.by }; f.player = ev.byController; }   // "that spell" = the spell that targeted
     return f;
@@ -121,6 +134,9 @@
     const o = g.obj[id];
     o.ability = { kind: 'triggered', name: abilityName(g, w), src: w.src, effect: w.ability.effect, targets: w.ability.targets, event: w.event, srcLki: w.srcLki,
       ifCond: w.ability.ifCond || null, chapter: !!(w.ability.trigger && w.ability.trigger.on === 'chapter'), delayed: !!w.ability.delayed, createdSeq: w.createdSeq != null ? w.createdSeq : null };
+    // 107.3m: X in an enters ability is the X of the spell that became the permanent
+    const entersSelf = t => !!t && (t.on === 'any' ? t.of.some(entersSelf) : t.on === 'enters' && !!t.self);
+    if (w.x != null) o.x = w.x; else if (entersSelf(w.ability.trigger) && w.srcLki && w.srcLki.x != null) o.x = w.srcLki.x;
     o.bound = E.clone(w.bound || {}); o.madeSeq = g.seq; o.triggeredSeq = w.event && w.event.seq != null ? w.event.seq : g.seq;   // put on the stack (701.27g) / triggered (610.3b)
     if (w.targets) { o.targets = w.targets; o.fixedTargets = true; }
     else {

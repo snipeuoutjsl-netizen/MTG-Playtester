@@ -236,22 +236,27 @@
   // Modes (601.2b, 700.2), targets (601.2c, 115) and how damage is divided (601.2d). Returns false when a required target can't be chosen.
   E.chooseModesAndTargets = function* (g, o, ab, p, extra) {
     o.targets = o.targets || {}; o.bound = o.bound || {};
-    const modal = (ab.effect || []).find(s => s.t === 'modal');
+    const modal = (ab.effect || []).find(s => s.t === 'modal'), ctx = { src: extra.src, controller: p, event: extra.event || null, bound: o.bound, x: o.x };
     if (modal) {
-      const min = modal.nPaid && o.cast && o.cast.extraPaid ? modal.nPaid : modal.n, max = Math.max(min, modal.max || 0);   // "If this spell's additional cost was paid, choose both instead."; spree: one or more
-      const ans = yield Object.assign({ who: p, type: 'chooseModes', count: min, max, of: modal.modes.length, why: 'choose ' + min + (max > min ? ' or more' : '') }, modal.costs ? { costs: modal.costs } : {});
+      const more = modal.instead && E.condition(g, ctx, modal.instead.cond) ? modal.instead : null;   // "If you have no cards in hand, choose one or more instead."
+      const min = more ? more.n : modal.nPaid && o.cast && o.cast.extraPaid ? modal.nPaid : modal.n, max = Math.max(min, more ? more.max : modal.max || 0);   // "If this spell's additional cost was paid, choose both instead."; spree: one or more
+      // a mode whose targets can't be chosen can't be chosen either (601.2c, 603.3c)
+      const legal = modal.modes.map((_, i) => i).filter(i => (ab.targets || []).every(t => t.mode !== i || !t.min || E.targetOptions(g, t, ctx).length >= t.min)); if (legal.length < min) return false;
+      const ans = yield Object.assign({ who: p, type: 'chooseModes', count: min, max, legal, of: modal.modes.length, why: 'choose ' + min + (max > min ? ' or more' : '') }, modal.costs ? { costs: modal.costs } : {});
       const ms = Array.isArray(ans) ? ans : [];
+      if (ms.some(m => m >= 0 && m < modal.modes.length && !legal.includes(m))) throw E.fail('that mode has no legal targets');
       if (ms.length < min || ms.length > max || new Set(ms).size !== ms.length || ms.some(m => !(m >= 0 && m < modal.modes.length))) throw E.fail('choose ' + min + ' different modes');   // 700.2d
       o.modes = ms.slice().sort((a, b) => a - b);
     }
-    const ctx = { src: extra.src, controller: p };
-    for (const spec of ab.targets || []) {
-      if (spec.mode != null && !(o.modes || []).includes(spec.mode)) continue;
+    for (const spec0 of ab.targets || []) {
+      if (spec0.mode != null && !(o.modes || []).includes(spec0.mode)) continue;
+      const spec = typeof spec0.max === 'object' && spec0.max ? Object.assign({}, spec0, { max: E.quantity(g, ctx, spec0.max) }) : spec0;   // "up to X target ...", "up to that many target ..."
       const options = E.targetOptions(g, spec, ctx);
       if (options.length < spec.min) return false;
       const ans = yield { who: p, type: 'chooseTargets', spec: spec.id, filter: spec.filter, min: spec.min, max: spec.max, options };
       const pick = (Array.isArray(ans) ? ans : []).filter(r => options.some(x => E.sameRef(x, r)));
       if (pick.length < spec.min || pick.length > spec.max || pick.length !== (ans || []).length) throw E.fail('choose ' + spec.min + (spec.max > spec.min ? ' to ' + spec.max : '') + ' legal target(s)');
+      if (spec.perController && new Set(pick.map(r => g.obj[r.obj].controller)).size !== pick.length) throw E.fail('at most one for each opponent');   // "For each opponent, ... up to one target ... that player controls"
       if (pick.some((r, i) => pick.findIndex(x => E.sameRef(x, r)) !== i)) throw E.fail('the same object or player can\'t be chosen twice for one "target"');   // 115.3
       o.targets[spec.id] = pick;
       if (spec.divide != null) {   // 601.2d: each target gets at least 1
