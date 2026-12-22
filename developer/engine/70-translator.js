@@ -786,7 +786,7 @@
     (s, i) => { const j = words(s, i, 'you gain protection from everything'); return j < 0 ? null : { v: [{ t: 'playerEffect', who: 'you', effect: { protection: 'everything' }, duration: s.duration }], i: j }; },
     // "draw a card", "draw three cards", "draw that many cards", "<player> draws ..."
     (s, i) => {
-      let who = 'you', j = words(s, i, 'draw');
+      let who = 'you', j = words(s, i, 'draw'); if (j < 0) j = words(s, i, 'you draw');
       if (j < 0 && s.implied && (j = words(s, i, 'draws')) >= 0) who = s.implied;   // "that player ..., then draws a card"
       if (j < 0) { const p = playerRef(s, i); if (!p) return null; j = words(s, p.i, 'draws'); if (j < 0) return null; who = p.v; }
       { const h = words(s, j, 'half x cards , rounded down'); if (h >= 0) return { v: [{ t: 'draw', who, n: { half: { x: true } } }], i: h }; }

@@ -277,7 +277,8 @@
     const zone = spec.filter.kind === 'spell' || spec.filter.kind === 'stack' ? 'stack' : spec.filter.kind === 'card' ? spec.filter.zone : 'battlefield';
     if (spec.filter.kind === 'spellOrPermanent') for (const id of g.zones.stack) if (id !== ctx.src && E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
     const ids = zone === 'battlefield' || zone === 'stack' || zone === 'exile' ? g.zones[zone] : [].concat(...g.players.map(pl => pl.zones[zone]));
-    for (const id of ids) if (id !== ctx.src || spec.canTargetSelf) if (E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
+    for (const id of ids) if (id !== ctx.src || zone !== 'stack') if (   // a spell on the stack can't target itself (115.5); a permanent's ability can target that permanent
+      E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
     return out;
   };
 
