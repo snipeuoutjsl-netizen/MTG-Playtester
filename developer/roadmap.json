@@ -86,9 +86,18 @@
     {
       "id": "commander",
       "name": "Commander for up to 4 players",
-      "started": false,
+      "started": true,
       "gate": "Done when a 4-player game plays out",
-      "reported": []
+      "reported": [
+        {
+          "name": "New engine: the full Commander rules, with a game for four computer players played to its end (not in the app yet)",
+          "done": true
+        },
+        {
+          "name": "Connect the devices of up to four players",
+          "done": false
+        }
+      ]
     }
   ],
   "alongside": {

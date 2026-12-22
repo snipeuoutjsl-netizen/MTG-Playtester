@@ -80,4 +80,4 @@ module.exports = async () => {
     const odd = [...RAW.keys()].find(n => RAW.get(n).layout === 'normal' && !def(n).playable), deck = ['Forest', odd]; let why = ''; try { E.table({ seats: [{ name: 'A', deck }, { name: 'B', deck }] }, defsOf([deck])); } catch (e) { why = e.message; } ok(why.includes(deck[1]), why);
   });
 };
-module.exports.simple = simple; module.exports.newTable = newTable; module.exports.people = people;
+module.exports.simple = simple; module.exports.newTable = newTable; module.exports.people = people; module.exports.disguise = disguise;

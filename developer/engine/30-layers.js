@@ -207,6 +207,9 @@
     if (grp.self) return c.id === ctx.src;
     if (grp.attacking && !(g.combat && g.combat.attackers.some(a => a.id === c.id))) return false;
     if (grp.hasCounter) { const o = g.obj[c.id] || g.lki[c.id]; if (!o || !(o.counters[grp.hasCounter] > 0)) return false; }
+    if (grp.commander) { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || o.commander == null) return false; }   // 903.3d
+    if (grp.owner === 'you') { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || o.owner !== ctx.controller) return false; }
+    if (grp.named && !(c.names || [c.name]).includes(grp.named)) return false;
     if (grp.types && !grp.types.every(t => c.types.includes(t))) return false;
     if (grp.anyType && !grp.anyType.some(t => c.types.includes(t))) return false;
     if (grp.anyOf && !grp.anyOf.some(x => E.inGroup(g, c, x, ctx, w))) return false;   // "artifact, enchantment, or nonbasic land"

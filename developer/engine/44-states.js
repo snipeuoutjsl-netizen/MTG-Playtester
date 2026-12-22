@@ -46,7 +46,8 @@
   // A control change (layer 2, 613.1b). The permanent hasn't been under its new controller's control since their turn began (302.6).
   E.setController = (g, id, p) => {
     const o = g.obj[id]; if (!o || o.controller === p) return;
-    const from = o.controller; o.controller = p; o.controlSince = g.turn.n; o.ts = ++g.ts;
+    const from = o.controller; if (o.enteredFor == null) o.enteredFor = from; o.controller = p;   // enteredFor: who controls it once every such effect ends (800.4a)
+    o.controlSince = g.turn.n; o.ts = ++g.ts;
     if (g.combat) { g.combat.attackers = g.combat.attackers.filter(a => a.id !== id); g.combat.blockers = g.combat.blockers.filter(b => b.id !== id); }   // 506.4
     E.logEvent(g, { type: 'control', id, from, to: p });
   };
