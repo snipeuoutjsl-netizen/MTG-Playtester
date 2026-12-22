@@ -3387,7 +3387,7 @@ button.deckpick.libret .ic { color: var(--accent); }
 #topbar .chip, #topbar .status .chip { height: 28px; border-radius: 8px; background: transparent; max-width: none; white-space: nowrap; flex: 0 0 auto; overflow: visible; display: inline-flex; line-height: 1; }
 #topbar .status { flex: 0 0 auto; }
 @media (max-width: 1599px) { #topbar .status .chip { font-size: 0; gap: 0; padding: 0 10px; } #topbar .status .chip::before { margin: 0; } }   /* narrower windows: the status lights keep only their dot (the words stay in the tooltip and for screen readers) */
-#topbar { overflow: hidden; }
+#topbar { overflow-x: clip; overflow-y: visible; }   /* clip only sideways: the ☰ and ⚙ menus drop below the bar and must show (v0.99.172) */
 #topbar .verbadge { height: 28px; border-radius: 8px; color: var(--muted); background: transparent; font-weight: 500; }
 /* the game bar: plain panels, readable numbers */
 #gamebar { background: var(--panel); border-color: var(--line); border-radius: 12px; min-height: 56px; }

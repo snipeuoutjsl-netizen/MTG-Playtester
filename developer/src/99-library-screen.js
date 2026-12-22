@@ -111,6 +111,7 @@ function drawLibraryScreen(el) {
             : h('p', { class: 'lib-muted', text: 'No spells in this list yet.' }))),
       h('section', { class: 'lib-callout' }, h('div', { class: 'lib-callout-t' }, h('div', { class: 'lib-cap', text: 'Librarian’s note' }), libraryNotesEl(libSel)),
         h('div', { class: 'lib-actions' },
+          btn('Deck stats', () => openStats(libSel), 'ghost small', 'Every card by type and mana value, the curve, colours and lands'),
           btn('Sideboard' + (sideN ? ` (${sideN})` : ''), () => openSideboarding(libSel, redraw), 'ghost small', 'Swap cards between your main deck and sideboard'),
           btn('Hand lab', () => openHandLab(libSel), 'ghost small', 'Opening hands for this deck'),
           btn('Card art & printings', () => openCustomArt(libSel, redraw), 'ghost small'),

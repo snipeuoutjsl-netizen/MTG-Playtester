@@ -96,9 +96,9 @@ function newGameCue() {
   b.title = on ? `Start a new game with ${cur} (the game on the table is using ${state.deckName})` : 'Start a new game with the selected deck';
 }
 
-function getCurrentDeck() {
+function getCurrentDeck() { return getDeckNamed(currentDeckName()); }
+function getDeckNamed(n) {   // a saved deck as it will be played (its sideboarded list if it has one)
   const decks = loadDecks();
-  const n = currentDeckName();
   if (!n || !decks[n]) return null;
   const sb = decks[n].sb;   // v0.90.2 sideboarded version of the list (the saved text itself is never touched)
   if (sb && Array.isArray(sb.main) && sb.main.length) return { name: n, main: sb.main.map(x => ({ ...x })), side: (sb.side || []).map(x => ({ ...x })), sideboarded: true };

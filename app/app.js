@@ -4957,9 +4957,9 @@ function newGameCue() {
   b.title = on ? `Start a new game with ${cur} (the game on the table is using ${state.deckName})` : 'Start a new game with the selected deck';
 }
 
-function getCurrentDeck() {
+function getCurrentDeck() { return getDeckNamed(currentDeckName()); }
+function getDeckNamed(n) {   // a saved deck as it will be played (its sideboarded list if it has one)
   const decks = loadDecks();
-  const n = currentDeckName();
   if (!n || !decks[n]) return null;
   const sb = decks[n].sb;   // v0.90.2 sideboarded version of the list (the saved text itself is never touched)
   if (sb && Array.isArray(sb.main) && sb.main.length) return { name: n, main: sb.main.map(x => ({ ...x })), side: (sb.side || []).map(x => ({ ...x })), sideboarded: true };
@@ -8177,8 +8177,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.171';
+const APP_VERSION = '0.99.172';
 const CHANGELOG = [
+  { v: '0.99.172', title: 'The top bar menus are back, and Deck stats in the Library', notes: ["FIXED: the ☰ (game tools) and ⚙ (settings and updates) menus in the top bar opened out of sight, cut off by the bar's lower edge, since v0.99.148. They show again at every window size.", "DECK STATS IN THE LIBRARY: a deck's page in the Library now has a Deck stats button. It shows every card by type and mana value, the curve, colours and lands for the deck you are looking at, even when another deck is in play."] },
   { v: '0.99.171', title: 'Choose your own controller buttons', notes: ["YOUR OWN BUTTONS: in the Open World, Menu → Controller buttons lists the controller's ten buttons with what each does on the map. Use ◂ and ▸ on a row to change it: look and talk, run (hold), the menu, the map, items, your deck, the Journal, ride, or nothing. Reset puts back the usual layout. Some button always looks and talks and some button always opens the menu, so you can't lock yourself out. In windows and battles the buttons keep their usual jobs.","YOUR DECK HAS A BUTTON AGAIN: L2 opens your deck on the map (it had no button since the Pokémon layout), and R2 still runs."] },
   { v: '0.99.170', title: 'Timed hits and Pokémon-style buttons', notes: ["TIMED HITS: in a battle, press A (or Space, or tap the battle scene) just as a hit lands. Your creature's attack deals 1 more, and an enemy's hit on you deals 1 less. A gold ring closing on the one about to be hit shows when; too soon or too late is a miss, and each hit can be tried once. You can turn them off in the Open World's menu (Timed hits: Off).","CONTROLLER, AS IN POKEMON: in the Open World A looks and talks, hold B to run, Start or X opens the menu, Select the map, Y your items, L1 the Journal and R1 rides. In windows B still goes back."] },
   { v: '0.99.169', title: 'Height on the map and battles that move', notes: ["HEIGHT: the wild lands now have raised ground. Cliffs block the way, stone stairs climb them where a road goes up, rivers fall over them as waterfalls (lava in the Ember Peaks), and in the grassy lands you can hop down a bank but not climb back up it. Tapping a spot to walk there goes round by the stairs. The towns stay flat for now.","BATTLES THAT MOVE: creatures at the back of the field stand smaller than those at the front, flyers hover over their shadows, and everyone breathes instead of ticking. An attacker winds up, dashes in with a trail, holds on the hit with a spark and knocks its target back, and several attackers go one after another. Damage numbers pop and float up, and life bars drain after a hit; you have a life bar too now. A banner says whose turn it is.","FEWER STOPS: when none of your creatures can block, the enemy turn plays out without asking you to press Done blocking.","BATTLE SPEED: Normal or Fast, in the Open World's menu."] },
@@ -8812,8 +8813,8 @@ function atLeast(N, K, n, t) {
 }
 const pct = x => (x * 100).toFixed(1) + '%';
 
-function openStats() {
-  const deck = getCurrentDeck();
+function openStats(deckName) {   // the deck in play, or a deck chosen on its Library page
+  const deck = deckName ? getDeckNamed(deckName) : getCurrentDeck();
   if (!deck || !deck.main.length) { appNotice('No deck', 'Import a deck first.'); return; }
   const m = modal(`Deck view: ${deck.name}`, { width: 1240 });
   m.el.classList.add('deckview');
@@ -8953,7 +8954,7 @@ function openStats() {
   }
 
   })();
-  m.foot.append(h('button', { text: 'Card art & printings…', title: 'Choose a printing (alternate art) for any card, or your own picture', onclick: () => { m.close(); openCustomArt(deck.name, () => openStats()); } }),
+  m.foot.append(h('button', { text: 'Card art & printings…', title: 'Choose a printing (alternate art) for any card, or your own picture', onclick: () => { m.close(); openCustomArt(deck.name, () => openStats(deck.name)); } }),
     h('button', { text: 'Buy this deck…', title: 'Open TCGplayer with this list (and your chosen printings) ready to add to the cart', onclick: () => openBuyDeck(deck) }),
     h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));   // v0.99.37
 }
@@ -27684,6 +27685,7 @@ function drawLibraryScreen(el) {
             : h('p', { class: 'lib-muted', text: 'No spells in this list yet.' }))),
       h('section', { class: 'lib-callout' }, h('div', { class: 'lib-callout-t' }, h('div', { class: 'lib-cap', text: 'Librarian’s note' }), libraryNotesEl(libSel)),
         h('div', { class: 'lib-actions' },
+          btn('Deck stats', () => openStats(libSel), 'ghost small', 'Every card by type and mana value, the curve, colours and lands'),
           btn('Sideboard' + (sideN ? ` (${sideN})` : ''), () => openSideboarding(libSel, redraw), 'ghost small', 'Swap cards between your main deck and sideboard'),
           btn('Hand lab', () => openHandLab(libSel), 'ghost small', 'Opening hands for this deck'),
           btn('Card art & printings', () => openCustomArt(libSel, redraw), 'ghost small'),
