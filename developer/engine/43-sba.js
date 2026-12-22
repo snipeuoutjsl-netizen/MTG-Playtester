@@ -15,7 +15,7 @@
   function* once(g) {
     let did = false; E.checkBlessing(g);
     // 704.5a life 0 or less, 704.5b drew from an empty library, 704.5c ten poison counters
-    for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10)) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : 'poison'); did = true; }
+    for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10 || E.commanderLethal(p))) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : p.poison >= 10 ? 'poison' : 'commander damage'); did = true; }
     if (g.over) return true;
     // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
     for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack' && !E.prepareCopyStays(g, o)) { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
@@ -64,8 +64,9 @@
       // all at once (704.3); a sacrificed Saga is still put into the graveyard at the same time
       yield* E.moveTogether(g, toGrave.concat(sagas.filter(id => !toGrave.includes(id))), 'graveyard', { cause: 'sba' });
       for (const id of sagas) E.logEvent(g, { type: 'sacrifice', player: (g.lki[id] || {}).controller, oldId: id, sba: true });
-      did = true;
+      return true;   // what this put into a graveyard counts from the next check on (704.3)
     }
+    if (g.variant === 'commander' && (yield* E.commandersHome(g))) did = true;   // 704.6d
     return did;
   }
 
@@ -74,10 +75,12 @@
     const pl = g.players[p]; if (pl.lost) return;
     pl.lost = true; E.logEvent(g, { type: 'lose', player: p, why });
     if (g.monarch === p) E.monarchLeft(g);   // 726.4
-    if (g.players.length > 2) {   // 800.4a: their objects leave the game
-      for (const id of g.zones.battlefield.slice()) if (g.obj[id].owner === p) { g.zones.battlefield.splice(g.zones.battlefield.indexOf(id), 1); delete g.obj[id]; }
-      for (const id of g.zones.stack.slice()) if (g.obj[id].owner === p) { g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; }
-      for (const id of g.zones.battlefield) if (g.obj[id].controller === p) g.obj[id].controller = g.obj[id].owner;
+    if (E.livePlayers(g).length > 1) {   // 800.4a: everything they own leaves the game, in every zone
+      for (const o of Object.values(g.obj)) if (o.owner === p) { if (['battlefield', 'stack'].includes(o.zone)) E.remember(g, o.id); const list = E.zoneList(g, o.zone, p), at = list.indexOf(o.id); if (at >= 0) list.splice(at, 1); delete g.obj[o.id]; }
+      // then effects that gave them control of something end, abilities they control on the stack cease to exist, and what they still control is exiled
+      for (const id of g.zones.battlefield) { const o = g.obj[id]; if (o.controller === p && o.enteredFor != null && o.enteredFor !== p && !g.players[o.enteredFor].lost) { o.controller = o.enteredFor; o.controlSince = g.turn.n; } }
+      for (const id of g.zones.stack.slice()) if (g.obj[id].controller === p) { if (g.obj[id].ability) { E.remember(g, id); g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; } else E.moveRaw(g, id, 'exile', { cause: 'player left' }); }
+      for (const id of g.zones.battlefield.slice()) if (g.obj[id].controller === p) E.moveRaw(g, id, 'exile', { cause: 'player left' });
     }
     const left = E.livePlayers(g);
     if (left.length <= 1) { g.over = true; g.winner = left.length ? left[0] : null; E.logEvent(g, { type: 'gameOver', winner: g.winner }); }

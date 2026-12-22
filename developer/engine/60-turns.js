@@ -9,16 +9,17 @@
     g.turn.active = first; g.firstPlayer = first;
     for (const p of E.apnap(g)) yield* E.draw(g, p, 7);
     for (const p of E.apnap(g)) {
-      let m = 0;
-      while (m < 7 && (yield { who: p, type: 'mulligan', mulligans: m })) {
+      let m = 0; const free = g.players.length > 2 ? 1 : 0;   // 103.5c: in a multiplayer game the first mulligan doesn't count
+      while (m < 7 + free && (yield Object.assign({ who: p, type: 'mulligan', mulligans: m }, free && !m ? { free: true } : {}))) {
         m++;
         const pl = g.players[p];
         for (const id of pl.zones.hand.slice()) E.moveRaw(g, id, 'library', { cause: 'mulligan' });
         E.shuffle(g, pl.zones.library); yield* E.draw(g, p, 7);
       }
-      if (m) {
+      const down = Math.max(0, m - free);
+      if (down) {
         const hand = g.players[p].zones.hand.slice();
-        const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: hand, min: m, max: m, why: 'put on the bottom of your library' }, hand, m, m);
+        const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: hand, min: down, max: down, why: 'put on the bottom of your library' }, hand, down, down);
         for (const id of pick) E.moveRaw(g, id, 'library', { position: 'bottom', cause: 'mulligan' });
       }
       g.players[p].mulligans = m;
@@ -216,7 +217,7 @@
       if (firstStep) g.combat.dealtFirst.push(b.id);
       const p = Math.max(0, E.chars(g, b.id).power || 0); if (p) hits.push({ src: b.id, to: { obj: b.blocks }, n: p });
     }
-    for (const h of hits) yield* E.dealDamage(g, h.src, h.to, h.n, { combat: true });
+    for (const h of hits) if (h.to.player == null || !g.players[h.to.player].lost) yield* E.dealDamage(g, h.src, h.to, h.n, { combat: true });
   }
   // Lethal damage counts damage already marked (702.19b), and 1 is lethal from a deathtouch source (702.2c).
   const lethalFor = (g, id, attackerChars) => { const c = E.chars(g, id), o = g.obj[id]; if (E.hasKeyword(attackerChars, 'deathtouch')) return 1; return Math.max(0, (c.toughness || 0) - o.damage); };

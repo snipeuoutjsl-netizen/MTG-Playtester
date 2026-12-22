@@ -65,6 +65,8 @@
     for (const pl of g.players) {
       const sign = pl.id === p ? 1 : -1; if (pl.lost) { if (sign < 0) v += 300; continue; }
       let mine = lifeWorth(pl.life), lands = 0;
+      const hits = Object.values(pl.commanderDamage || {}); if (hits.length) mine = lifeWorth(Math.min(pl.life, (21 - Math.max(...hits)) * 40 / 21));   // 21 from one commander is a loss, whatever the life total
+      if (pl.commanders) for (const id of g.zones.command) if (g.obj[id].commander != null && g.obj[id].owner === pl.id) mine += Math.max(0.5, 3 - 0.5 * E.commanderTax(g, id));   // it can still be cast
       for (const o of E.permanents(g)) if (o.controller === pl.id) { const c = all[o.id]; mine += permanentWorth(o, c, lands); if (is(c, 'land')) lands++; }
       for (const id of pl.zones.hand) { const o = g.obj[id], land = o.card !== HIDDEN && is(E.baseChars(g, o), 'land'); mine += land && lands > 5 ? 1.2 : CARD; }
       if (pl.zones.library.length < 4) mine -= 4 * (4 - pl.zones.library.length);
@@ -185,7 +187,7 @@
     switch (q.type) {
       case 'priority': return { act: 'pass' };
       case 'mulligan': { const hand = pl.zones.hand, n = hand.filter(id => is(E.baseChars(g, g.obj[id]), 'land')).length; return q.mulligans < 2 && (n < 2 || n > 5); }
-      case 'yesNo': { const life = /pay (\d+) life/.exec(q.why); return life ? pl.life > +life[1] + 6 : true; }
+      case 'yesNo': { if (q.commander) return q.commander !== 'hand'; const life = /pay (\d+) life/.exec(q.why); return life ? pl.life > +life[1] + 6 : true; }
       case 'pay': return plan(g, q);
       case 'payOptional': { const x = plan(g, q); return x ? Object.assign({ pay: true }, x) : { pay: false }; }
       case 'chooseTargets': return quickTargets(g, q);
@@ -296,6 +298,7 @@
     if (q.type === 'chooseTargets') return smartTargets(mem, im, q);
     if (q.type === 'chooseModes') return smartModes(mem, im, q);
     if (q.type === 'chooseX') return hints.x != null ? hints.x : 0;
+    if (q.commander) return quick();   // to the command zone rather than a graveyard, exile or the library; a hand is better still
     if (q.type === 'yesNo' && (q.kicker || q.optionalCost)) return hints.extra != null ? hints.extra : false;
     if (q.type === 'chooseNumber') return !q.at ? (hints.times || 0) : judge([...new Set([q.max, 0, Math.ceil(q.max / 2)])]);
     if (q.type === 'yesNo') return q.at ? judge([true, false]) : quick();
@@ -342,7 +345,7 @@
     if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || !!E.planPayment(g, p, E.withX(a.cost.mana, 0), null, a.cost.tap ? act.id : null); }
     const f = E.def(g, g.obj[act.id]).faces[act.face || 0]; if (act.alt || !f.cost) return true;
     if (f.cost.some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length) return true;
-    return g.players[p].special.length > 0 || E.permanents(g).some(o => o.controller === p && E.def(g, o).faces.some(x => x.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || !!E.planPayment(g, p, E.withX(f.cost, 0));
+    return g.players[p].special.length > 0 || E.permanents(g).some(o => o.controller === p && E.def(g, o).faces.some(x => x.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || !!E.planPayment(g, p, E.withX(f.cost, 0).concat(E.commanderTax(g, act.id) ? [String(E.commanderTax(g, act.id))] : []));
   }
   const myCreatures = (g, p) => E.permanents(g).filter(o => o.controller === p && is(E.chars(g, o.id), 'creature'));
   function isQuick(g, act) {   // could it wait for another player's turn?
@@ -365,7 +368,7 @@
 
     const lands = acts.filter(a => a.act === 'land');
     if (lands.length) {   // a land first: the one that helps cast what's in hand
-      const need = wantedColors(im, p), havePart = new Set(); for (const o of E.permanents(im)) if (o.controller === p) for (const a of E.chars(im, o.id).abilities) if (a.mana) for (const e of a.effect) for (const k of (e.mana || []).concat(e.oneOf || [], e.anyColor ? E.COLORS : [])) havePart.add(k);
+      const need = wantedColors(im, p), havePart = new Set(); for (const o of E.permanents(im)) if (o.controller === p) for (const a of E.chars(im, o.id).abilities) if (a.mana) for (const e of a.effect) for (const k of (e.mana || []).concat(e.oneOf || [], e.anyColor ? E.anyColors(im, p, e) : [])) havePart.add(k);
       const score = a => { const r = playValue(mem, im, p, a, {}); if (!r) return -99; const o = E.permanents(r.s).find(x => x.controller === p && !im.obj[x.id]), makes = new Set(); if (o) for (const ab of E.chars(r.s, o.id).abilities) if (ab.mana) for (const e of ab.effect) for (const k of (e.mana || []).concat(e.oneOf || [], e.anyColor ? E.COLORS : [])) makes.add(k); let s = r.v; for (const k of makes) s += (need[k] ? 0.3 * Math.min(4, need[k]) : 0) + (need[k] && !havePart.has(k) ? 1.5 : 0); return s + (o && !o.tapped ? 0.4 : 0); };
       const b = best(lands, score, null); if (b && b.v > base.v - 6) return say(b.a);
     }

@@ -3,6 +3,8 @@
 const { spawn } = require('child_process');
 const PARTS = {
   rules: [['RULES CORE (Comprehensive Rules)', './core.test.js'], ['THE 32 DESIGN-TEST CARDS', './cards.test.js'], ['THE 14 CARDS OF PART 2, MECHANIC BY MECHANIC', './cards-part2.test.js'], ['THE MOST PLAYED CARDS IN STANDARD AND MODERN', './top-cards.test.js']],
+  commander: [['COMMANDER (903)', './commander.test.js', 'rest']],
+  commander4: [['COMMANDER, FOUR PLAYERS', './commander.test.js', 'four']],
   opponent: [['THE COMPUTER OPPONENT', './opponent.test.js', 'rest']],
   table: [['THE SHARED GAME', './table.test.js']],
   four: [['THE COMPUTER OPPONENT, FOUR PLAYERS', './opponent.test.js', 'four']]

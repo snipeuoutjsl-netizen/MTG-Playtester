@@ -9,7 +9,10 @@
   const SELF_WORDS = /\bthis (creature|artifact|equipment|enchantment|aura|saga|card|spell|land|permanent|token|planeswalker|battle)\b/gi;
   E.prepareText = (text, names) => {
     let t = String(text || '').replace(/\s*\([^()]*\)/g, '');
-    for (const n of names.filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
+    // Inside a quoted ability that something else gains, "this creature" is that other object and the card's own name is still this card (201.5a), so the two
+    // must not be read as the same thing.
+    const own = names.filter(Boolean).sort((a, b) => b.length - a.length);
+    t = t.split('"').map((part, k) => { for (const n of own) part = part.split(n).join(k % 2 ? 'the-card-itself' : '~'); return part; }).join('"');
     t = t.replace(SELF_WORDS, '~').replace(/−/g, '-');
     return t.split('\n').map(l => l.trim()).filter(Boolean);
   };
@@ -44,6 +47,10 @@
       const w = s.t[j]; if (w == null) break;
       if (E.COLOR_WORDS[w]) { (grp.colors = grp.colors || []).push(E.COLOR_WORDS[w]); j = reach(s, j + 1); if (s.t[j] === 'or' && E.COLOR_WORDS[s.t[j + 1]]) j = reach(s, j + 1); continue; }   // "black or red": either color
       if (w === 'colorless') { grp.colorless = true; j = reach(s, j + 1); continue; }
+      if (w === 'commander' || w === 'commanders') {   // "commander creatures", "commander spells"; on its own, a permanent that is a commander (903.3d)
+        grp.commander = true; j = reach(s, j + 1); if (!TYPE_WORD(s.t[j]) && !/^(spells?|cards?|permanents?)$/.test(s.t[j] || '')) return { v: grp, i: j, permanent: true }; continue;
+      }
+      if (w === 'noncommander') { grp.not = { commander: true }; j = reach(s, j + 1); continue; }
       if (w === 'attacking') { grp.attacking = true; j = reach(s, j + 1); continue; }
       if (w === 'nonbasic') { (grp.notSupertypes = grp.notSupertypes || []).push('basic'); j = reach(s, j + 1); continue; }
       if (SUPERTYPES.includes(w)) { (grp.supertypes = grp.supertypes || []).push(w); j = reach(s, j + 1); continue; }
@@ -104,6 +111,7 @@
     let j, out = Object.assign({}, grp), k = i;
     if ((j = words(s, k, 'your opponents control')) >= 0 || (j = words(s, k, 'an opponent controls')) >= 0) { out.controller = 'opponent'; k = j; }
     else if ((j = words(s, k, 'you control')) >= 0) { out.controller = 'you'; k = j; }
+    else if ((j = words(s, k, 'you own')) >= 0) { out.owner = 'you'; k = j; }   // 108.3
     if ((j = words(s, k, 'with power')) >= 0) { const n = number(s, j); if (n && typeof n.v === 'number') { const e = words(s, n.i, 'or less'); if (e >= 0) { out.powerMax = n.v; k = e; } } }
     return { v: out, i: k };
   }
@@ -140,6 +148,7 @@
   // "you control two or more other lands", "you control two or fewer other lands", "you control a basic land", "you control a Plains or an Island"
   function controlCond(s, i) {
     let j = words(s, i, 'you control'); if (j < 0) return null;
+    const mine = words(s, j, 'your commander'); if (mine >= 0) return { v: { control: { group: { commander: true, owner: 'you' }, min: 1, max: null } }, i: mine };
     let min = 1, max = null, other = false;
     const n = number(s, j);
     if (n && typeof n.v === 'number' && s.t[n.i] === 'or' && (s.t[n.i + 1] === 'more' || s.t[n.i + 1] === 'fewer')) { if (s.t[n.i + 1] === 'more') min = n.v; else { min = 0; max = n.v; } j = reach(s, n.i + 2); }
@@ -472,6 +481,8 @@
       return { v: [{ t: 'damage', n: q.v, to: o.v }], i: o.i };
     },
     (s, i) => { const j = words(s, i, 'if a permanent dealt damage by ~ would die this turn , exile it instead'); return j < 0 ? null : { v: [{ t: 'ruleEffect', effect: { rule: 'exileIfDies' }, duration: 'eot' }], i: j }; },
+    (s, i) => { let j = words(s, i, 'copy it for each time you\'ve cast your commander from the command zone this game'); return j < 0 || s.lastObj !== 'self' ? null : { v: [{ t: 'copySpell', what: 'self', times: { commanderCasts: true } }], i: j }; },
+    (s, i) => { const j = words(s, i, 'put your commander into your hand from the command zone'); return j < 0 ? null : { v: [{ t: 'commanderToHand' }], i: j }; },
     (s, i) => { const j = words(s, i, 'copy ~'); return j < 0 ? null : { v: [{ t: 'copySpell', what: 'self' }], i: j }; },   // 707.10
     (s, i) => { const j = words(s, i, 'exile a card from an opponent\'s graveyard'); if (j < 0) return null; s.lastObj = { bound: 'named' }; return { v: [{ t: 'exileFromGraveyard', bind: 'named' }], i: j }; },
     // "Return up to two creature cards with total mana value 4 or less from your graveyard to the battlefield."
@@ -844,7 +855,8 @@
       if (m && m.v.length === 1 && s.t[m.i] === 'or') { const m2 = manaSymbols(s, m.i + 1); if (!m2 || m2.v.length !== 1 || /^(\d+|X)$/.test(m2.v[0]) || /^(\d+|X)$/.test(m.v[0])) return null; return { v: [{ t: 'addMana', oneOf: [m.v[0], m2.v[0]] }], i: m2.i }; }   // "Add {U} or {B}." (106.1)
       if (m && m.v.some(x => x.includes('/'))) return null;
       if (m && !m.v.includes('X')) return { v: [{ t: 'addMana', mana: m.v }], i: m.i };
-      const any = words(s, j, 'one mana of any color'); if (any >= 0) return { v: [{ t: 'addMana', anyColor: 1 }], i: any };
+      const any = words(s, j, 'one mana of any color'), idc = any >= 0 ? words(s, any, 'in your commander\'s color identity') : -1; if (idc >= 0) return { v: [{ t: 'addMana', anyColor: 1, identity: true }], i: idc };   // 903.4f
+      if (any >= 0) return { v: [{ t: 'addMana', anyColor: 1 }], i: any };
       j = words(s, j, 'an amount of'); if (j < 0) return null;
       const k = manaSymbols(s, j); if (!k || k.v.length !== 1) return null;
       const e = words(s, k.i, 'equal to'); if (e < 0) return null;
@@ -1200,7 +1212,7 @@
         const [p, t] = s.t[e].split('/').map(Number); layers.push({ layer: '7c', affects: grp, op: { mod: [p, t] } }); j = reach(s, e + 1);
         if ((e = words(s, j, 'and')) >= 0) j = e; else j = -j - 1;
       }
-      if (j >= 0) { const h = words(s, j, plural ? 'have' : 'has'); if (h < 0) return null; const kl = keywordList(s, h); if (!kl) return null; layers.push({ layer: '6', affects: grp, op: { addAbilities: kl.v } }); j = kl.i; }
+      if (j >= 0) { const h = words(s, j, plural ? 'have' : 'has'); if (h < 0) return null; const q = quoted(s, h); if (q) { layers.push({ layer: '6', affects: grp, op: { addAbilities: [q.v] } }); return { v: { kind: 'static', layers }, i: s.t[q.i] === '.' ? reach(s, q.i + 1) : q.i }; } const kl = keywordList(s, h); if (!kl) return null; layers.push({ layer: '6', affects: grp, op: { addAbilities: kl.v } }); j = kl.i; }
       else j = -j - 1;
       if (!layers.length) return null;
       e = words(s, j, '.'); if (e < 0) return null;
@@ -1330,6 +1342,11 @@
       j = words(s, tg.i, 'from your hand rather than pay ~\'s mana cost .'); if (j < 0) return null;
       return { v: { kind: 'static', altCost: { cond: { notYourTurn: true }, cost: { mana: null, exileFromHand: { group: tg.v, n: 1 } } } }, i: j };
     },
+    // "If you control a commander, you may cast ~ without paying its mana cost." (118.9)
+    (s, i) => {
+      let j = words(s, i, 'if'); const c = j >= 0 ? controlCond(s, j) : null; if (!c) return null;
+      j = words(s, c.i, ', you may cast ~ without paying its mana cost .'); return j < 0 ? null : { v: { kind: 'static', altCost: { cond: c.v, cost: { mana: [] } } }, i: j };
+    },
     // 118.8: "As an additional cost to cast ~, discard a card or pay 3 life."
     (s, i) => {
       let j = words(s, i, 'as an additional cost to cast ~ ,'); if (j < 0) return null;
@@ -1435,10 +1452,11 @@
     const isSaga = face.subtypes.includes('Saga');
     let spell = null, carry = null;
     for (let li = 0; li < lines.length; li++) {
+      const pre = E.deckAbility(lines[li]); if (pre) { abilities.push(...pre); continue; }   // partner and the like (702.124)
       const line = lines[li].replace(ABILITY_WORD, '').replace(FLAVOR_WORD, '');   // ability words and flavor words have no rules meaning (207.2c-d)
       // modal: "Choose two —" with its bullet lines (700.2)
       // "Choose one —", "Choose one or both —", and after a trigger or a cost: "Whenever ~ attacks, choose one —", "..., choose one. If you have no cards in hand, choose one or more instead."
-      const mm = /^(?:(.+[,:]) )?choose (one or both|one or more|one|two|three)(?: —|\. If (.+), choose one or more instead\.)$/i.exec(line), orBoth = /^choose one\. if ~'s additional cost was paid, choose both instead\.$/i.test(line);
+      const mm = /^(?:(.+[,:]) )?choose (one or both|one or more|one|two|three)(?: —|\. If (.+), choose one or more instead\.|\. If (.+) as you cast ~, you may choose both instead\.)$/i.exec(line), orBoth = /^choose one\. if ~'s additional cost was paid, choose both instead\.$/i.test(line);
       const priced = isSpell ? /^(spree|tiered)$/i.exec(line) : null;   // each mode has its own additional cost: "+ {1} — ..." (702.172), "• Fira — {2} — ..." (702.183)
       if (mm || orBoth || priced) {
         const word = mm ? mm[2].toLowerCase() : 'one', n = NUMS[word] || 1, modes = [], costs = []; let s = S([]), bad = false, head = null, instead = null;
@@ -1446,7 +1464,7 @@
           s = S(E.tokenize(mm[1])); const t = isSpell ? null : trigger(s, 0), c = isSpell || t ? null : cost(s, 0);
           if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { unread.push(unreadText(line, s)); bad = true; }
         } else if (mm && !isSpell) { unread.push(line); bad = true; }
-        if (mm && mm[3]) { const s2 = S(E.tokenize(mm[3])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { unread.push(unreadText(line, s2)); bad = true; } }
+        if (mm && (mm[3] || mm[4])) { const s2 = S(E.tokenize(mm[3] || mm[4])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { unread.push(unreadText(line, s2)); bad = true; } }
         const known = {}; for (const f of ['lastObj', 'lastPlayer', 'thatSpell', 'thatMany']) known[f] = s[f];
         while (li + 1 < lines.length && /^[•+]/.test(lines[li + 1])) {
           li++; let text = lines[li].replace(/^[•+]\s*/, '');

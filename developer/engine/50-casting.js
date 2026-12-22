@@ -50,6 +50,7 @@
     for (const id of pl.zones.hand) seen.push({ id, from: 'hand', perm: null });
     for (const id of pl.zones.graveyard) seen.push({ id, from: 'graveyard', perm: null });
     for (const perm of g.permissions) if (perm.player === p) for (const id of perm.ids) if (g.obj[id]) { const x = seen.find(y => y.id === id); if (!x) seen.push({ id, from: g.obj[id].zone, perm }); else if (!x.perm) x.perm = perm; }
+    if (g.variant === 'commander') for (const id of g.zones.command) if (g.obj[id].owner === p && g.obj[id].commander != null) seen.push({ id, from: 'command', perm: null });   // 903.8
     // the copy of a prepared permanent's prepare spell: only the permanent's controller can cast it (723.3c)
     for (const id of g.zones.exile) if (E.prepareCopyStays(g, g.obj[id]) && g.obj[g.obj[id].prepareFor].controller === p) seen.push({ id, from: 'exile', perm: { cast: true } });
     const noCast = E.cantCast(g, p), slow = E.sorcerySpeedOnly(g, p), caged = E.staticsWith(g, 'noCastFromGraveyard').length > 0;
@@ -69,12 +70,12 @@
         if (!quick && !E.sorceryTime(g, p)) continue;
         const add = staticWith(f, 'additionalCost'); if (add && !add.additionalCost.oneOf.some(c => addPayable(g, p, c, id))) continue;
         const ways = [];
-        if (from === 'hand' || perm) {
+        if (from === 'hand' || from === 'command' || perm) {
           if (f.cost) ways.push(null);   // a card with no mana cost can't be cast by paying it (118.6, 202.1b)
           const dash = keyword(f.abilities, 'dash'), evoke = keyword(f.abilities, 'evoke');
           if (dash) ways.push('dash');
           const bs = keyword(f.abilities, 'bestow'); if (bs && otherCostPayable(g, p, bs.cost, id)) ways.push('bestow');   // 702.103a
-          if (from === 'hand') for (const k of ['warp', 'web-slinging']) { const w = keyword(f.abilities, k); if (w && otherCostPayable(g, p, w.cost, id)) ways.push(k); }
+          for (const k of ['warp', 'web-slinging']) if (from === 'hand' || (from === 'command' && k === 'web-slinging')) { const w = keyword(f.abilities, k); if (w && otherCostPayable(g, p, w.cost, id)) ways.push(k); }   // warp is only from the hand
           if (from === 'hand' && fi === 0 && def.layout === 'split' && def.faces.every(x => keyword(x.abilities, 'fuse'))) ways.push('fuse');   // 702.102: both halves, from your hand
           if (evoke && otherCostPayable(g, p, evoke.cost, id)) ways.push('evoke');
           const ac = staticWith(f, 'altCost'); if (ac && E.condition(g, { src: id, controller: p, bound: {} }, ac.altCost.cond) && otherCostPayable(g, p, ac.altCost.cost, id)) ways.push('altCost');   // 118.9
@@ -150,8 +151,9 @@
       const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'fuse' ? { mana: [].concat(...def.faces.map(x => x.cost)) } : ['dash', 'bestow', 'evoke', 'warp', 'web-slinging', 'escape'].includes(alt) ? keyword(f.abilities, alt).cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
       if (!cost) throw E.fail('it has no cost that can be paid');
       // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
-      const kick = keyword(f.abilities, 'kicker'); let extra = [];
+      const kick = keyword(f.abilities, 'kicker'); let extra = []; const tax = from === 'command' ? E.commanderTax(snap, id) : 0;
       if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
+      if (tax) extra.push(String(tax));   // 903.8: an additional cost, whichever way it's cast
       const rep = keyword(f.abilities, 'replicate');   // 702.56a: any number of times
       if (rep) { const n = yield { who: p, type: 'chooseNumber', min: 0, max: null, why: 'how many times to pay the replicate cost' }; if (!(Number.isInteger(n) && n >= 0)) throw E.fail('choose a whole number'); if (n) { o.cast.replicated = n; for (let i = 0; i < n; i++) extra.push(...rep.cost.mana); } }
       const opt = staticWith(f, 'optionalCost'), oc = opt && opt.optionalCost;
@@ -210,7 +212,8 @@
         o.cast.exiled = (o.cast.exiled || []).concat(moved);
       }
       if (g.effects.some(e => e.player === p && e.nextSpellSafe)) { o.cantBeCountered = true; g.effects = g.effects.filter(e => !(e.player === p && e.nextSpellSafe)); }   // "The next spell you cast this turn can't be countered."
-      E.logEvent(g, { type: 'cast', player: p, id: sid, card: o.card, manaValue: E.chars(g, sid).manaValue, face, alt, from });   // 601.2i
+      if (from === 'command' && o.commander != null) E.commanderOf(g, o.commander).casts++;
+      E.logEvent(g, Object.assign({ type: 'cast', player: p, id: sid, card: o.card, manaValue: E.chars(g, sid).manaValue, face, alt, from }, o.commander != null ? { commander: o.commander } : {}));   // 601.2i
       if (o0.prepareFor != null && g.obj[o0.prepareFor]) g.obj[o0.prepareFor].prepared = false;   // casting the copy: the permanent is no longer prepared (723.3c)
       E.logTargeted(g, o, true);
       return { ok: true, id: sid };

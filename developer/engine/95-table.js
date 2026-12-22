@@ -16,14 +16,17 @@
       if (e.type === 'move' && e.from === 'library') return Object.assign({}, e, { oldId: null });
       return e.type === 'move' && e.to === 'library' && e.card == null ? Object.assign({}, e, { newId: null }) : e;
     });
+    v.commanders = E.commanderView(g);   // each one's place, tax and damage dealt; everyone knows these (903)
     delete v.replacementsUsed; delete v.seed; delete v.refusal;
     return v;
   };
 
-  // seats: [{ name, deck: [card names], kind: 'person' | 'computer' }]
+  // seats: [{ name, deck: [card names], kind: 'person' | 'computer' }]. A game of Commander has format: 'commander', and each seat its commanders: [card names].
   E.table = (setup, defs) => {
-    const s = { seats: setup.seats.map(x => ({ name: x.name, deck: x.deck.slice(), kind: x.kind === 'computer' ? 'computer' : 'person' })), seed: setup.seed == null ? 1 : setup.seed, first: setup.first || 0, life: setup.life || 20 };
-    for (const x of s.seats) for (const n of x.deck) if (!defs[n] || !defs[n].playable) throw E.fail('the engine can\'t play ' + n + ' yet');   // a card is played in full or not at all
+    const edh = setup.format === 'commander';
+    const s = { seats: setup.seats.map(x => Object.assign({ name: x.name, deck: x.deck.slice(), kind: x.kind === 'computer' ? 'computer' : 'person' }, edh ? { commanders: (x.commanders || []).slice() } : {})), seed: setup.seed == null ? 1 : setup.seed, first: setup.first || 0, life: setup.life || (edh ? 40 : 20) };
+    if (edh) for (const x of s.seats) { const wrong = E.commanderProblems(x, defs); if (wrong.length) throw E.fail(x.name + ': ' + wrong.join('; ')); }   // 903.5
+    for (const x of s.seats) for (const n of x.deck.concat(x.commanders || [])) if (!defs[n] || !defs[n].playable) throw E.fail('the engine can\'t play ' + n + ' yet');   // a card is played in full or not at all
     return start(s, defs, []);
   };
   // A game goes on from its answers: played again from the start they always lead to the same place.

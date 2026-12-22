@@ -86,7 +86,7 @@
     if (q.graveyardSize) return g.players[ctx.controller].zones.graveyard.length;
     // "each land your opponents control that could produce {C}" (106.7): what its mana abilities would add, whatever they cost or whether they can be activated
     if (q.couldProduce) {
-      const k = q.couldProduce, adds = (o, st) => st.t === 'addMana' && ((st.mana || []).includes(k) || (st.oneOf || []).includes(k) || (st.anyColor && E.COLORS.includes(k)) || (st.kind === k && E.quantity(g, { src: o.id, controller: o.controller, bound: {} }, st.amount) > 0));
+      const k = q.couldProduce, adds = (o, st) => st.t === 'addMana' && ((st.mana || []).includes(k) || (st.oneOf || []).includes(k) || (st.anyColor && E.anyColors(g, o.controller, st).includes(k)) || (st.kind === k && E.quantity(g, { src: o.id, controller: o.controller, bound: {} }, st.amount) > 0));
       return E.refs(g, ctx, q.among).filter(r => { const o = g.obj[r.obj]; return E.chars(g, o.id).abilities.some(a => a.kind === 'activated' && a.mana && a.effect.some(st => adds(o, st))); }).length;
     }
     // Devotion (700.5): mana symbols of the color among the mana costs of permanents the player controls; hybrid and Phyrexian symbols count.
@@ -94,6 +94,7 @@
     if (q.librarySize) { const p = E.players(g, ctx, q.librarySize)[0]; return p == null ? 0 : g.players[p].zones.library.length; }
     // "for each instant and sorcery card exiled with it": the cards exiled to pay for the spell this permanent was (400.7d, 400.7j), still in exile
     if (q.exiledWith) { const o = g.obj[ctx.src]; return ((o && o.cast && o.cast.exiled) || []).filter(id => g.obj[id] && g.obj[id].zone === 'exile' && E.inGroup(g, E.chars(g, id), q.exiledWith, ctx)).length; }
+    if (q.commanderCasts) return (g.players[ctx.controller].commanders || []).reduce((n, c) => n + c.casts, 0);   // both commanders count (702.124e)
     if (q.replicated) { const l = E.lookup(g, ctx.src); return (l && l.cast && l.cast.replicated) || 0; }
     if (q.energyPaid) return ctx.energyPaid || 0;
     if (q.colorsSpent) { const l = E.lookup(g, ctx.src), sp = (l && l.cast && l.cast.spent) || {}; return E.COLORS.filter(c => sp[c] > 0).length; }   // converge: colors of mana, not colorless
@@ -237,11 +238,12 @@
         if (!s.oneOf.includes(c)) throw E.fail('choose one of ' + s.oneOf.join(' or '));
         E.addMana(g, ctx.controller, [c], ctx.src, s.spec);
       }
-      else if (s.anyColor && s.anyColor === 1 && E.COLORS.includes(ctx.manaChoice)) E.addMana(g, ctx.controller, [ctx.manaChoice], ctx.src, s.spec);
+      else if (s.anyColor && s.anyColor === 1 && E.anyColors(g, ctx.controller, s).includes(ctx.manaChoice)) E.addMana(g, ctx.controller, [ctx.manaChoice], ctx.src, s.spec);
       else if (s.anyColor) {   // "Add one mana of any color": the player picks the color as the ability resolves (106.1b, 608.2d)
-        for (let k = 0; k < s.anyColor; k++) {
-          const c = yield { who: ctx.controller, type: 'chooseColor', options: E.COLORS.slice(), why: 'the color of the mana' };
-          if (!E.COLORS.includes(c)) throw E.fail('choose one of W, U, B, R or G');
+        const can = E.anyColors(g, ctx.controller, s);
+        for (let k = 0; k < s.anyColor && can.length; k++) {
+          const c = can.length === 1 ? can[0] : yield { who: ctx.controller, type: 'chooseColor', options: can.slice(), why: 'the color of the mana' };
+          if (!can.includes(c)) throw E.fail('choose one of ' + can.join(', '));
           E.addMana(g, ctx.controller, [c], ctx.src, s.spec);
         }
       }
@@ -561,6 +563,11 @@
       ctx.bound[s.bind] = pick.map(id => ({ obj: id }));
       E.logEvent(g, { type: 'search', player: p, found: pick.length });
     },
+    // "Put your commander into your hand from the command zone." With two there, its owner picks (702.124e).
+    commanderToHand: function* (g, ctx) {
+      const p = ctx.controller, ids = g.zones.command.filter(id => g.obj[id].commander != null && g.obj[id].owner === p); if (!ids.length) return;
+      const pick = ids.length > 1 ? checkPick(yield { who: p, type: 'chooseCards', from: ids, min: 1, max: 1, why: 'put into your hand' }, ids, 1, 1) : ids; yield* E.move(g, pick[0], 'hand', { cause: ctx.src });
+    },
     shuffle: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) E.shuffleLibrary(g, p); },
     toHand: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) yield* E.move(g, id, 'hand', { cause: ctx.src }); },
     phaseOut: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) E.phaseOut(g, id, false); },
@@ -650,7 +657,7 @@
     ev = yield* E.replaceEvent(g, ev); if (!ev || ev.n <= 0) return;
     // Prevention (615): protection prevents the damage (702.16e) unless damage can't be prevented (615.12).
     if (E.hasProtection(g, ref, { src: srcId, srcLki: src }) && !E.damageCantBePrevented(g)) { E.logEvent(g, { type: 'prevented', src: srcId, to: ref, n: ev.n, combat: ev.combat }); return; }
-    if (ref.player != null) E.loseLife(g, ref.player, ev.n, true);
+    if (ref.player != null) { E.loseLife(g, ref.player, ev.n, true); if (ev.combat) E.commanderHit(g, ref.player, src, ev.n); }
     else {
       const o = g.obj[ref.obj]; if (!o || o.zone !== 'battlefield') return;
       const c = E.chars(g, o.id);
@@ -681,7 +688,7 @@
       const lib = g.players[p].zones.library;
       if (!lib.length) { g.players[p].drewFromEmpty = true; E.logEvent(g, { type: 'drawEmpty', player: p }); continue; }
       const nth = E.events(g, 'draw', e => e.player === p).length + 1, inDrawStep = g.turn.step === 'draw' && g.turn.active === p;
-      const nid = E.moveRaw(g, lib[0], 'hand', { cause: 'draw' });
+      const nid = E.moveRaw(g, lib[0], yield* E.commanderInstead(g, lib[0], 'hand'), { cause: 'draw' });
       E.logEvent(g, { type: 'draw', player: p, newId: nid, nth, inDrawStep, nthInStep: inDrawStep ? E.events(g, 'draw', e => e.player === p && e.inDrawStep).length + 1 : 0 });
     }
   };

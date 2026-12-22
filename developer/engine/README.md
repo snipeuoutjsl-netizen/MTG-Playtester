@@ -21,6 +21,7 @@ The files are joined in name order, like `src/`.
 | `42-triggers.js` | Rules core | Triggered and delayed triggered abilities (603), in APNAP order |
 | `43-sba.js` | Rules core | State-based actions (704), and winning and losing |
 | `44-states.js` | Rules core | Game-wide states: protection (702.16), life totals that can't change (119.7), control changes, transforming (701.27), phasing (702.26), the monarch (726), "until" effects (610.3), effects that last until a player's next turn |
+| `46-commander.js` | Rules core | The Commander variant (903): color identity, deck checks, partners (702.124), the command zone, the tax, commander damage |
 | `50-casting.js` | Casting | What a player may do with priority, casting (601.2) from hand, graveyard (flashback) or with a permission, alternative costs (dash, evoke, flashback), delve, activating (602.2) including loyalty abilities (606), modes, targets, dividing, paying |
 | `51-stack.js` | Rules core | Resolving (608), including checking targets again |
 | `60-turns.js` | Rules core | Starting the game and mulligans (103), turns and steps, priority (117), combat (506-511) |
@@ -52,7 +53,22 @@ It works for two to four players. Against a simple player (casts its biggest spe
 - `save()` and `E.resumeTable(saved, defs)`: a save is the decks, the seed and every answer, played again from the start. It holds every card, so it stays with the referee. A save from an engine that answers differently is refused.
 - A deck with a card the engine can't read in full is turned away by name.
 
-Not built yet: Commander's own rules (the command zone, the tax, commander damage, 40 life), and the connection between devices.
+Not built yet: the connection between devices.
+
+## Commander
+
+`E.newGame` plays Commander when its players name their `commanders`; `E.table` when its setup has `format: 'commander'`. The rules are those of 6 November 2026.
+
+- **Being a commander** belongs to the card (`o.commander`, its owner and number). It stays through every change of zone, and a copy doesn't have it (903.3).
+- **Start:** commanders in the command zone, 40 life (903.6-7). The first mulligan is free only with more than two players (103.5c).
+- **Casting** from the command zone costs {2} more for each earlier time (903.8), counted for each commander.
+- **Going back:** from a graveyard or exile its owner is asked once, as a state-based action (903.9a, 704.6d), so it did die. On its way to a hand or library the command zone replaces that (903.9b), also for a card drawn.
+- **21 combat damage** from the same commander over the game is a loss (903.10a).
+- **Leaving** (800.4a): everything the player owns leaves every zone, what they had taken goes back, and what they still control is exiled.
+- **Decks:** `E.commanderProblems({ commanders, deck }, defs)` names every broken rule: 100 cards, one of each, color identity, who can be a commander, and which partners go together. Color identity agrees with the card data for every playable card in it (the only differences are meld results and emblems, which the data gives no identity of their own).
+- **On cards:** "your commander's color identity", "if you control a commander", "your commander", "commander creatures", partner and its kinds.
+
+Not built: Brawl (903.12) and Commander Draft.
 
 ## The release bar: the most played cards
 
@@ -69,7 +85,8 @@ A card that needs any of these is refused and the words are named. It is never p
 - **Card layouts:** flip cards, meld, and the other layouts not listed above.
 - **Casting:** other alternative costs (overload and the rest), convoke, snow mana symbols.
 - **Rules:** dependency between continuous effects (613.8), prevention other than by protection (615), regeneration (701.19), protection from a quality other than a color or everything (702.16), ascend on an instant or sorcery (702.131a), the phasing keyword, some counters with rules of their own (shield, poison, rad and the rest, 122.1).
-- **Commander:** the command zone, commander tax and commander damage (903).
+- **Commander:** Brawl and Commander Draft, and card wordings about commanders beyond those above.
+- **Quoted abilities that name their card:** "Equipped creature has '..., Sacrifice Trusty Boomerang: ...'" (201.5a). They are refused, because the name means the Equipment and not the creature.
 - **Keywords:** only the keywords in `E.KEYWORDS` and `keywordPart` (`70-translator.js`) are built so far.
 
 ## The design-test cards

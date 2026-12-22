@@ -155,7 +155,7 @@
   E.planPayment = (g, p, symbols, purpose, keep) => E.steady(g, () => planPayment(g, p, symbols, purpose, keep));
   const planPayment = (g, p, symbols, purpose, keep) => {
     // Sources that cost only {T} and add one mana: a fixed one, one of two ("{U} or {B}") or any color. Those with fewer choices are used first.
-    const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.COLORS.slice() : []; };
+    const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.anyColors(g, p, e) : []; };
     const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.id !== keep && m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && E.manaFits(g, p, { spec: m.ability.effect[0].spec, src: m.id }, purpose) && !m.ability.cost.exert && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && !m.ability.cost.tapOther && !m.ability.cost.discard && !m.ability.cost.exileGraveyard && makes(m).length)
       .sort((a, b) => makes(a).length - makes(b).length);
     for (const m of g.players[p].special) if (E.manaFits(g, p, m, purpose)) pool[m.s]++;
@@ -175,6 +175,9 @@
     }
     return { activate, spend };
   };
+
+  // "any color", or "any color in your commander's color identity": none without a commander, or when it is colorless (903.4f)
+  E.anyColors = (g, p, e) => (e.identity ? (g.players[p].identity || []).slice() : E.COLORS.slice());
 
   E.hasKeyword = (c, k) => c.abilities.some(a => a.kind === 'keyword' && a.name === k);
 })(ENGINE);

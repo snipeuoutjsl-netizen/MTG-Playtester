@@ -5,7 +5,9 @@
   E.HIDDEN_ZONES = ['library', 'hand'];   // 400.2
 
   // players: [{ name, deck: [card names] }], defs: { name: card definition from E.cardDef }.
-  E.newGame = ({ players, defs, seed = 1, life = 20, shuffle = true }) => {
+  // Commander (903): each player also names commanders: [card names], and starts at 40 life (903.7).
+  E.newGame = ({ players, defs, seed = 1, life = null, shuffle = true }) => {
+    const variant = players.some(p => p.commanders); if (life == null) life = variant ? 40 : 20;
     const g = {
       seed, nextId: 1, ts: 0, seq: 0, cards: {}, obj: {}, lki: {}, log: [], effects: [], delayed: [], pending: [], permissions: [], replacementsUsed: [], untils: [], monarch: null,
       zones: { battlefield: [], stack: [], exile: [], command: [] },
@@ -15,6 +17,7 @@
       combat: null, over: false, winner: null
     };
     for (const name in defs) g.cards[name] = defs[name];
+    if (variant) E.placeCommanders(g, players);
     players.forEach((p, i) => { for (const name of p.deck || []) E.makeObject(g, { card: name, owner: i, zone: 'library' }); if (shuffle) E.shuffle(g, g.players[i].zones.library); });
     return g;
   };
@@ -52,6 +55,7 @@
     const nid = E.makeObject(g, { card: o.card, token: o.token, owner: o.owner, zone: to, controller: opts.controller != null ? opts.controller : (to === 'battlefield' || to === 'stack' ? o.controller : o.owner),
       position: opts.position === 'top' ? 'top' : opts.position === 'bottom' ? undefined : opts.position, face: opts.face != null ? opts.face : 0 });
     const n = g.obj[nid];
+    if (o.commander != null) { n.commander = o.commander; if (to === 'graveyard' || to === 'exile') n.justLeft = true; }   // 903.3, 903.9a
     if (to === 'battlefield' && opts.tapped) n.tapped = true;
     if (opts.chosen) n.chosen = E.clone(opts.chosen);   // what was chosen as it entered: a card name, a land type (607.2d)
     if (from === 'battlefield') g.effects = g.effects.filter(e => !(e.duration && e.duration.whileOn === id));   // "for as long as ~ remains on the battlefield" (611.2b)
@@ -70,7 +74,7 @@
     const o = g.obj[id];
     g.lki[id] = { id, card: o.card, token: o.token, owner: o.owner, controller: o.controller, zone: o.zone, counters: Object.assign({}, o.counters), tapped: o.tapped,
       chars: E.chars(g, id), turn: g.turn.n, x: o.x, castFace: o.castFace, face: o.face, cast: o.cast ? E.clone(o.cast) : null, targets: o.targets ? E.clone(o.targets) : null, modes: o.modes ? o.modes.slice() : null, divide: o.divide ? E.clone(o.divide) : null, ability: o.ability ? true : undefined,
-      attachedTo: o.attachedTo, phasedOut: o.phasedOut, copy: o.copy ? E.clone(o.copy) : null, chosen: o.chosen ? E.clone(o.chosen) : null };
+      attachedTo: o.attachedTo, phasedOut: o.phasedOut, commander: o.commander, copy: o.copy ? E.clone(o.copy) : null, chosen: o.chosen ? E.clone(o.chosen) : null };
   };
 
   // An object now, or how it last was if it has left its zone.

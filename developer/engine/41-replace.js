@@ -72,6 +72,7 @@
       let ev = { type: 'move', id, from: o.zone, to, token: !!o.token, owner: o.owner, controller: o.controller };
       ev = yield* E.replaceEvent(g, ev);
       if (!ev) continue;
+      ev.to = yield* E.commanderInstead(g, id, ev.to);   // 903.9b
       if (ev.to === 'battlefield') { const ok = yield* asItEnters(g, ev, opts); if (!ok) continue; }
       plans.push(ev);
     }

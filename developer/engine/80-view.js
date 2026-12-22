@@ -33,7 +33,7 @@
       loyalty: onBf && c.types.includes('planeswalker') ? (o.counters.loyalty || 0) : c.loyalty,
       keywords: c.abilities.filter(a => a.kind === 'keyword').map(a => a.name),
       counters: Object.assign({}, o.counters || {}),
-      tapped: !!o.tapped, damage: o.damage || 0, phasedOut: !!o.phasedOut, attachedTo: o.attachedTo || null, copy: !!o.copy,
+      tapped: !!o.tapped, damage: o.damage || 0, phasedOut: !!o.phasedOut, attachedTo: o.attachedTo || null, copy: !!o.copy, commander: o.commander != null,
       printed: { name: printed.name, typeLine: printedTypeLine, power: printed.power, toughness: printed.toughness, loyalty: printed.loyalty, colors: printed.colors.slice() }
     };
     const num = x => (x == null || x === '' ? null : String(x));
