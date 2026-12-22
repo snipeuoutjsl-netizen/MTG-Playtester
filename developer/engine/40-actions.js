@@ -493,7 +493,7 @@
   // A card name (201.4): the player names any card; if a kind is asked for, a card the game knows must be of that kind.
   E.askName = function* (g, p, land) {
     const n = yield { who: p, type: 'chooseName', land: !!land, why: land ? 'choose a land card name' : 'choose a card name' };
-    const d = typeof n === 'string' ? g.defs[n] : null;
+    const d = typeof n === 'string' ? g.cards[n] : null;
     if (typeof n !== 'string' || !n.trim() || (land && d && !d.faces.some(f => f.types.includes('land')))) throw E.fail(land ? 'choose the name of a land card' : 'choose a card name');
     return n;
   };

@@ -661,7 +661,7 @@
       let orOne = null, u = words(s, e, 'unless you discard');   // "unless you discard an instant or sorcery card or a creature card with flying"
       if (u >= 0) {
         const list = [];
-        for (;;) { if (s.t[u] !== 'a' && s.t[u] !== 'an') return null; const tg = typeGroup(s, reach(s, u + 1)); if (!tg || !tg.card) return null; u = tg.i; let v = tg.v; const w = words(s, u, 'with'); if (w >= 0) { const kl = keywordList(s, w); if (!kl || kl.v.length !== 1) return null; v = Object.assign({}, v, { keyword: kl.v[0].name }); u = kl.i; } list.push(v); if (s.t[u] === 'or') { u = reach(s, u + 1); continue; } break; }
+        for (;;) { if (s.t[u] !== 'a' && s.t[u] !== 'an') return null; const tg = typeGroup(s, reach(s, u + 1)); if (!tg) return null; u = tg.card ? tg.i : words(s, tg.i, 'card'); if (u < 0) return null; let v = tg.v; const w = words(s, u, 'with'); if (w >= 0) { const kl = keywordList(s, w); if (!kl || kl.v.length !== 1) return null; v = Object.assign({}, v, { keyword: kl.v[0].name }); u = kl.i; } list.push(v); if (s.t[u] === 'or') { u = reach(s, u + 1); continue; } break; }
         orOne = { anyOf: list }; e = u;
       }
       return { v: [Object.assign({ t: 'discardChoose', who: 'you', min, max, bind: 'discarded' }, orOne ? { orOne } : {})], i: e };
