@@ -11,6 +11,7 @@
         if (ev.type !== 'cast') return false;
         if (t.by === 'opponent' && ev.player === you) return false;
         if (t.by === 'you' && ev.player !== you) return false;
+        if (t.spell && t.spell.group && !E.inGroup(g, Object.assign({}, E.chars(g, ev.id), { id: ev.id, controller: ev.player }), t.spell.group, { src, controller: you })) return false;
         if (t.spell && t.spell.mvEqualsCounters) { const o = g.obj[src]; if (!o || ev.manaValue !== (o.counters[t.spell.mvEqualsCounters] || 0)) return false; }
         return true;
       }
@@ -18,7 +19,8 @@
       case 'mainPhase': return ev.type === 'step' && ev.step === 'main' && ev.active === you;
       // "becomes the target of a spell (or ability)" (603.2e): once per spell or ability, however many times it targets the object
       case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell);
-      case 'dealsCombatDamage': return ev.type === 'damage' && ev.combat && ev.src === src && (t.to !== 'player' || ev.to.player != null);
+      case 'dealsCombatDamage': return ev.type === 'damage' && ev.combat && ev.src === src && (t.to !== 'player' || ev.to.player != null)
+        && (t.to !== 'playerOrPlaneswalker' || ev.to.player != null || (l => !!(l && l.chars.types.includes('planeswalker')))(E.lookup(g, ev.to.obj)));
       // "whenever an opponent draws a card except the first one they draw in each of their draw steps"
       case 'draws': return ev.type === 'draw' && (t.who !== 'opponent' || (ev.player !== you && E.opponents(g, you).includes(ev.player))) && !(t.exceptFirstInDrawStep && ev.inDrawStep && ev.nthInStep === 1);
       // "whenever an instant or sorcery card leaves your graveyard": looks back at the card as it was there (603.10a)
@@ -34,6 +36,11 @@
     }
   };
 
+  // Keywords that are triggered abilities. Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn."
+  E.KEYWORD_TRIGGERS = {
+    prowess: { kind: 'triggered', name: 'prowess', trigger: { on: 'cast', by: 'you', spell: { group: { notTypes: ['creature'] } } }, effect: [{ t: 'continuous', what: 'self', layers: [{ layer: '7c', op: { mod: [1, 1] } }], duration: 'eot' }], targets: [] }
+  };
+
   const diedAsCreature = (g, ev) => { const l = g.lki[ev.oldId]; return !!(l && l.chars && l.chars.types.includes('creature')); };
 
   // Called for every event as it's logged (603.2).
@@ -43,7 +50,8 @@
     if (g.zones.battlefield.length) { const all = E.allChars(g); for (const o of E.permanents(g)) sources.push({ id: o.id, controller: o.controller, abilities: all[o.id].abilities }); }
     // Leaves-the-battlefield abilities look back in time (603.10a): the object that left, and others that left with it, still count.
     if (ev.type === 'move' && ev.from === 'battlefield') { const l = g.lki[ev.oldId]; if (l && !sources.some(s => s.id === ev.oldId)) sources.push({ id: ev.oldId, controller: l.controller, abilities: l.chars.abilities, gone: true }); for (const x of g.leftTogether || []) if (!sources.some(s => s.id === x.id)) sources.push(Object.assign({ gone: true }, x)); }
-    for (const s of sources) for (const a of s.abilities) {
+    for (const s of sources) for (const a0 of s.abilities) {
+      const a = a0.kind === 'keyword' && E.KEYWORD_TRIGGERS[a0.name] || a0;   // each instance of such a keyword triggers separately
       if (a.kind !== 'triggered' || !E.triggerMatches(g, a.trigger, ev, s.id, s.controller)) continue;
       if (s.gone && a.trigger.on !== 'leaves') continue;
       if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {} }, a.ifCond)) continue;   // intervening "if" (603.4)
