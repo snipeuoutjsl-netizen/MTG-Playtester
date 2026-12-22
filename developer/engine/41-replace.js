@@ -69,12 +69,13 @@
     g.leftTogether = leaving.map(id => ({ id, abilities: E.chars(g, id).abilities, controller: g.obj[id].controller }));
     const out = [];
     for (const p of plans) {
-      const extra = p.to === 'battlefield' ? { copy: p.copy || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
+      const extra = p.to === 'battlefield' ? { copy: p.copy || null, chosen: p.chosen || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
       const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
       out.push(nid);
     }
     g.leftTogether = null;
     for (const nid of out) if (g.obj[nid] && g.obj[nid].zone === 'battlefield') yield* E.entering(g, nid, opts);
+    if (leaving.length && g.untils.some(u => leaving.includes(u.event.leaves))) yield* E.checkUntils(g, { left: leaving });   // "until ~ leaves the battlefield" (610.3)
     return out;
   };
 
@@ -91,6 +92,11 @@
         const pick = E.checkPick(yield { who, type: 'chooseCards', from: choices, min: 1, max: 1, why: 'the creature to copy' }, choices, 1, 1);
         ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except);
       }
+    }
+    // "As ~ enters, choose a card name / a basic land type." (614.12a)
+    for (const a of (ev.copy ? ev.copy.abilities : base.abilities)) if (a.kind === 'static' && a.asEnters) {
+      if (a.asEnters === 'cardName') ev.chosen = Object.assign({}, ev.chosen, { name: yield* E.askName(g, who, false) });
+      else { const opts2 = Object.keys(E.BASIC_LAND_MANA), t = yield { who, type: 'chooseOption', options: opts2, why: 'choose a basic land type', id: ev.id }; if (!opts2.includes(t)) throw E.fail('choose a basic land type'); ev.chosen = Object.assign({}, ev.chosen, { landType: t }); }
     }
     // 614.1c, 614.12: "enters tapped", "enters tapped unless ...", "As ~ enters, you may pay 2 life. If you don't, it enters tapped."
     // The condition is checked and the choice made as it is about to enter, by the player who will control it.
@@ -133,7 +139,7 @@
     for (const w of opts.withCounters || []) yield* E.putCounters(g, id, w.kind, w.n, o.controller, true);   // "return it to the battlefield with a +1/+1 counter on it" (614.1c)
     for (const a of c.abilities) if (a.kind === 'static' && a.entersWith) {
       const n = E.quantity(g, { src: id, controller: o.controller, x: opts.x != null ? opts.x : o.x }, a.entersWith.n);
-      if (n > 0) yield* E.putCounters(g, id, a.entersWith.kind, n, o.controller, true);
+      if (n > 0) yield* E.putCounters(g, id, a.entersWith.kind === 'sunburst' ? (c.types.includes('creature') ? '+1/+1' : 'charge') : a.entersWith.kind, n, o.controller, true);
     }
   };
 })(ENGINE);

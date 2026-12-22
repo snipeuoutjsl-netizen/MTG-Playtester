@@ -88,7 +88,9 @@
   // "Sacrifice a creature", "Sacrifice another creature or artifact": permanents its controller controls in the group ("another": not the source).
   E.sacrificeChoices = (g, o, grp) => { const all = E.allChars(g); return E.permanents(g).filter(x => x.controller === o.controller && E.inGroup(g, Object.assign({}, all[x.id], { id: x.id, controller: x.controller }), grp, { src: o.id, controller: o.controller }, all)).map(x => x.id); };
   // 602.5b: "Activate only if ..." is checked as the ability is activated. An ability works only in its zone (113.6): the battlefield, or the hand for cycling and channel.
-  E.activationAllowed = (g, o, a) => o.zone === (a.zone || 'battlefield') && !(o.zone === 'battlefield' && E.staticsWith(g, 'cantActivate').some(x => E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: o.controller }), x.v, x))) && activationCond(g, o, a);
+  // A "can't be activated" effect names permanents, or sources with a chosen name wherever they are, sometimes leaving mana abilities alone.
+  E.activationAllowed = (g, o, a) => o.zone === (a.zone || 'battlefield') && (!a.sorcery || E.sorceryTime(g, o.controller))
+    && !E.staticsWith(g, 'cantActivate').some(x => (x.v.anyZone || o.zone === 'battlefield') && !(x.v.exceptMana && a.mana) && E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: o.controller }), x.v.group, x)) && activationCond(g, o, a);
   const activationCond = (g, o, a) => !a.onlyIf || E.condition(g, { src: o.id, controller: o.controller, bound: {} }, a.onlyIf);
   E.payNonMana = function* (g, p, o, cost) {
     if (cost.tapOther) { const pool = tapChoices(g, o, cost), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'tap to pay the cost' }, pool, 1, 1); g.obj[pick[0]].tapped = true; E.logEvent(g, { type: 'tap', id: pick[0], cost: true }); }

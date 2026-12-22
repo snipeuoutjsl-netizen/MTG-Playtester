@@ -53,6 +53,8 @@
       position: opts.position === 'top' ? 'top' : opts.position === 'bottom' ? undefined : opts.position, face: opts.face != null ? opts.face : 0 });
     const n = g.obj[nid];
     if (to === 'battlefield' && opts.tapped) n.tapped = true;
+    if (opts.chosen) n.chosen = E.clone(opts.chosen);   // what was chosen as it entered: a card name, a land type (607.2d)
+    if (from === 'battlefield') g.effects = g.effects.filter(e => !(e.duration && e.duration.whileOn === id));   // "for as long as ~ remains on the battlefield" (611.2b)
     if (opts.copy) n.copy = E.clone(opts.copy);   // entering as a copy (707.5)
     if (opts.cast && (to === 'stack' || to === 'battlefield')) n.cast = E.clone(opts.cast);   // what was paid to cast it, which the permanent can know (400.7d)
     if (to === 'battlefield' && opts.attachTo) n.attachedTo = opts.attachTo;   // an Aura enters attached (303.4)

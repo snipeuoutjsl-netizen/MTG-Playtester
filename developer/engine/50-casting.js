@@ -142,6 +142,7 @@
       const spell = E.spellAbility(g, o);
       if (!(yield* E.chooseModesAndTargets(g, o, spell, p, { src: sid }))) throw E.fail('it has no legal targets');   // 601.2c
       let total = E.withX((cost.mana || []).concat(extra), o.x);   // 601.2f
+      for (const x of E.staticsWith(g, 'spellsCostMore')) if (E.inGroup(g, Object.assign({}, E.chars(g, sid), { id: sid, controller: p }), x.v.group, x)) total = total.concat(String(x.v.n));   // increases first, then reductions
       for (const a of f.abilities) if (a.kind === 'static' && a.costLess) total = E.lessGeneric(total, E.costReduction(g, { src: sid, controller: p, targets: o.targets, bound: {} }, a.costLess));
       // 601.2g-h: mana abilities, then the payment. Delve (702.66) lets cards from the graveyard pay generic mana.
       const delve = keyword(f.abilities, 'delve');
@@ -159,6 +160,7 @@
         const moved = yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' });
         o.cast.exiled = (o.cast.exiled || []).concat(moved);
       }
+      if (g.effects.some(e => e.player === p && e.nextSpellSafe)) { o.cantBeCountered = true; g.effects = g.effects.filter(e => !(e.player === p && e.nextSpellSafe)); }   // "The next spell you cast this turn can't be countered."
       E.logEvent(g, { type: 'cast', player: p, id: sid, card: o.card, manaValue: E.chars(g, sid).manaValue, face, alt, from });   // 601.2i
       E.logTargeted(g, o, true);
       return { ok: true, id: sid };
