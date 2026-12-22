@@ -27,6 +27,16 @@ module.exports = async () => {
     eq(r.ok, false); eq(JSON.stringify(g), before);
   });
 
+  await T('602.2b', 'what was tapped for mana can\'t be tapped again for the same ability\'s cost', () => {
+    const at = (name, lands, other, careful) => { const g = game({ p0: { battlefield: [name].concat(other, Array(lands).fill('Forest')) }, p1: { battlefield: ['Hill Giant'] } }), id = find(g, name, 0, 'battlefield'), a = E.chars(g, id).abilities.find(x => x.kind === 'activated' && !x.mana);
+      const greedy = (g2, q) => E.planPayment(g2, 0, q.cost, null, careful ? q.keep : null), pick = { chooseTargets: (g2, q) => q.options.filter(r => r.obj && g2.obj[r.obj].card === 'Hill Giant'), chooseCards: (g2, q) => q.from.slice(0, 1) };   // greedy: taps anything it can for mana
+      return [E.run(E.fork(g), E.activate(g, 0, id, a.idx), both(Object.assign({ pay: greedy }, pick))).ok, E.permanents(g).filter(o => o.tapped).length]; };
+    // {1}, {T}, Tap an untapped creature you control: the Elves can make the {1} or be tapped for the cost, not both
+    eq([at('Selesnya Evangel', 0, ['Llanowar Elves']), at('Selesnya Evangel', 0, ['Llanowar Elves', 'Grizzly Bears'])], [[false, 0], [true, 3]]);
+    // {7}, {T}, Sacrifice this artifact: its own {C} can't help pay
+    eq([at('Unstable Obelisk', 6, [])[0], at('Unstable Obelisk', 7, [], true)[0]], [false, true]);
+  });
+
   await T('601.2c', 'a spell with no legal target can\'t be cast; a spell can\'t target itself (115.5)', () => {
     const g = game({ p0: { hand: ['Counterspell'], battlefield: ['Island', 'Island'] } });
     eq(E.run(g, E.cast(g, 0, find(g, 'Counterspell', 0, 'hand')), both()).ok, false);

@@ -18,7 +18,8 @@
 
   // Ascend on a permanent (702.131b): with ten or more permanents you get the city's blessing at once, for the rest of the game.
   E.checkBlessing = g => {
-    for (const p of g.players) if (!p.blessing && !p.lost) { const mine = E.permanents(g).filter(o => o.controller === p.id); if (mine.length >= 10 && mine.some(o => E.hasKeyword(E.chars(g, o.id), 'ascend'))) { p.blessing = true; E.logEvent(g, { type: 'blessing', player: p.id }); } }
+    let all = null;
+    for (const p of g.players) if (!p.blessing && !p.lost) { const mine = E.permanents(g).filter(o => o.controller === p.id); if (mine.length >= 10 && mine.some(o => E.hasKeyword((all = all || E.allChars(g))[o.id], 'ascend'))) { p.blessing = true; E.logEvent(g, { type: 'blessing', player: p.id }); } }
   };
 
   // Prepared (723.3): the permanent's controller makes a copy of its prepare spell in exile, which stays there while the permanent is on the battlefield and prepared.

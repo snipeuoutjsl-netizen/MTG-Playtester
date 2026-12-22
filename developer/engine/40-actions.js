@@ -126,11 +126,18 @@
   };
 
   // ---- running an effect ----
-  E.doEffect = function* (g, ctx, steps) { for (const s of steps || []) { if (g.over) return; yield* E.step(g, ctx, s); } };
+  // ctx.rest is what is still to come, so whoever answers a choice can work out where each answer leads.
+  E.doEffect = function* (g, ctx, steps) {
+    const list = steps || [], outer = ctx.rest || [];
+    for (let i = 0; i < list.length && !g.over; i++) { ctx.rest = list.slice(i + 1).concat(outer); yield* E.step(g, ctx, list[i]); }
+    ctx.rest = outer;
+  };
 
   E.step = function* (g, ctx, s) {
     const A = E.ACTIONS[s.t]; if (!A) throw E.fail('no game action "' + s.t + '"');
-    yield* A(g, ctx, s);
+    // A choice made while an effect is carried out says which part of which effect it belongs to (at).
+    const it = A(g, ctx, s); let r = it.next();
+    while (!r.done) { if (r.value && !r.value.at) r.value.at = { ctx, step: s }; r = it.next(yield r.value); }
   };
 
   E.ACTIONS = {

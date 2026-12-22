@@ -126,7 +126,7 @@
       let r = { ok: true };
       if (ch.act === 'cast') r = yield* E.cast(g, p, ch.id, ch.face || 0, ch.alt || null);
       else if (ch.act === 'activate' || ch.act === 'mana') r = yield* E.activate(g, p, ch.id, ch.idx);
-      else if (ch.act === 'land') { const snap = E.clone(g); try { yield* E.playLand(g, p, ch.id, ch.face || 0); } catch (e) { if (!e.engine) throw e; E.restore(g, snap); r = { ok: false, why: e.message }; } }
+      else if (ch.act === 'land') { const snap = E.fork(g); try { yield* E.playLand(g, p, ch.id, ch.face || 0); } catch (e) { if (!e.engine) throw e; E.restore(g, snap); r = { ok: false, why: e.message }; } }
       else r = { ok: false, why: 'unknown action' };
       if (!r.ok) { g.refusal = r.why; if (++refused > 20) throw E.fail('player ' + p + ' keeps choosing illegal actions: ' + r.why); continue; }
       passes = 0;   // 117.3c: the player who acted gets priority again
@@ -149,7 +149,10 @@
     g.combat = { attackers: [], blockers: [] };
     if (!can.length) return;
     const ans = yield { who: ap, type: 'declareAttackers', options: can, defenders };
-    const list = Array.isArray(ans) ? ans : [];
+    E.setAttack(g, Array.isArray(ans) ? ans : [], can, defenders);
+  }
+  E.setAttack = (g, list, can, defenders) => {
+    const ap = g.turn.active;
     for (const a of list) {
       if (!can.includes(a.id) || !defenders.some(d => E.sameRef(d, a.defender)) || g.combat.attackers.some(x => x.id === a.id)) throw E.fail('illegal attack');
       g.combat.attackers.push({ id: a.id, defender: a.defender, blockedBy: [] });
@@ -157,12 +160,20 @@
     for (const a of g.combat.attackers) { const o = g.obj[a.id]; if (!E.hasKeyword(E.chars(g, a.id), 'vigilance')) o.tapped = true; }   // 508.1f
     for (const a of g.combat.attackers) E.logEvent(g, { type: 'attacks', id: a.id, defender: a.defender, player: g.obj[a.id].controller });   // 508.3a
     if (g.combat.attackers.length) E.logEvent(g, { type: 'youAttack', player: ap, n: g.combat.attackers.length });   // 508.3d
-  }
+  };
 
+  // Why a creature can't block an attacker, or null when it can. dp is the defending player.
+  E.cantBlock = (g, dp, attacker, blocker) => {
+    const ac = E.chars(g, attacker), bc = E.chars(g, blocker);
+    if (E.hasKeyword(ac, 'flying') && !E.hasKeyword(bc, 'flying') && !E.hasKeyword(bc, 'reach')) return 'that creature can\'t block a creature with flying';
+    if (E.hasProtection(g, { obj: attacker }, { src: blocker })) return 'that creature has protection from the blocker';   // 702.16f
+    const lw = ac.abilities.find(x => x.kind === 'keyword' && x.name === 'landwalk' && E.permanents(g).some(o => o.controller === dp && (c => c.types.includes('land') && c.subtypes.includes(x.landType))(E.chars(g, o.id))));
+    return lw ? 'that creature can\'t be blocked: you control a ' + lw.landType : null;   // 702.14c
+  };
   // 509.1: each defending player declares blockers. Flying: only creatures with flying or reach can block it (702.9b, 702.17b).
   function* declareBlockers(g) {
     for (const dp of E.opponents(g, g.turn.active)) {
-      const att = g.combat.attackers.filter(a => (a.defender.player === dp) || (a.defender.obj != null && g.obj[a.defender.obj] && g.obj[a.defender.obj].controller === dp));
+      const att = g.combat.attackers.filter(a => g.obj[a.id] && !g.obj[a.id].phasedOut).filter(a => (a.defender.player === dp) || (a.defender.obj != null && g.obj[a.defender.obj] && g.obj[a.defender.obj].controller === dp));
       if (!att.length) continue;
       const mine = E.permanents(g).filter(o => o.controller === dp && !o.tapped && E.chars(g, o.id).types.includes('creature')).map(o => o.id);
       if (!mine.length) continue;
@@ -170,11 +181,7 @@
       for (const b of Array.isArray(ans) ? ans : []) {
         const a = att.find(x => x.id === b.blocks);
         if (!a || !mine.includes(b.id) || g.combat.blockers.some(x => x.id === b.id)) throw E.fail('illegal block');
-        const ac = E.chars(g, a.id), bc = E.chars(g, b.id);
-        if (E.hasKeyword(ac, 'flying') && !E.hasKeyword(bc, 'flying') && !E.hasKeyword(bc, 'reach')) throw E.fail('that creature can\'t block a creature with flying');
-        if (E.hasProtection(g, { obj: a.id }, { src: b.id })) throw E.fail('that creature has protection from the blocker');   // 702.16f
-        const lw = ac.abilities.find(x => x.kind === 'keyword' && x.name === 'landwalk' && E.permanents(g).some(o => o.controller === dp && (c => c.types.includes('land') && c.subtypes.includes(x.landType))(E.chars(g, o.id))));
-        if (lw) throw E.fail('that creature can\'t be blocked: you control a ' + lw.landType);   // 702.14c
+        const why = E.cantBlock(g, dp, a.id, b.id); if (why) throw E.fail(why);
         g.combat.blockers.push({ id: b.id, blocks: a.id }); a.blockedBy.push(b.id); a.blocked = true;
       }
     }

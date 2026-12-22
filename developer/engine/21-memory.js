@@ -27,7 +27,7 @@
   // The game as one player may know it: hidden cards they can't see show only that a card is there.
   // A computer opponent and every other player get only this view, never the full state.
   E.viewFor = (g, p) => {
-    const v = E.clone(g), keep = new Set();
+    const v = E.clone(Object.assign({}, g, { cards: null })), keep = new Set(); v.cards = Object.assign({}, g.cards);   // a full copy: what is hidden is taken out of it
     for (const id in v.obj) {
       const o = v.obj[id];
       if (E.canSee(g, p, +id)) { keep.add(o.card); continue; }
