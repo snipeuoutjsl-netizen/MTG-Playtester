@@ -83,7 +83,8 @@
         for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: 'cleanup' }); E.logEvent(g, { type: 'discard', player: ap.id, newId: nid, card }); }
       }
       for (const id of g.zones.battlefield) { const o = g.obj[id]; o.damage = 0; o.deathtouched = false; }   // 514.2, phased-out permanents too
-      g.effects = g.effects.filter(e => e.duration !== 'eot'); g.permissions = g.permissions.filter(e => e.duration !== 'eot');
+      const lasts = e => e.duration !== 'eot' && !(e.duration && e.duration.endOfTurnOf === g.turn.active && g.turn.n > e.duration.after);   // "until the end of your next turn": not the turn it was made in
+      g.effects = g.effects.filter(lasts); g.permissions = g.permissions.filter(lasts);
       // 514.3a: if state-based actions or triggers happen now, players get priority and there's another cleanup step
       const sba = yield* E.stateBasedActions(g); if (g.over) return;
       if (!sba && !g.pending.length) return;
@@ -124,9 +125,12 @@
   // 302.6: a creature can attack only if its controller has controlled it since their most recent turn began, or it has haste.
   E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !g.effects.some(e => e.rule === 'cantAttack' && E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), e.group, { controller: o.controller })) && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };
 
+  // What a player's creatures can attack: each opponent and the planeswalkers other players control (508.1b)
+  E.defenders = (g, ap) => E.opponents(g, ap).map(p => ({ player: p })).concat(E.permanents(g).filter(o => o.controller !== ap && E.chars(g, o.id).types.includes('planeswalker')).map(o => ({ obj: o.id })));
+
   function* declareAttackers(g) {
     const ap = g.turn.active, can = E.permanents(g).filter(o => o.controller === ap && E.canAttack(g, o)).map(o => o.id);
-    const defenders = E.opponents(g, ap).map(p => ({ player: p })).concat(E.permanents(g).filter(o => o.controller !== ap && E.chars(g, o.id).types.includes('planeswalker')).map(o => ({ obj: o.id })));
+    const defenders = E.defenders(g, ap);
     g.combat = { attackers: [], blockers: [] };
     if (!can.length) return;
     const ans = yield { who: ap, type: 'declareAttackers', options: can, defenders };

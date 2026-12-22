@@ -90,6 +90,9 @@
     Food: { types: ['artifact'], subtypes: ['Food'], text: '{2}, {T}, Sacrifice this token: You gain 3 life.' },   // 111.10b
     Gold: { types: ['artifact'], subtypes: ['Gold'], text: 'Sacrifice this token: Add one mana of any color.' },   // 111.10c
     Walker: { name: 'Walker', types: ['creature'], subtypes: ['Zombie'], colors: ['B'], power: 2, toughness: 2 },   // 111.10d
+    Map: { types: ['artifact'], subtypes: ['Map'], text: '{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.' },
+    Lander: { types: ['artifact'], subtypes: ['Lander'], text: '{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' },
+    Mutagen: { types: ['artifact'], subtypes: ['Mutagen'], text: '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.' },
     Clue: { types: ['artifact'], subtypes: ['Clue'], text: '{2}, Sacrifice this token: Draw a card.' }   // 111.10f
   };
   const predefinedCache = {};

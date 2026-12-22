@@ -18,6 +18,9 @@
       case 'step': return ev.type === 'step' && ev.step === t.step && (t.whose !== 'you' || ev.active === you) && (t.whose !== 'opponent' || ev.active !== you) && (!t.nextTurn || ev.turn > t.afterTurn);   // "the next turn's upkeep"
       case 'mainPhase': return ev.type === 'step' && ev.step === 'main' && ev.active === you;
       // "becomes the target of a spell (or ability)" (603.2e): once per spell or ability, however many times it targets the object
+      case 'sacrifices': { if (ev.type !== 'sacrifice' || ev.player !== you) return false; const l = g.lki[ev.oldId]; return !!l && E.inGroup(g, Object.assign({}, l.chars, { id: ev.oldId, controller: l.controller }), t.group, { src, controller: you }); }
+      // "whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls"
+      case 'yourCreatureTargeted': { if (ev.type !== 'targeted' || ev.byController === you) return false; const o = ev.target.obj != null ? g.obj[ev.target.obj] : null; return !!o && o.controller === you && ['battlefield', 'stack'].includes(o.zone) && E.chars(g, o.id).types.includes('creature'); }
       case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell);
       case 'dealsCombatDamage': return ev.type === 'damage' && ev.combat && ev.src === src && (t.to !== 'player' || ev.to.player != null)
         && (t.to !== 'playerOrPlaneswalker' || ev.to.player != null || (l => !!(l && l.chars.types.includes('planeswalker')))(E.lookup(g, ev.to.obj)));

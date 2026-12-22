@@ -114,12 +114,13 @@
     if (op.addTypes) for (const t of op.addTypes) if (!c.types.includes(t)) c.types.push(t);   // 205.1b "in addition to its other types"
     if (op.addSubtypes) for (const t of op.addSubtypes) if (!c.subtypes.includes(t)) c.subtypes.push(t);
     if (op.setColors) c.colors = op.setColors.slice();   // layer 5
+    if (op.chosenLandType) { const s = g.obj[e.src], t = s && s.chosen && s.chosen.landType; if (t) { c.subtypes = c.subtypes.filter(x => !E.LAND_TYPES.includes(x)).concat(t); c.abilities = []; } }   // "This land is the chosen type." (305.7)
     if (op.setLandTypes) {   // 305.7: the old land types and the abilities from the land's rules text go; the new types' mana abilities come with them
       c.subtypes = c.subtypes.filter(s => !E.LAND_TYPES.includes(s)).concat(op.setLandTypes);
       c.abilities = [];
     }
     if (op.loseAll) c.abilities = [];
-    if (op.addAbilities) c.abilities.push(...op.addAbilities);
+    if (op.addAbilities) op.addAbilities.forEach((a, k) => c.abilities.push(a.idx != null ? a : Object.assign({}, a, { idx: 'gained-' + (e.src || 0) + '-' + e.ts + '-' + k })));   // each has its own index, so it can be activated
     if (op.pt) { c.power = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[0]); c.toughness = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[1]); }
     if (op.basePtFromManaValue) { c.power = c.manaValue; c.toughness = c.manaValue; }
     if (op.mod && c.power != null) { const k = op.by != null ? E.quantity(g, { src: e.src, controller: e.controller, w }, op.by) : 1; c.power += op.mod[0] * k; c.toughness += op.mod[1] * k; }
@@ -192,6 +193,10 @@
     if (grp.types && !grp.types.every(t => c.types.includes(t))) return false;
     if (grp.anyType && !grp.anyType.some(t => c.types.includes(t))) return false;
     if (grp.anyOf && !grp.anyOf.some(x => E.inGroup(g, c, x, ctx, w))) return false;   // "artifact, enchantment, or nonbasic land"
+    if (grp.not && E.inGroup(g, c, grp.not, ctx, w)) return false;   // "other than a basic land card"
+    if (grp.keyword && !E.hasKeyword(c, grp.keyword)) return false;
+    if (grp.chosenName) { const s = g.obj[ctx.src] || g.lki[ctx.src], n = s && s.chosen && s.chosen.name; if (!n || !(c.names || [c.name]).includes(n)) return false; }   // "with the chosen name"
+    if (grp.isToken) { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || !o.token) return false; }
     if (grp.controllerIs != null && c.controller !== grp.controllerIs) return false;
     if (grp.notTypes && grp.notTypes.some(t => c.types.includes(t))) return false;
     if (grp.notSubtypes && grp.notSubtypes.some(t => c.subtypes.includes(t))) return false;

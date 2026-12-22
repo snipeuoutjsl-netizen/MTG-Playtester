@@ -10,6 +10,9 @@
     || E.staticsWith(g, 'spellLimit').some(x => E.events(g, 'cast', e => e.player === p).length >= x.v);   // "can't cast more than one spell each turn": the whole turn counts, also before it was there
     // "Target player can't cast spells this turn." (lands can still be played)
 
+  // "Your opponents can't cast spells during your turn."
+  const cantCastBase = E.cantCast; E.cantCast = (g, p) => cantCastBase(g, p) || E.staticsWith(g, 'opponentsCantCastYourTurn').some(x => x.controller !== p && g.turn.active === x.controller);
+
   // Protection (702.16). So far only "protection from everything" exists (702.16j): every object has the quality.
   // A player or permanent with protection can't be targeted (702.16b) and damage to it is prevented (702.16e).
   E.protections = (g, ref) => {
@@ -77,7 +80,7 @@
 
   // "until <event>" (610.3): when the event happens, the object returns to the zone it came from, under its owner's control (610.3c).
   // This is a one-shot effect right after the event, not a triggered ability. An object that has left exile since stays where it is (400.7).
-  const untilMatches = (g, u, ev) => !!(u.event.monarch === 'opponent' && ev.monarch != null && ev.monarch !== u.controller);
+  const untilMatches = (g, u, ev) => !!((u.event.leaves != null && (ev.left || []).includes(u.event.leaves)) || u.event.monarch === 'opponent' && ev.monarch != null && ev.monarch !== u.controller);
   E.checkUntils = function* (g, ev) {
     for (const u of g.untils.slice()) {
       if (!untilMatches(g, u, ev)) continue;
@@ -88,7 +91,7 @@
     g.untils = g.untils.filter(u => g.obj[u.id] && g.obj[u.id].zone === 'exile');
   };
   // 610.3a-b: if the event already happened after the spell was put on the stack or the ability triggered, the object isn't exiled at all.
-  E.untilAlreadyHappened = (g, ctx, until) => g.log.some(e => e.seq > (ctx.triggeredSeq != null ? ctx.triggeredSeq : ctx.madeSeq || 0) && e.type === 'monarch' && until.monarch === 'opponent' && e.player !== ctx.controller);
+  E.untilAlreadyHappened = (g, ctx, until) => (until.leavesSelf ? !(g.obj[ctx.src] && g.obj[ctx.src].zone === 'battlefield') : false) || g.log.some(e => e.seq > (ctx.triggeredSeq != null ? ctx.triggeredSeq : ctx.madeSeq || 0) && e.type === 'monarch' && until.monarch === 'opponent' && e.player !== ctx.controller);
 
   // Effects that last "until your next turn" end as that player's next turn begins. A player who has left the game: as their turn would have begun (800.4m).
   E.endEffectsAtTurnStart = (g, prevActive, active) => {
