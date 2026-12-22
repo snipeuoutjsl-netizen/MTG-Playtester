@@ -23,6 +23,10 @@
     return g.players[p].zones.hand.filter(id => id !== selfId && E.inGroup(g, E.chars(g, id), cost.exileFromHand.group, { controller: p })).length >= cost.exileFromHand.n;
   }
 
+  const staticWith = (f, k) => f.abilities.find(a => a.kind === 'static' && a[k]);
+  // One part of an additional cost (118.8), e.g. "discard a card" or "pay 3 life". The spell itself is on the stack by then, so it can't be discarded.
+  const addPayable = (g, p, c, selfId) => (c.discard ? g.players[p].zones.hand.filter(id => id !== selfId).length >= c.discard : c.life ? E.canPayLife(g, p, c.life) : false);
+
   // Every way a player may cast or play a card now: { act:'cast', id, face, alt } where alt is null (its mana cost) or an alternative cost (118.9):
   // 'dash' (702.109), 'evoke' (702.74) or 'flashback' (702.34). Only one alternative cost per spell (118.9a).
   E.castOptions = (g, p) => {
@@ -45,12 +49,14 @@
         if (noCast) continue;
         const quick = f.types.includes('instant') || !!keyword(f.abilities, 'flash');
         if (!quick && !E.sorceryTime(g, p)) continue;
+        const add = staticWith(f, 'additionalCost'); if (add && !add.additionalCost.oneOf.some(c => addPayable(g, p, c, id))) continue;
         const ways = [];
         if (from === 'hand' || perm) {
           if (f.cost) ways.push(null);   // a card with no mana cost can't be cast by paying it (118.6, 202.1b)
           const dash = keyword(f.abilities, 'dash'), evoke = keyword(f.abilities, 'evoke');
           if (dash) ways.push('dash');
           if (evoke && otherCostPayable(g, p, evoke.cost, id)) ways.push('evoke');
+          const ac = staticWith(f, 'altCost'); if (ac && E.condition(g, { src: id, controller: p, bound: {} }, ac.altCost.cond) && otherCostPayable(g, p, ac.altCost.cost, id)) ways.push('altCost');   // 118.9
         }
         if (from === 'graveyard') {   // flashback: from the graveyard, if the spell is an instant or sorcery (702.34a); its own or a granted one
           const fb = keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback');
@@ -114,11 +120,18 @@
       const sid = E.moveRaw(g, id, 'stack', { controller: p, cause: 'cast', cast: { alt, from, adventure: def.layout === 'adventure' && face === 1 } });
       const o = g.obj[sid]; o.castFace = face; o.controller = p; o.madeSeq = g.seq;
       // 601.2b: the cost to pay — the mana cost or one alternative cost (118.9)
-      const cost = alt === 'free' ? { mana: [] } : alt === 'dash' ? keyword(f.abilities, 'dash').cost : alt === 'evoke' ? keyword(f.abilities, 'evoke').cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
+      const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'dash' ? keyword(f.abilities, 'dash').cost : alt === 'evoke' ? keyword(f.abilities, 'evoke').cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
       if (!cost) throw E.fail('it has no cost that can be paid');
       // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
       const kick = keyword(f.abilities, 'kicker'); let extra = [];
       if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
+      // An additional cost with a choice (601.2b, 118.8): the player says which way it will be paid
+      const add = staticWith(f, 'additionalCost'); let addPick = null;
+      if (add) {
+        const all = add.additionalCost.oneOf, can = all.map((c, i) => i).filter(i => addPayable(g, p, all[i], sid)); if (!can.length) throw E.fail('its additional cost can\'t be paid');
+        const i = can.length === 1 ? can[0] : yield { who: p, type: 'chooseCost', options: all, payable: can, why: 'the additional cost' };
+        if (!can.includes(i)) throw E.fail('that cost can\'t be paid'); addPick = all[i];
+      }
       if (cost.mana && cost.mana.includes('X')) {
         const x = yield { who: p, type: 'chooseX', why: 'choose X' };
         if (!(Number.isInteger(x) && x >= 0)) throw E.fail('X must be a whole number');
@@ -132,6 +145,9 @@
       const paid = yield* E.payMana(g, p, total, { delve: !!delve, spell: sid });
       if (!paid) throw E.fail('the cost wasn\'t paid');
       if (paid.exiled) o.cast.exiled = paid.exiled;
+      o.cast.spent = paid.spent || {};   // the mana spent to cast it, by color (converge)
+      if (addPick && addPick.life) E.payLife(g, p, addPick.life);
+      if (addPick && addPick.discard) yield* E.discardCost(g, p, addPick.discard);
       if (cost.exileFromHand) {   // evoke's "Exile a white card from your hand"
         const pool = g.players[p].zones.hand.filter(h => E.inGroup(g, E.chars(g, h), cost.exileFromHand.group, { controller: p }));
         const n = cost.exileFromHand.n;
@@ -207,6 +223,7 @@
     const out = [];
     for (const pl of g.players) if (!pl.lost && E.targetLegal(g, spec, { player: pl.id }, ctx)) out.push({ player: pl.id });
     const zone = spec.filter.kind === 'spell' ? 'stack' : spec.filter.kind === 'card' ? spec.filter.zone : 'battlefield';
+    if (spec.filter.kind === 'spellOrPermanent') for (const id of g.zones.stack) if (id !== ctx.src && E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
     const ids = zone === 'battlefield' || zone === 'stack' || zone === 'exile' ? g.zones[zone] : [].concat(...g.players.map(pl => pl.zones[zone]));
     for (const id of ids) if (id !== ctx.src || spec.canTargetSelf) if (E.targetLegal(g, spec, { obj: id }, ctx)) out.push({ obj: id });
     return out;
@@ -240,7 +257,7 @@
     if (!(yield* E.payManaNow(g, p, rest, ans))) return false;
     if (life) E.payLife(g, p, life);
     const exiled = delved.length ? yield* E.moveTogether(g, delved, 'exile', { cause: 'cost' }) : [];
-    return { exiled };
+    return { exiled, spent: Object.assign({}, ans.spend || {}) };
   };
   E.payManaNow = function* (g, p, symbols, ans) {
     if (!ans) return false;

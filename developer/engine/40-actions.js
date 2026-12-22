@@ -66,6 +66,8 @@
     if (q.librarySize) { const p = E.players(g, ctx, q.librarySize)[0]; return p == null ? 0 : g.players[p].zones.library.length; }
     // "for each instant and sorcery card exiled with it": the cards exiled to pay for the spell this permanent was (400.7d, 400.7j), still in exile
     if (q.exiledWith) { const o = g.obj[ctx.src]; return ((o && o.cast && o.cast.exiled) || []).filter(id => g.obj[id] && g.obj[id].zone === 'exile' && E.inGroup(g, E.chars(g, id), q.exiledWith, ctx)).length; }
+    if (q.energyPaid) return ctx.energyPaid || 0;
+    if (q.colorsSpent) { const l = E.lookup(g, ctx.src), sp = (l && l.cast && l.cast.spent) || {}; return E.COLORS.filter(c => sp[c] > 0).length; }   // converge: colors of mana, not colorless
     throw E.fail('unknown quantity ' + JSON.stringify(q));
   };
 
@@ -86,6 +88,7 @@
     if (o.zone === 'battlefield' && E.hasKeyword(c, 'shroud')) return false;   // 702.18a
     if (f.kind === 'any') return o.zone === 'battlefield' && (c.types.includes('creature') || c.types.includes('planeswalker') || c.types.includes('battle'));   // 115.4
     if (f.kind === 'spell') return o.zone === 'stack' && !o.ability && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
+    if (f.kind === 'spellOrPermanent') return o.zone === 'battlefield' || (o.zone === 'stack' && !o.ability);
     if (f.kind === 'permanent') return o.zone === 'battlefield' && (!f.group || E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), f.group, { src: ctx.src, controller: ctx.controller }));
     if (f.kind === 'card') return o.zone === f.zone && !o.token && (!f.owner || (f.owner === 'you' ? o.owner === ctx.controller : o.owner !== ctx.controller)) && (!f.group || E.inGroup(g, c, f.group, ctx));
     return false;
@@ -228,7 +231,7 @@
     },
     // A continuous effect from a resolving spell or ability (611.2): the objects it affects are fixed now (611.2c); no duration = for the rest of the game (611.2a).
     continuous: function* (g, ctx, s) {
-      const ids = objIds(g, ctx, s.what).filter(id => g.obj[id].zone === 'battlefield'); if (!ids.length) return;
+      const ids = objIds(g, ctx, s.what).filter(id => g.obj[id].zone === 'battlefield'); if (s.bind) ctx.bound[s.bind] = ids.map(id => ({ obj: id })); if (!ids.length) return;
       const ts = ++g.ts;
       for (const L of s.layers) g.effects.push(Object.assign({ ids, duration: duration(ctx, s.duration), ts, src: ctx.src, controller: ctx.controller }, E.clone(L)));
     },
@@ -268,6 +271,18 @@
       const p = E.players(g, ctx, s.who || 'you')[0]; let paid = false;
       if (p != null) { const ans = yield { who: p, type: 'payOptional', cost: s.mana, why: 'pay ' + s.mana.map(x => '{' + x + '}').join('') + ' or not' }; if (ans && ans.pay) paid = yield* E.payManaNow(g, p, s.mana, ans); }
       ctx.did = !!paid;
+    },
+    setX: function* (g, ctx, s) { ctx.x = E.quantity(g, ctx, s.n); },   // "where X is ...", worked out as it resolves (608.2h)
+    getEnergy: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) { const n = E.quantity(g, ctx, s.n); g.players[p].energy = (g.players[p].energy || 0) + n; E.logEvent(g, { type: 'energy', player: p, n }); } },
+    // "you may pay any amount of {E}" (107.14): the player names the amount, up to what they have
+    payEnergyAny: function* (g, ctx, s) {
+      const p = E.players(g, ctx, s.who)[0], max = g.players[p].energy || 0;
+      const n = max ? yield { who: p, type: 'chooseNumber', min: 0, max, why: 'pay any amount of {E}' } : 0;
+      if (!(Number.isInteger(n) && n >= 0 && n <= max)) throw E.fail('pay from 0 to ' + max + ' {E}');
+      g.players[p].energy = max - n; ctx.energyPaid = n; if (n) E.logEvent(g, { type: 'energy', player: p, n: -n });
+    },
+    graveyardToBottom: function* (g, ctx, s) {   // the whole graveyard, in a random order no one knows
+      for (const p of E.players(g, ctx, s.who)) for (const id of E.shuffle(g, g.players[p].zones.graveyard.slice())) yield* E.move(g, id, 'library', { position: 'bottom', cause: ctx.src });
     },
     // A rule for the game that lasts a while, such as "Creatures can't attack this turn."
     ruleEffect: function* (g, ctx, s) { g.effects.push(Object.assign({ duration: duration(ctx, s.duration), ts: ++g.ts, src: ctx.src, controller: ctx.controller }, E.clone(s.effect))); },
@@ -402,7 +417,9 @@
     if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
     if (c.kicked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.kicked); }   // 702.33d
     // "if it has mana value 2 or less": the object as it is now, or as it last existed (608.2h)
-    if (c.manaValueOf) { const r = E.refs(g, ctx, c.manaValueOf).find(x => x.obj != null); const l = r ? E.lookup(g, E.follow(g, ctx, r.obj)) : null; return !!l && l.chars.manaValue <= c.max; }
+    if (c.manaValueOf) { const r = E.refs(g, ctx, c.manaValueOf).find(x => x.obj != null); const l = r ? E.lookup(g, E.follow(g, ctx, r.obj)) : null; return !!l && l.chars.manaValue <= E.quantity(g, ctx, c.max); }
+    if (c.notYourTurn) return g.turn.active !== ctx.controller;
+    if (c.graveyardTypesMin != null) { const set = new Set(); for (const id of g.players[ctx.controller].zones.graveyard) for (const t of E.baseChars(g, g.obj[id]).types) set.add(t); return set.size >= c.graveyardTypesMin; }   // delirium
     // Revolt: "a permanent left the battlefield under your control this turn"
     if (c.permanentLeftYours) return E.events(g, 'move', e => e.from === 'battlefield' && e.controller === ctx.controller).length > 0;
     // "it's your first, second, or third turn of the game"

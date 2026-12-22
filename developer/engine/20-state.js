@@ -9,7 +9,7 @@
     const g = {
       seed, nextId: 1, ts: 0, seq: 0, cards: {}, obj: {}, lki: {}, log: [], effects: [], delayed: [], pending: [], permissions: [], replacementsUsed: [], untils: [], monarch: null,
       zones: { battlefield: [], stack: [], exile: [], command: [] },
-      players: players.map((p, i) => ({ id: i, name: p.name || 'Player ' + (i + 1), life, poison: 0, zones: { library: [], hand: [], graveyard: [] },
+      players: players.map((p, i) => ({ id: i, name: p.name || 'Player ' + (i + 1), life, poison: 0, energy: 0, zones: { library: [], hand: [], graveyard: [] },
         pool: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, landsThisTurn: 0, lastTurnStart: 0, lost: false, drewFromEmpty: false, maxHand: 7, mulligans: 0 })),
       turn: { n: 0, active: 0, phase: null, step: null, priority: null, stepIndex: -1, firstStrikeStep: false },
       combat: null, over: false, winner: null

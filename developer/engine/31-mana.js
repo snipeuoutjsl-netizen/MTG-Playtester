@@ -65,16 +65,24 @@
     if (cost.loyalty != null && cost.loyalty < 0 && (o.counters.loyalty || 0) < -cost.loyalty) return false;
     if (cost.life != null && !E.canPayLife(g, o.controller, cost.life)) return false;
     if (cost.sacrifice && !E.sacrificeChoices(g, o, cost.sacrifice).length) return false;
+    if (cost.tapOther && !tapChoices(g, o, cost).length) return false;
+    if (cost.discard && g.players[o.controller].zones.hand.length < cost.discard) return false;
+    if (cost.exileGraveyard && g.players[o.controller].zones.graveyard.length < cost.exileGraveyard) return false;
     return true;
   };
   // 119.4: a player can pay life only if their life total is at least that much; paying it is losing it. 119.8: not while their life total can't change.
   E.canPayLife = (g, p, n) => n <= 0 || (g.players[p].life >= n && !E.lifeCantChange(g, p));
   E.payLife = (g, p, n) => { if (!E.canPayLife(g, p, n)) throw E.fail('you can\'t pay ' + n + ' life'); E.loseLife(g, p, n); E.logEvent(g, { type: 'payLife', player: p, n }); };
+  // "Tap an untapped creature you control": this isn't {T}, so a creature that just came under your control can be tapped (302.6). Not the source when {T} taps it too.
+  const tapChoices = (g, o, cost) => E.sacrificeChoices(g, o, cost.tapOther).filter(id => !g.obj[id].tapped && !(cost.tap && id === o.id));
   // "Sacrifice a creature", "Sacrifice another creature or artifact": permanents its controller controls in the group ("another": not the source).
   E.sacrificeChoices = (g, o, grp) => { const all = E.allChars(g); return E.permanents(g).filter(x => x.controller === o.controller && E.inGroup(g, Object.assign({}, all[x.id], { id: x.id, controller: x.controller }), grp, { src: o.id, controller: o.controller }, all)).map(x => x.id); };
   // 602.5b: "Activate only if ..." is checked as the ability is activated.
   E.activationAllowed = (g, o, a) => !a.onlyIf || E.condition(g, { src: o.id, controller: o.controller, bound: {} }, a.onlyIf);
   E.payNonMana = function* (g, p, o, cost) {
+    if (cost.tapOther) { const pool = tapChoices(g, o, cost), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'tap to pay the cost' }, pool, 1, 1); g.obj[pick[0]].tapped = true; E.logEvent(g, { type: 'tap', id: pick[0], cost: true }); }
+    if (cost.discard) yield* E.discardCost(g, p, cost.discard);
+    if (cost.exileGraveyard) { const n = cost.exileGraveyard, pool = g.players[p].zones.graveyard.slice(), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: n, max: n, why: 'exile to pay the cost' }, pool, n, n); yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' }); }
     if (cost.tap) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id, cost: true }); }
     if (cost.life != null) E.payLife(g, p, cost.life);
     // 606.4: put on or remove loyalty counters. They are a cost, not an effect, so effects that change what an effect puts don't apply (Doubling Season's ruling).
@@ -82,6 +90,12 @@
     if (cost.loyalty != null && cost.loyalty < 0) E.removeCounters(g, o.id, 'loyalty', -cost.loyalty);
     if (cost.sacrificeSelf) yield* E.sacrifice(g, p, o.id, { cost: true });
     if (cost.sacrifice) { const pool = E.sacrificeChoices(g, o, cost.sacrifice); const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'sacrifice to pay the cost' }, pool, 1, 1); yield* E.sacrifice(g, p, pick[0], { cost: true }); }
+  };
+
+  // Discarding as a cost (701.9): the player picks cards from their hand.
+  E.discardCost = function* (g, p, n) {
+    const pool = g.players[p].zones.hand.slice(), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: n, max: n, why: 'discard to pay the cost' }, pool, n, n);
+    for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: 'cost' }); E.logEvent(g, { type: 'discard', player: p, newId: nid, card }); }
   };
 
   // Pays mana symbols from a player's pool with the amounts the player chose to spend.
@@ -98,7 +112,7 @@
   E.planPayment = (g, p, symbols) => {
     // Sources that cost only {T} and add one mana: a fixed one, one of two ("{U} or {B}") or any color. Those with fewer choices are used first.
     const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.COLORS.slice() : []; };
-    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && makes(m).length)
+    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && !m.ability.cost.tapOther && !m.ability.cost.discard && !m.ability.cost.exileGraveyard && makes(m).length)
       .sort((a, b) => makes(a).length - makes(b).length);
     const used = new Set(), activate = [], spend = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
     const take = want => {
