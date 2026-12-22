@@ -6,7 +6,7 @@
   E.triggerMatches = (g, t, ev, src, you) => {
     switch (t.on) {
       case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true);
-      case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || ev.to === t.to) && (t.self ? ev.oldId === src : true);
+      case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || ev.to === t.to) && (t.self ? ev.oldId === src : true) && (!t.dies || diedAsCreature(g, ev));   // "dies": a creature put into a graveyard from the battlefield (700.4)
       case 'cast': {
         if (ev.type !== 'cast') return false;
         if (t.by === 'opponent' && ev.player === you) return false;
@@ -14,7 +14,7 @@
         if (t.spell && t.spell.mvEqualsCounters) { const o = g.obj[src]; if (!o || ev.manaValue !== (o.counters[t.spell.mvEqualsCounters] || 0)) return false; }
         return true;
       }
-      case 'step': return ev.type === 'step' && ev.step === t.step && (t.whose !== 'you' || ev.active === you) && (t.whose !== 'opponent' || ev.active !== you);
+      case 'step': return ev.type === 'step' && ev.step === t.step && (t.whose !== 'you' || ev.active === you) && (t.whose !== 'opponent' || ev.active !== you) && (!t.nextTurn || ev.turn > t.afterTurn);   // "the next turn's upkeep"
       case 'mainPhase': return ev.type === 'step' && ev.step === 'main' && ev.active === you;
       // "becomes the target of a spell (or ability)" (603.2e): once per spell or ability, however many times it targets the object
       case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell);
@@ -33,6 +33,8 @@
       default: return false;
     }
   };
+
+  const diedAsCreature = (g, ev) => { const l = g.lki[ev.oldId]; return !!(l && l.chars && l.chars.types.includes('creature')); };
 
   // Called for every event as it's logged (603.2).
   E.matchTriggers = (g, ev) => {

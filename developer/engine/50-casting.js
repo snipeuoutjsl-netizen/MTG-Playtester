@@ -31,6 +31,7 @@
     for (const id of pl.zones.hand) seen.push({ id, from: 'hand', perm: null });
     for (const id of pl.zones.graveyard) seen.push({ id, from: 'graveyard', perm: null });
     for (const perm of g.permissions) if (perm.player === p) for (const id of perm.ids) if (g.obj[id] && !seen.some(x => x.id === id)) seen.push({ id, from: g.obj[id].zone, perm });
+    const noCast = E.cantCast(g, p);
     for (const { id, from, perm } of seen) {
       const o = g.obj[id]; if (!o || o.token) continue;
       const def = E.def(g, o);
@@ -41,6 +42,7 @@
           if ((from === 'hand' || (perm && perm.play)) && E.sorceryTime(g, p) && pl.landsThisTurn < 1) out.push({ act: 'land', id });
           continue;
         }
+        if (noCast) continue;
         const quick = f.types.includes('instant') || !!keyword(f.abilities, 'flash');
         if (!quick && !E.sorceryTime(g, p)) continue;
         const ways = [];
@@ -99,19 +101,24 @@
   };
 
   // 601.2a-i. Returns { ok, why } (when not ok the game is as it was).
-  E.cast = function* (g, p, id, face = 0, alt = null) {
+  // opts.duringResolution: an effect lets the player cast it as it resolves (608.2g), so its timing and priority don't matter; 'free' casts it without paying its mana cost (118.9).
+  E.cast = function* (g, p, id, face = 0, alt = null, opts = {}) {
     const snap = E.clone(g);
     try {
       const o0 = g.obj[id]; if (!o0) throw E.fail('no such card');
       const def = E.def(g, o0), f = def.faces[face], from = o0.zone;
-      if (!E.actions(g, p).some(a => a.act === 'cast' && a.id === id && a.face === face && (a.alt || null) === (alt || null))) throw E.fail('you can\'t cast ' + (f ? f.name : 'that') + (alt ? ' for its ' + alt + ' cost' : '') + ' now');
+      if (opts.duringResolution) { if (!def.playable || !f || f.types.includes('land') || E.cantCast(g, p)) throw E.fail('you can\'t cast that'); }
+      else if (!E.actions(g, p).some(a => a.act === 'cast' && a.id === id && a.face === face && (a.alt || null) === (alt || null))) throw E.fail('you can\'t cast ' + (f ? f.name : 'that') + (alt ? ' for its ' + alt + ' cost' : '') + ' now');
       const fb = alt === 'flashback' ? (keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback')) : null;
       // 601.2a: the card moves to the stack, with the face being cast up
       const sid = E.moveRaw(g, id, 'stack', { controller: p, cause: 'cast', cast: { alt, from, adventure: def.layout === 'adventure' && face === 1 } });
       const o = g.obj[sid]; o.castFace = face; o.controller = p; o.madeSeq = g.seq;
       // 601.2b: the cost to pay — the mana cost or one alternative cost (118.9)
-      const cost = alt === 'dash' ? keyword(f.abilities, 'dash').cost : alt === 'evoke' ? keyword(f.abilities, 'evoke').cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
+      const cost = alt === 'free' ? { mana: [] } : alt === 'dash' ? keyword(f.abilities, 'dash').cost : alt === 'evoke' ? keyword(f.abilities, 'evoke').cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
       if (!cost) throw E.fail('it has no cost that can be paid');
+      // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
+      const kick = keyword(f.abilities, 'kicker'); let extra = [];
+      if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
       if (cost.mana && cost.mana.includes('X')) {
         const x = yield { who: p, type: 'chooseX', why: 'choose X' };
         if (!(Number.isInteger(x) && x >= 0)) throw E.fail('X must be a whole number');
@@ -119,7 +126,7 @@
       }
       const spell = E.spellAbility(g, o);
       if (!(yield* E.chooseModesAndTargets(g, o, spell, p, { src: sid }))) throw E.fail('it has no legal targets');   // 601.2c
-      const total = E.withX(cost.mana || [], o.x);   // 601.2f (no card here has a cost increase or reduction)
+      const total = E.withX((cost.mana || []).concat(extra), o.x);   // 601.2f (no card here has a cost increase or reduction)
       // 601.2g-h: mana abilities, then the payment. Delve (702.66) lets cards from the graveyard pay generic mana.
       const delve = keyword(f.abilities, 'delve');
       const paid = yield* E.payMana(g, p, total, { delve: !!delve, spell: sid });
@@ -212,6 +219,7 @@
     if (!symbols || !symbols.length) return { exiled: [] };
     const generic = symbols.filter(s => /^\d+$/.test(s)).reduce((a, s) => a + +s, 0);
     const req = { who: p, type: 'pay', cost: symbols.slice() };
+    const phy = symbols.filter(s => /\/P$/.test(s)).length; if (phy) req.phyrexian = phy;   // the answer may say how many of them are paid with 2 life each (107.4f)
     if (opts.delve) req.delve = { max: generic, from: g.players[p].zones.graveyard.slice() };
     const ans = yield req;
     if (!ans) return false;
@@ -223,7 +231,14 @@
       let left = delved.length; rest = [];
       for (const s of symbols) { if (/^\d+$/.test(s) && left) { const k = Math.min(left, +s); left -= k; if (+s - k) rest.push(String(+s - k)); } else rest.push(s); }
     }
+    let life = 0;
+    if (ans.phyrexianLife) {
+      const k = ans.phyrexianLife; if (!(Number.isInteger(k) && k > 0 && k <= phy)) throw E.fail('pay at most ' + phy + ' Phyrexian symbols with life');
+      for (let n = 0; n < k; n++) rest.splice(rest.findIndex(s => /\/P$/.test(s)), 1);
+      life = 2 * k; if (!E.canPayLife(g, p, life)) throw E.fail('you can\'t pay ' + life + ' life');   // 119.4
+    }
     if (!(yield* E.payManaNow(g, p, rest, ans))) return false;
+    if (life) E.payLife(g, p, life);
     const exiled = delved.length ? yield* E.moveTogether(g, delved, 'exile', { cause: 'cost' }) : [];
     return { exiled };
   };

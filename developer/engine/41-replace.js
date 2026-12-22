@@ -130,6 +130,7 @@
       g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: { on: 'step', step: 'end', afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }, effect: [{ t: 'bounce', what: { bound: 'dashed' } }],
         controller: o.controller, src: id, srcLki: E.lookup(g, id), targets: {}, bound: { dashed: [{ obj: id }] }, madeTurn: g.turn.n });
     if (c.types.includes('planeswalker') && c.loyalty != null) yield* E.putCounters(g, id, 'loyalty', c.loyalty, o.controller, true);
+    for (const w of opts.withCounters || []) yield* E.putCounters(g, id, w.kind, w.n, o.controller, true);   // "return it to the battlefield with a +1/+1 counter on it" (614.1c)
     for (const a of c.abilities) if (a.kind === 'static' && a.entersWith) {
       const n = E.quantity(g, { src: id, controller: o.controller, x: opts.x != null ? opts.x : o.x }, a.entersWith.n);
       if (n > 0) yield* E.putCounters(g, id, a.entersWith.kind, n, o.controller, true);
