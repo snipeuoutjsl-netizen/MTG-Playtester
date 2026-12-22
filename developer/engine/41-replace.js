@@ -6,6 +6,8 @@
   function candidates(g, ev) {
     const out = [], all = E.allChars(g);
     for (const o of E.permanents(g)) for (const a of all[o.id].abilities) if (a.kind === 'static' && a.replace && fits(g, a.replace, ev, o, all)) out.push({ key: o.id + ':' + a.idx, r: a.replace, src: o.id, controller: o.controller });
+    // "If a permanent dealt damage by ~ would die this turn, exile it instead."
+    if (ev.type === 'move' && ev.from === 'battlefield' && ev.to === 'graveyard') for (const e of g.effects) if (e.rule === 'exileIfDies' && E.events(g, 'damage', d => d.src === e.src && d.to.obj === ev.id).length) out.push({ key: 'exileIfDies:' + e.ts, r: { ev: 'move', moveTo: 'exile' }, src: e.src, controller: e.controller });
     // Flashback (702.34a): "If the flashback cost was paid, exile this card instead of putting it anywhere else any time it would leave the stack."
     if (ev.type === 'move' && ev.from === 'stack' && ev.to !== 'exile') { const o = g.obj[ev.id]; if (o && o.cast && o.cast.alt === 'flashback') out.push({ key: 'flashback:' + ev.id, r: { ev: 'move', moveTo: 'exile' }, src: ev.id, controller: o.controller }); }
     return out;
@@ -59,6 +61,7 @@
     const plans = [];
     for (const id of ids) {
       const o = g.obj[id]; if (!o) continue;
+      if (to === 'battlefield' && !o.token && ['graveyard', 'library'].includes(o.zone) && E.chars(g, id).types.includes('creature') && E.staticsWith(g, 'cagedCreatures').length) continue;   // "Creature cards in graveyards and libraries can't enter the battlefield."
       let ev = { type: 'move', id, from: o.zone, to, token: !!o.token, owner: o.owner, controller: o.controller };
       ev = yield* E.replaceEvent(g, ev);
       if (!ev) continue;
@@ -135,6 +138,9 @@
     if (o.cast && o.cast.alt === 'dash' && c.abilities.some(a => a.kind === 'keyword' && a.name === 'dash'))
       g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: { on: 'step', step: 'end', afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }, effect: [{ t: 'bounce', what: { bound: 'dashed' } }],
         controller: o.controller, src: id, srcLki: E.lookup(g, id), targets: {}, bound: { dashed: [{ obj: id }] }, madeTurn: g.turn.n });
+    if (o.cast && o.cast.alt === 'warp' && c.abilities.some(a => a.kind === 'keyword' && a.name === 'warp'))   // 702.185a
+      g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: { on: 'step', step: 'end', afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex }, effect: [{ t: 'warpExile', what: { bound: 'warped' } }],
+        controller: o.controller, src: id, srcLki: E.lookup(g, id), targets: {}, bound: { warped: [{ obj: id }] }, madeTurn: g.turn.n });
     if (c.types.includes('planeswalker') && c.loyalty != null) yield* E.putCounters(g, id, 'loyalty', c.loyalty, o.controller, true);
     for (const w of opts.withCounters || []) yield* E.putCounters(g, id, w.kind, w.n, o.controller, true);   // "return it to the battlefield with a +1/+1 counter on it" (614.1c)
     for (const a of c.abilities) if (a.kind === 'static' && a.entersWith) {

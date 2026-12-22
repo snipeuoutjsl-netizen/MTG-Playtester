@@ -10,6 +10,9 @@
     || E.staticsWith(g, 'spellLimit').some(x => E.events(g, 'cast', e => e.player === p).length >= x.v);   // "can't cast more than one spell each turn": the whole turn counts, also before it was there
     // "Target player can't cast spells this turn." (lands can still be played)
 
+  // "Each opponent can cast spells only any time they could cast a sorcery."
+  E.sorcerySpeedOnly = (g, p) => E.staticsWith(g, 'opponentsSorceryTiming').some(x => x.controller !== p);
+  E.sorceryFlash = (g, p) => playerEffects(g, p).some(e => e.sorceryFlash);   // "you may cast sorcery spells as though they had flash"
   // "Your opponents can't cast spells during your turn."
   const cantCastBase = E.cantCast; E.cantCast = (g, p) => cantCastBase(g, p) || E.staticsWith(g, 'opponentsCantCastYourTurn').some(x => x.controller !== p && g.turn.active === x.controller);
 

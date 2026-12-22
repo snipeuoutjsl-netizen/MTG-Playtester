@@ -18,7 +18,7 @@
     for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10)) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : 'poison'); did = true; }
     if (g.over) return true;
     // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
-    for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield') { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
+    for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack') { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
     const all = E.allChars(g), dies = [], pwDies = [], legends = {};
     for (const o of E.permanents(g)) {
       const c = all[o.id];

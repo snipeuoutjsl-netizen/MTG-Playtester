@@ -209,6 +209,7 @@
     if (grp.manaValueMin != null && c.manaValue < grp.manaValueMin) return false;
     if (grp.manaValueEq != null && c.manaValue !== grp.manaValueEq) return false;
     if (grp.colors && !grp.colors.some(k => c.colors.includes(k))) return false;
+    if (grp.colorless && c.colors.length) return false;   // 105.2c
     if (grp.notColors && grp.notColors.some(k => c.colors.includes(k))) return false;
     if (grp.notToken) { const o = c.id != null ? g.obj[c.id] || (g.lki[c.id] || null) : null; if (!o || o.token) return false; }
     if (grp.subtypes && !grp.subtypes.every(t => c.subtypes.includes(t))) return false;
