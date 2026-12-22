@@ -37,6 +37,11 @@ module.exports = async () => {
     eq([at('Unstable Obelisk', 6, [])[0], at('Unstable Obelisk', 7, [], true)[0]], [false, true]);
   });
 
+  await T('608.2h', '"up to one target ... Its controller may ...": with no target chosen, no one is asked', () => {
+    const go = theirs => { const g = game({ p0: { hand: ['White Orchid Phantom'], battlefield: ['Plains', 'Plains', 'Plains'], library: ['Plains'] }, p1: { battlefield: theirs, library: ['Forest', 'Forest'] } }), asked = [], see = p => (g2, q) => { if (q.type === 'yesNo') asked.push(q.who); return player({ chooseTargets: (g3, r) => r.options.slice(0, r.max), chooseCards: (g3, r) => r.from.slice(0, r.max) })(g2, q); }; castAndResolve(g, 0, 'White Orchid Phantom', { 0: see(0), 1: see(1) }); return [asked, names(g, 'battlefield').filter(n => n === 'Forest').length]; };
+    eq([go(['Forest']), go(['Stomping Ground'])], [[[], 1], [[1], 1]]);
+  });
+
   await T('601.2c', 'a spell with no legal target can\'t be cast; a spell can\'t target itself (115.5)', () => {
     const g = game({ p0: { hand: ['Counterspell'], battlefield: ['Island', 'Island'] } });
     eq(E.run(g, E.cast(g, 0, find(g, 'Counterspell', 0, 'hand')), both()).ok, false);

@@ -78,8 +78,8 @@
           "done": true
         },
         {
-          "name": "New engine: a shared game between two people, each seeing only their own hand",
-          "done": false
+          "name": "New engine: a shared game between two people, each seeing only their own hand (the referee; connecting two devices is next)",
+          "done": true
         }
       ]
     },
