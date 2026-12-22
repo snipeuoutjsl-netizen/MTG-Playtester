@@ -27,6 +27,7 @@ The files are joined in name order, like `src/`.
 | `70-translator.js` | Translator, Grammar | Splits the text, reads it with the grammar, checks every word and builds the actions |
 | `80-view.js` | Board view | What the board shows for each object: its values now, after every effect (a `*` power shows its number, added types, copies, the face that is up), with the printed values so changes can be marked |
 | `90-opponent.js` | Computer opponent | Answers every request for one seat (`E.opponent(seat)` is a decider for `E.run`), by written strategy rules |
+| `95-table.js` | Shared game | The referee for a game between several seats: each seat's view, answers, refusals, conceding, saving |
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
 
@@ -40,6 +41,18 @@ The game state is plain data, so a game can be copied, saved or sent. Every deci
 - **Limits:** each decision gets a fixed number of tries. It looks one play ahead, doesn't plan several turns, and doesn't guess what is in a hand.
 
 It works for two to four players. Against a simple player (casts its biggest spell, attacks with everything) with the same decks and seats swapped, it won 64 of 86 games.
+
+## The shared game
+
+`E.table({ seats, seed }, defs)` holds one real game for two to four seats, each a person or a computer. How messages travel between devices isn't decided here: everything a seat sends or receives is plain data.
+
+- `view(seat)`: the game as that player may know it, and the request if they are the one asked. Hidden cards have no name, and those in libraries no number either. A test swaps the hidden cards and checks that nothing a seat is sent changes.
+- `answer(seat, reply)`: `{ ok: true }`, or `{ ok: false, why }` with the game as it was before that action began.
+- `concede(seat)` (104.3a). With more than two players the rest play on.
+- `save()` and `E.resumeTable(saved, defs)`: a save is the decks, the seed and every answer, played again from the start. It holds every card, so it stays with the referee. A save from an engine that answers differently is refused.
+- A deck with a card the engine can't read in full is turned away by name.
+
+Not built yet: Commander's own rules (the command zone, the tax, commander damage, 40 life), and the connection between devices.
 
 ## The release bar: the most played cards
 

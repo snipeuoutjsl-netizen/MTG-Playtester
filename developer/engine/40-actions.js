@@ -272,6 +272,7 @@
     modal: function* (g, ctx, s) { for (const i of (ctx.modes || []).slice().sort((a, b) => a - b)) yield* E.doEffect(g, ctx, s.modes[i]); },   // the chosen modes, in the order they're printed
     may: function* (g, ctx, s) {
       const who = E.players(g, ctx, s.who || 'you')[0], b0 = s.body[0];
+      if (who == null || g.players[who].lost) { ctx.did = false; return; }   // "Its controller may ..." with no target chosen, or that player has left: no one to choose (608.2h, 800.4)
       if (b0 && b0.t === 'removeCounters' && !objIds(g, ctx, b0.what).some(id => Object.keys(g.obj[id].counters).some(k => g.obj[id].counters[k] > 0 && (!b0.kind || k === b0.kind)))) { ctx.did = false; return; }   // there's nothing to remove
       if (b0 && b0.t === 'exileFromYours' && g.players[ctx.controller].zones.graveyard.length < b0.n) { ctx.did = false; return; }
       const yes = yield { who, type: 'yesNo', why: s.why || 'may' };

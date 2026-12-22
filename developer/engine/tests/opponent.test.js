@@ -78,6 +78,11 @@ async function most() {
     const g = game({ p0: { hand: ['Forest', 'Island', 'Counterspell'], battlefield: ['Island'], library: cards(9, 'Island') }, p1: { library: cards(9, 'Forest') } });
     eq(plays(g, 0), ['land Island']);
   });
+  await T('put back', 'told to put two cards from its hand on its library, it keeps what it needs (Brainstorm)', () => {
+    const g = game({ p0: { hand: ['Brainstorm', 'Serra Angel', 'Forest'], battlefield: ['Island', ...cards(7, 'Plains')], library: ['Forest', 'Forest', 'Forest', 'Island'] }, p1: { library: cards(9, 'Forest') } });
+    const op = E.opponent(0); E.run(g, E.cast(g, 0, find(g, 'Brainstorm', 0, 'hand')), { any: op }); E.run(g, E.resolveTop(g), { any: op });
+    eq(names(g, 'hand', 0).sort(), ['Forest', 'Forest', 'Serra Angel']); eq(names(g, 'library', 0), ['Forest', 'Forest', 'Island']);
+  });
   await T('develop', 'it casts a creature it can pay for', () => {
     const g = game({ p0: { hand: ['Grizzly Bears'], battlefield: cards(2, 'Forest'), library: cards(9, 'Forest') }, p1: { library: cards(9, 'Forest') } });
     eq(plays(g, 0), ['cast Grizzly Bears']);
@@ -107,3 +112,7 @@ async function most() {
     eq([at(20, ['Hill Giant'], 'Grizzly Bears'), at(20, ['Grizzly Bears'], 'Hill Giant'), at(3, ['Grizzly Bears'], 'Hill Giant')], [['Hill Giant > Grizzly Bears'], [], ['Grizzly Bears > Hill Giant']]);
   });
 }
+
+// Decks for other tests
+module.exports.deckOf = seed => { let s = seed * 7919 + 1; return deck(n => { s = (s * 48271) % 2147483647; return s % n; }); };
+module.exports.defsOf = decks => { const out = {}; for (const d of decks) for (const n of d) out[n] = def(n); return out; };

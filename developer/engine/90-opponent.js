@@ -110,7 +110,7 @@
     if (q.total != null) { const out = []; let left = q.total; for (const id of down) { const mv = E.chars(g, id).manaValue; if (out.length < q.max && mv <= left) { out.push(id); left -= mv; } } return out; }
     if (q.typesMin) { const out = [], seen = new Set(), add = id => { out.push(id); for (const t of E.chars(g, id).types) seen.add(t); }; for (const id of up) if (seen.size < q.typesMin && E.chars(g, id).types.some(t => !seen.has(t))) add(id); for (const id of up) if (out.length < q.min && !out.includes(id)) add(id); return out; }
     if (/^scry: put on the bottom|^surveil: put/.test(q.why)) return q.from.filter(id => w(id) < 2);
-    if (/first one on top/.test(q.why)) return down;
+    if (/first one on top/.test(q.why)) return q.max < q.from.length ? up.slice(0, q.max).reverse() : down;   // some of a hand (the least wanted), or all of the cards in an order
     if (/last one lowest/.test(q.why) && q.min === q.max) return down;
     if (LEAST.test(q.why)) return up.slice(0, q.min);
     return down.slice(0, q.max);

@@ -114,6 +114,7 @@
     g.turn.priority = g.turn.active;
     for (;;) {
       for (;;) { const a = yield* E.stateBasedActions(g); if (g.over) return; const b = yield* E.flushTriggers(g); if (g.over) return; if (!a && !b) break; }
+      if (g.players[g.turn.priority].lost) g.turn.priority = next(g, g.turn.priority);   // a player who has left the game doesn't get priority, and isn't counted as passing (800.4)
       const p = g.turn.priority, options = E.actions(g, p);
       const ch = yield { who: p, type: 'priority', options };
       if (!ch || ch.act === 'pass') {
