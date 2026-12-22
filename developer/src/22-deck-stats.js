@@ -15,8 +15,8 @@ function atLeast(N, K, n, t) {
 }
 const pct = x => (x * 100).toFixed(1) + '%';
 
-function openStats() {
-  const deck = getCurrentDeck();
+function openStats(deckName) {   // the deck in play, or a deck chosen on its Library page
+  const deck = deckName ? getDeckNamed(deckName) : getCurrentDeck();
   if (!deck || !deck.main.length) { appNotice('No deck', 'Import a deck first.'); return; }
   const m = modal(`Deck view: ${deck.name}`, { width: 1240 });
   m.el.classList.add('deckview');
@@ -156,7 +156,7 @@ function openStats() {
   }
 
   })();
-  m.foot.append(h('button', { text: 'Card art & printings…', title: 'Choose a printing (alternate art) for any card, or your own picture', onclick: () => { m.close(); openCustomArt(deck.name, () => openStats()); } }),
+  m.foot.append(h('button', { text: 'Card art & printings…', title: 'Choose a printing (alternate art) for any card, or your own picture', onclick: () => { m.close(); openCustomArt(deck.name, () => openStats(deck.name)); } }),
     h('button', { text: 'Buy this deck…', title: 'Open TCGplayer with this list (and your chosen printings) ready to add to the cart', onclick: () => openBuyDeck(deck) }),
     h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));   // v0.99.37
 }
