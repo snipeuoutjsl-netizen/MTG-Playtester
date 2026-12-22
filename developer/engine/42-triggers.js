@@ -5,7 +5,7 @@
   // Does a trigger condition match an event? src is the ability's source (its id), you its controller.
   E.triggerMatches = (g, t, ev, src, you) => {
     switch (t.on) {
-      case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true);
+      case 'enters': return ev.type === 'move' && ev.to === 'battlefield' && (t.self ? ev.newId === src : true) && !entersQuietly(g, ev.newId);
       case 'leaves': return ev.type === 'move' && ev.from === 'battlefield' && (!t.to || ev.to === t.to) && (t.self ? ev.oldId === src : true) && (!t.dies || diedAsCreature(g, ev));   // "dies": a creature put into a graveyard from the battlefield (700.4)
       case 'cast': {
         if (ev.type !== 'cast') return false;
@@ -36,6 +36,9 @@
     }
   };
 
+  // "Creatures entering don't cause abilities to trigger.": judged as the permanent is on the battlefield, with it and anything that entered with it there
+  const entersQuietly = (g, id) => { const st = E.staticsWith(g, 'noEnterTriggers'); if (!st.length || !g.obj[id]) return false; const c = Object.assign({}, E.chars(g, id), { id, controller: g.obj[id].controller }); return st.some(x => E.inGroup(g, c, x.v, x)); };
+
   // Keywords that are triggered abilities. Prowess (702.108a): "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn."
   E.KEYWORD_TRIGGERS = {
     prowess: { kind: 'triggered', name: 'prowess', trigger: { on: 'cast', by: 'you', spell: { group: { notTypes: ['creature'] } } }, effect: [{ t: 'continuous', what: 'self', layers: [{ layer: '7c', op: { mod: [1, 1] } }], duration: 'eot' }], targets: [] }
@@ -54,7 +57,7 @@
       const a = a0.kind === 'keyword' && E.KEYWORD_TRIGGERS[a0.name] || a0;   // each instance of such a keyword triggers separately
       if (a.kind !== 'triggered' || !E.triggerMatches(g, a.trigger, ev, s.id, s.controller)) continue;
       if (s.gone && a.trigger.on !== 'leaves') continue;
-      if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {} }, a.ifCond)) continue;   // intervening "if" (603.4)
+      if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {}, event: eventFacts(ev) }, a.ifCond)) continue;   // intervening "if" (603.4)
       g.pending.push({ src: s.id, controller: s.controller, ability: a, event: eventFacts(ev), srcLki: E.lookup(g, s.id) });
     }
     // The monarch's two triggered abilities have no source and are controlled by the monarch when they trigger (726.2).

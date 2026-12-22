@@ -21,6 +21,7 @@
     if (r.all) {   // a group; an amount in it such as "mana value X or less" is fixed now (608.2h)
       const all = E.allChars(g), grp = Object.assign({}, r.all);
       for (const k of ['manaValueMax', 'manaValueMin', 'manaValueEq']) if (grp[k] != null && typeof grp[k] === 'object') grp[k] = E.quantity(g, ctx, grp[k]);
+      if (grp.controllerIs != null && typeof grp.controllerIs === 'object') { const p = E.players(g, ctx, grp.controllerIs)[0]; if (p == null) return []; grp.controllerIs = p; }   // "each creature target player controls"
       return E.permanents(g).filter(o => E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), grp, { src: ctx.src, controller: ctx.controller }, all)).map(o => ({ obj: o.id }));
     }
     throw E.fail('unknown reference ' + JSON.stringify(r));
@@ -61,6 +62,14 @@
     }
     if (q.countersOnSelf) { const o = g.obj[ctx.src]; return o ? o.counters[q.countersOnSelf] || 0 : 0; }
     if (q.count) return E.refs(g, ctx, q.count).length;
+    if (q.countIn) return (ctx.bound[q.countIn] || []).filter(r => { const l = E.lookup(g, r.obj); return l && E.inGroup(g, l.chars, q.group, ctx); }).length;   // "for each nonland card discarded this way"
+    if (q.per) return Math.floor(E.quantity(g, ctx, q.per[0]) / q.per[1]);   // "for every seven ..."
+    if (q.graveyardSize) return g.players[ctx.controller].zones.graveyard.length;
+    // "each land your opponents control that could produce {C}" (106.7): what its mana abilities would add, whatever they cost or whether they can be activated
+    if (q.couldProduce) {
+      const k = q.couldProduce, adds = (o, st) => st.t === 'addMana' && ((st.mana || []).includes(k) || (st.oneOf || []).includes(k) || (st.anyColor && E.COLORS.includes(k)) || (st.kind === k && E.quantity(g, { src: o.id, controller: o.controller, bound: {} }, st.amount) > 0));
+      return E.refs(g, ctx, q.among).filter(r => { const o = g.obj[r.obj]; return E.chars(g, o.id).abilities.some(a => a.kind === 'activated' && a.mana && a.effect.some(st => adds(o, st))); }).length;
+    }
     // Devotion (700.5): mana symbols of the color among the mana costs of permanents the player controls; hybrid and Phyrexian symbols count.
     if (q.devotion) { let n = 0; const all = E.allChars(g); for (const o of E.permanents(g)) if (o.controller === ctx.controller) for (const sym of all[o.id].cost || []) if (q.devotion.some(c => sym.split('/').includes(c))) n++; return n; }
     if (q.librarySize) { const p = E.players(g, ctx, q.librarySize)[0]; return p == null ? 0 : g.players[p].zones.library.length; }
@@ -284,6 +293,19 @@
     graveyardToBottom: function* (g, ctx, s) {   // the whole graveyard, in a random order no one knows
       for (const p of E.players(g, ctx, s.who)) for (const id of E.shuffle(g, g.players[p].zones.graveyard.slice())) yield* E.move(g, id, 'library', { position: 'bottom', cause: ctx.src });
     },
+    // Mill N (701.17a): the top N cards of the library go to the graveyard, all at once; as many as there are.
+    mill: function* (g, ctx, s) {
+      const out = [];
+      for (const p of E.players(g, ctx, s.who)) { const ids = g.players[p].zones.library.slice(0, Math.max(0, E.quantity(g, ctx, s.n))); if (!ids.length) continue; const moved = yield* E.moveTogether(g, ids, 'graveyard', { cause: ctx.src }); out.push(...moved); E.logEvent(g, { type: 'mill', player: p, n: moved.length }); }
+      if (s.bind) ctx.bound[s.bind] = out.filter(id => g.obj[id]).map(id => ({ obj: id }));
+    },
+    // "gains your choice of double strike or lifelink": chosen as it resolves (608.2d)
+    grantChoice: function* (g, ctx, s) {
+      if (!objIds(g, ctx, s.what).length) return;
+      const k = yield { who: ctx.controller, type: 'chooseOption', options: s.options.slice(), why: 'the ability it gains' };
+      if (!s.options.includes(k)) throw E.fail('choose one of ' + s.options.join(' or '));
+      yield* E.ACTIONS.grant(g, ctx, { what: s.what, ability: { kind: 'keyword', name: k }, duration: s.duration });
+    },
     // A rule for the game that lasts a while, such as "Creatures can't attack this turn."
     ruleEffect: function* (g, ctx, s) { g.effects.push(Object.assign({ duration: duration(ctx, s.duration), ts: ++g.ts, src: ctx.src, controller: ctx.controller }, E.clone(s.effect))); },
     // Rebound (702.88a): "you may cast this card from exile without paying its mana cost", as the delayed ability resolves (608.2g: timing is ignored).
@@ -414,6 +436,7 @@
       const n = E.permanents(g).filter(o => o.controller === ctx.controller && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), k.group, ctx, all)).length;
       return n >= k.min && (k.max == null || n <= k.max);
     }
+    if (c.noManaSpent) { const r = E.refs(g, ctx, c.noManaSpent)[0], l = r ? E.lookup(g, r.obj) : null; return !!l && !Object.values((l.cast && l.cast.spent) || {}).some(n => n > 0); }   // paying life or exiling cards isn't spending mana
     if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
     if (c.kicked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.kicked); }   // 702.33d
     // "if it has mana value 2 or less": the object as it is now, or as it last existed (608.2h)
