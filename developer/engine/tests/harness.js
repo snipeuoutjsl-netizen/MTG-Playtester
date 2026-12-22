@@ -16,6 +16,8 @@ if (!fs.existsSync(cardFile)) { console.log('Card data is missing: ' + cardFile 
 // A name can appear twice: the card and a token printing of it (e.g. Llanowar Elves). The card itself wins.
 const RAW = new Map();
 for (const c of JSON.parse(fs.readFileSync(cardFile, 'utf8'))) if (!RAW.has(c.name) || (RAW.get(c.name).layout === 'token' && c.layout !== 'token')) RAW.set(c.name, c);
+// A double-faced or preparation card is known by its front name too (the lists of played cards name only the front).
+for (const c of [...RAW.values()]) if (['transform', 'modal_dfc', 'prepare'].includes(c.layout)) { const n = c.name.split(' // ')[0]; if (!RAW.has(n)) RAW.set(n, c); }
 const DEFS = {};
 const def = name => { if (!DEFS[name]) { const raw = RAW.get(name); if (!raw) throw new Error('not a real card in the data: ' + name); DEFS[name] = E.cardDef(raw); } return DEFS[name]; };
 
@@ -34,7 +36,7 @@ function game(spec = {}) {
     const ps = spec['p' + i] || {};
     if (ps.life != null) g.players[i].life = ps.life;
     for (const z of ['library', 'hand', 'graveyard', 'exile', 'battlefield']) for (const n of ps[z] || []) {
-      const id = E.makeObject(g, { card: n, owner: i, zone: z }); g.obj[id].controlSince = 0;
+      const id = E.makeObject(g, { card: n, owner: i, zone: z }); g.obj[id].controlSince = 0; g.obj[id].enteredTurn = 0;
       if (z === 'battlefield' && E.baseChars(g, g.obj[id]).loyalty != null) g.obj[id].counters.loyalty = E.baseChars(g, g.obj[id]).loyalty;   // as if it had entered (306.5b)
       if (z === 'battlefield') for (const a of E.baseChars(g, g.obj[id]).abilities) if (a.kind === 'static' && a.entersWith && a.entersWith.n && typeof a.entersWith.n === 'number') g.obj[id].counters[a.entersWith.kind] = a.entersWith.n;
     }
@@ -54,7 +56,7 @@ function player(answers = {}) {
     const a = answers[q.type];
     if (typeof a === 'function') return a(g, q);
     if (a !== undefined) return a;
-    if (q.type === 'pay' || q.type === 'payOptional') { const plan = E.planPayment(g, q.who, q.cost); if (q.type === 'payOptional') return { pay: false }; return plan; }
+    if (q.type === 'pay' || q.type === 'payOptional') { const plan = E.planPayment(g, q.who, q.cost, q.purpose); if (q.type === 'payOptional') return { pay: false }; return plan; }
     if (q.type === 'priority') return { act: 'pass' };
     if (q.type === 'mulligan') return false;
     if (q.type === 'yesNo') return true;

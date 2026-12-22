@@ -66,7 +66,10 @@
     if (step === 'untap') {   // 502: no player gets priority
       E.logEvent(g, { type: 'step', step, phase, stepIndex: i });
       E.phaseInFor(g, ap);   // 502.1 (no permanent has the phasing keyword yet, so nothing phases out here)
-      for (const o of E.permanents(g)) if (o.controller === ap && o.tapped) E.untap(g, o.id);
+      for (const id of g.zones.battlefield) {   // an exerted permanent doesn't untap in the untap step of the player who exerted it (701.43a)
+        const o = g.obj[id], ex = (o.exerted || []).includes(ap); if (ex) o.exerted = o.exerted.filter(x => x !== ap);
+        if (!o.phasedOut && o.controller === ap && o.tapped && !ex) E.untap(g, id);
+      }
       return;
     }
     if (step === 'cleanup') return yield* cleanup(g, i);
@@ -123,7 +126,7 @@
       let r = { ok: true };
       if (ch.act === 'cast') r = yield* E.cast(g, p, ch.id, ch.face || 0, ch.alt || null);
       else if (ch.act === 'activate' || ch.act === 'mana') r = yield* E.activate(g, p, ch.id, ch.idx);
-      else if (ch.act === 'land') { const snap = E.clone(g); try { yield* E.playLand(g, p, ch.id); } catch (e) { if (!e.engine) throw e; E.restore(g, snap); r = { ok: false, why: e.message }; } }
+      else if (ch.act === 'land') { const snap = E.clone(g); try { yield* E.playLand(g, p, ch.id, ch.face || 0); } catch (e) { if (!e.engine) throw e; E.restore(g, snap); r = { ok: false, why: e.message }; } }
       else r = { ok: false, why: 'unknown action' };
       if (!r.ok) { g.refusal = r.why; if (++refused > 20) throw E.fail('player ' + p + ' keeps choosing illegal actions: ' + r.why); continue; }
       passes = 0;   // 117.3c: the player who acted gets priority again
@@ -169,6 +172,7 @@
         if (!a || !mine.includes(b.id) || g.combat.blockers.some(x => x.id === b.id)) throw E.fail('illegal block');
         const ac = E.chars(g, a.id), bc = E.chars(g, b.id);
         if (E.hasKeyword(ac, 'flying') && !E.hasKeyword(bc, 'flying') && !E.hasKeyword(bc, 'reach')) throw E.fail('that creature can\'t block a creature with flying');
+        if (E.hasProtection(g, { obj: a.id }, { src: b.id })) throw E.fail('that creature has protection from the blocker');   // 702.16f
         const lw = ac.abilities.find(x => x.kind === 'keyword' && x.name === 'landwalk' && E.permanents(g).some(o => o.controller === dp && (c => c.types.includes('land') && c.subtypes.includes(x.landType))(E.chars(g, o.id))));
         if (lw) throw E.fail('that creature can\'t be blocked: you control a ' + lw.landType);   // 702.14c
         g.combat.blockers.push({ id: b.id, blocks: a.id }); a.blockedBy.push(b.id); a.blocked = true;

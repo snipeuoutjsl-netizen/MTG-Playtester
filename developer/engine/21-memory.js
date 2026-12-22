@@ -8,6 +8,7 @@
     ev.seq = ++g.seq; ev.turn = g.turn.n; ev.step = g.turn.step; ev.active = g.turn.active;
     if (g.batch != null) ev.batch = g.batch;   // things that happen at the same time, for "whenever one or more ..." (603.2c)
     g.log.push(ev);
+    if (ev.to === 'battlefield' || ev.type === 'control' || ev.type === 'phaseIn') E.checkBlessing(g);   // at once, before triggers are checked (702.131b, d)
     if (E.matchTriggers) E.matchTriggers(g, ev);
     return ev;
   };

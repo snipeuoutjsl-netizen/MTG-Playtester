@@ -21,6 +21,7 @@
       if (r.to && ev.to !== r.to) return false;
       if (r.cardsOnly && ev.token) return false;   // a token isn't a card (111.1)
       if (r.ownerOpponent && ev.owner === you) return false;
+      if (r.group && !E.inGroup(g, Object.assign({}, E.chars(g, ev.id), { id: ev.id }), r.group, { src: srcObj.id, controller: you })) return false;   // as it is where it's leaving from
       return true;
     }
     if (ev.type === 'tokens') return !r.yours || ev.player === you;
@@ -67,6 +68,7 @@
     for (const id of ids) {
       const o = g.obj[id]; if (!o) continue;
       if (to === 'battlefield' && !o.token && ['graveyard', 'library'].includes(o.zone) && E.chars(g, id).types.includes('creature') && E.staticsWith(g, 'cagedCreatures').length) continue;   // "Creature cards in graveyards and libraries can't enter the battlefield."
+      if (to === 'battlefield' && E.baseChars(g, Object.assign({}, o, { zone: 'battlefield', face: opts.face || 0 })).types.some(t => t === 'instant' || t === 'sorcery')) continue;   // 400.4a: it stays where it is
       let ev = { type: 'move', id, from: o.zone, to, token: !!o.token, owner: o.owner, controller: o.controller };
       ev = yield* E.replaceEvent(g, ev);
       if (!ev) continue;
@@ -80,6 +82,8 @@
       const extra = p.to === 'battlefield' ? { copy: p.copy || null, chosen: p.chosen || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
       const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
       out.push(nid);
+      // "You may have ~ enter as a copy of ... When you do, exile that card." (603.12)
+      if (p.copied != null && g.obj[nid]) g.pending.push({ src: nid, controller: g.obj[nid].controller, ability: { kind: 'triggered', name: 'when you do', trigger: { on: 'reflexive' }, effect: [{ t: 'exile', what: { bound: 'copied' } }], targets: [] }, event: null, srcLki: E.lookup(g, nid), bound: { copied: [{ obj: p.copied }] } });
     }
     g.leftTogether = null; E.endBatch(g, own);
     for (const nid of out) if (g.obj[nid] && g.obj[nid].zone === 'battlefield') yield* E.entering(g, nid, opts);
@@ -95,15 +99,17 @@
     const copyAb = base.abilities.find(a => a.kind === 'static' && a.entersAsCopy);
     if (copyAb) {
       const c = copyAb.entersAsCopy, all = E.allChars(g);
-      const choices = E.permanents(g).filter(p => E.inGroup(g, all[p.id], c.of, { src: ev.id, controller: who }, all)).map(p => p.id);
+      const choices = c.zone === 'graveyard' ? [].concat(...g.players.map(p => p.zones.graveyard)).filter(x => x !== ev.id && E.inGroup(g, Object.assign({}, E.chars(g, x), { id: x }), c.of, { src: ev.id, controller: who }))
+        : E.permanents(g).filter(p => E.inGroup(g, all[p.id], c.of, { src: ev.id, controller: who }, all)).map(p => p.id);
       if (choices.length && (!c.optional || (yield { who, type: 'yesNo', why: 'enter as a copy of a creature', id: ev.id }))) {
         const pick = E.checkPick(yield { who, type: 'chooseCards', from: choices, min: 1, max: 1, why: 'the creature to copy' }, choices, 1, 1);
-        ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except);
+        ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except && c.except.keepName ? Object.assign({}, c.except, { name: base.name }) : c.except); if (c.thenExile) ev.copied = pick[0];
       }
     }
     // "As ~ enters, choose a card name / a basic land type." (614.12a)
     for (const a of (ev.copy ? ev.copy.abilities : base.abilities)) if (a.kind === 'static' && a.asEnters) {
       if (a.asEnters === 'cardName') ev.chosen = Object.assign({}, ev.chosen, { name: yield* E.askName(g, who, false) });
+      else if (a.asEnters === 'creatureType') { const all2 = E.SUBTYPE_SETS.creature.slice(), t = yield { who, type: 'chooseOption', options: all2, why: 'choose a creature type', id: ev.id }; if (!all2.includes(t)) throw E.fail('choose a creature type'); ev.chosen = Object.assign({}, ev.chosen, { creatureType: t }); }
       else { const opts2 = Object.keys(E.BASIC_LAND_MANA), t = yield { who, type: 'chooseOption', options: opts2, why: 'choose a basic land type', id: ev.id }; if (!opts2.includes(t)) throw E.fail('choose a basic land type'); ev.chosen = Object.assign({}, ev.chosen, { landType: t }); }
     }
     // 614.1c, 614.12: "enters tapped", "enters tapped unless ...", "As ~ enters, you may pay 2 life. If you don't, it enters tapped."
@@ -130,9 +136,9 @@
   // What an Aura could enchant (702.5): objects or players that match its enchant ability; "enchant" isn't targeting, so hexproof doesn't matter.
   E.enchantOptions = (g, enchant, controller, auraId) => {
     const out = [], f = enchant.filter;
-    if (f.kind === 'player') { for (const pl of g.players) if (!pl.lost && !E.hasProtection(g, { player: pl.id }, {}) && !(f.opponent && pl.id === controller)) out.push({ player: pl.id }); return out; }
+    if (f.kind === 'player') { for (const pl of g.players) if (!pl.lost && !E.hasProtection(g, { player: pl.id }, { src: auraId }) && !(f.opponent && pl.id === controller)) out.push({ player: pl.id }); return out; }
     const all = E.allChars(g);
-    for (const o of E.permanents(g)) if (o.id !== auraId && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), f.group || {}, { src: auraId, controller }, all) && !E.hasProtection(g, { obj: o.id }, {})) out.push({ obj: o.id });
+    for (const o of E.permanents(g)) if (o.id !== auraId && E.inGroup(g, Object.assign({}, all[o.id], { id: o.id, controller: o.controller }), f.group || {}, { src: auraId, controller }, all) && !E.hasProtection(g, { obj: o.id }, { src: auraId })) out.push({ obj: o.id });
     return out;
   };
 
@@ -148,6 +154,7 @@
         controller: o.controller, src: id, srcLki: E.lookup(g, id), targets: {}, bound: { warped: [{ obj: id }] }, madeTurn: g.turn.n });
     if (c.types.includes('planeswalker') && c.loyalty != null) yield* E.putCounters(g, id, 'loyalty', c.loyalty, o.controller, true);
     for (const w of opts.withCounters || []) yield* E.putCounters(g, id, w.kind, w.n, o.controller, true);   // "return it to the battlefield with a +1/+1 counter on it" (614.1c)
+    if (c.abilities.some(a => a.kind === 'static' && a.entersPrepared)) E.prepare(g, id);   // "~ enters prepared." (723.3a)
     for (const a of c.abilities) if (a.kind === 'static' && a.entersWith) {
       const n = E.quantity(g, { src: id, controller: o.controller, x: opts.x != null ? opts.x : o.x }, a.entersWith.n);
       if (n > 0) yield* E.putCounters(g, id, a.entersWith.kind === 'sunburst' ? (c.types.includes('creature') ? '+1/+1' : 'charge') : a.entersWith.kind, n, o.controller, true);
