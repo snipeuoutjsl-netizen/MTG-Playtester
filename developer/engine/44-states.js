@@ -6,6 +6,7 @@
   // Effects on players are kept with the other continuous effects in g.effects, as { player, ... }.
   const playerEffects = (g, p) => g.effects.filter(e => e.player === p);
   E.lifeCantChange = (g, p) => playerEffects(g, p).some(e => e.lifeCantChange);
+  E.cantCast = (g, p) => playerEffects(g, p).some(e => e.cantCast);   // "Target player can't cast spells this turn." (lands can still be played)
 
   // Protection (702.16). So far only "protection from everything" exists (702.16j): every object has the quality.
   // A player or permanent with protection can't be targeted (702.16b) and damage to it is prevented (702.16e).

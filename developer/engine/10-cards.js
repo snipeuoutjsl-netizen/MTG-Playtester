@@ -44,7 +44,7 @@
     };
   };
 
-  E.manaSymbolBuilt = sym => /^(\d+|X|[WUBRGC])$/.test(sym) || /^[WUBRG]\/[WUBRG]$/.test(sym);
+  E.manaSymbolBuilt = sym => /^(\d+|X|[WUBRGC])$/.test(sym) || /^[WUBRG]\/[WUBRG]$/.test(sym) || /^[WUBRG]\/P$/.test(sym);   // Phyrexian: its color or 2 life (107.4f)
 
   // One card from Scryfall's Oracle data. The translator reads each face; a face it can't fully read carries `unread` (the words it couldn't place).
   E.cardDef = raw => {
@@ -53,7 +53,7 @@
     for (const f of faces) {
       const r = E.translateFace(f, def);
       f.abilities = r.abilities; f.unread = r.unread; f.notes = r.notes;
-      // 107.4: the mana symbols that can be paid so far are {W}{U}{B}{R}{G}{C}, generic, {X} and two-colour hybrid. A cost with another symbol
+      // 107.4: the mana symbols that can be paid so far are {W}{U}{B}{R}{G}{C}, generic, {X}, two-colour hybrid and Phyrexian {B/P}. A cost with another symbol
       // (Phyrexian {U/P}, monocoloured hybrid {2/W}, snow {S} ...) would offer only some of its ways to pay, so the card isn't played.
       for (const sym of f.cost || []) if (!E.manaSymbolBuilt(sym)) f.unread.push('the mana symbol {' + sym + '} in its cost (not built yet)');
     }

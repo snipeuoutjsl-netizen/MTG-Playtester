@@ -1,7 +1,7 @@
 // The release bar: the 100 most played cards in Standard and in Modern (../top-cards.js). Each card counts as proven only when a test here
 // (or in cards.test.js / cards-part2.test.js) plays it and the result matches its Oracle text and the Comprehensive Rules.
 // The engine learns wordings and rules, never single cards: a family of cards that share a wording is tested card by card.
-const { E, def, game, find, names, player, castAndResolve, T, eq, ok } = require('./harness');
+const { E, def, game, find, names, player, castAndResolve, castId, steps, T, eq, ok } = require('./harness');
 const TOP = require('../top-cards.js');
 
 const both = (a = {}, b = {}) => ({ 0: player(a), 1: player(b) });
@@ -306,6 +306,147 @@ module.exports = async () => {
     g2.turn.priority = 0; const r = E.run(g2, E.activate(g2, 0, t, 2), both()); ok(r.ok, r.why); E.run(g2, E.priority(g2), both());
     eq(g2.obj[find(g2, 'Tarmogoyf', 0, 'battlefield')].counters['+1/+1'], 1); eq(g2.obj[find(g2, 'Llanowar Elves', 0, 'battlefield')].counters['+1/+1'], 1);
     eq(g2.obj[find(g2, 'Orcish Bowmasters', 1, 'battlefield')].counters['+1/+1'] || 0, 0);
+  });
+
+  // ---------- batch 3: costs, dies, kicker, "instead", rebound ----------
+  const actIdx = (g, id, pred = () => true) => E.chars(g, id).abilities.find(a => a.kind === 'activated' && pred(a)).idx;
+  const activate = (g, p, id, d) => { g.turn.priority = p; const r = E.run(g, E.activate(g, p, id, actIdx(g, id, a => !a.mana)), d); ok(r.ok, 'activation refused: ' + r.why); E.run(g, E.priority(g), d); return r; };
+  // The next turn begins (player p's) and its upkeep is run, as playTurn does.
+  const upkeepOf = (g, p, d) => { g.turn.n++; g.turn.active = p; g.players[p].lastTurnStart = g.turn.n; E.logEvent(g, { type: 'turn', player: p }); const k = E.STEPS.findIndex(x => x[1] === 'upkeep'); steps(g, k, k, d); };
+  const payWithLife = k => (g2, q) => Object.assign(E.planPayment(g2, q.who, q.cost.filter(x => !/\/P$/.test(x)).concat(q.cost.filter(x => /\/P$/.test(x)).slice(k))), { phyrexianLife: k });
+  const payIt = (g2, q) => Object.assign({ pay: true }, E.planPayment(g2, q.who, q.cost));
+
+  await C('Goblin Bombardment', '"Sacrifice a creature:" a cost paid by sacrificing one you choose (601.2h); without a creature it can\'t be activated', () => {
+    const g0 = game({ p0: { battlefield: ['Goblin Bombardment'] } });
+    ok(!E.actions(g0, 0).some(a => a.act === 'activate'), 'activated with no creature to sacrifice');
+    const g = game({ p0: { battlefield: ['Goblin Bombardment', 'Llanowar Elves', 'Tarmogoyf'] } });
+    let offered;
+    activate(g, 0, find(g, 'Goblin Bombardment', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }], chooseCards: (g2, q) => { offered = q.from.map(x => g2.obj[x].card).sort(); return [find(g2, 'Llanowar Elves', 0, 'battlefield')]; } }));
+    eq(offered, ['Llanowar Elves', 'Tarmogoyf']); eq(names(g, 'graveyard', 0), ['Llanowar Elves']); eq(g.players[1].life, 19);
+  });
+  await C('Umbral Collar Zealot', '"Sacrifice another creature or artifact": not itself, not a land; then surveil 1', () => {
+    const g = game({ p0: { battlefield: ['Umbral Collar Zealot', 'Llanowar Elves', 'Tormod\'s Crypt', 'Swamp'], library: ['Opt', 'Brainstorm'] } });
+    let offered, step = 0;
+    activate(g, 0, find(g, 'Umbral Collar Zealot', 0, 'battlefield'), both({ chooseCards: (g2, q) => { step++; if (step === 1) { offered = q.from.map(x => g2.obj[x].card).sort(); return [find(g2, 'Tormod\'s Crypt', 0, 'battlefield')]; } return q.from.slice(); } }));
+    eq(offered, ['Llanowar Elves', 'Tormod\'s Crypt']); eq(names(g, 'graveyard', 0).sort(), ['Opt', 'Tormod\'s Crypt']); eq(names(g, 'library', 0), ['Brainstorm']);
+  });
+  await C('Greedy Freebooter', 'when it dies: scry 1 and create a Treasure token (700.4); exiled, it doesn\'t die', () => {
+    const g = game({ p0: { battlefield: ['Greedy Freebooter'], library: ['Opt', 'Brainstorm'] }, p1: { hand: ['Lightning Bolt'], battlefield: ['Mountain'] } });
+    castId(g, 1, find(g, 'Lightning Bolt', 1, 'hand'), both({ chooseCards: (g2, q) => q.from.slice() }, { chooseTargets: [{ obj: find(g, 'Greedy Freebooter', 0, 'battlefield') }] }));
+    eq(names(g, 'graveyard', 0), ['Greedy Freebooter']); eq(E.permanents(g).filter(o => o.controller === 0).length, 1, 'only the Treasure'); ok(E.permanents(g).some(o => o.controller === 0 && o.token && o.token.name === 'Treasure Token'), 'no Treasure');
+    eq(names(g, 'library', 0), ['Brainstorm', 'Opt'], 'scry put Opt on the bottom');
+    const g2 = game({ p0: { battlefield: ['Greedy Freebooter'] }, p1: { hand: ['Celestial Purge'], battlefield: lands('Plains', 2) } });
+    castId(g2, 1, find(g2, 'Celestial Purge', 1, 'hand'), both({}, { chooseTargets: [{ obj: find(g2, 'Greedy Freebooter', 0, 'battlefield') }] }));
+    eq(E.permanents(g2).filter(o => o.controller === 0).length, 0, 'a Treasure came from an exiled creature');
+  });
+  await C('Tormod\'s Crypt', '{T}, sacrifice it: exile target player\'s graveyard', () => {
+    const g = game({ p0: { battlefield: ['Tormod\'s Crypt'], graveyard: ['Opt'] }, p1: { graveyard: ['Lightning Bolt', 'Forest'] } });
+    activate(g, 0, find(g, 'Tormod\'s Crypt', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }] }));
+    eq(names(g, 'exile', 1).sort(), ['Forest', 'Lightning Bolt']); eq(names(g, 'graveyard', 0).sort(), ['Opt', 'Tormod\'s Crypt']);
+  });
+  await C('Nihil Spellbomb', 'exiles target player\'s graveyard; when it goes to a graveyard from the battlefield you may pay {B}, and if you do you draw', () => {
+    const g = game({ p0: { battlefield: ['Nihil Spellbomb', 'Swamp'], library: ['Opt'] }, p1: { graveyard: ['Lightning Bolt'] } });
+    activate(g, 0, find(g, 'Nihil Spellbomb', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }], payOptional: payIt }));
+    eq(names(g, 'exile', 1), ['Lightning Bolt']); eq(names(g, 'hand', 0), ['Opt'], 'paid {B}, drew');
+    const g2 = game({ p0: { battlefield: ['Nihil Spellbomb', 'Swamp'], library: ['Opt'] } });
+    activate(g2, 0, find(g2, 'Nihil Spellbomb', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }] }));
+    eq(names(g2, 'hand', 0), [], 'drew without paying');
+  });
+  await C('Mishra\'s Bauble', 'you look at the top card of target player\'s library; you draw at the beginning of the next turn\'s upkeep, not before', () => {
+    const g = game({ p0: { battlefield: ['Mishra\'s Bauble'], library: ['Opt'] }, p1: { library: ['Tarmogoyf'] } });
+    const top = find(g, 'Tarmogoyf', 1, 'library');
+    activate(g, 0, find(g, 'Mishra\'s Bauble', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }] }));
+    ok(g.obj[top].seen.includes(0), 'you didn\'t see it'); eq(names(g, 'hand', 0), [], 'drew at once');
+    upkeepOf(g, 1, both()); eq(names(g, 'hand', 0), ['Opt'], 'drew in the next turn\'s upkeep');
+  });
+  await C('Burst Lightning', 'kicker is a choice made as it is cast (601.2b); kicked it deals 4 instead of 2 to the same target', () => {
+    const g = game({ p0: { hand: ['Burst Lightning'], battlefield: lands('Mountain', 5) } });
+    castAndResolve(g, 0, 'Burst Lightning', both({ yesNo: false, chooseTargets: [{ player: 1 }] })); eq(g.players[1].life, 18);
+    const g2 = game({ p0: { hand: ['Burst Lightning'], battlefield: lands('Mountain', 5) } });
+    castAndResolve(g2, 0, 'Burst Lightning', both({ yesNo: true, chooseTargets: [{ player: 1 }] })); eq(g2.players[1].life, 16); eq(onField(g2, 0).length, 5);
+    ok(E.permanents(g2).filter(o => o.tapped).length === 5, 'the kicker cost wasn\'t paid');
+    const g3 = game({ p0: { hand: ['Burst Lightning'], battlefield: ['Mountain'] } });
+    g3.turn.priority = 0; ok(!E.run(g3, E.cast(g3, 0, find(g3, 'Burst Lightning', 0, 'hand')), both({ yesNo: true, chooseTargets: [{ player: 1 }] })).ok, 'kicked without the mana');
+  });
+  await C('Consult the Star Charts', 'look at the top X cards (X = lands you control); one into your hand, two if kicked; the rest on the bottom in a random order', () => {
+    const lib = ['Opt', 'Brainstorm', 'Tarmogoyf', 'Negate', 'Annul'];
+    const g = game({ p0: { hand: ['Consult the Star Charts'], battlefield: lands('Island', 3), library: lib } });
+    let seen;
+    castAndResolve(g, 0, 'Consult the Star Charts', both({ yesNo: false, chooseCards: (g2, q) => { seen = q.from.map(x => g2.obj[x].card); return [find(g2, 'Brainstorm', 0, 'library')]; } }));
+    eq(seen, ['Opt', 'Brainstorm', 'Tarmogoyf']); eq(names(g, 'hand', 0), ['Brainstorm']); eq(names(g, 'library', 0).slice(0, 2), ['Negate', 'Annul']); eq(names(g, 'library', 0).slice(2).sort(), ['Opt', 'Tarmogoyf']);
+    const g2 = game({ p0: { hand: ['Consult the Star Charts'], battlefield: lands('Island', 4), library: lib } });
+    castAndResolve(g2, 0, 'Consult the Star Charts', both({ yesNo: true, chooseCards: (g3, q) => { eq(q.from.length, 4, 'four lands, four cards'); eq(q.min, 2); return q.from.slice(1, 3); } }));
+    eq(names(g2, 'hand', 0).sort(), ['Brainstorm', 'Tarmogoyf']); eq(names(g2, 'library', 0)[0], 'Annul');
+  });
+  await C('Orim\'s Chant', 'target player can\'t cast spells this turn; kicked, creatures can\'t attack this turn either', () => {
+    const g = game({ p0: { hand: ['Orim\'s Chant'], battlefield: lands('Plains', 2).concat(['Leatherback Baloth']) }, p1: { hand: ['Lightning Bolt'], battlefield: ['Mountain'] } });
+    ok(E.castOptions(g, 1).length === 1, 'Bolt can be cast before');
+    castAndResolve(g, 0, 'Orim\'s Chant', both({ yesNo: false, chooseTargets: [{ player: 1 }] }));
+    eq(E.castOptions(g, 1).length, 0, 'player 1 can still cast'); ok(E.canAttack(g, g.obj[find(g, 'Leatherback Baloth', 0, 'battlefield')]), 'unkicked, creatures can\'t attack');
+    const g2 = game({ p0: { hand: ['Orim\'s Chant'], battlefield: lands('Plains', 2).concat(['Leatherback Baloth']) } });
+    castAndResolve(g2, 0, 'Orim\'s Chant', both({ yesNo: true, chooseTargets: [{ player: 1 }] }));
+    ok(!E.canAttack(g2, g2.obj[find(g2, 'Leatherback Baloth', 0, 'battlefield')]), 'kicked, a creature could attack');
+    ok(g2.effects.filter(e => e.cantCast || e.rule === 'cantAttack').every(e => e.duration === 'eot'), 'the effects last only this turn');
+  });
+  await C('Fatal Push', 'destroys a creature with mana value 2 or less; with revolt, 4 or less instead (checked as it resolves)', () => {
+    const mk = () => game({ p0: { hand: ['Fatal Push'], battlefield: ['Swamp', 'Tormod\'s Crypt'] }, p1: { battlefield: ['Tarmogoyf', 'Leatherback Baloth', 'Lowland Giant', 'Spined Wurm'] } });
+    const push = (g, name) => castAndResolve(g, 0, 'Fatal Push', both({ chooseTargets: [{ obj: find(g, name, 1, 'battlefield') }] }));
+    let g = mk(); push(g, 'Tarmogoyf'); eq(names(g, 'graveyard', 1), ['Tarmogoyf']);
+    g = mk(); push(g, 'Leatherback Baloth'); eq(names(g, 'graveyard', 1), [], 'mana value 3 without revolt');
+    g = mk(); activate(g, 0, find(g, 'Tormod\'s Crypt', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }] })); push(g, 'Lowland Giant'); eq(names(g, 'graveyard', 1), ['Lowland Giant'], 'revolt');
+    g = mk(); activate(g, 0, find(g, 'Tormod\'s Crypt', 0, 'battlefield'), both({ chooseTargets: [{ player: 1 }] })); push(g, 'Spined Wurm'); eq(names(g, 'graveyard', 1), [], 'mana value 5');
+  });
+  await C('Test of Courage', 'choose one: exile target card from a graveyard and gain 2 life; or destroy target artifact or enchantment with mana value 3 or less (the modes\' names are flavor words, 207.2d)', () => {
+    const g = game({ p0: { hand: ['Test of Courage'], battlefield: ['Forest'] }, p1: { graveyard: ['Lightning Bolt'] } });
+    castAndResolve(g, 0, 'Test of Courage', both({ chooseModes: [0], chooseTargets: [{ obj: find(g, 'Lightning Bolt', 1, 'graveyard') }] }));
+    eq(names(g, 'exile', 1), ['Lightning Bolt']); eq(g.players[0].life, 22);
+    const g2 = game({ p0: { hand: ['Test of Courage'], battlefield: ['Forest'] }, p1: { battlefield: ['Rest in Peace', 'Mox Opal', 'Tarmogoyf', 'Blood Moon'] } });
+    let offered;
+    castAndResolve(g2, 0, 'Test of Courage', both({ chooseModes: [1], chooseTargets: (g3, q) => { offered = q.options.map(x => g3.obj[x.obj].card).sort(); return [{ obj: find(g3, 'Rest in Peace', 1, 'battlefield') }]; } }));
+    eq(offered, ['Blood Moon', 'Mox Opal', 'Rest in Peace']); eq(names(g2, 'exile', 1), ['Rest in Peace'], 'its own replacement exiles it as it would go to the graveyard (614.1a)');
+  });
+  await C('Daydream', 'exile your creature, then return that card with a +1/+1 counter on it: a new object (400.7), damage gone; flashback {2}{W}', () => {
+    const g = game({ p0: { hand: ['Daydream'], battlefield: ['Plains', 'Leatherback Baloth'], graveyard: [] } });
+    const old = find(g, 'Leatherback Baloth', 0, 'battlefield'); g.obj[old].damage = 2;
+    castAndResolve(g, 0, 'Daydream', both({ chooseTargets: [{ obj: old }] }));
+    const nb = find(g, 'Leatherback Baloth', 0, 'battlefield'); ok(nb !== old, 'the same object'); eq(g.obj[nb].counters['+1/+1'], 1); eq(g.obj[nb].damage, 0); eq(names(g, 'graveyard', 0), ['Daydream']);
+    const g2 = game({ p0: { battlefield: lands('Plains', 3).concat(['Leatherback Baloth']), graveyard: ['Daydream'] } });
+    ok(E.castOptions(g2, 0).some(a => a.alt === 'flashback'), 'no flashback');
+    castAndResolve(g2, 0, 'Daydream', both({ chooseTargets: [{ obj: find(g2, 'Leatherback Baloth', 0, 'battlefield') }] }), 0, 'flashback', 'graveyard');
+    eq(names(g2, 'exile', 0), ['Daydream']);
+  });
+  await C('Ephemerate', 'flickers your creature (its enters ability triggers again); rebound: exiled, cast again for free at your next upkeep, then to the graveyard (702.88a)', () => {
+    const g = game({ p0: { hand: ['Ephemerate'], battlefield: ['Plains', 'Orcish Bowmasters'] } });
+    const tg = (g2, q) => (q.filter.kind === 'any' ? [{ player: 1 }] : [{ obj: find(g2, 'Orcish Bowmasters', 0, 'battlefield') }]);
+    castAndResolve(g, 0, 'Ephemerate', both({ chooseTargets: tg }));
+    eq(g.players[1].life, 19, 'Bowmasters entered again'); eq(names(g, 'exile', 0), ['Ephemerate']); eq(names(g, 'graveyard', 0), []);
+    upkeepOf(g, 1, both({ chooseTargets: tg })); eq(names(g, 'exile', 0), ['Ephemerate'], 'cast in an opponent\'s upkeep');
+    upkeepOf(g, 0, both({ chooseTargets: tg, yesNo: true }));
+    eq(g.players[1].life, 18, 'rebound cast'); eq(names(g, 'graveyard', 0), ['Ephemerate']); eq(names(g, 'exile', 0), []);
+    const g2 = game({ p0: { battlefield: ['Plains', 'Orcish Bowmasters'], graveyard: ['Ephemerate'] } });
+    ok(!E.castOptions(g2, 0).length, 'cast from the graveyard');
+  });
+  await C('Mox Opal', 'metalcraft (an ability word, 207.2c): taps for any color only while you control three or more artifacts, itself included', () => {
+    const g = game({ p0: { battlefield: ['Mox Opal', 'Tormod\'s Crypt'] } });
+    eq(colorsFrom(g, 0, find(g, 'Mox Opal', 0, 'battlefield')), [], 'two artifacts');
+    const g2 = game({ p0: { battlefield: ['Mox Opal', 'Tormod\'s Crypt', 'Mishra\'s Bauble'] } });
+    eq(colorsFrom(g2, 0, find(g2, 'Mox Opal', 0, 'battlefield')), ['B', 'G', 'R', 'U', 'W']);
+  });
+  await C('Starting Town', 'enters untapped on your first, second or third turn of the game, tapped after; {T}, pay 1 life: any color', () => {
+    const mk = n => { const g = game({ p0: { hand: ['Starting Town'] } }); for (let k = 0; k < n; k++) E.logEvent(g, { type: 'turn', player: 0 }); return g; };
+    let g = mk(3); ok(!g.obj[playLand(g, 0, 'Starting Town', both())].tapped, 'tapped on turn 3');
+    g = mk(4); ok(g.obj[playLand(g, 0, 'Starting Town', both())].tapped, 'untapped on turn 4');
+    g = mk(1); const t = playLand(g, 0, 'Starting Town', both()); eq(colorsFrom(g, 0, t), ['B', 'C', 'G', 'R', 'U', 'W']);
+  });
+  await C('Dismember', 'each {B/P} is paid with {B} or 2 life (107.4f); target creature gets -5/-5 until end of turn', () => {
+    const g = game({ p0: { hand: ['Dismember'], battlefield: ['Swamp'] }, p1: { battlefield: ['Spined Wurm'] } });
+    castAndResolve(g, 0, 'Dismember', both({ pay: payWithLife(2), chooseTargets: [{ obj: find(g, 'Spined Wurm', 1, 'battlefield') }] }));
+    eq(g.players[0].life, 16); eq(names(g, 'graveyard', 1), ['Spined Wurm']);
+    const g2 = game({ p0: { hand: ['Dismember'], battlefield: lands('Swamp', 3) }, p1: { battlefield: ['Spined Wurm'] } });
+    castAndResolve(g2, 0, 'Dismember', both({ chooseTargets: [{ obj: find(g2, 'Spined Wurm', 1, 'battlefield') }] }));
+    eq(g2.players[0].life, 20); eq(names(g2, 'graveyard', 1), ['Spined Wurm']); eq(E.manaValue(def('Dismember').faces[0].cost), 3);
+    const g3 = game({ p0: { hand: ['Dismember'], battlefield: ['Swamp'], life: 3 } });
+    g3.turn.priority = 0; ok(!E.run(g3, E.cast(g3, 0, find(g3, 'Dismember', 0, 'hand')), both({ pay: payWithLife(2), chooseTargets: (g4, q) => q.options.slice(0, 1) })).ok, 'paid 4 life with 3');
   });
 
   // ---------- the count ----------

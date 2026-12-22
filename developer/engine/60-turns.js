@@ -122,7 +122,7 @@
   const combatants = g => (g.combat ? g.combat.attackers.map(a => a.id).concat(g.combat.blockers.map(b => b.id)) : []).filter(id => g.obj[id] && !g.obj[id].phasedOut);
 
   // 302.6: a creature can attack only if its controller has controlled it since their most recent turn began, or it has haste.
-  E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };
+  E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !g.effects.some(e => e.rule === 'cantAttack' && E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), e.group, { controller: o.controller })) && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };
 
   function* declareAttackers(g) {
     const ap = g.turn.active, can = E.permanents(g).filter(o => o.controller === ap && E.canAttack(g, o)).map(o => o.id);

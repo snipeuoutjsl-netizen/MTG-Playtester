@@ -246,7 +246,7 @@
       if (s.defineX) ctx.x = E.quantity(g, ctx, s.defineX);
       const p = E.players(g, ctx, s.who)[0]; if (p == null) return;
       const ids = g.players[p].zones.library.slice(0, Math.max(0, E.quantity(g, ctx, s.n)));
-      if (ids.length) E.lookAt(g, p, ids);
+      if (ids.length) E.lookAt(g, ctx.controller, ids);   // the ability's controller looks, at their own library or another player's
       ctx.bound[s.bind] = ids.map(id => ({ obj: id }));
     },
     reveal: function* (g, ctx, s) { const ids = objIds(g, ctx, s.what).filter(id => g.obj[id]); if (ids.length) E.reveal(g, ids, ctx.controller); if (s.bind) ctx.bound[s.bind] = ids.map(id => ({ obj: id })); },
@@ -256,13 +256,29 @@
       const p = ctx.controller, lib = g.players[p].zones.library;
       const looked = (ctx.bound[s.from] || []).map(r => r.obj).filter(id => lib.includes(id));
       if (!looked.length) return;
-      const top = E.checkPick(yield { who: p, type: 'chooseCards', from: looked, min: 0, max: Math.min(s.top, looked.length), why: 'put on top of your library' }, looked, 0, Math.min(s.top, looked.length));
+      const top = s.top ? E.checkPick(yield { who: p, type: 'chooseCards', from: looked, min: 0, max: Math.min(s.top, looked.length), why: 'put on top of your library' }, looked, 0, Math.min(s.top, looked.length)) : [];
       const rest = E.shuffle(g, looked.filter(id => !top.includes(id)));
       for (const id of looked) lib.splice(lib.indexOf(id), 1);
       lib.unshift(...top); lib.push(...rest);
       E.logEvent(g, { type: 'arrangeLibrary', player: p, top: top.length, bottom: rest.length });
     },
-    if: function* (g, ctx, s) { if (E.condition(g, ctx, s.cond)) yield* E.doEffect(g, ctx, s.body); },
+    if: function* (g, ctx, s) { if (E.condition(g, ctx, s.cond)) yield* E.doEffect(g, ctx, s.body); else if (s.else) yield* E.doEffect(g, ctx, s.else); },   // "... instead" keeps the other effect in else
+    // "you may pay {B}. If you do, ..." (the payment is made as the ability resolves; "If you do" means it was paid)
+    mayPay: function* (g, ctx, s) {
+      const p = E.players(g, ctx, s.who || 'you')[0]; let paid = false;
+      if (p != null) { const ans = yield { who: p, type: 'payOptional', cost: s.mana, why: 'pay ' + s.mana.map(x => '{' + x + '}').join('') + ' or not' }; if (ans && ans.pay) paid = yield* E.payManaNow(g, p, s.mana, ans); }
+      ctx.did = !!paid;
+    },
+    // A rule for the game that lasts a while, such as "Creatures can't attack this turn."
+    ruleEffect: function* (g, ctx, s) { g.effects.push(Object.assign({ duration: duration(ctx, s.duration), ts: ++g.ts, src: ctx.src, controller: ctx.controller }, E.clone(s.effect))); },
+    // Rebound (702.88a): "you may cast this card from exile without paying its mana cost", as the delayed ability resolves (608.2g: timing is ignored).
+    castFree: function* (g, ctx, s) {
+      for (const id of objIds(g, ctx, s.what)) {
+        if (!g.obj[id] || g.obj[id].zone !== 'exile') continue;
+        if (s.may && !(yield { who: ctx.controller, type: 'yesNo', why: 'cast ' + g.obj[id].card + ' without paying its mana cost', id })) continue;
+        yield* E.cast(g, ctx.controller, id, 0, 'free', { duringResolution: true });
+      }
+    },
     transform: function* (g, ctx, s) { for (const id of objIds(g, ctx, s.what)) E.transform(g, id, ctx); },
     // Amass [subtype] N (701.47a)
     amass: function* (g, ctx, s) {
@@ -291,7 +307,7 @@
       for (const id of objIds(g, ctx, s.what)) {
         const o = g.obj[id], def = E.def(g, o);
         if (s.transformed && (!E.isDoubleFaced(def) || def.faces[1].types.some(t => t === 'instant' || t === 'sorcery'))) continue;   // 712.11a-b
-        yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0, tapped: !!s.tapped });
+        yield* E.move(g, id, 'battlefield', { cause: ctx.src, controller: s.under === 'you' ? ctx.controller : o.owner, face: s.transformed ? 1 : 0, tapped: !!s.tapped, withCounters: s.counters || null });
       }
     },
     // Scry N (701.22a): look at the top N cards, put any number of them on the bottom in any order and the rest on top in any order.
@@ -314,6 +330,7 @@
       const n = Math.min(s.toHand, looked.length);
       const hand = checkPick(yield { who: p, type: 'chooseCards', from: looked, min: n, max: n, why: 'put into your hand' }, looked, n, n);
       const rest = looked.filter(id => !hand.includes(id));
+      if (!s.rest) { for (const id of hand) yield* E.move(g, id, 'hand', { cause: ctx.src }); return; }   // the rest stay where they are until a later sentence moves them
       const order = rest.length > 1 ? checkPick(yield { who: p, type: 'chooseCards', from: rest, min: rest.length, max: rest.length, ordered: true, why: 'the order on the bottom (the last one lowest)' }, rest, rest.length, rest.length) : rest;
       for (const id of hand) yield* E.move(g, id, 'hand', { cause: ctx.src });
       for (const id of order) { lib.splice(lib.indexOf(id), 1); lib.push(id); }
@@ -383,6 +400,13 @@
       return n >= k.min && (k.max == null || n <= k.max);
     }
     if (c.evoked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.alt === 'evoke'); }   // 702.74a
+    if (c.kicked) { const l = E.lookup(g, ctx.src); return !!(l && l.cast && l.cast.kicked); }   // 702.33d
+    // "if it has mana value 2 or less": the object as it is now, or as it last existed (608.2h)
+    if (c.manaValueOf) { const r = E.refs(g, ctx, c.manaValueOf).find(x => x.obj != null); const l = r ? E.lookup(g, E.follow(g, ctx, r.obj)) : null; return !!l && l.chars.manaValue <= c.max; }
+    // Revolt: "a permanent left the battlefield under your control this turn"
+    if (c.permanentLeftYours) return E.events(g, 'move', e => e.from === 'battlefield' && e.controller === ctx.controller).length > 0;
+    // "it's your first, second, or third turn of the game"
+    if (c.yourTurnMax != null) return g.turn.active === ctx.controller && E.events(g, 'turn', e => e.player === ctx.controller, true).length <= c.yourTurnMax;
     throw E.fail('unknown condition ' + JSON.stringify(c));
   };
 

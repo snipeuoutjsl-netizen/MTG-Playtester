@@ -36,6 +36,14 @@
       if (nid != null && g.obj[nid] && g.obj[nid].zone === 'exile') g.permissions.push({ player: o.controller, ids: [nid], cast: true, noAdventure: true, duration: null, ts: ++g.ts });
       return;
     }
+    // Rebound (702.88a): cast from your hand, it's exiled as it resolves, and at the beginning of your next upkeep you may cast it from exile without paying its mana cost.
+    if (!fizzle && o.cast && o.cast.from === 'hand' && c.abilities.some(a => a.kind === 'keyword' && a.name === 'rebound')) {
+      const nid = yield* E.move(g, id, 'exile', { cause: 'rebound' });
+      if (nid != null && g.obj[nid] && g.obj[nid].zone === 'exile')
+        g.delayed.push({ id: 'd' + (++g.seq), createdSeq: g.seq, trigger: { on: 'step', step: 'upkeep', whose: 'you', nextTurn: true, afterTurn: g.turn.n, afterStepIndex: g.turn.stepIndex },
+          effect: [{ t: 'castFree', what: { bound: 'rebound' }, may: true }], controller: o.controller, src: nid, srcLki: E.lookup(g, nid), targets: {}, bound: { rebound: [{ obj: nid }] }, madeTurn: g.turn.n });
+      return;
+    }
     yield* E.move(g, id, 'graveyard', { cause: fizzle ? 'fizzle' : 'resolve' });   // 608.2n, or not resolving (608.2b)
   };
 })(ENGINE);
