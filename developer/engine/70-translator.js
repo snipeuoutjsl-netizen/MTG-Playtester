@@ -887,7 +887,11 @@
     { const k0 = save(s), p = playerRef(s, i); let hit = false; if (p && p.v !== 'you') { const m = words(s, p.i, 'may'); if (m >= 0) { hit = true; const k = save(s), before = s.subject; s.subject = p.v; const b = clauses(s, m); s.subject = before; if (!b) { restore(s, k); return null; } return { v: [{ t: 'may', who: p.v, body: b.v }], i: b.i }; } } if (!hit) restore(s, k0); }
     { const e = words(s, i, 'you may pay any amount of {e}'); if (e >= 0) { s.thatMany = { energyPaid: true }; return { v: [{ t: 'payEnergyAny', who: 'you' }], i: e }; } }   // 107.14
     { const e = words(s, i, 'you may pay'); let k = e, n = 0; while (e >= 0 && s.t[k] === '{e}') { n++; k = reach(s, k + 1); } if (n) return { v: [{ t: 'mayPayEnergy', n }], i: k }; }   // "you may pay {E}{E}{E}"
-    { const m0 = words(s, i, 'you may pay'), m = m0 >= 0 ? manaSymbols(s, m0) : null; if (m) return { v: [{ t: 'mayPay', who: 'you', mana: m.v }], i: m.i }; }   // "you may pay {B}. If you do, ..."
+    { const m0 = words(s, i, 'you may pay'), m = m0 >= 0 ? manaSymbols(s, m0) : null; 
+      if (m) {   // "you may pay {1} and sacrifice an artifact": both, or neither
+        const e = s.t[m.i] === 'and' ? clause(s, m.i + 1) : null; if (s.t[m.i] === 'and' && !(e && e.v.every(x => x.t === 'exileFromYours' || x.t === 'sacrificeChoose'))) return null;
+        return { v: [Object.assign({ t: 'mayPay', who: 'you', mana: m.v }, e ? { and: e.v } : {})], i: e ? e.i : m.i };
+      } }   // "you may pay {B}. If you do, ..."
     j = words(s, i, 'you may');
     if (j >= 0) { const k = save(s), c = clause(s, j); if (!c) { restore(s, k); return null; }
       for (;;) {   // "you may exile ~, then return it ...": the rest of what you may do
@@ -1408,6 +1412,19 @@
     return [...out];
   }
 
+  // "Sacrifice this Saga. If you do, ...", "surveil 4. When you do, ..." (608.2c, 603.12): the action before records whether it happened.
+  const RECORDS = ['exile', 'bounce', 'sacrifice', 'surveil', 'discardChoose'];
+  function markDone(x) {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) x.forEach((step, i) => {
+      if (i && step && ((step.t === 'if' && step.cond && step.cond.did) || (step.t === 'reflexive' && !step.cond && !step.perCreated))) {
+        let p = x[i - 1]; while (p && (p.t === 'if' || p.t === 'may') && p.body && p.body.length) p = p.body[p.body.length - 1];
+        if (p && RECORDS.includes(p.t)) p.setsDid = true;
+      }
+    });
+    for (const k of Object.keys(x)) markDone(x[k]);
+  }
+
   // ---------- one face ----------
   E.translateFace = (face, def) => {
     const names = [face.name, def.name];
@@ -1471,6 +1488,7 @@
     if (isSaga && abilities.some(a => a.kind === 'triggered' && a.trigger.on === 'chapter')) abilities.push({ kind: 'static', entersWith: { kind: 'lore', n: 1 }, intrinsic: 'saga' });
     // An Aura needs its enchant ability to be cast or enter (303.4a); without one it isn't read.
     if (face.subtypes.includes('Aura') && !abilities.some(a => a.kind === 'keyword' && a.name === 'enchant') && !unread.length) unread.push('an Aura without an enchant ability it can read');
+    markDone(abilities);
     return { abilities, unread, notes };
   };
 

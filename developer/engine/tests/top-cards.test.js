@@ -21,7 +21,7 @@ const colorsFrom = (g, p, id) => {
   const out = new Set();
   for (const m of E.manaAbilities(g, p).filter(x => x.id === id)) {
     const e = m.ability.effect[0], opts = e.mana ? [null] : e.oneOf ? e.oneOf : E.COLORS;
-    for (const c of opts) { const g2 = E.clone(g); E.run(g2, E.activateManaAbility(g2, p, id, m.idx, c), both({ chooseColor: c })); for (const k of ['W', 'U', 'B', 'R', 'G', 'C']) if (g2.players[p].pool[k]) out.add(k); }
+    for (const c of opts) { const g2 = E.clone(g); E.run(g2, E.activateManaAbility(g2, p, id, m.idx, c), both({ chooseColor: c })); for (const k of ['W', 'U', 'B', 'R', 'G', 'C']) if (g2.players[p].pool[k] || g2.players[p].special.some(m => m.s === k)) out.add(k); }
   }
   return [...out].sort();
 };
@@ -1033,6 +1033,129 @@ module.exports = async () => {
     let n; const g2 = E.clone(g); g2.turn.n++; const two = useAbility(g2, 0, j, x => x.cost.loyalty === -2, d(at(g3 => [bf(g3, 1, 'Hill Giant'), bf(g3, 1, 'Mox Opal')]))); ok(!two, 'at most one for each opponent');
     ok(loy(-2, { chooseTargets: (g3, q) => { n = [q.options.length, q.min, q.max]; return [{ obj: bf(g3, 1, 'Hill Giant') }, { obj: bf(g3, 2, 'Storm Crow') }]; } })); eq([n, names(g, 'hand', 1).includes('Hill Giant'), names(g, 'hand', 2)], [[4, 0, 2], true, ['Storm Crow']]);
     g.obj[j].counters.loyalty = 6; ok(loy(-6)); eq([names(g, 'hand', 0).length, pt(g, il)], [5, '6/6']);
+  });
+  // ---------- batch 9: mana with strings attached, exert, ascend, protection from colors, bestow, preparation cards, modal double-faced cards ----------
+  // Makes mana with one of a permanent's mana abilities.
+  const makeMana = (g, p, id, pred, color) => { const m = E.manaAbilities(g, p).find(x => x.id === id && pred(x.ability)); ok(m, 'no such mana ability'); E.run(g, E.activateManaAbility(g, p, id, m.idx, color), both({ chooseColor: color }, { chooseColor: color })); };
+  const special = a => !!a.effect[0].spec;
+  const tryCast = (g, p, name, d = {}, face = 0, alt = null, zone = 'hand') => { g.turn.priority = p; return E.run(g, E.cast(g, p, find(g, name, p, zone), face, alt), both(d, d)); };
+  const passAll = (g, d = both()) => E.run(g, E.priority(g), d);
+  const target = pick => ({ chooseTargets: (g, q) => { const id = pick(g); return [id && id.player != null ? id : { obj: id }]; } });
+
+  await C('Great Hall of the Biblioplex', '1 life: a color for instants and sorceries only; {5}: a 2/4 Wizard for the rest of the game, still a land, +1/+0 for each instant or sorcery', () => {
+    const G = 'Great Hall of the Biblioplex', g = game({ p0: { hand: ['Shock', 'Ragavan, Nimble Pilferer'], battlefield: [G] }, p1: {} }), h = bf(g, 0, G);
+    makeMana(g, 0, h, special, 'R'); eq([g.players[0].life, g.players[0].special.map(m => m.s), g.players[0].pool.R], [19, ['R'], 0]);
+    ok(!tryCast(g, 0, 'Ragavan, Nimble Pilferer').ok, 'not for a creature spell'); eq(names(g, 'hand', 0).length, 2, 'the cast was taken back'); eq(g.players[0].special.length, 1, 'the mana is still there');
+    ok(tryCast(g, 0, 'Shock', target(() => ({ player: 1 }))).ok); passAll(g); eq([g.players[1].life, g.players[0].special.length], [18, 0]);
+    const g2 = game({ p0: { hand: ['Shock'], battlefield: [G].concat(lands('Mountain', 11)) }, p1: { battlefield: ['Hill Giant'] } }), k = bf(g2, 0, G); activate(g2, 0, k, both()); const c = E.chars(g2, k);
+    eq([pt(g2, k), c.types.slice().sort(), c.subtypes], ['2/4', ['creature', 'land'], ['Wizard']]); const n = g2.effects.length; activate(g2, 0, k, both()); eq(g2.effects.length, n, 'it is a creature already');
+    castAndResolve(g2, 0, 'Shock', both(target(() => ({ player: 1 })))); eq(pt(g2, k), '3/4'); cleanup(g2); eq(pt(g2, k), '2/4', 'only the +1/+0 ends');
+  });
+  await C('Cavern of Souls', 'choose a creature type; colored mana only for creature spells of that type, which can\'t be countered', () => {
+    const run = (type, src) => {
+      const g = game({ p0: { hand: ['Cavern of Souls', 'Ragavan, Nimble Pilferer', 'Goblin Piker'], battlefield: ['Mountain'] }, p1: { hand: ['Counterspell'], battlefield: ['Island', 'Island'] } }); let opts;
+      const c = playLand(g, 0, 'Cavern of Souls', both({ chooseOption: (g2, q) => { opts = q.options; return type; } })); ok(opts.includes('Pirate') && opts.includes('Goblin') && !opts.includes('Artifact') && !opts.includes('Equipment'), 'creature types only');
+      if (src === 'cavern') makeMana(g, 0, c, special, 'R'); else makeMana(g, 0, bf(g, 0, 'Mountain'), a => !special(a), 'R');
+      if (type === 'Goblin') return tryCast(g, 0, 'Ragavan, Nimble Pilferer').ok;
+      const r = tryCast(g, 0, 'Ragavan, Nimble Pilferer'); if (!r.ok) return false; const s = castOnly(g, 1, 'Counterspell', both({}, target(() => r.id))); ok(s != null); passAll(g); return onField(g, 0).includes('Ragavan, Nimble Pilferer');
+    };
+    eq(run('Pirate', 'cavern'), true, 'can\'t be countered'); eq(run('Pirate', 'mountain'), false, 'other mana: countered');
+    const g = game({ p0: { hand: ['Cavern of Souls', 'Ragavan, Nimble Pilferer'] } }), c = playLand(g, 0, 'Cavern of Souls', both({ chooseOption: 'Goblin' })); makeMana(g, 0, c, special, 'R'); ok(!tryCast(g, 0, 'Ragavan, Nimble Pilferer').ok, 'not a Goblin');
+    const g2 = game({ p0: { hand: ['Cavern of Souls'], battlefield: ['Shock'].slice(1) } }), c2 = playLand(g2, 0, 'Cavern of Souls', both({ chooseOption: 'Goblin' })); makeMana(g2, 0, c2, a => !special(a)); eq([g2.players[0].pool.C, g2.players[0].special.length], [1, 0], 'its colorless mana has no strings');
+  });
+  await C('Tablet of Discovery', 'enters: mill a card, you may play it this turn; {T}: {R}, or {R}{R} for instants and sorceries only', () => {
+    const g = game({ p0: { hand: ['Tablet of Discovery'], battlefield: lands('Mountain', 4), library: ['Shock', 'Opt'] }, p1: {} }); castAndResolve(g, 0, 'Tablet of Discovery', both()); eq(names(g, 'graveyard', 0), ['Shock']); const s = find(g, 'Shock', 0, 'graveyard');
+    ok(canCast(g, 0, s), 'this turn'); const later = E.clone(g); cleanup(later); nextTurnOf(later, 0); for (const o of E.permanents(later)) o.tapped = false; ok(!canCast(later, 0, s), 'not next turn');
+    castAndResolve(g, 0, 'Shock', both(target(() => ({ player: 1 }))), 0, null, 'graveyard'); eq(g.players[1].life, 18);
+    const g2 = game({ p0: { hand: ['Lightning Strike', 'Goblin Piker'], battlefield: ['Tablet of Discovery'] }, p1: {} }), t = bf(g2, 0, 'Tablet of Discovery'); makeMana(g2, 0, t, special); eq(g2.players[0].special.length, 2);
+    ok(!tryCast(g2, 0, 'Goblin Piker').ok); ok(tryCast(g2, 0, 'Lightning Strike', target(() => ({ player: 1 }))).ok); passAll(g2); eq(g2.players[1].life, 17);
+    const g3 = game({ p0: { battlefield: ['Tablet of Discovery'] } }); makeMana(g3, 0, bf(g3, 0, 'Tablet of Discovery'), a => !special(a)); eq(g3.players[0].pool.R, 1);
+  });
+  await C('Superior Spider-Man', 'may enter as a copy of a creature card in any graveyard, but named Superior Spider-Man, 4/4, and a Spider Human Hero too; then that card is exiled', () => {
+    const S = 'Superior Spider-Man', mk = gy => game({ p0: { hand: [S], battlefield: ['Island', 'Swamp', 'Island', 'Island'], library: lands('Opt', 3) }, p1: { graveyard: gy } }), first1 = { chooseCards: (g, q) => q.from.slice(0, Math.max(1, q.min)) };
+    const g = mk(['Shock', 'Vampire Nighthawk']); castAndResolve(g, 0, S, both(first1)); const c = E.chars(g, g.zones.battlefield.find(id => g.obj[id].card === S));
+    eq([c.name, c.power, c.toughness, c.subtypes.slice().sort(), c.manaValue, c.colors], [S, 4, 4, ['Hero', 'Human', 'Shaman', 'Spider', 'Vampire'], 3, ['B']]); ok(E.hasKeyword(c, 'flying') && E.hasKeyword(c, 'lifelink') && E.hasKeyword(c, 'deathtouch')); eq([names(g, 'graveyard', 1), names(g, 'exile')], [['Shock'], ['Vampire Nighthawk']]);
+    const g2 = mk(['Angel of Mercy']); castAndResolve(g2, 0, S, both(first1)); eq(g2.players[0].life, 23, 'the copy\'s own enters ability works');
+    const g3 = mk(['Vampire Nighthawk']); castAndResolve(g3, 0, S, both({ yesNo: false, chooseCards: [] })); eq([pt(g3, bf(g3, 0, S)), has(g3, bf(g3, 0, S), 'flying'), names(g3, 'graveyard', 1)], ['4/4', false, ['Vampire Nighthawk']], 'declined');
+    const g4 = mk(['Shock']); castAndResolve(g4, 0, S, both()); eq(onField(g4, 0).includes(S), true, 'nothing to copy');
+  });
+  await C('Urza\'s Saga', 'a land only; I: {T} for {C}; II: {2},{T} for a Construct as big as your artifacts; III: an artifact with mana cost {0} or {1} onto the battlefield, then it is sacrificed', () => {
+    const U = 'Urza\'s Saga', g = game({ p0: { hand: [U], battlefield: ['Mox Opal', 'Island', 'Island'], library: ['Memnite', 'Sol Ring', 'Chalice of the Void', 'Shock', 'Tablet of Discovery'] } }); g.turn.priority = 0; eq(E.castOptions(g, 0).filter(a => a.id === find(g, U, 0, 'hand')).map(a => a.act), ['land']);
+    const u = playLand(g, 0, U, both()); eq([colorsFrom(g, 0, u), offers(g, 0, u)], [['C'], 1]); put(g, u, 'lore', 1); passAll(g); eq(E.chars(g, u).abilities.filter(a => a.kind === 'activated').length, 2, 'it keeps both');
+    ok(useAbility(g, 0, u, a => !a.mana, both())); const con = bfOf(g, 0, 'Construct Token')[0].id; eq([pt(g, con), E.chars(g, con).colors, E.chars(g, con).types.slice().sort()], ['2/2', [], ['artifact', 'creature']]);
+    E.run(g, E.move(g, find(g, 'Sol Ring', 0, 'library'), 'battlefield', {}), both()); eq(pt(g, con), '3/3'); E.run(g, E.move(g, bf(g, 0, 'Sol Ring'), 'library', {}), both()); eq(pt(g, con), '2/2');
+    let found; put(g, u, 'lore', 1); passAll(g, both({ chooseCards: (g2, q) => { found = cardsOf(g2, q); return q.from.filter(x => g2.obj[x].card === 'Memnite'); } })); eq([found, onField(g, 0).includes('Memnite'), pt(g, con), names(g, 'graveyard', 0)], [['Memnite', 'Sol Ring'], true, '3/3', [U]]);
+  });
+  await C('Arena of Glory', 'enters tapped without a Mountain; exert: {R}{R}, and a creature spell it helps pay for has haste; it stays tapped in your next untap step only', () => {
+    const A = 'Arena of Glory', enter = field => { const g = game({ p0: { hand: [A], battlefield: field } }); return g.obj[playLand(g, 0, A, both())].tapped; }; eq([enter([]), enter(['Mountain'])], [true, false]);
+    const g = game({ p0: { hand: ['Goblin Piker', 'Shock'], battlefield: [A, 'Mountain', 'Mountain'], library: lands('Opt', 5) }, p1: { library: lands('Opt', 5) } }), a = bf(g, 0, A);
+    makeMana(g, 0, bf(g, 0, 'Mountain'), () => true); makeMana(g, 0, a, special); eq([g.players[0].special.length, g.players[0].pool.R], [2, 0], 'the {R} paid for it'); ok(tryCast(g, 0, 'Goblin Piker').ok); passAll(g); const p = bf(g, 0, 'Goblin Piker'); ok(has(g, p, 'haste')); cleanup(g); ok(!has(g, p, 'haste'), 'until end of turn');
+    const untap = who => { g.turn.n++; g.turn.active = who; stepOf(g, 'untap'); return g.obj[a].tapped; }; eq([untap(1), untap(0), untap(1), untap(0)], [true, true, true, false]);
+    const g2 = game({ p0: { hand: ['Goblin Piker'], battlefield: [A, 'Mountain', 'Mountain', 'Mountain'] } }); for (const id of g2.zones.battlefield.filter(x => g2.obj[x].card === 'Mountain').slice(0, 2)) makeMana(g2, 0, id, () => true); ok(tryCast(g2, 0, 'Goblin Piker').ok); passAll(g2); ok(!has(g2, bf(g2, 0, 'Goblin Piker'), 'haste'), 'other mana');
+  });
+  await C('Ocelot Pride', 'your end step, if you gained life: a 1/1 Cat, and with the city\'s blessing a copy of each token that entered this turn; the blessing lasts all game', () => {
+    const O = 'Ocelot Pride', mk = n => game({ p0: { battlefield: [O].concat(lands('Plains', n)) }, p1: { battlefield: lands('Plains', 12) } }), cats = g => bfOf(g, 0, 'Cat Token').length, end = (g, gain) => { g.turn.n++; g.turn.active = 0; if (gain) E.gainLife(g, 0, 1); endStep(g); return cats(g); };
+    const a = mk(3); eq([end(a, false), end(a, true), a.players[0].blessing], [0, 1, false]);
+    const b = mk(8); eq([end(b, true), b.players[0].blessing, b.players[1].blessing], [2, true, false], 'the Cat is the tenth permanent'); eq(pt(b, bfOf(b, 0, 'Cat Token')[1].id), '1/1');
+    for (const id of b.zones.battlefield.filter(x => b.obj[x].card === 'Plains' && b.obj[x].controller === 0)) E.run(b, E.move(b, id, 'graveyard', {}), both()); eq(end(b, true), 4, 'still blessed; only this turn\'s token is copied');
+    const c = mk(8); E.gainLife(c, 0, 1); c.turn.active = 1; endStep(c); eq(cats(c), 0, 'not on another player\'s turn');
+  });
+  await C('Sanctifier en-Vec', 'protection from black and from red; enters: exile black and red cards from all graveyards; black and red objects are exiled instead of going to a graveyard', () => {
+    const S = 'Sanctifier en-Vec', g = game({ p0: { hand: [S], battlefield: ['Plains', 'Plains'], graveyard: ['Shock', 'Opt'] }, p1: { graveyard: ['Doom Blade', 'Grizzly Bears'] } }); castAndResolve(g, 0, S, both()); eq([names(g, 'exile').sort(), names(g, 'graveyard', 0), names(g, 'graveyard', 1)], [['Doom Blade', 'Shock'], ['Opt'], ['Grizzly Bears']]);
+    const g2 = game({ p0: { battlefield: [S, 'Hill Giant', 'Storm Crow'] }, p1: { hand: ['Lightning Bolt', 'Swords to Plowshares', 'Pyroclasm'], battlefield: ['Goblin Piker', 'Grizzly Bears', 'Mountain', 'Plains', 'Mountain', 'Mountain'] } }), s = bf(g2, 0, S), seen = {};
+    const see = name => target(() => ({ player: 0 })) && ({ chooseTargets: (g3, q) => { seen[name] = q.options.some(o => o.obj === s); return [q.options.find(o => o.obj === bf(g3, 0, 'Hill Giant'))]; } });
+    g2.turn.active = 1; castAndResolve(g2, 1, 'Lightning Bolt', both({}, see('red'))); eq([names(g2, 'exile').sort(), names(g2, 'graveyard', 0)], [['Hill Giant', 'Lightning Bolt'], []], 'both are red');
+    castAndResolve(g2, 1, 'Swords to Plowshares', both({}, { chooseTargets: (g3, q) => { seen.white = q.options.some(o => o.obj === s); return [{ obj: bf(g3, 0, 'Storm Crow') }]; } })); eq(seen, { red: false, white: true }); eq(names(g2, 'graveyard', 1), ['Swords to Plowshares'], 'white: as usual');
+    castAndResolve(g2, 1, 'Pyroclasm', both()); eq([onField(g2, 0), g2.obj[s].damage || 0, names(g2, 'graveyard', 1).includes('Grizzly Bears')], [[S], 0, true], 'red damage is prevented');
+    const g3 = game({ p0: { battlefield: [S] }, p1: { battlefield: ['Goblin Piker', 'Grizzly Bears'] } }), s3 = bf(g3, 0, S), block = name => { const g4 = E.clone(g3); attackWith(g4, [s3]); try { stepOf(g4, 'declare blockers', both({}, { declareBlockers: [{ id: bf(g4, 1, name), blocks: s3 }] })); return true; } catch (e) { return !/protection/.test(e.message); } }; eq([block('Goblin Piker'), block('Grizzly Bears')], [false, true]);
+  });
+  await C('Detective\'s Phoenix', 'bestow for {R} and evidence 6: an Aura giving +2/+2, flying and haste, from hand or graveyard; it stays as a creature when it comes loose or its target is gone', () => {
+    const P = 'Detective\'s Phoenix', G = 'Grizzly Bears', mk = (zone, gy = ['Hill Giant', 'Murder']) => game({ p0: { [zone]: zone === 'graveyard' ? [P].concat(gy) : [P], ...(zone === 'hand' ? { graveyard: gy } : {}), battlefield: [G, 'Mountain', 'Mountain', 'Mountain'] }, p1: { hand: ['Shock'], battlefield: ['Mountain'] } }), all = { chooseCards: (g, q) => q.from }, on = Object.assign({}, all, target(g => bf(g, 0, G)));
+    const g0 = mk('hand'); castAndResolve(g0, 0, P, both()); eq([pt(g0, bf(g0, 0, P)), has(g0, bf(g0, 0, P), 'flying'), g0.obj[bf(g0, 0, P)].attachedTo || null], ['2/2', true, null]);
+    for (const zone of ['hand', 'graveyard']) {
+      const g = mk(zone); castAndResolve(g, 0, P, both(on), 0, 'bestow', zone); const p = bf(g, 0, P), b = bf(g, 0, G), c = E.chars(g, p); eq([c.types, c.subtypes, c.power, pt(g, b), has(g, b, 'flying'), has(g, b, 'haste'), names(g, 'exile').sort(), names(g, 'graveyard', 0)], [['enchantment'], ['Aura'], null, '4/4', true, true, ['Hill Giant', 'Murder'], []], zone);
+      killIt(g, b); const c2 = E.chars(g, bf(g, 0, P)); eq([c2.types.slice().sort(), c2.subtypes, pt(g, p)], [['creature', 'enchantment'], ['Phoenix'], '2/2'], 'it stays');
+    }
+    const gy = mk('graveyard'), id = find(gy, P, 0, 'graveyard'); eq([canCast(gy, 0, id, 'bestow'), canCast(gy, 0, id, null)], [true, false], 'from the graveyard only with bestow'); const few = mk('graveyard', ['Hill Giant']); ok(!canCast(few, 0, find(few, P, 0, 'graveyard')), 'mana value 4 isn\'t enough, and it can\'t be its own evidence');
+    const g = mk('hand'), sp = castOnly(g, 0, P, both(on), 'bestow'); ok(!E.chars(g, sp).types.includes('creature'), 'an Aura spell'); castOnly(g, 1, 'Shock', both({}, target(g2 => bf(g2, 0, G)))); passAll(g); eq([onField(g, 0).filter(x => x === P || x === G), pt(g, bf(g, 0, P))], [[P], '2/2'], 'its target died: a creature');
+  });
+  await C('Emeritus of Ideation', 'flying, ward {2}; enters prepared: its controller may cast a copy of Ancestral Recall from exile once; attacking and exiling eight cards prepares it again', () => {
+    const M = 'Emeritus of Ideation', A = 'Ancestral Recall', me = target(() => ({ player: 0 })), copies = g => g.zones.exile.filter(id => g.obj[id].token), offer = (g, p) => { g.turn.priority = p; return E.castOptions(g, p).filter(a => copies(g).includes(a.id)).length; };
+    const g = game({ p0: { hand: [M], battlefield: lands('Island', 7), library: lands('Opt', 9), graveyard: lands('Shock', 7) }, p1: { hand: ['Shock'], battlefield: ['Mountain', 'Mountain', 'Mountain', 'Island'], library: lands('Opt', 5) } }); g.turn.priority = 0; eq(E.castOptions(g, 0).filter(a => a.id === find(g, M, 0, 'hand')).length, 1, 'only the creature can be cast from hand');
+    castAndResolve(g, 0, M, both()); const m = bf(g, 0, M); eq([copies(g).length, offer(g, 0), offer(g, 1), pt(g, m)], [1, 1, 0, '5/5']); passAll(g); eq(copies(g).length, 1, 'it stays in exile');
+    const gone = E.clone(g); killIt(gone, m); eq(copies(gone).length, 0, 'the copy goes with it');
+    castId(g, 0, copies(g)[0], both(me)); eq([names(g, 'hand', 0).length, !!g.obj[m].prepared, copies(g).length, names(g, 'graveyard', 0).length], [3, false, 0, 7]);
+    g.obj[m].controlSince = 0; const no = E.clone(g); attackWith(no, [m]); eq(copies(no).length, 0, 'seven cards aren\'t enough'); E.makeObject(g, { card: 'Shock', owner: 0, zone: 'graveyard' }); attackWith(g, [m]); eq([copies(g).length, names(g, 'graveyard', 0).length, offer(g, 0) + (g.obj[m].prepared ? 1 : 0)], [1, 0, 2]);
+    const ward = pays => { const g2 = game({ p0: { battlefield: [M] }, p1: { hand: ['Shock'], battlefield: lands('Mountain', 3) } }), m2 = bf(g2, 0, M); castAndResolve(g2, 1, 'Shock', both({}, Object.assign(target(() => m2), pays ? { payOptional: payIt } : {}))); return [g2.obj[m2].damage || 0, names(g2, 'graveyard', 1)]; }; eq([ward(false), ward(true)], [[0, ['Shock']], [2, ['Shock']]]);
+  });
+  await C('Sink into Stupor', 'either face: return a spell or nonland permanent an opponent controls to hand, or play the land, untapped for 3 life', () => {
+    const S = 'Sink into Stupor', L = 'Soporific Springs', mk = () => game({ p0: { hand: [S], battlefield: ['Island', 'Island', 'Island', 'Storm Crow'] }, p1: { hand: ['Grizzly Bears'], battlefield: ['Hill Giant', 'Forest', 'Forest'] } });
+    const g = mk(); let n; castAndResolve(g, 0, S, both({ chooseTargets: (g2, q) => { n = q.options.map(o => g2.obj[o.obj].card); return [{ obj: bf(g2, 1, 'Hill Giant') }]; } })); eq([n, names(g, 'hand', 1).sort(), names(g, 'graveyard', 0)], [['Hill Giant'], ['Grizzly Bears', 'Hill Giant'], [S]]);
+    const g2 = mk(); g2.turn.active = 1; const sp = castOnly(g2, 1, 'Grizzly Bears', both()); castOnly(g2, 0, S, both(target(() => sp))); passAll(g2); eq([names(g2, 'hand', 1), onField(g2, 1)], [['Grizzly Bears'], ['Forest', 'Forest', 'Hill Giant']], 'the spell goes back');
+    const g3 = mk(); g3.turn.priority = 0; const id = find(g3, S, 0, 'hand'); eq(E.castOptions(g3, 0).filter(a => a.id === id).map(a => a.act + (a.face || 0)).sort(), ['cast0', 'land1']);
+    const land = pay => { const g4 = mk(); g4.turn.priority = 0; E.run(g4, E.playLand(g4, 0, id, 1), both({ yesNo: pay })); const l = g4.zones.battlefield.find(x => g4.obj[x].card === S), c = E.chars(g4, l); eq([c.name, c.types, c.manaValue, g4.players[0].landsThisTurn], [L, ['land'], 0, 1]); if (pay) eq(colorsFrom(g4, 0, l), ['U']); return [g4.obj[l].tapped, g4.players[0].life]; }; eq([land(true), land(false)], [[false, 17], [true, 20]]);
+  });
+  await C('Ajani, Nacatl Pariah', 'enters: a Cat Warrior; when other Cats you control die: exile and return transformed; +2: counters on Cats; 0: a Cat Warrior, and with another red permanent, damage equal to your creatures; -4: each opponent keeps one of each type', () => {
+    const A = 'Ajani, Nacatl Pariah', W = 'Cat Warrior Token', g = game({ p0: { hand: [A], battlefield: ['Plains', 'Plains'], library: ['Goblin Piker', 'Doubling Season'] }, p1: { battlefield: ['Hill Giant', 'Grizzly Bears', 'Memnite', 'Mox Opal', 'Blood Moon', 'Forest', 'Forest'] } }); castAndResolve(g, 0, A, both()); const w = bfOf(g, 0, W)[0].id; eq(pt(g, w), '2/1');
+    const no = E.clone(g); E.run(no, E.move(no, w, 'graveyard', {}), both()); passAll(no, both({ yesNo: false })); eq(E.chars(no, bf(no, 0, A)).name, A, 'you may');
+    const wrath = E.clone(g); E.run(wrath, E.moveTogether(wrath, [w, bf(wrath, 0, A)], 'graveyard', {}), both()); passAll(wrath); eq([onField(wrath, 0), names(wrath, 'graveyard', 0)], [['Plains', 'Plains'], [A]], 'he died with it: he stays in the graveyard');
+    killIt(g, w); const a = bf(g, 0, A); eq([E.chars(g, a).name, E.chars(g, a).types, g.obj[a].counters.loyalty, E.chars(g, a).manaValue], ['Ajani, Nacatl Avenger', ['planeswalker'], 3, 2]);
+    const loy = (n, d = {}) => { g.turn.n++; return useAbility(g, 0, a, x => x.cost.loyalty === n, both(d)); }; let asked = 0; const hit = { chooseTargets: () => { asked++; return [{ player: 1 }]; } };
+    ok(loy(0, hit)); eq([bfOf(g, 0, W).length, asked, g.players[1].life], [1, 0, 20], 'Ajani himself is red, but it must be another permanent'); ok(loy(2)); eq([pt(g, bfOf(g, 0, W)[0].id), g.obj[a].counters.loyalty], ['3/2', 5]);
+    const enter = (g2, name) => E.run(g2, E.move(g2, find(g2, name, 0, 'library'), 'battlefield', {}), both()); enter(g, 'Goblin Piker'); const ds = E.clone(g); ok(loy(0, hit)); eq([asked, g.players[1].life], [1, 17], 'three creatures');
+    enter(ds, 'Doubling Season'); ds.turn.n++; asked = 0; ok(useAbility(ds, 0, a, x => x.cost.loyalty === 0, both(hit))); eq([asked, ds.players[1].life, bfOf(ds, 0, W).length], [2, 12, 3], 'two tokens: it triggers for each, four creatures each time');
+    const kept = []; g.turn.n++; ok(useAbility(g, 0, a, x => x.cost.loyalty === -4, both({}, { chooseCards: (g2, q) => { kept.push([q.keepType, cardsOf(g2, q)]); return q.from.filter(x => g2.obj[x].card === (q.keepType === 'enchantment' ? 'Blood Moon' : 'Memnite')); } })));
+    eq([kept, onField(g, 1), names(g, 'graveyard', 1).sort(), g.obj[a].counters.loyalty], [[['artifact', ['Memnite', 'Mox Opal']], ['creature', ['Grizzly Bears', 'Hill Giant', 'Memnite']], ['enchantment', ['Blood Moon']]], ['Blood Moon', 'Forest', 'Forest', 'Memnite'], ['Grizzly Bears', 'Hill Giant', 'Mox Opal'], 1]);
+  });
+  await T('608.2c', '"If you do" and "When you do" after an action look at whether it happened; "pay {1} and ..." is one choice', () => {
+    const enter = (g, name, d = {}) => { E.run(g, E.move(g, find(g, name, 0, 'hand'), 'battlefield', {}), both(d)); passAll(g, both(d)); return bf(g, 0, name); };
+    const nurt = pick => { const g = game({ p0: { hand: ['Mirkwood Nurturer'], battlefield: ['Storm Crow'] } }), id = enter(g, 'Mirkwood Nurturer', { chooseTargets: () => (pick ? [{ obj: bf(g, 0, 'Storm Crow') }] : []) }); return [g.obj[id].counters['+1/+1'] || 0, names(g, 'hand', 0)]; }; eq([nurt(true), nurt(false)], [[1, ['Storm Crow']], [0, []]]);
+    const de = game({ p0: { hand: ['Dream Eater'], library: lands('Opt', 5) }, p1: { battlefield: ['Hill Giant'] } }); enter(de, 'Dream Eater', target(g => bf(g, 1, 'Hill Giant'))); eq(names(de, 'hand', 1), ['Hill Giant'], 'surveil, then return it');
+    const ifrit = hand => { const g = game({ p0: { hand: ['Founding of Omashu'].concat(hand), library: lands('Opt', 5) } }), id = enter(g, 'Founding of Omashu'); put(g, id, 'lore', 1); passAll(g); return names(g, 'hand', 0); }; eq([ifrit(['Shock']), ifrit([])], [['Opt'], []], 'nothing discarded: no card');
+    const smelt = (pay, field) => { const g = game({ p0: { battlefield: ['Sokenzan Smelter', 'Mountain'].concat(field) } }); let asked = 0; stepOf(g, 'beginning of combat', both({ payOptional: (g2, q) => { asked++; return pay ? payIt(g2, q) : { pay: false }; } })); return [asked, bfOf(g, 0, 'Construct Token').length, onField(g, 0).includes('Mox Opal')]; };
+    eq([smelt(true, ['Mox Opal']), smelt(false, ['Mox Opal']), smelt(true, [])], [[1, 1, false], [1, 0, true], [0, 0, false]]);
+    const syl = (pay, gy) => { const g = game({ p0: { battlefield: ['Sylvia Tilly, Joy of Discovery', 'Mountain'], graveyard: gy } }), id = bf(g, 0, 'Sylvia Tilly, Joy of Discovery'); stepOf(g, 'beginning of combat', both(Object.assign(target(() => id), { payOptional: pay ? payIt : { pay: false } }))); return [g.obj[id].counters['+1/+1'] || 0, names(g, 'graveyard', 0).length]; };
+    eq([syl(true, ['Shock']), syl(false, ['Shock']), syl(true, [])], [[1, 0], [0, 1], [0, 0]]);
   });
   // ---------- the count ----------
   await T('top cards', 'every card counted as proven reads in full and was played by a test', () => {

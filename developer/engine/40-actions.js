@@ -140,7 +140,7 @@
       for (const r of E.refs(g, ctx, s.to)) yield* E.dealDamage(g, from, r, n, {});
     },
     counter: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) yield* E.counterSpell(g, r.obj, ctx, { exileInstead: !!s.exileInstead }); },
-    bounce: function* (g, ctx, s) { const back = []; for (const id of objIds(g, ctx, s.what)) if (['battlefield', 'graveyard', 'exile', 'stack'].includes(g.obj[id].zone)) { const nid = yield* E.move(g, id, 'hand', { cause: ctx.src }); if (nid != null) back.push({ obj: nid }); } ctx.bound.returned = back; },
+    bounce: function* (g, ctx, s) { const back = []; for (const id of objIds(g, ctx, s.what)) if (['battlefield', 'graveyard', 'exile', 'stack'].includes(g.obj[id].zone)) { const nid = yield* E.move(g, id, 'hand', { cause: ctx.src }); if (nid != null) back.push({ obj: nid }); } ctx.bound.returned = back; if (s.setsDid) ctx.did = back.length > 0; },
     tap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) { const o = g.obj[r.obj]; if (o && !o.tapped) { o.tapped = true; E.logEvent(g, { type: 'tap', id: o.id }); } } },
     untap: function* (g, ctx, s) { for (const r of E.refs(g, ctx, s.what)) if (r.obj != null) E.untap(g, r.obj); },
     // Attaching an Equipment (or Aura) (701.3)
@@ -157,6 +157,7 @@
     // "When you do, ...": a reflexive triggered ability (603.12), whose targets are chosen as it goes on the stack. It remembers what this effect knows.
     reflexive: function* (g, ctx, s) {
       const times = s.perCreated ? (ctx.bound.created || []).length : (s.cond ? E.condition(g, ctx, s.cond) : ctx.did) ? 1 : 0;   // "create a token. When you do": once for each token made
+      if (s.ability.ifCond && !E.condition(g, ctx, s.ability.ifCond)) return;   // an "if" right after "When you do," is checked as it would trigger (603.4)
       for (let k = 0; k < times; k++) g.pending.push({ src: ctx.src, controller: ctx.controller, ability: E.clone(s.ability), event: ctx.event, srcLki: ctx.srcLki || E.lookup(g, ctx.src), bound: E.clone(ctx.bound || {}), x: ctx.x });
     },
     // "you may pay {E}{E}{E}" (107.14)
@@ -213,6 +214,7 @@
       for (const id of moved) if (g.obj[id] && g.obj[id].zone === 'exile') g.obj[id].exiledBy = ctx.src;   // for "exiled with ~"
       if (s.until) for (const id of moved) if (g.obj[id] && g.obj[id].zone === 'exile') g.untils.push({ id, event: s.until.leavesSelf ? { leaves: ctx.src } : s.until, controller: ctx.controller, returnTo: 'battlefield' });
       if (s.bind) ctx.bound[s.bind] = moved.filter(id => g.obj[id]).map(id => ({ obj: id }));
+      if (s.setsDid) ctx.did = moved.some(id => id != null);   // for "If you do" (608.2c)
     },
     exileGraveyards: function* (g, ctx, s) {
       const whose = s.whose === 'all' ? g.players.map(p => p.id) : E.players(g, ctx, s.whose);
@@ -305,7 +307,8 @@
     },
     // 701.21a: only the permanent's controller can sacrifice it. "its controller sacrifices it" names that player.
     sacrifice: function* (g, ctx, s) {
-      for (const id of objIds(g, ctx, s.what)) { const o = g.obj[id]; const who = s.byController ? o.controller : ctx.controller; if (o.zone === 'battlefield' && o.controller === who) yield* E.sacrifice(g, who, id, {}); }
+      if (s.setsDid) ctx.did = false;
+      for (const id of objIds(g, ctx, s.what)) { const o = g.obj[id]; const who = s.byController ? o.controller : ctx.controller; if (o.zone === 'battlefield' && o.controller === who) { yield* E.sacrifice(g, who, id, {}); if (s.setsDid) ctx.did = true; } }
     },
     sacrificeSelf: function* (g, ctx, s) { const o = g.obj[ctx.src]; if (o && o.zone === 'battlefield') yield* E.sacrifice(g, o.controller, o.id, {}); },
     // "Damage can't be prevented this turn." (615.12)
@@ -366,9 +369,11 @@
     if: function* (g, ctx, s) { if (E.condition(g, ctx, s.cond)) yield* E.doEffect(g, ctx, s.body); else if (s.else) yield* E.doEffect(g, ctx, s.else); },   // "... instead" keeps the other effect in else
     // "you may pay {B}. If you do, ..." (the payment is made as the ability resolves; "If you do" means it was paid)
     mayPay: function* (g, ctx, s) {
-      const p = E.players(g, ctx, s.who || 'you')[0]; let paid = false;
+      const p = E.players(g, ctx, s.who || 'you')[0]; let paid = false; ctx.did = false;
+      // "you may pay {1} and sacrifice an artifact": one choice, open only to a player who can do both
+      if (s.and && p != null && s.and.some(b => (b.t === 'exileFromYours' ? g.players[p].zones.graveyard.length < b.n : !E.sacrificeChoices(g, { id: ctx.src, controller: p }, b.group).length))) return;
       if (p != null) { const ans = yield { who: p, type: 'payOptional', cost: s.mana, why: 'pay ' + s.mana.map(x => '{' + x + '}').join('') + ' or not' }; if (ans && ans.pay) paid = yield* E.payManaNow(g, p, s.mana, ans); }
-      ctx.did = !!paid;
+      ctx.did = !!paid; if (paid && s.and) yield* E.doEffect(g, ctx, s.and);
     },
     setX: function* (g, ctx, s) { ctx.x = E.quantity(g, ctx, s.n); },   // "where X is ...", worked out as it resolves (608.2h)
     getEnergy: function* (g, ctx, s) { for (const p of E.players(g, ctx, s.who)) { const n = E.quantity(g, ctx, s.n); g.players[p].energy = (g.players[p].energy || 0) + n; E.logEvent(g, { type: 'energy', player: p, n }); } },
@@ -479,6 +484,7 @@
       for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: ctx.src }); out.push(nid); E.logEvent(g, { type: 'discard', player: p, newId: nid, card }); }
       E.endBatch(g, own);
       if (s.bind) ctx.bound[s.bind] = pick.map(id => ({ obj: id }));
+      if (s.setsDid) ctx.did = pick.length > 0;
     },
     becomeMonarch: function* (g, ctx, s) { const p = E.players(g, ctx, s.who)[0]; if (p != null) yield* E.becomeMonarch(g, p); },
     // "return it to the battlefield transformed under your control" (712.11a): a card that isn't double-faced stays where it is.
@@ -525,6 +531,7 @@
     },
     // Surveil N (701.25a): look at the top N cards, put any number of them into the graveyard and the rest back on top in any order.
     surveil: function* (g, ctx, s) {
+      if (s.setsDid) ctx.did = E.quantity(g, ctx, s.n) > 0;   // surveil 0 isn't surveilling (701.25c)
       for (const p of E.players(g, ctx, s.who)) {
         const lib = g.players[p].zones.library, ids = lib.slice(0, Math.max(0, E.quantity(g, ctx, s.n))); if (!ids.length) continue;
         E.lookAt(g, p, ids);
