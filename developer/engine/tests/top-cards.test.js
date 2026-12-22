@@ -542,6 +542,108 @@ module.exports = async () => {
     castAndResolve(g2, 0, 'Endurance', both({ chooseTargets: [] })); eq(names(g2, 'graveyard', 1), ['Opt'], 'no target chosen'); ok(onField(g2, 0).includes('Endurance'), 'it was sacrificed without evoke');
   });
 
+  // ---------- batch 5: abilities from hand and graveyard, cost reductions, improvise, mill, "don't cause abilities to trigger" ----------
+  // Activates the ability `pick` finds on a card in any zone and lets it resolve. Returns whether it could be activated.
+  const useAbility = (g, p, id, pick, d) => { g.turn.priority = p; const a = E.chars(g, id).abilities.find(x => x.kind === 'activated' && pick(x)); const r = E.run(g, E.activate(g, p, id, a.idx), d); if (r.ok) E.run(g, E.priority(g), d); return r.ok; };
+  const offers = (g, p, id) => { g.turn.priority = p; return E.actions(g, p).filter(a => a.id === id && a.act !== 'cast' && a.act !== 'land').length; };
+  // A player who records each cost they're asked to pay.
+  const costs = (list, more = {}) => Object.assign({ pay: (g, q) => { list.push(q.cost.join('')); return E.planPayment(g, q.who, q.cost); } }, more);
+
+  await C('Torpor Orb', 'creatures entering don\'t cause abilities to trigger, their own or others\'; other permanents entering still do', () => {
+    const run = orb => { const g = game({ p0: { hand: ['Dark Matter Manipulator'], battlefield: ['Swamp'], library: lands('Opt', 4) }, p1: { battlefield: orb ? ['Torpor Orb'] : [] } }); castAndResolve(g, 0, 'Dark Matter Manipulator', both()); return names(g, 'graveyard', 0).length; };
+    eq(run(false), 3, 'without the Orb'); eq(run(true), 0, 'with the Orb');
+    const g = game({ p0: { hand: ['Endurance', 'Llanowar Elves'], battlefield: ['Torpor Orb'] } });
+    castAndResolve(g, 0, 'Endurance', both(), 0, 'evoke'); ok(onField(g, 0).includes('Endurance'), 'evoke\'s own trigger is stopped too, so it stays');
+  });
+  await C('Doorkeeper Thrull', 'artifacts and creatures entering don\'t cause abilities to trigger, itself included; flash and flying', () => {
+    const g = game({ p0: { hand: ['Dark Matter Manipulator'], battlefield: ['Swamp', 'Doorkeeper Thrull'], library: lands('Opt', 4) } });
+    castAndResolve(g, 0, 'Dark Matter Manipulator', both()); eq(names(g, 'graveyard', 0), []);
+    const c = E.chars(g, find(g, 'Doorkeeper Thrull', 0, 'battlefield')); ok(E.hasKeyword(c, 'flying') && E.hasKeyword(c, 'flash')); eq([c.power, c.toughness], [1, 2]);
+    const st = E.staticsWith(g, 'noEnterTriggers')[0].v; ok(E.inGroup(g, { types: ['artifact'] }, st, {}) && !E.inGroup(g, { types: ['enchantment'] }, st, {}), 'artifacts too, enchantments not');
+  });
+  await C('Clarion Conqueror', 'activated abilities of artifacts, creatures and planeswalkers can\'t be activated, mana abilities included; lands\' and cards\' in hand can', () => {
+    const g = game({ p0: { battlefield: ['Clarion Conqueror', 'Llanowar Elves', 'Forest', 'Mox Opal', 'Oko, Thief of Crowns'], hand: ['Street Wraith'], library: ['Opt'] } });
+    eq(E.manaAbilities(g, 0).map(m => g.obj[m.id].card), ['Forest']); for (const n of ['Llanowar Elves', 'Oko, Thief of Crowns']) eq(offers(g, 0, find(g, n, 0, 'battlefield')), 0, n);
+    const oko = find(g, 'Oko, Thief of Crowns', 0, 'battlefield'); ok(!useAbility(g, 0, oko, a => a.cost.loyalty != null, both()), 'a loyalty ability was activated');
+    ok(useAbility(g, 0, find(g, 'Street Wraith', 0, 'hand'), a => a.name === 'cycling', both()), 'cycling a creature card isn\'t an ability of a creature');
+  });
+  await C('Street Wraith', 'cycling—pay 2 life (702.29): discard it, draw a card, only from hand; swampwalk (702.14)', () => {
+    const g = game({ p0: { hand: ['Street Wraith'], library: ['Opt'] } }), w = find(g, 'Street Wraith', 0, 'hand');
+    eq(offers(g, 0, w), 1); ok(useAbility(g, 0, w, a => a.name === 'cycling', both())); eq(g.players[0].life, 18); eq(names(g, 'graveyard', 0), ['Street Wraith']); eq(names(g, 'hand', 0), ['Opt']);
+    const g1 = game({ p0: { hand: ['Street Wraith'], life: 1, library: ['Opt'] } }); eq(offers(g1, 0, find(g1, 'Street Wraith', 0, 'hand')), 0, '1 life');
+    const block = land => { const g2 = game({ p0: { battlefield: ['Street Wraith'] }, p1: { battlefield: [land, 'Spined Wurm'] } }), a = find(g2, 'Street Wraith', 0, 'battlefield'), b = find(g2, 'Spined Wurm', 1, 'battlefield'); eq(offers(g2, 0, a), 0, 'cycling from the battlefield');
+      try { steps(g2, E.STEPS.findIndex(s => s[1] === 'declare attackers'), E.STEPS.findIndex(s => s[1] === 'declare blockers'), both({ declareAttackers: [{ id: a, defender: { player: 1 } }] }, { declareBlockers: [{ id: b, blocks: a }] })); return true; } catch (e) { if (!e.engine) throw e; return false; } };
+    ok(block('Forest'), 'blocked without a Swamp'); ok(!block('Swamp'), 'blocked by a player with a Swamp'); ok(!block('Watery Grave'), 'a nonbasic Swamp counts');
+  });
+  await C('Otawara, Soaring City', 'channel from hand: discard it, return the target to its owner\'s hand; {1} less for each legendary creature you control; also a land for {U}', () => {
+    const run = field => { const paid = [], g = game({ p0: { hand: ['Otawara, Soaring City'], battlefield: lands('Island', 4).concat(field) }, p1: { battlefield: ['Tarmogoyf', 'Forest'] } });
+      ok(useAbility(g, 0, find(g, 'Otawara, Soaring City', 0, 'hand'), a => a.zone === 'hand', both(costs(paid, { chooseTargets: (g2, q) => { ok(!q.options.some(o => g2.obj[o.obj].card === 'Forest'), 'a land was offered'); return [{ obj: find(g2, 'Tarmogoyf', 1, 'battlefield') }]; } }))));
+      eq(names(g, 'hand', 1), ['Tarmogoyf']); eq(names(g, 'graveyard', 0), ['Otawara, Soaring City']); return paid[0]; };
+    eq(run([]), '3U'); eq(run(['Ragavan, Nimble Pilferer', 'Llanowar Elves']), '2U', 'one legendary creature');
+    const g = game({ p0: { battlefield: ['Otawara, Soaring City'] } }), o = find(g, 'Otawara, Soaring City', 0, 'battlefield'); eq(colorsFrom(g, 0, o), ['U']); ok(!useAbility(g, 0, o, a => a.zone === 'hand', both()), 'channel from the battlefield');
+  });
+  await C('Boseiju, Who Endures', 'channel: destroys an opponent\'s artifact, enchantment or nonbasic land; that player may get a land with a basic land type', () => {
+    const run = yes => { const g = game({ p0: { hand: ['Boseiju, Who Endures'], battlefield: ['Forest', 'Forest', 'Mox Opal'] }, p1: { battlefield: ['Mox Opal', 'Wastes', 'Tarmogoyf', 'Forest'], library: ['Wastes', 'Steam Vents', 'Opt'] } });
+      let offered, found;
+      ok(useAbility(g, 0, find(g, 'Boseiju, Who Endures', 0, 'hand'), a => a.zone === 'hand', both({ chooseTargets: (g2, q) => { offered = q.options.map(o => g2.obj[o.obj].card); return q.options.slice(0, 1); } }, { yesNo: yes, chooseCards: (g2, q) => { found = cardsOf(g2, q); return q.from.slice(0, 1); } })));
+      eq(offered, ['Mox Opal'], 'not your own, not basic lands, not creatures'); eq(names(g, 'graveyard', 1), ['Mox Opal']); return [found, onField(g, 1).includes('Steam Vents')]; };
+    eq(run(true), [['Steam Vents'], true]); eq(run(false), [null, false]);
+    const g = game({ p0: { hand: ['Boseiju, Who Endures'], battlefield: lands('Forest', 2) }, p1: { battlefield: ['Steam Vents', 'Blood Moon'] } }); let n = 0;
+    useAbility(g, 0, find(g, 'Boseiju, Who Endures', 0, 'hand'), a => a.zone === 'hand', both({ chooseTargets: (g2, q) => { n = q.options.length; return q.options.slice(0, 1); } }, { yesNo: false })); eq(n, 2, 'a nonbasic land and an enchantment');
+  });
+  await C('Seasoned Pyromancer', 'discard two, then draw two; a 1/1 red Elemental for each nonland card discarded; from the graveyard {3}{R}{R}: two more', () => {
+    const run = hand => { const g = game({ p0: { hand: ['Seasoned Pyromancer'].concat(hand), battlefield: lands('Mountain', 3), library: ['Annul', 'Negate', 'Duress'] } }); castAndResolve(g, 0, 'Seasoned Pyromancer', both()); return [names(g, 'hand', 0), E.permanents(g).filter(o => o.token).length]; };
+    eq(run(['Opt', 'Forest']), [['Annul', 'Negate'], 1]); eq(run([]), [['Annul', 'Negate'], 0], 'an empty hand still draws two');
+    const g = game({ p0: { graveyard: ['Seasoned Pyromancer'], battlefield: lands('Mountain', 5) } }), s = find(g, 'Seasoned Pyromancer', 0, 'graveyard'); eq(offers(g, 0, s), 1);
+    ok(useAbility(g, 0, s, a => a.cost.exileSelf, both())); eq(names(g, 'exile', 0), ['Seasoned Pyromancer']); const t = E.permanents(g).filter(o => o.token).map(o => E.chars(g, o.id)); eq(t.map(c => [c.power, c.toughness, c.colors.join(), c.subtypes.join()]), [[1, 1, 'R', 'Elemental'], [1, 1, 'R', 'Elemental']]);
+  });
+  await C('Mystical Dispute', 'costs {2} less if it targets a blue spell (601.2f); counters unless its controller pays {3}', () => {
+    const run = (spell, land, target) => { const paid = [], g = game({ active: 1, p0: { hand: ['Mystical Dispute'], battlefield: lands('Island', 3) }, p1: { hand: [spell], battlefield: [land] } }); const id = castOnly(g, 1, spell, both({}, { chooseTargets: target })), d = both(costs(paid, { chooseTargets: [{ obj: id }] })); castOnly(g, 0, 'Mystical Dispute', d); E.run(g, E.priority(g), d); eq(names(g, 'graveyard', 1), [spell]); eq(g.players[0].life, 20); return paid[0]; };
+    eq(run('Opt', 'Island', []), 'U', 'a blue spell'); eq(run('Lightning Bolt', 'Mountain', [{ player: 0 }]), '2U', 'a red spell');
+  });
+  await C('Obsidian Charmaw', 'costs {1} less for each land your opponents control that could produce {C} (106.7); destroys an opponent\'s nonbasic land', () => {
+    const paid = [], g = game({ p0: { hand: ['Obsidian Charmaw'], battlefield: lands('Mountain', 3).concat(['Wastes']) }, p1: { battlefield: ['Wastes', 'Wastes', 'Steam Vents', 'Forest'] } }); g.obj[find(g, 'Wastes', 1, 'battlefield')].tapped = true; let offered;
+    castAndResolve(g, 0, 'Obsidian Charmaw', both(costs(paid, { chooseTargets: (g2, q) => { offered = q.options.map(o => g2.obj[o.obj].card); return q.options; } })));
+    eq(paid[0], '1RR', 'two Wastes, one of them tapped; not your own'); eq(offered, ['Steam Vents']); eq(names(g, 'graveyard', 1), ['Steam Vents']); ok(E.hasKeyword(E.chars(g, find(g, 'Obsidian Charmaw', 0, 'battlefield')), 'flying'));
+  });
+  await C('Metallic Rebuke', 'improvise: untapped artifacts can be tapped for {1} each, generic mana only (702.126); counters unless {3} is paid', () => {
+    const run = (arts, n) => { const g = game({ active: 1, p0: { hand: ['Metallic Rebuke'], battlefield: ['Island'].concat(arts) }, p1: { hand: ['Lightning Bolt'], battlefield: ['Mountain'] } }); const id = castOnly(g, 1, 'Lightning Bolt', both({}, { chooseTargets: [{ player: 0 }] })); let req;
+      const d = both({ chooseTargets: [{ obj: id }], pay: (g2, q) => { req = q; return Object.assign(E.planPayment(g2, 0, ['U']) || {}, { improvise: q.improvise.from.slice(0, n) }); } }); g.turn.priority = 0; const r = E.run(g, E.cast(g, 0, find(g, 'Metallic Rebuke', 0, 'hand'), 0, null), d); if (r.ok) E.run(g, E.priority(g), d); return [r.ok, req.improvise.max, E.permanents(g).filter(o => o.controller === 0 && o.tapped).length, g.players[0].life]; };
+    eq(run(['Torpor Orb', 'Ghost Vacuum'], 2), [true, 2, 3, 20]); eq(run(['Torpor Orb', 'Ghost Vacuum'], 1), [false, 2, 0, 20], 'one artifact short'); eq(run(['Torpor Orb', 'Ghost Vacuum', 'Damping Sphere'], 3)[0], false, 'an artifact can\'t pay {U}');
+  });
+  await C('Dark Matter Manipulator', 'enters: mill three (701.17); +2/+0 for every seven cards in your graveyard', () => {
+    const pt = n => { const g = game({ p0: { battlefield: ['Dark Matter Manipulator'], graveyard: lands('Opt', n) }, p1: { graveyard: lands('Opt', 9) } }), c = E.chars(g, find(g, 'Dark Matter Manipulator', 0, 'battlefield')); return [c.power, c.toughness]; };
+    eq(pt(6), [1, 2]); eq(pt(7), [3, 2]); eq(pt(13), [3, 2]); eq(pt(14), [5, 2]);
+    const g = game({ p0: { hand: ['Dark Matter Manipulator'], battlefield: ['Swamp'], library: ['Opt', 'Negate'] } }); castAndResolve(g, 0, 'Dark Matter Manipulator', both()); eq(names(g, 'graveyard', 0).sort(), ['Negate', 'Opt'], 'as many as there are'); ok(!g.over, 'milling an empty library isn\'t a loss');
+  });
+  await C('Practiced Offense', '+1/+1 counter on each creature target player controls; target creature gains the one you choose until end of turn; flashback {1}{W}', () => {
+    const run = (zone, alt, pick) => { const paid = [], g = game({ p0: { [zone]: ['Practiced Offense'], battlefield: lands('Plains', 3).concat(['Llanowar Elves', 'Spined Wurm']) }, p1: { battlefield: ['Tarmogoyf'] } }), e = find(g, 'Llanowar Elves', 0, 'battlefield');
+      castAndResolve(g, 0, 'Practiced Offense', both(costs(paid, { chooseTargets: (g2, q) => (q.filter.kind === 'player' ? [{ player: 0 }] : [{ obj: e }]), chooseOption: (g2, q) => { eq(q.options, ['double strike', 'lifelink']); return pick; } })), 0, alt, zone);
+      eq(E.permanents(g).map(o => o.counters['+1/+1'] || 0).reduce((a, b) => a + b), 2); eq(g.obj[find(g, 'Tarmogoyf', 1, 'battlefield')].counters['+1/+1'], undefined); const c = E.chars(g, e); eq(['double strike', 'lifelink'].filter(k => E.hasKeyword(c, k)), [pick]); return [paid[0], g.zones.exile.length]; };
+    eq(run('hand', null, 'lifelink'), ['2W', 0]); eq(run('graveyard', 'flashback', 'double strike'), ['1W', 1]);
+  });
+  await C('Emry, Lurker of the Loch', 'affinity for artifacts (702.41); mill four; {T}: cast target artifact card from your graveyard this turn, paying its cost', () => {
+    const paid = [], g = game({ p0: { hand: ['Emry, Lurker of the Loch'], battlefield: ['Island', 'Mox Opal', 'Springleaf Drum', 'Forest'], library: ['Torpor Orb', 'Opt', 'Negate', 'Annul', 'Duress'] } });
+    castAndResolve(g, 0, 'Emry, Lurker of the Loch', both(costs(paid))); eq(paid[0], 'U', '{2} less for two artifacts'); eq(names(g, 'graveyard', 0).length, 4);
+    const e = find(g, 'Emry, Lurker of the Loch', 0, 'battlefield'), orb = find(g, 'Torpor Orb', 0, 'graveyard'), castable = () => { g.turn.priority = 0; return E.castOptions(g, 0).some(a => a.id === orb); };
+    ok(!castable(), 'before the ability'); g.obj[e].controlSince = 0; let offered; ok(useAbility(g, 0, e, a => a.cost.tap, both({ chooseTargets: (g2, q) => { offered = q.options.map(o => g2.obj[o.obj].card); return q.options; } }))); eq(offered, ['Torpor Orb']); ok(castable(), 'after it');
+    g.obj[find(g, 'Island', 0, 'battlefield')].tapped = false; castId(g, 0, orb, both(costs(paid))); eq(paid[1], '2'); ok(onField(g, 0).includes('Torpor Orb'));
+  });
+  await C('High Noon', 'no player can cast more than one spell each turn, counting spells cast before it came; {4}{R}, sacrifice it: 5 damage to any target', () => {
+    const g = game({ p0: { hand: ['Lightning Bolt', 'High Noon', 'Opt'], battlefield: ['Mountain', 'Plains', 'Plains', 'Island'] }, p1: { hand: ['Opt', 'Annul'], battlefield: lands('Island', 2) } });
+    castAndResolve(g, 0, 'High Noon', both()); g.turn.priority = 0; eq(E.castOptions(g, 0).length, 0, 'High Noon was the one spell'); castOnly(g, 1, 'Opt', both()); E.run(g, E.priority(g), both()); g.turn.priority = 1; eq(E.castOptions(g, 1).length, 0);
+    const g2 = game({ p0: { battlefield: lands('Mountain', 5).concat(['High Noon']) } }); ok(useAbility(g2, 0, find(g2, 'High Noon', 0, 'battlefield'), a => a.cost.sacrificeSelf, both({ chooseTargets: [{ player: 1 }] }))); eq(g2.players[1].life, 15); eq(names(g2, 'graveyard', 0), ['High Noon']);
+  });
+  await C('Vexing Bauble', 'counters a spell if no mana was spent to cast it (603.4), anyone\'s; {1}, {T}, sacrifice it: draw a card', () => {
+    const run = (alt, field) => { const g = game({ p0: { hand: ['Endurance', 'Llanowar Elves'], battlefield: field }, p1: { battlefield: ['Vexing Bauble'] } }); castAndResolve(g, 0, 'Endurance', both({ chooseTargets: [] }), 0, alt); return [names(g, 'graveyard', 0), g.log.filter(e => e.type === 'move' && e.to === 'battlefield').length]; };
+    eq(run('evoke', []), [['Endurance'], 0], 'evoked: countered'); eq(run(null, lands('Forest', 3)), [[], 1], 'paid with mana: resolves');
+    const g = game({ p0: { battlefield: ['Vexing Bauble', 'Forest'], library: ['Opt'] } }); ok(useAbility(g, 0, find(g, 'Vexing Bauble', 0, 'battlefield'), a => a.cost.sacrificeSelf, both())); eq(names(g, 'hand', 0), ['Opt']); eq(names(g, 'graveyard', 0), ['Vexing Bauble']);
+  });
+  await T('613.6', 'an ability lost in an earlier layer does nothing later: Dark Matter Manipulator and Tarmogoyf without their abilities', () => {
+    const g = game({ p0: { battlefield: ['Dark Matter Manipulator', 'Tarmogoyf'], graveyard: lands('Opt', 7) } }), a = find(g, 'Dark Matter Manipulator', 0, 'battlefield'), b = find(g, 'Tarmogoyf', 0, 'battlefield');
+    g.effects.push({ layer: '6', ids: [a, b], op: { loseAll: true }, ts: ++g.ts }); eq([a, b].map(i => [E.chars(g, i).power, E.chars(g, i).toughness]), [[1, 2], [0, 1]], 'a "*" that is gone counts as 0 (208.2a)');
+  });
+
   // ---------- the count ----------
   await T('top cards', 'every card counted as proven reads in full and was played by a test', () => {
     for (const n of PROVEN_ELSEWHERE) ok(def(n).playable, n + ' no longer reads in full');

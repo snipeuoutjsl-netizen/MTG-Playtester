@@ -152,6 +152,8 @@
         if (!a || !mine.includes(b.id) || g.combat.blockers.some(x => x.id === b.id)) throw E.fail('illegal block');
         const ac = E.chars(g, a.id), bc = E.chars(g, b.id);
         if (E.hasKeyword(ac, 'flying') && !E.hasKeyword(bc, 'flying') && !E.hasKeyword(bc, 'reach')) throw E.fail('that creature can\'t block a creature with flying');
+        const lw = ac.abilities.find(x => x.kind === 'keyword' && x.name === 'landwalk' && E.permanents(g).some(o => o.controller === dp && (c => c.types.includes('land') && c.subtypes.includes(x.landType))(E.chars(g, o.id))));
+        if (lw) throw E.fail('that creature can\'t be blocked: you control a ' + lw.landType);   // 702.14c
         g.combat.blockers.push({ id: b.id, blocks: a.id }); a.blockedBy.push(b.id); a.blocked = true;
       }
     }

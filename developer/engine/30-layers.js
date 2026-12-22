@@ -47,7 +47,7 @@
     const out = [];
     for (const o of E.permanents(g)) {
       const abs = E.baseChars(g, o).abilities;
-      for (const a of abs) if (a.kind === 'static' && a.layers) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: o.ts, cda: !!a.cda }, L));
+      for (const a of abs) if (a.kind === 'static' && a.layers) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: o.ts, cda: !!a.cda, abIdx: a.idx }, L));
       // Dash (702.109a): "As long as this permanent's dash cost was paid, it has haste." What was paid stays with the permanent, not with its copies.
       if (o.cast && o.cast.alt === 'dash' && abs.some(a => a.kind === 'keyword' && a.name === 'dash'))
         out.push({ src: o.id, controller: o.controller, ts: o.ts, self: true, layer: '6', op: { addAbilities: [{ kind: 'keyword', name: 'haste' }] } });
@@ -66,15 +66,25 @@
   };
   E.allChars = g => applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p))));
 
-  E.ownCdas = (g, o) => { const out = []; for (const a of E.baseChars(g, o).abilities) if (a.kind === 'static' && a.cda) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: 0, cda: true, self: true }, L)); return out; };
+  E.ownCdas = (g, o) => { const out = []; for (const a of E.baseChars(g, o).abilities) if (a.kind === 'static' && a.cda) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: 0, cda: true, self: true, abIdx: a.idx }, L)); return out; };
 
   function applyLayers(g, objs, effects) {
     const w = {};
     for (const o of objs) w[o.id] = Object.assign(E.baseChars(g, o), { id: o.id, controller: o.controller, owner: o.owner, zone: o.zone, counters: o.counters, token: !!o.token });
-    const sets = new Map();
+    const sets = new Map(), started = new Set();
     for (const L of LAYERS) {
       const here = effects.filter(e => e.layer === L).sort((a, b) => (b.cda - a.cda) || (a.ts - b.ts));   // CDAs first (613.3), then timestamp order (613.7)
       for (const e of here) {
+        // An ability its source lost in an earlier layer no longer does anything, unless it had already started to apply (613.6).
+        // A characteristic-defining "*" that is gone counts as 0 (208.2a).
+        if (e.abIdx != null) {
+          const key = e.src + ':' + e.abIdx;
+          if (L > '4' && !started.has(key) && w[e.src] && !w[e.src].abilities.some(a => a.idx === e.abIdx)) {
+            if (e.cda && e.op.pt && w[e.src].power == null) { const t = e.op.pt[1]; w[e.src].power = 0; w[e.src].toughness = t && t.plus ? t.plus[1] : 0; }
+            continue;
+          }
+          started.add(key);
+        }
         let ids = sets.get(e);
         if (!ids) { ids = e.self ? [e.src] : e.ids ? e.ids.filter(i => w[i]) : Object.keys(w).map(Number).filter(i => E.inGroup(g, w[i], e.affects, { src: e.src, controller: e.controller }, w)); sets.set(e, ids); }
         for (const i of ids) if (w[i]) applyOp(g, w[i], e, w);
@@ -112,7 +122,7 @@
     if (op.addAbilities) c.abilities.push(...op.addAbilities);
     if (op.pt) { c.power = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[0]); c.toughness = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[1]); }
     if (op.basePtFromManaValue) { c.power = c.manaValue; c.toughness = c.manaValue; }
-    if (op.mod && c.power != null) { c.power += op.mod[0]; c.toughness += op.mod[1]; }
+    if (op.mod && c.power != null) { const k = op.by != null ? E.quantity(g, { src: e.src, controller: e.controller, w }, op.by) : 1; c.power += op.mod[0] * k; c.toughness += op.mod[1] * k; }
     if (op.switchPt && c.power != null) [c.power, c.toughness] = [c.toughness, c.power];
   }
 
@@ -164,6 +174,16 @@
   // The card types a subtype goes with (205.1a): creature types with creature and kindred, spell types with instant and sorcery.
   E.subtypeTypes = s => { const k = E.subtypeSet(s); return k === 'creature' ? ['creature', 'kindred'] : k === 'spell' ? ['instant', 'sorcery'] : k ? [k] : []; };
 
+  // The static abilities of a kind (e.g. 'noEnterTriggers') that permanents have now: [{ src, controller, v }].
+  E.staticsWith = (g, key) => {
+    const has = a => a.kind === 'static' && a[key] != null;
+    const maybe = E.permanents(g).filter(o => (o.copy ? (o.copy.abilities || []).some(has) : E.def(g, o).faces.some(f => (f.abilities || []).some(has))));
+    if (!maybe.length) return [];
+    const all = E.allChars(g), out = [];
+    for (const o of maybe) for (const a of all[o.id].abilities) if (has(a)) out.push({ src: o.id, controller: o.controller, v: a[key] });
+    return out;
+  };
+
   // Does an object (its characteristics c) belong to a group such as { types: ['creature'], controller: 'opponent' }?
   E.inGroup = (g, c, grp, ctx, w) => {
     if (!grp) return false;
@@ -171,6 +191,8 @@
     if (grp.self) return c.id === ctx.src;
     if (grp.types && !grp.types.every(t => c.types.includes(t))) return false;
     if (grp.anyType && !grp.anyType.some(t => c.types.includes(t))) return false;
+    if (grp.anyOf && !grp.anyOf.some(x => E.inGroup(g, c, x, ctx, w))) return false;   // "artifact, enchantment, or nonbasic land"
+    if (grp.controllerIs != null && c.controller !== grp.controllerIs) return false;
     if (grp.notTypes && grp.notTypes.some(t => c.types.includes(t))) return false;
     if (grp.notSubtypes && grp.notSubtypes.some(t => c.subtypes.includes(t))) return false;
     if (grp.supertypes && !grp.supertypes.every(t => c.supertypes.includes(t))) return false;

@@ -33,6 +33,14 @@
   // The total cost with X as a number (107.3a): {X} becomes that much generic mana.
   E.withX = (symbols, x) => [].concat(...(symbols || []).map(s => (s === 'X' ? (x ? [String(x)] : []) : [s])));
 
+  // A cost reduction takes away generic mana only (118.7c); n more than there is leaves none.
+  E.lessGeneric = (symbols, n) => { let left = n; const out = []; for (const s of symbols || []) { if (/^\d+$/.test(s) && left > 0) { const k = Math.min(left, +s); left -= k; if (+s - k) out.push(String(+s - k)); } else out.push(s); } return out; };
+  // How much a "costs {N} less" ability takes off: { n, times: per how many, ifTargets: only with such a target }.
+  E.costReduction = (g, ctx, less) => {
+    if (less.ifTargets && !Object.values(ctx.targets || {}).some(rs => rs.some(r => { const o = r.obj != null ? g.obj[r.obj] : null; return o && E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: o.controller, zone: o.zone }), less.ifTargets, ctx); }))) return 0;
+    return less.n * (less.times ? E.quantity(g, ctx, less.times) : 1);
+  };
+
   // Mana abilities a player could activate now: activated abilities that add mana, have no target and aren't loyalty abilities (605.1a).
   E.manaAbilities = (g, p) => {
     const out = [], all = E.allChars(g);
@@ -61,6 +69,8 @@
   // Sacrificing the source as a cost needs it on the battlefield (701.21a). A negative loyalty cost needs that many loyalty counters (606.6).
   E.canPayNonMana = (g, o, c, cost) => {
     if (cost.tap && (o.tapped || (c.types.includes('creature') && !E.hasKeyword(c, 'haste') && !(o.controlSince < g.players[o.controller].lastTurnStart)))) return false;
+    if (cost.discardSelf && o.zone !== 'hand') return false;
+    if (cost.exileSelf && o.zone !== 'graveyard') return false;
     if (cost.sacrificeSelf && (o.zone !== 'battlefield' || o.phasedOut)) return false;
     if (cost.loyalty != null && cost.loyalty < 0 && (o.counters.loyalty || 0) < -cost.loyalty) return false;
     if (cost.life != null && !E.canPayLife(g, o.controller, cost.life)) return false;
@@ -77,8 +87,9 @@
   const tapChoices = (g, o, cost) => E.sacrificeChoices(g, o, cost.tapOther).filter(id => !g.obj[id].tapped && !(cost.tap && id === o.id));
   // "Sacrifice a creature", "Sacrifice another creature or artifact": permanents its controller controls in the group ("another": not the source).
   E.sacrificeChoices = (g, o, grp) => { const all = E.allChars(g); return E.permanents(g).filter(x => x.controller === o.controller && E.inGroup(g, Object.assign({}, all[x.id], { id: x.id, controller: x.controller }), grp, { src: o.id, controller: o.controller }, all)).map(x => x.id); };
-  // 602.5b: "Activate only if ..." is checked as the ability is activated.
-  E.activationAllowed = (g, o, a) => !a.onlyIf || E.condition(g, { src: o.id, controller: o.controller, bound: {} }, a.onlyIf);
+  // 602.5b: "Activate only if ..." is checked as the ability is activated. An ability works only in its zone (113.6): the battlefield, or the hand for cycling and channel.
+  E.activationAllowed = (g, o, a) => o.zone === (a.zone || 'battlefield') && !(o.zone === 'battlefield' && E.staticsWith(g, 'cantActivate').some(x => E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: o.controller }), x.v, x))) && activationCond(g, o, a);
+  const activationCond = (g, o, a) => !a.onlyIf || E.condition(g, { src: o.id, controller: o.controller, bound: {} }, a.onlyIf);
   E.payNonMana = function* (g, p, o, cost) {
     if (cost.tapOther) { const pool = tapChoices(g, o, cost), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'tap to pay the cost' }, pool, 1, 1); g.obj[pick[0]].tapped = true; E.logEvent(g, { type: 'tap', id: pick[0], cost: true }); }
     if (cost.discard) yield* E.discardCost(g, p, cost.discard);
@@ -88,6 +99,8 @@
     // 606.4: put on or remove loyalty counters. They are a cost, not an effect, so effects that change what an effect puts don't apply (Doubling Season's ruling).
     if (cost.loyalty != null && cost.loyalty > 0) yield* E.putCounters(g, o.id, 'loyalty', cost.loyalty, p, false, { notEffect: true });
     if (cost.loyalty != null && cost.loyalty < 0) E.removeCounters(g, o.id, 'loyalty', -cost.loyalty);
+    if (cost.discardSelf) { const card = o.card, nid = yield* E.move(g, o.id, 'graveyard', { cause: 'cost' }); E.logEvent(g, { type: 'discard', player: p, newId: nid, card }); }
+    if (cost.exileSelf) yield* E.move(g, o.id, 'exile', { cause: 'cost' });
     if (cost.sacrificeSelf) yield* E.sacrifice(g, p, o.id, { cost: true });
     if (cost.sacrifice) { const pool = E.sacrificeChoices(g, o, cost.sacrifice); const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'sacrifice to pay the cost' }, pool, 1, 1); yield* E.sacrifice(g, p, pick[0], { cost: true }); }
   };

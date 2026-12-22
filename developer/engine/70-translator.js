@@ -71,13 +71,17 @@
     else if (s.t[j] === ',' && TYPE_WORD(s.t[j + 1])) {   // "creature, enchantment, or planeswalker": any of them ("each artifact, creature, and enchantment" too)
       const list = [t1]; let k = j;
       while (s.t[k] === ',' && TYPE_WORD(s.t[k + 1])) { list.push(TYPE_WORD(s.t[k + 1])); k += 2; }
-      if (s.t[k] === ',' && (s.t[k + 1] === 'or' || (opts.each && s.t[k + 1] === 'and')) && TYPE_WORD(s.t[k + 2])) { list.push(TYPE_WORD(s.t[k + 2])); grp.anyType = list; j = reach(s, k + 3); } else grp.types = [t1];
+      if (s.t[k] === ',' && (s.t[k + 1] === 'or' || (opts.each && s.t[k + 1] === 'and')) && TYPE_WORD(s.t[k + 2])) { list.push(TYPE_WORD(s.t[k + 2])); grp.anyType = list; j = reach(s, k + 3); }
+      else {   // "artifact, enchantment, or nonbasic land": the last one has a quality of its own
+        const last = s.t[k] === ',' && s.t[k + 1] === 'or' && !Object.keys(grp).length ? typeGroup(s, k + 2) : null;
+        if (last && last.v.types && !last.card && !last.spell && !last.permanent) { grp.anyOf = list.map(t => ({ types: [t] })).concat(last.v); j = last.i; } else grp.types = [t1];
+      }
     }
     else grp.types = [t1];
     if (s.t[j] === 'spell' || s.t[j] === 'spells') return { v: grp, i: reach(s, j + 1), spell: true };
     return { v: grp, i: j };
   }
-  const allPermanentTypes = grp => [].concat(grp.types || [], grp.anyType || []).every(t => E.PERMANENT_TYPES.includes(t));
+  const allPermanentTypes = grp => [].concat(grp.types || [], grp.anyType || [], ...(grp.anyOf || []).map(x => x.types)).every(t => E.PERMANENT_TYPES.includes(t));
 
   // "your opponents control" / "you control" / "an opponent controls", then "with power 3 or less"
   function controlled(s, i, grp) {
@@ -106,6 +110,7 @@
     const sa = subtypeAlt(s, j); if (sa) { const k = words(s, sa.i, 'card'); if (k >= 0) return { v: sa.v, i: k }; }
     const tg = typeGroup(s, j); if (!tg) return null;
     const k = tg.card ? tg.i : words(s, tg.i, 'card'); if (k < 0) return null;
+    const b = words(s, k, 'with a basic land type'); if (b >= 0) return { v: Object.assign({}, tg.v, { anySubtype: Object.keys(E.BASIC_LAND_MANA) }), i: b };   // 305.6
     return { v: tg.v, i: k };
   }
   // "you control two or more other lands", "you control two or fewer other lands", "you control a basic land", "you control a Plains or an Island"
@@ -156,6 +161,7 @@
     let j = words(s, i, 'each'); if (j < 0) return null;
     if (s.t[j] === 'other') return null;
     const tg = typeGroup(s, j, { each: true }); if (!tg || tg.card || tg.spell) return null;
+    const tp = words(s, tg.i, 'target player controls'); if (tp >= 0) return { v: { all: Object.assign({}, tg.v, { controllerIs: newTarget(s, { kind: 'player' }) }) }, i: tp };   // "each creature target player controls"
     const c = controlled(s, tg.i, tg.v);
     const m = mvSuffix(s, c.i, c.v); if (!m) return null;
     return { v: { all: m.v }, i: m.i };
@@ -183,7 +189,7 @@
         else if ((m = words(s, e, 'in a graveyard')) < 0 && (m = words(s, e, 'from a graveyard')) < 0) return null;
         return { v: newTarget(s, { kind: 'card', zone: 'graveyard', owner, group: Object.assign(other ? { other: true } : {}, tg.v) }, min, max), i: m, kind: 'obj' };
       }
-      if (tg && (tg.permanent || allPermanentTypes(tg.v))) { const c = controlled(s, tg.i, tg.v), m = mvSuffix(s, c.i, c.v); if (!m) return null; if (other) m.v.other = true; return { v: newTarget(s, { kind: 'permanent', group: m.v }, min, max), i: m.i, kind: 'obj' }; }
+      if (tg && (tg.permanent || allPermanentTypes(tg.v))) { const c = controlled(s, tg.i, tg.v), m = mvSuffix(s, c.i, c.v); if (!m) return null; if (other) m.v.other = true; const t = newTarget(s, { kind: 'permanent', group: m.v }, min, max); if (m.v.controller === 'opponent') s.lastPlayer = { controllerOf: t }; return { v: t, i: m.i, kind: 'obj' }; }   // "an opponent controls. That player ..."
       return null;
     }
     if (counted || other) return null;
@@ -258,6 +264,14 @@
     for (const k of E.KEYWORDS) { const j = words(s, i, k); if (j >= 0) return { v: { kind: 'keyword', name: k }, i: j }; }
     let j;
     for (const k of ['dash', 'flashback', 'kicker']) if ((j = words(s, i, k)) >= 0) { const m = manaSymbols(s, j); if (m) return { v: { kind: 'keyword', name: k, cost: { mana: m.v } }, i: m.i }; }   // kicker: 702.33
+    if ((j = words(s, i, 'improvise')) >= 0) return { v: { kind: 'keyword', name: 'improvise' }, i: j };   // 702.126
+    for (const ty of Object.keys(E.BASIC_LAND_MANA)) if ((j = words(s, i, ty.toLowerCase() + 'walk')) >= 0) return { v: { kind: 'keyword', name: 'landwalk', landType: ty }, i: j };   // 702.14
+    if ((j = words(s, i, 'affinity for')) >= 0) { const tg = typeGroup(s, j); return tg && !tg.card && !tg.spell ? { v: { kind: 'static', costLess: { n: 1, times: { count: { all: Object.assign({}, tg.v, { controller: 'you' }) } } }, name: 'affinity' }, i: tg.i } : null; }   // 702.41
+    if ((j = words(s, i, 'cycling')) >= 0) {   // 702.29a: "[Cost], Discard this card: Draw a card.", from your hand
+      let c = null; const m = manaSymbols(s, j); if (m) c = { cost: { mana: m.v }, i: m.i };
+      else { const e = words(s, j, '— pay'), n = e >= 0 ? number(s, e) : null, l = n && typeof n.v === 'number' ? words(s, n.i, 'life') : -1; if (l >= 0) c = { cost: { mana: null, life: n.v }, i: l }; }
+      return c ? { v: { kind: 'activated', name: 'cycling', zone: 'hand', cost: Object.assign({ tap: false, discardSelf: true }, c.cost), effect: [{ t: 'draw', who: 'you', n: 1 }], targets: [], mana: false }, i: c.i } : null;
+    }
     if ((j = words(s, i, 'rebound')) >= 0) return { v: { kind: 'keyword', name: 'rebound' }, i: j };   // 702.88
     if ((j = words(s, i, 'evoke')) >= 0) {   // 702.74a
       const m = manaSymbols(s, j); if (m) return { v: { kind: 'keyword', name: 'evoke', cost: { mana: m.v } }, i: m.i };
@@ -362,7 +376,7 @@
       j = words(s, n.i, 'damage'); if (j < 0) return null;
       // "If ~ was kicked, it deals 4 damage instead.": the same source and the same target as the damage it replaces (614.1a)
       if (s.t[j] === 'instead' && s.lastDamage) return { v: [{ t: 'damage', n: n.v, to: s.lastDamage }], i: j };
-      if (it) return null;
+      if (it && s.lastObj && s.lastObj !== 'self') return null;   // "it" is the source itself only when nothing else was named
       let k = words(s, j, 'divided as you choose among one or two targets');
       if (k >= 0) { const t = newTarget(s, { kind: 'any' }, 1, 2, { divide: n.v }); s.lastObj = t; s.lastDamage = null; return { v: [{ t: 'damage', n: n.v, to: t, divided: true }], i: k }; }
       k = words(s, j, 'to'); if (k < 0) return null;
@@ -398,6 +412,32 @@
       let j = words(s, i, 'you get'); if (j < 0) return null;
       const x = words(s, j, 'x {e}'); if (x >= 0) return { v: [{ t: 'getEnergy', who: 'you', n: { x: true } }], i: x };
       let n = 0; while (s.t[j] === '{e}') { n++; j = reach(s, j + 1); } return n ? { v: [{ t: 'getEnergy', who: 'you', n }], i: j } : null;
+    },
+    // "mill three cards", "target player mills four cards" (701.17)
+    (s, i) => {
+      let who = 'you', j = words(s, i, 'mill');
+      if (j < 0) { const p = playerRef(s, i); if (!p || p.v === 'you') return null; j = words(s, p.i, 'mills'); if (j < 0) return null; who = p.v; }
+      const n = number(s, j), k = n ? words(s, n.i, n.v === 1 ? 'card' : 'cards') : -1; if (k < 0) return null;
+      s.lastObj = { bound: 'milled' }; if (who !== 'you') s.lastPlayer = who;
+      return { v: [{ t: 'mill', who, n: n.v, bind: 'milled' }], i: k };
+    },
+    // "For each nonland card discarded this way, create a 1/1 red Elemental creature token."
+    (s, i) => {
+      let j = words(s, i, 'for each'); if (j < 0 || !s.thatMany || !s.thatMany.count || s.thatMany.count.bound !== 'discarded') return null;
+      const tg = typeGroup(s, j); if (!tg) return null;
+      j = words(s, tg.i, tg.card ? 'discarded this way ,' : 'card discarded this way ,'); if (j < 0) return null;
+      const c = clause(s, j); if (!c || c.v.length !== 1 || c.v[0].t !== 'createToken' || c.v[0].n !== 1) return null;
+      return { v: [Object.assign({}, c.v[0], { n: { countIn: 'discarded', group: tg.v } })], i: c.i };
+    },
+    // "Target creature gains your choice of double strike or lifelink until end of turn."
+    (s, i) => {
+      const o = objectRef(s, i); if (!o || o.kind !== 'obj') return null;
+      let j = words(s, o.i, 'gains your choice of'); if (j < 0) return null;
+      const list = [];
+      for (;;) { const k = E.KEYWORDS.find(w => words(s, j, w) >= 0); if (!k) return null; list.push(k); j = words(s, j, k); if (s.t[j] === ',') { j = reach(s, j + 1); if (s.t[j] === 'or') j = reach(s, j + 1); continue; } if (s.t[j] === 'or') { j = reach(s, j + 1); continue; } break; }
+      let duration = s.duration || null; const e = words(s, j, 'until end of turn'); if (e >= 0) { duration = 'eot'; j = e; }
+      if (list.length < 2) return null; s.lastObj = o.v;
+      return { v: [{ t: 'grantChoice', what: o.v, options: list, duration }], i: j };
     },
     // "Each creature with mana value X or less loses all abilities until end of turn." "Destroy those creatures.": the same creatures (611.2c)
     (s, i) => { const g = eachGroup(s, i); if (!g) return null; const j = words(s, g.i, 'loses all abilities until end of turn'); if (j < 0) return null; s.lastGroup = { bound: 'affected' }; return { v: [{ t: 'continuous', what: g.v, layers: [{ layer: '6', op: { loseAll: true } }], duration: 'eot', bind: 'affected' }], i: j }; },
@@ -685,6 +725,7 @@
       const tg = typeGroup(s, j); if (tg) { const k = words(s, tg.card ? tg.i : tg.i, tg.card ? 'is revealed this way' : 'card is revealed this way'); if (k >= 0) return { v: { revealed: tg.v }, i: k }; }
     }
     if ((j = words(s, i, 'there are')) >= 0) { const n = number(s, j), e = n && typeof n.v === 'number' ? words(s, n.i, 'or more card types among cards in your graveyard') : -1; if (e >= 0) return { v: { graveyardTypesMin: n.v }, i: e }; }   // delirium
+    if ((j = words(s, i, 'no mana was spent to cast it')) >= 0 && s.lastObj) return { v: { noManaSpent: s.lastObj }, i: j };
     if ((j = words(s, i, '~ was kicked')) >= 0) return { v: { kicked: true }, i: j };   // 702.33d
     if ((j = words(s, i, 'a permanent left the battlefield under your control this turn')) >= 0) return { v: { permanentLeftYours: true }, i: j };
     if ((j = words(s, i, 'x is greater than or equal to')) >= 0) { const q = quantity(s, j); if (q) return { v: { ge: [{ x: true }, q.v] }, i: q.i }; }
@@ -697,6 +738,7 @@
     let j = words(s, i, 'at the beginning of your next main phase ,');
     if (j >= 0) { const b = clauses(s, j); if (!b) return null; return { v: [{ t: 'delayed', trigger: { on: 'nextMainPhase' }, body: b.v }], i: b.i }; }   // 603.7
     if ((j = words(s, i, 'activate only if')) >= 0) { const c = controlCond(s, j); if (!c) return null; let k = c.i; if (s.t[k] === '.') k = reach(s, k + 1); return { v: [{ t: '_onlyIf', cond: c.v }], i: k }; }   // 602.5b
+    if ((j = words(s, i, 'this ability costs')) >= 0) { const c = costsLess(s, j, 'to activate'); if (!c) return null; let k = c.i; if (s.t[k] === '.') k = reach(s, k + 1); return { v: [{ t: '_costLess', less: c.v }], i: k }; }   // 602.2b, 601.2f
     if ((j = words(s, i, 'then')) >= 0) i = j;
     const dur = [['until end of turn ,', 'eot'], ['until your next turn ,', 'yourNextTurn']];
     // every action under the lead-in must be one that lasts for that time; anything else isn't read (no duration is ever dropped)
@@ -746,6 +788,7 @@
         // "If ~ was kicked, it deals 4 damage instead.": one effect or the other as it resolves (614.1a)
         if (step.t === '_instead') { if (lastStart >= out.length) return null; const prev = out.splice(lastStart); out.push({ t: 'if', cond: step.cond, body: step.body, else: prev }); continue; }
         if (step.t === '_counteredExile') { const find2 = list => { for (let k = list.length - 1; k >= 0; k--) { const x = list[k]; if (x.t === 'counter') return x; if (x.body) { const y = find2(x.body); if (y) return y; } } return null; }; const c = find2(out); if (!c || c.exileInstead) return null; c.exileInstead = true; continue; }
+        if (step.t === '_costLess') { if (s.costLess) return null; s.costLess = step.less; continue; }
         if (step.t === '_onlyIf') { if (s.onlyIf) return null; s.onlyIf = step.cond; continue; }
         if (step.t === '_noRegen') { const d = out.slice().reverse().find(x => x.t === 'destroy'); if (!d) return null; d.noRegen = true; continue; }
         if (step.t === '_flashbackCostIsManaCost') { const gr = out.slice().reverse().find(x => x.t === 'grant' && x.ability.name === 'flashback' && x.ability.cost == null); if (!gr) return null; gr.ability.cost = 'manaCost'; continue; }
@@ -758,6 +801,20 @@
     // "gains flashback" needs its cost: without one the ability isn't read (702.34a)
     const open = JSON.stringify(out).includes('"name":"flashback","cost":null');
     return open ? null : { v: out, i: j };
+  }
+
+  // "{2} less to cast if it targets a blue spell", "{1} less to activate for each legendary creature you control" (601.2f): v = { n, times, ifTargets }
+  function costsLess(s, i, verb) {
+    const m = manaSymbols(s, i); if (!m || m.v.length !== 1 || !/^\d+$/.test(m.v[0])) return null;
+    let j = words(s, m.i, 'less ' + verb); if (j < 0) return null;
+    const out = { n: +m.v[0] }; let e;
+    if ((e = words(s, j, 'if it targets a')) >= 0 || (e = words(s, j, 'if it targets an')) >= 0) { const tg = typeGroup(s, e); if (!tg || tg.card) return null; out.ifTargets = Object.assign({}, tg.v, { zone: tg.spell ? 'stack' : 'battlefield' }); return { v: out, i: tg.i }; }
+    if ((e = words(s, j, 'for each')) >= 0) {
+      const tg = typeGroup(s, e); if (!tg || tg.card || tg.spell) return null; const c = controlled(s, tg.i, tg.v);
+      const p = words(s, c.i, 'that could produce'); if (p >= 0) { const k = manaSymbols(s, p); if (!k || k.v.length !== 1 || /^(\d+|X)$/.test(k.v[0])) return null; out.times = { couldProduce: k.v[0], among: { all: c.v } }; return { v: out, i: k.i }; }
+      out.times = { count: { all: c.v } }; return { v: out, i: c.i };
+    }
+    return null;
   }
 
   // ---------- costs ----------
@@ -773,6 +830,8 @@
         const other = s.t[e] === 'another', tg = typeGroup(s, reach(s, e + 1)); if (!tg || tg.card || tg.spell || c.sacrifice) break;
         c.sacrifice = Object.assign({}, tg.v, other ? { other: true } : {}); j = tg.i; any = true;
       }
+      else if ((e = words(s, j, 'discard ~')) >= 0) { c.discardSelf = true; j = e; any = true; }   // only from your hand (113.6m)
+      else if ((e = words(s, j, 'exile ~ from your graveyard')) >= 0) { c.exileSelf = true; j = e; any = true; }   // only from your graveyard
       else if ((e = words(s, j, 'discard a card')) >= 0) { c.discard = 1; j = e; any = true; }   // "Discard a card:"
       else if ((e = words(s, j, 'exile')) >= 0 && number(s, e) && words(s, number(s, e).i, 'cards from your graveyard') >= 0) { const n = number(s, e); if (typeof n.v !== 'number') break; c.exileGraveyard = n.v; j = words(s, n.i, 'cards from your graveyard'); any = true; }
       else if ((e = words(s, j, 'tap an untapped')) >= 0) { const tg = typeGroup(s, e), k = tg && !tg.card && !tg.spell ? words(s, tg.i, 'you control') : -1; if (k < 0) break; c.tapOther = tg.v; j = k; any = true; }   // "Tap an untapped creature you control"
@@ -790,6 +849,7 @@
     let j;
     if ((j = words(s, i, 'when ~ enters')) >= 0 || (j = words(s, i, 'whenever ~ enters')) >= 0) return { v: { on: 'enters', self: true }, i: j };
     if ((j = words(s, i, 'whenever an opponent casts a spell')) >= 0) { s.lastPlayer = 'eventPlayer'; s.lastObj = 'eventObject'; return { v: { on: 'cast', by: 'opponent' }, i: j }; }
+    if ((j = words(s, i, 'whenever a player casts a spell ,')) >= 0) { s.lastPlayer = 'eventPlayer'; s.lastObj = 'eventObject'; return { v: { on: 'cast', by: 'any' }, i: j - 1 }; }
     if ((j = words(s, i, 'whenever a player casts a spell with mana value equal to')) >= 0) {
       const q = quantity(s, j); if (!q || !q.v.countersOnSelf) return null;
       s.lastPlayer = 'eventPlayer'; s.lastObj = 'eventObject';
@@ -873,6 +933,22 @@
       if (!layers.length) return null;
       e = words(s, j, '.'); if (e < 0) return null;
       return { v: { kind: 'static', layers }, i: e };
+    },
+    // "Creatures entering don't cause abilities to trigger."
+    (s, i) => { const tg = typeGroup(s, i, { and: true }); if (!tg || tg.card || tg.spell) return null; const j = words(s, tg.i, 'entering don\'t cause abilities to trigger .'); return j < 0 ? null : { v: { kind: 'static', noEnterTriggers: tg.v }, i: j }; },
+    // "Activated abilities of artifacts, creatures, and planeswalkers can't be activated." (602.5; permanents only, mana abilities too)
+    (s, i) => { const k = words(s, i, 'activated abilities of'); if (k < 0) return null; const tg = typeGroup(s, k, { each: true, and: true }); if (!tg || tg.card || tg.spell) return null; const j = words(s, tg.i, 'can\'t be activated .'); return j < 0 ? null : { v: { kind: 'static', cantActivate: tg.v }, i: j }; },
+    // "Each player can't cast more than one spell each turn."
+    (s, i) => { const k = words(s, i, 'each player can\'t cast more than'); if (k < 0) return null; const n = number(s, k); if (!n || typeof n.v !== 'number') return null; const j = words(s, n.i, (n.v === 1 ? 'spell' : 'spells') + ' each turn .'); return j < 0 ? null : { v: { kind: 'static', spellLimit: n.v }, i: j }; },
+    // "~ costs {2} less to cast if it targets a blue spell." (601.2f)
+    (s, i) => { let j = words(s, i, '~ costs'); if (j < 0) return null; const c = costsLess(s, j, 'to cast'); if (!c) return null; j = words(s, c.i, '.'); return j < 0 ? null : { v: { kind: 'static', costLess: c.v }, i: j }; },
+    // "~ gets +2/+0 for every seven cards in your graveyard." (layer 7c)
+    (s, i) => {
+      let j = words(s, i, '~ gets'); if (j < 0 || !/^[+-]\d+\/[+-]\d+$/.test(s.t[j] || '')) return null;
+      const mod = s.t[j].split('/').map(Number); j = words(s, reach(s, j + 1), 'for every'); if (j < 0) return null;
+      const n = number(s, j); if (!n || typeof n.v !== 'number' || n.v < 2) return null;
+      j = words(s, n.i, 'cards in your graveyard .'); if (j < 0) return null;
+      return { v: { kind: 'static', layers: [{ layer: '7c', self: true, op: { mod, by: { per: [{ graveyardSize: 'you' }, n.v] } } }] }, i: j };
     },
     // 614.1c: "~ enters with X charge counters on it.", "~ enters with a +1/+1 counter on it for each instant and sorcery card exiled with it."
     (s, i) => {
@@ -985,14 +1061,20 @@
     if (c) {
       const r = effectLine(s, c.i); if (!r) return { fail: s };
       const mana = r.v.some(x => x.t === 'addMana') && !s.specs.length && c.v.loyalty == null;   // 605.1a: it adds mana, has no target, isn't a loyalty ability (other effects may come with it)
-      return { ability: Object.assign({ kind: 'activated', cost: c.v, effect: r.v, targets: s.specs, mana }, s.onlyIf ? { onlyIf: s.onlyIf } : {}) };
+      return { ability: Object.assign({ kind: 'activated', cost: c.v, effect: r.v, targets: s.specs, mana }, s.onlyIf ? { onlyIf: s.onlyIf } : {}, s.costLess ? { costLess: s.costLess } : {}, c.v.discardSelf ? { zone: 'hand' } : c.v.exileSelf ? { zone: 'graveyard' } : {}) };
     }
     const t = trigger(s, 0);
-    if (t) { const r = effectLine(s, t.i); if (!r || s.onlyIf) return { fail: s }; return { ability: { kind: 'triggered', trigger: t.v, effect: r.v, targets: s.specs } }; }
+    if (t) {
+      // an intervening "if" (603.4): "Whenever ..., if ..., ..." is checked as it would trigger and again as it resolves
+      let at = t.i, ifCond = null; const f = words(s, t.i, 'if');
+      if (f >= 0) { const k0 = save(s), q = condition(s, f), k = q ? words(s, q.i, ',') : -1; if (k >= 0 && !q.v.did && !q.v.revealed) { ifCond = q.v; at = k; } else restore(s, k0); }
+      const r = effectLine(s, at); if (!r || s.onlyIf || s.costLess) return { fail: s };
+      return { ability: Object.assign({ kind: 'triggered', trigger: t.v, effect: r.v, targets: s.specs }, ifCond ? { ifCond } : {}) };
+    }
     if (isSpell) {
       if (carry) { for (const f of CARRY) s[f] = carry[f]; s.specs = carry.specs.map(x => Object.assign({}, x)); s.far = 0; }
       const r = effectLine(s, 0, carry ? carry.effect : null);
-      if (r && !s.onlyIf) { const next = { effect: r.v, specs: s.specs }; for (const f of CARRY) next[f] = s[f]; return { spell: { kind: 'spell', effect: r.v, targets: s.specs }, carry: next }; } const s2 = S(tk), st2 = first(s2, 0, STATICS); if (st2 && st2.i === tk.length && (st2.v.cantBeCountered || st2.v.altCost || st2.v.additionalCost)) return { ability: st2.v }; return { fail: s }; }
+      if (r && !s.onlyIf && !s.costLess) { const next = { effect: r.v, specs: s.specs }; for (const f of CARRY) next[f] = s[f]; return { spell: { kind: 'spell', effect: r.v, targets: s.specs }, carry: next }; } const s2 = S(tk), st2 = first(s2, 0, STATICS); if (st2 && st2.i === tk.length && (st2.v.cantBeCountered || st2.v.altCost || st2.v.additionalCost || st2.v.costLess)) return { ability: st2.v }; return { fail: s }; }
     const st = first(s, 0, STATICS);
     if (st && st.i === tk.length) return { ability: st.v };
     return { fail: s };
