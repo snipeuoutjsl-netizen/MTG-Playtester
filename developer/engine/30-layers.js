@@ -10,7 +10,7 @@
     const def = E.def(g, o);
     if (def.layout === 'split') return o.zone === 'stack' && o.castFace != null ? o.castFace : 'both';
     if (def.layout === 'adventure') return o.zone === 'stack' && o.castFace === 1 ? 1 : 0;
-    if (E.isDoubleFaced(def)) return o.zone === 'battlefield' ? o.face || 0 : o.zone === 'stack' ? o.castFace || 0 : 0;
+    if (E.isDoubleFaced(def) || def.layout === 'modal_dfc') return o.zone === 'battlefield' ? o.face || 0 : o.zone === 'stack' ? o.castFace || 0 : 0;
     return 0;
   };
 
@@ -19,7 +19,8 @@
   E.copiableFace = (g, o) => {
     if (o.copy) return E.clone(o.copy);
     const def = E.def(g, o), fi = E.faceIndex(g, o), f = def.faces[fi === 'both' ? 0 : fi];
-    return { name: f.name, cost: f.cost ? f.cost.slice() : null, supertypes: f.supertypes.slice(), types: f.types.slice(), subtypes: f.subtypes.slice(), colors: f.colors.slice(),
+    const prep = def.layout === 'prepare' ? def.faces[1] : f.prepare;   // a prepare spell is copied with the permanent; being prepared isn't (723.2b)
+    return { ...(prep ? { prepare: E.clone(prep) } : {}), name: f.name, cost: f.cost ? f.cost.slice() : null, supertypes: f.supertypes.slice(), types: f.types.slice(), subtypes: f.subtypes.slice(), colors: f.colors.slice(),
       power: f.power, toughness: f.toughness, loyalty: f.loyalty, abilities: E.clone(f.abilities || []) };
   };
 
@@ -35,9 +36,15 @@
     const f = o.copy ? o.copy : def.faces[E.faceIndex(g, o)];
     // 712.6d: a double-faced card with its back face up has the mana value of its front face.
     const mvCost = !o.copy && E.isDoubleFaced(def) && E.faceIndex(g, o) === 1 ? def.faces[0].cost : f.cost;
-    return { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(mvCost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
+    const c = { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(mvCost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
       supertypes: f.supertypes.slice(), subtypes: f.subtypes.slice(), power: num(f.power), toughness: num(f.toughness), loyalty: num(f.loyalty),
       abilities: (f.abilities || []).map((a, i) => Object.assign({}, a, { idx: i })) };
+    const prep = !o.copy && def.layout === 'prepare' ? def.faces[1] : f.prepare; if (prep) c.prepare = prep;
+    if (o.bestowed) {   // 702.103b: an Aura enchantment with enchant creature, and not a creature
+      c.types = c.types.filter(t => t !== 'creature'); c.subtypes = c.subtypes.filter(s => E.subtypeTypes(s).some(t => c.types.includes(t))).concat('Aura'); c.power = c.toughness = null;
+      c.abilities.push({ kind: 'keyword', name: 'enchant', filter: { kind: 'permanent', group: { types: ['creature'] } }, idx: 'bestow' });
+    }
+    return c;
   };
 
   const LAYERS = ['1', '2', '3', '4', '5', '6', '7a', '7b', '7c', '7d'];
@@ -203,6 +210,9 @@
     if (grp.not && E.inGroup(g, c, grp.not, ctx, w)) return false;   // "other than a basic land card"
     if (grp.keyword && !E.hasKeyword(c, grp.keyword)) return false;
     if (grp.chosenName) { const s = g.obj[ctx.src] || g.lki[ctx.src], n = s && s.chosen && s.chosen.name; if (!n || !(c.names || [c.name]).includes(n)) return false; }   // "with the chosen name"
+    if (grp.chosenType) { const s = g.obj[ctx.src] || g.lki[ctx.src], t = s && s.chosen && s.chosen.creatureType; if (!t || !c.subtypes.includes(t)) return false; }   // "of the chosen type"
+    if (grp.manaCosts && !(c.cost && grp.manaCosts.some(m => m.join() === c.cost.join()))) return false;   // "with mana cost {0} or {1}": the cost itself, not the mana value
+    if (grp.enteredThisTurn) { const o = g.obj[c.id]; if (!o || o.zone !== 'battlefield' || o.enteredTurn !== g.turn.n) return false; }
     if (grp.isToken) { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || !o.token) return false; }
     if (grp.controllerIs != null && c.controller !== grp.controllerIs) return false;
     if (grp.notTypes && grp.notTypes.some(t => c.types.includes(t))) return false;

@@ -4,7 +4,7 @@
 
   E.resolveTop = function* (g) {
     const id = g.zones.stack[g.zones.stack.length - 1], o = g.obj[id];
-    const isSpell = !o.ability, c = E.chars(g, id);
+    const isSpell = !o.ability; let c = E.chars(g, id);
     const ab = isSpell ? E.spellAbility(g, o) : o.ability;
     const ctx = { src: isSpell ? id : o.ability.src, controller: o.controller, srcLki: isSpell ? null : o.ability.srcLki, targets: o.targets || {}, modes: o.modes, x: o.x,
       divide: o.divide, bound: o.bound || {}, event: o.ability ? o.ability.event : null, madeSeq: o.madeSeq, triggeredSeq: o.triggeredSeq, delayed: !!(o.ability && o.ability.delayed), createdSeq: o.ability ? o.ability.createdSeq : null, startSeq: g.seq };
@@ -17,7 +17,8 @@
     const specs = ((ab && ab.targets) || []).filter(s => (s.mode == null || (o.modes || []).includes(s.mode)) && (ctx.targets[s.id] || []).length);
     ctx.legal = Object.assign({}, ctx.targets);   // what a delayed ability remembers isn't targeted (603.7c); real targets are checked again below
     for (const s of specs) ctx.legal[s.id] = ctx.targets[s.id].filter(r => E.targetLegal(g, s, r, { src: ctx.src, controller: ctx.controller, event: ctx.event, bound: ctx.bound, x: ctx.x }));
-    const fizzle = specs.length && specs.every(s => !ctx.legal[s.id].length);
+    let fizzle = specs.length && specs.every(s => !ctx.legal[s.id].length);
+    if (fizzle && o.bestowed) { o.bestowed = false; fizzle = false; c = E.chars(g, id); }   // 702.103e: with an illegal target it resolves as a creature spell
 
     if (fizzle) E.logEvent(g, { type: 'fizzle', id, card: o.card });
     else if (ab && ab.effect) yield* E.doEffect(g, ctx, ab.effect);
@@ -27,7 +28,7 @@
     if (!fizzle && E.PERMANENT_TYPES.some(t => c.types.includes(t))) {   // 608.3
       const aura = (ab.targets || []).find(s => s.aura);
       const attachTo = aura ? (ctx.legal[aura.id] || [])[0] : null;   // 608.3c: an Aura enters attached to what it targeted
-      yield* E.move(g, id, 'battlefield', { x: o.x, controller: o.controller, cause: 'resolve', cast: o.cast, attachTo, face: o.castFace || 0 });
+      yield* E.move(g, id, 'battlefield', { x: o.x, controller: o.controller, cause: 'resolve', cast: o.cast, attachTo, face: o.castFace || 0, bestowed: !!o.bestowed });
       return;
     }
     // 716.3d: an Adventure that resolves is exiled instead, and its controller may cast the card from exile (not as an Adventure) while it stays there.

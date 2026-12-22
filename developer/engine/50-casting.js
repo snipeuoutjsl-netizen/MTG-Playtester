@@ -12,7 +12,7 @@
   // The faces a card may be cast with from where it is (601.3). Split cards: either half (709.3). Adventurers: the creature, or the Adventure
   // unless the permission says it can't be (716.3, 716.3d). A double-faced card is cast with its front face up (712.8).
   function castableFaces(def, perm) {
-    if (def.layout === 'split') return def.faces.map((_, i) => i);
+    if (def.layout === 'split' || def.layout === 'modal_dfc') return def.faces.map((_, i) => i);   // a modal double-faced card: either face (712.8b)
     if (def.layout === 'adventure') return perm && perm.noAdventure ? [0] : [0, 1];
     return [0];
   }
@@ -20,6 +20,7 @@
   // Can the non-mana part of an alternative cost be paid at all? (Evoke's "Exile a white card from your hand": a card other than this one.)
   function otherCostPayable(g, p, cost, selfId) {
     if (!cost) return false;
+    if (cost.evidence) return g.players[p].zones.graveyard.filter(id => id !== selfId).reduce((a, id) => a + E.chars(g, id).manaValue, 0) >= cost.evidence;   // "Bestow—{R}, Collect evidence 6."
     if (cost.returnTapped) return tappedCreatures(g, p).length > 0;
     if (cost.escape) { const gy = g.players[p].zones.graveyard.filter(id => id !== selfId); return cost.escape.types ? typesAmong(g, gy) >= cost.escape.types : gy.length >= cost.escape.n; }
     if (!cost.exileFromHand) return true;
@@ -30,6 +31,12 @@
   const typesAmong = (g, ids) => new Set([].concat(...ids.map(id => E.chars(g, id).types))).size;
   // An optional additional cost (601.2b): bargain (702.166), blight N, collect evidence N (701.59). Can it be paid?
   const evidenceOf = (g, p) => g.players[p].zones.graveyard.reduce((a, id) => a + E.chars(g, id).manaValue, 0);
+  // 701.59a: exile cards with total mana value N or greater from your graveyard
+  function* payEvidence(g, p, n) {
+    const pool = g.players[p].zones.graveyard.slice(), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: pool.length, total: { atLeast: n }, why: 'collect evidence ' + n }, pool, 1, pool.length);
+    if (pick.reduce((a, id) => a + E.chars(g, id).manaValue, 0) < n) throw E.fail('exile cards with total mana value ' + n + ' or more');
+    yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' });
+  }
   const optionalPayable = (g, p, sid, c) => (c.sacrifice ? E.sacrificeChoices(g, { id: sid, controller: p }, c.sacrifice).length > 0 : c.blight ? E.sacrificeChoices(g, { id: sid, controller: p }, { types: ['creature'] }).length > 0 : c.evidence ? evidenceOf(g, p) >= c.evidence : false);
   const staticWith = (f, k) => f.abilities.find(a => a.kind === 'static' && a[k]);
   // One part of an additional cost (118.8), e.g. "discard a card" or "pay 3 life". The spell itself is on the stack by then, so it can't be discarded.
@@ -43,16 +50,18 @@
     for (const id of pl.zones.hand) seen.push({ id, from: 'hand', perm: null });
     for (const id of pl.zones.graveyard) seen.push({ id, from: 'graveyard', perm: null });
     for (const perm of g.permissions) if (perm.player === p) for (const id of perm.ids) if (g.obj[id]) { const x = seen.find(y => y.id === id); if (!x) seen.push({ id, from: g.obj[id].zone, perm }); else if (!x.perm) x.perm = perm; }
+    // the copy of a prepared permanent's prepare spell: only the permanent's controller can cast it (723.3c)
+    for (const id of g.zones.exile) if (E.prepareCopyStays(g, g.obj[id]) && g.obj[g.obj[id].prepareFor].controller === p) seen.push({ id, from: 'exile', perm: { cast: true } });
     const noCast = E.cantCast(g, p), slow = E.sorcerySpeedOnly(g, p), caged = E.staticsWith(g, 'noCastFromGraveyard').length > 0;
     for (const { id, from, perm } of seen) {
-      const o = g.obj[id]; if (!o || o.token) continue;
+      const o = g.obj[id]; if (!o || (o.token && o.prepareFor == null)) continue;
       if (perm && perm.afterTurn != null && g.turn.n <= perm.afterTurn) continue;   // warp: "after the current turn has ended"
       const def = E.def(g, o);
       if (!def.playable) continue;   // a card the translator can't fully read is never played (design: "No guessing")
       for (const fi of castableFaces(def, perm)) {
         const f = def.faces[fi];
         if (f.types.includes('land')) {   // 305.2: one land a turn, at sorcery speed, from hand (or with permission to play it, 305.1)
-          if ((from === 'hand' || (perm && perm.play)) && E.sorceryTime(g, p) && pl.landsThisTurn < 1) out.push({ act: 'land', id });
+          if ((from === 'hand' || (perm && perm.play)) && E.sorceryTime(g, p) && pl.landsThisTurn < 1) out.push(Object.assign({ act: 'land', id }, fi ? { face: fi } : {}));
           continue;
         }
         if (noCast || (caged && (from === 'graveyard' || from === 'library'))) continue;
@@ -64,6 +73,7 @@
           if (f.cost) ways.push(null);   // a card with no mana cost can't be cast by paying it (118.6, 202.1b)
           const dash = keyword(f.abilities, 'dash'), evoke = keyword(f.abilities, 'evoke');
           if (dash) ways.push('dash');
+          const bs = keyword(f.abilities, 'bestow'); if (bs && otherCostPayable(g, p, bs.cost, id)) ways.push('bestow');   // 702.103a
           if (from === 'hand') for (const k of ['warp', 'web-slinging']) { const w = keyword(f.abilities, k); if (w && otherCostPayable(g, p, w.cost, id)) ways.push(k); }
           if (from === 'hand' && fi === 0 && def.layout === 'split' && def.faces.every(x => keyword(x.abilities, 'fuse'))) ways.push('fuse');   // 702.102: both halves, from your hand
           if (evoke && otherCostPayable(g, p, evoke.cost, id)) ways.push('evoke');
@@ -72,6 +82,7 @@
         if (from === 'graveyard') {   // flashback: from the graveyard, if the spell is an instant or sorcery (702.34a); its own or a granted one
           const fb = keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback');
           if (fb && (f.types.includes('instant') || f.types.includes('sorcery')) && flashbackCost(fb, f)) ways.push('flashback');
+          const bs = keyword(f.abilities, 'bestow'); if (bs && staticWith(f, 'bestowFromGraveyard') && !ways.includes('bestow') && otherCostPayable(g, p, bs.cost, id)) ways.push('bestow');
           const esc = keyword(f.abilities, 'escape'); if (esc && otherCostPayable(g, p, esc.cost, id)) ways.push('escape');   // 702.139
         }
         for (const alt of ways) out.push({ act: 'cast', id, face: fi, name: f.name, alt });
@@ -102,11 +113,11 @@
   // Puts the state back as it was (when a cast or activation turns out to be illegal).
   E.restore = (g, snap) => { for (const k of Object.keys(g)) delete g[k]; Object.assign(g, E.clone(snap)); };
 
-  E.playLand = function* (g, p, id) {
+  E.playLand = function* (g, p, id, face = 0) {
     const pl = g.players[p];
-    if (!E.castOptions(g, p).some(a => a.act === 'land' && a.id === id)) throw E.fail('you can\'t play that land now');
+    if (!E.castOptions(g, p).some(a => a.act === 'land' && a.id === id && (a.face || 0) === face)) throw E.fail('you can\'t play that land now');
     pl.landsThisTurn++;
-    const nid = yield* E.move(g, id, 'battlefield', { cause: 'play', controller: p });   // a special action, no stack (116.2a)
+    const nid = yield* E.move(g, id, 'battlefield', { cause: 'play', controller: p, face });   // a special action, no stack (116.2a)
     E.logEvent(g, { type: 'playLand', player: p, id: nid });
     return nid;
   };
@@ -133,9 +144,9 @@
       const fb = alt === 'flashback' ? (keyword(E.chars(g, id).abilities, 'flashback') || keyword(f.abilities, 'flashback')) : null;
       // 601.2a: the card moves to the stack, with the face being cast up
       const sid = E.moveRaw(g, id, 'stack', { controller: p, cause: 'cast', cast: { alt, from, adventure: def.layout === 'adventure' && face === 1 } });
-      const o = g.obj[sid]; o.castFace = alt === 'fuse' ? 'both' : face; o.controller = p; o.madeSeq = g.seq;
+      const o = g.obj[sid]; o.castFace = alt === 'fuse' ? 'both' : face; o.controller = p; o.madeSeq = g.seq; if (alt === 'bestow') o.bestowed = true;   // it becomes an Aura as it's put on the stack (702.103b)
       // 601.2b: the cost to pay — the mana cost or one alternative cost (118.9)
-      const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'fuse' ? { mana: [].concat(...def.faces.map(x => x.cost)) } : ['dash', 'evoke', 'warp', 'web-slinging', 'escape'].includes(alt) ? keyword(f.abilities, alt).cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
+      const cost = alt === 'free' ? { mana: [] } : alt === 'altCost' ? staticWith(f, 'altCost').altCost.cost : alt === 'fuse' ? { mana: [].concat(...def.faces.map(x => x.cost)) } : ['dash', 'bestow', 'evoke', 'warp', 'web-slinging', 'escape'].includes(alt) ? keyword(f.abilities, alt).cost : alt === 'flashback' ? flashbackCost(fb, f) : { mana: f.cost };
       if (!cost) throw E.fail('it has no cost that can be paid');
       // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
       const kick = keyword(f.abilities, 'kicker'); let extra = [];
@@ -180,12 +191,9 @@
           const pool = E.sacrificeChoices(g, { id: sid, controller: p }, oc.sacrifice || { types: ['creature'] }); if (!pool.length) throw E.fail('the additional cost can\'t be paid');
           const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: oc.blight ? 'the creature that gets the -1/-1 counters' : 'sacrifice to bargain' }, pool, 1, 1);
           if (oc.blight) yield* E.putCounters(g, pick[0], '-1/-1', oc.blight, p, false, { notEffect: true }); else yield* E.sacrifice(g, p, pick[0], { cost: true });
-        } else {
-          const pool = g.players[p].zones.graveyard.slice(), pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: pool.length, total: { atLeast: oc.evidence }, why: 'collect evidence ' + oc.evidence }, pool, 1, pool.length);
-          if (pick.reduce((a, id) => a + E.chars(g, id).manaValue, 0) < oc.evidence) throw E.fail('exile cards with total mana value ' + oc.evidence + ' or more');
-          yield* E.moveTogether(g, pick, 'exile', { cause: 'cost' });
-        }
+        } else yield* payEvidence(g, p, oc.evidence);
       }
+      if (cost.evidence) yield* payEvidence(g, p, cost.evidence);
       if (cost.returnTapped) { const pool = tappedCreatures(g, p); if (!pool.length) throw E.fail('you need a tapped creature to return'); const pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: 1, max: 1, why: 'return to its owner\'s hand to pay the cost' }, pool, 1, 1); yield* E.move(g, pick[0], 'hand', { cause: 'cost' }); }   // web-slinging
       if (cost.escape) {
         const pool = g.players[p].zones.graveyard.slice(), n = cost.escape.n || 1, max = cost.escape.n || pool.length, pick = E.checkPick(yield { who: p, type: 'chooseCards', from: pool, min: n, max, typesMin: cost.escape.types, why: 'exile to escape' }, pool, n, max);
@@ -202,6 +210,7 @@
       }
       if (g.effects.some(e => e.player === p && e.nextSpellSafe)) { o.cantBeCountered = true; g.effects = g.effects.filter(e => !(e.player === p && e.nextSpellSafe)); }   // "The next spell you cast this turn can't be countered."
       E.logEvent(g, { type: 'cast', player: p, id: sid, card: o.card, manaValue: E.chars(g, sid).manaValue, face, alt, from });   // 601.2i
+      if (o0.prepareFor != null && g.obj[o0.prepareFor]) g.obj[o0.prepareFor].prepared = false;   // casting the copy: the permanent is no longer prepared (723.3c)
       E.logTargeted(g, o, true);
       return { ok: true, id: sid };
     } catch (e) { if (!e.engine) throw e; E.restore(g, snap); return { ok: false, why: e.message }; }
@@ -288,7 +297,7 @@
     if ((!symbols || !symbols.length) && !opts.delve) return { exiled: [] };
     if (!symbols || !symbols.length) return { exiled: [] };
     const generic = symbols.filter(s => /^\d+$/.test(s)).reduce((a, s) => a + +s, 0);
-    const req = { who: p, type: 'pay', cost: symbols.slice() };
+    const req = { who: p, type: 'pay', cost: symbols.slice() }, purpose = opts.spell != null ? { spell: opts.spell } : null; if (purpose) req.purpose = purpose;
     const phy = symbols.filter(s => /\/P$/.test(s)).length; if (phy) req.phyrexian = phy;   // the answer may say how many of them are paid with 2 life each (107.4f)
     if (opts.delve) req.delve = { max: generic, from: g.players[p].zones.graveyard.slice() };
     // Improvise (702.126a): each untapped artifact tapped for it pays {1} of the generic mana; it isn't tapped for mana, and it can be one that just came in
@@ -312,16 +321,16 @@
     }
     const help = (opts.improvise && ans.improvise) || [];
     if (help.length) { const left = rest.filter(s => /^\d+$/.test(s)).reduce((a, s) => a + +s, 0); if (help.length > left) throw E.fail('improvise: at most ' + left + ' artifacts'); rest = E.lessGeneric(rest, help.length); }
-    if (!(yield* E.payManaNow(g, p, rest, ans))) return false;
+    if (!(yield* E.payManaNow(g, p, rest, ans, purpose))) return false;
     if (help.length) { const can = untapped(); if (new Set(help).size !== help.length || help.some(id => !can.includes(id))) throw E.fail('improvise: tap different untapped artifacts you control'); for (const id of help) { g.obj[id].tapped = true; E.logEvent(g, { type: 'tap', id, cost: true }); } }   // after mana abilities
     if (life) E.payLife(g, p, life);
     const exiled = delved.length ? yield* E.moveTogether(g, delved, 'exile', { cause: 'cost' }) : [];
     return { exiled, spent: Object.assign({}, ans.spend || {}) };
   };
-  E.payManaNow = function* (g, p, symbols, ans) {
+  E.payManaNow = function* (g, p, symbols, ans, purpose) {
     if (!ans) return false;
     for (const m of ans.activate || []) yield* E.activateManaAbility(g, p, m.id, m.idx, m.color);
     if (!symbols.length) return true;
-    return E.spendMana(g, p, symbols, ans.spend || {});
+    return E.spendMana(g, p, symbols, ans.spend || {}, purpose, ans.special);
   };
 })(ENGINE);

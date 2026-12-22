@@ -16,14 +16,30 @@
   // "Your opponents can't cast spells during your turn."
   const cantCastBase = E.cantCast; E.cantCast = (g, p) => cantCastBase(g, p) || E.staticsWith(g, 'opponentsCantCastYourTurn').some(x => x.controller !== p && g.turn.active === x.controller);
 
-  // Protection (702.16). So far only "protection from everything" exists (702.16j): every object has the quality.
+  // Ascend on a permanent (702.131b): with ten or more permanents you get the city's blessing at once, for the rest of the game.
+  E.checkBlessing = g => {
+    for (const p of g.players) if (!p.blessing && !p.lost) { const mine = E.permanents(g).filter(o => o.controller === p.id); if (mine.length >= 10 && mine.some(o => E.hasKeyword(E.chars(g, o.id), 'ascend'))) { p.blessing = true; E.logEvent(g, { type: 'blessing', player: p.id }); } }
+  };
+
+  // Prepared (723.3): the permanent's controller makes a copy of its prepare spell in exile, which stays there while the permanent is on the battlefield and prepared.
+  E.prepare = (g, id) => {
+    const o = g.obj[id]; if (!o || o.zone !== 'battlefield' || o.phasedOut || o.prepared) return; const sp = E.baseChars(g, o).prepare; if (!sp) return;
+    o.prepared = true; prepareCopy(g, o, sp); E.logEvent(g, { type: 'prepared', id });
+  };
+  function prepareCopy(g, o, sp) { const cid = E.makeObject(g, { card: null, token: { name: sp.name, layout: 'token', faces: [E.clone(sp)], playable: true }, owner: o.controller, zone: 'exile' }); g.obj[cid].prepareFor = o.id; }
+  E.prepareCopyStays = (g, o) => { const p = o.prepareFor != null && o.zone === 'exile' ? g.obj[o.prepareFor] : null; return !!p && p.zone === 'battlefield' && !p.phasedOut && !!p.prepared; };
+
+  // Protection (702.16) from everything (702.16j) or from colors: q is 'everything' or { colors }. ctx.src is the spell, or the source of the ability or damage.
   // A player or permanent with protection can't be targeted (702.16b) and damage to it is prevented (702.16e).
   E.protections = (g, ref) => {
     if (ref.player != null) return playerEffects(g, ref.player).filter(e => e.protection).map(e => e.protection);
     const o = g.obj[ref.obj]; if (!o || o.zone !== 'battlefield') return [];
     return E.chars(g, o.id).abilities.filter(a => a.kind === 'keyword' && a.name === 'protection').map(a => a.from);
   };
-  E.hasProtection = (g, ref, ctx) => E.protections(g, ref).some(q => q === 'everything');
+  E.hasProtection = (g, ref, ctx) => {
+    const qs = E.protections(g, ref); if (!qs.length) return false; if (qs.includes('everything')) return true;
+    const l = ctx && ctx.src != null ? E.lookup(g, ctx.src) : ctx && ctx.srcLki, c = l && l.chars; return !!c && qs.some(q => q.colors && q.colors.some(k => c.colors.includes(k)));
+  };
   E.damageCantBePrevented = g => g.effects.some(e => e.rule === 'noPrevent');   // 615.12
 
   // A control change (layer 2, 613.1b). The permanent hasn't been under its new controller's control since their turn began (302.6).
@@ -64,7 +80,7 @@
     const back = new Set(direct);
     let grew = true;
     while (grew) { grew = false; for (const id of g.zones.battlefield) { const o = g.obj[id]; if (o.phasedOut && o.phasedIndirect && back.has(o.phasedIndirect) && !back.has(id)) { back.add(id); grew = true; } } }
-    for (const id of back) { const o = g.obj[id]; o.phasedOut = false; o.phasedOutBy = null; o.phasedIndirect = null; E.logEvent(g, { type: 'phaseIn', id }); }
+    for (const id of back) { const o = g.obj[id]; o.phasedOut = false; o.phasedOutBy = null; o.phasedIndirect = null; if (o.prepared) { const sp = E.baseChars(g, o).prepare; if (sp && !Object.values(g.obj).some(x => x.prepareFor === id)) prepareCopy(g, o, sp); } E.logEvent(g, { type: 'phaseIn', id }); }
   };
 
   // The monarch (726). One player at a time (726.3); becoming the monarch can return cards exiled "until an opponent becomes the monarch" (610.3).

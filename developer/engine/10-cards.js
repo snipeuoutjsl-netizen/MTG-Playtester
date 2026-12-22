@@ -65,7 +65,8 @@
 
   // Layouts the Casting part knows: split cards (709), adventurers (716) and transforming double-faced cards (712).
   // Modal double-faced cards, flip cards, meld and the rest come later.
-  E.LAYOUTS = ['normal', 'split', 'token', 'adventure', 'transform'];
+  // Modal double-faced cards are played with either face (712.8), a Saga frame is an ordinary card, and a preparation card has a prepare spell in its inset (723).
+  E.LAYOUTS = ['normal', 'split', 'token', 'adventure', 'transform', 'saga', 'modal_dfc', 'prepare'];
   E.layoutKnown = def => E.LAYOUTS.includes(def.layout);
   E.isDoubleFaced = def => !!def && def.layout === 'transform';   // 712.1
 

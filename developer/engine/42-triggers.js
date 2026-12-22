@@ -25,7 +25,7 @@
       case 'sacrifices': { if (ev.type !== 'sacrifice' || ev.player !== you) return false; const l = g.lki[ev.oldId]; return !!l && E.inGroup(g, Object.assign({}, l.chars, { id: ev.oldId, controller: l.controller }), t.group, { src, controller: you }); }
       // "whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls"
       case 'yourCreatureTargeted': { if (ev.type !== 'targeted' || ev.byController === you) return false; const o = ev.target.obj != null ? g.obj[ev.target.obj] : null; return !!o && o.controller === you && ['battlefield', 'stack'].includes(o.zone) && E.chars(g, o.id).types.includes('creature'); }
-      case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell);
+      case 'becomesTarget': return ev.type === 'targeted' && ev.target.obj === src && (t.of !== 'spell' || ev.bySpell) && (!t.byOpponent || ev.byController !== you);
       case 'dealsCombatDamage': return ev.type === 'damage' && ev.combat && ev.src === src && (t.to !== 'player' || ev.to.player != null)
         && (t.to !== 'playerOrPlaneswalker' || ev.to.player != null || (l => !!(l && l.chars.types.includes('planeswalker')))(E.lookup(g, ev.to.obj)));
       // "whenever an opponent draws a card except the first one they draw in each of their draw steps"

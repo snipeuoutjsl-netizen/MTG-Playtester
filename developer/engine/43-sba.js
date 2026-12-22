@@ -13,12 +13,12 @@
   };
 
   function* once(g) {
-    let did = false;
+    let did = false; E.checkBlessing(g);
     // 704.5a life 0 or less, 704.5b drew from an empty library, 704.5c ten poison counters
     for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10)) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : 'poison'); did = true; }
     if (g.over) return true;
     // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
-    for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack') { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
+    for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack' && !E.prepareCopyStays(g, o)) { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
     const all = E.allChars(g), dies = [], pwDies = [], legends = {};
     for (const o of E.permanents(g)) {
       const c = all[o.id];
@@ -37,7 +37,8 @@
       let legal = !!(at && enchant) && !c.types.includes('creature');
       if (legal && at.obj != null) { const t = g.obj[at.obj]; legal = !!t && t.zone === 'battlefield' && t.id !== o.id && E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.obj === t.id); }
       if (legal && at.player != null) legal = E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.player === at.player);
-      if (!legal) dies.push(o.id);
+      if (!legal && o.bestowed) { o.bestowed = false; o.attachedTo = null; E.logEvent(g, { type: 'unattach', id: o.id }); did = true; }   // 702.103f: it stays, as a creature again
+      else if (!legal) dies.push(o.id);
     }
     // 704.5n, 704.5p: an Equipment attached to something it can't equip, or any other permanent that isn't an Aura, becomes unattached and stays
     for (const o of E.permanents(g)) if (o.attachedTo && !all[o.id].subtypes.includes('Aura') && !E.canEquip(g, o.id, o.attachedTo, all)) { o.attachedTo = null; E.logEvent(g, { type: 'unattach', id: o.id }); did = true; }

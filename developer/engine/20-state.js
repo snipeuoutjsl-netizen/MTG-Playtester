@@ -10,7 +10,7 @@
       seed, nextId: 1, ts: 0, seq: 0, cards: {}, obj: {}, lki: {}, log: [], effects: [], delayed: [], pending: [], permissions: [], replacementsUsed: [], untils: [], monarch: null,
       zones: { battlefield: [], stack: [], exile: [], command: [] },
       players: players.map((p, i) => ({ id: i, name: p.name || 'Player ' + (i + 1), life, poison: 0, energy: 0, zones: { library: [], hand: [], graveyard: [] },
-        pool: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, landsThisTurn: 0, lastTurnStart: 0, lost: false, drewFromEmpty: false, maxHand: 7, mulligans: 0 })),
+        pool: { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, special: [], blessing: false, landsThisTurn: 0, lastTurnStart: 0, lost: false, drewFromEmpty: false, maxHand: 7, mulligans: 0 })),
       turn: { n: 0, active: 0, phase: null, step: null, priority: null, stepIndex: -1, firstStrikeStep: false },
       combat: null, over: false, winner: null
     };
@@ -29,7 +29,7 @@
   // A new object in a zone (top of a library = index 0). Who can see it starts from the zone (400.2): a hand is seen by its owner, a library by no one.
   E.makeObject = (g, { card, owner, zone, token = null, controller, position, face = 0 }) => {
     const id = g.nextId++, o = { id, card, token, face, owner, controller: controller != null ? controller : owner, zone, tapped: false, counters: {}, damage: 0,
-      deathtouched: false, ts: ++g.ts, controlSince: g.turn.n, attachedTo: null, seen: E.seenOnEntry(g, zone, owner), phasedOut: false };
+      deathtouched: false, ts: ++g.ts, controlSince: g.turn.n, enteredTurn: g.turn.n, attachedTo: null, seen: E.seenOnEntry(g, zone, owner), phasedOut: false };
     g.obj[id] = o;
     const list = E.zoneList(g, zone, owner);
     if (position === 'top') list.unshift(id);
@@ -59,6 +59,8 @@
     if (opts.cast && (to === 'stack' || to === 'battlefield')) n.cast = E.clone(opts.cast);   // what was paid to cast it, which the permanent can know (400.7d)
     if (to === 'battlefield' && opts.attachTo) n.attachedTo = opts.attachTo;   // an Aura enters attached (303.4)
     if (opts.x != null && (to === 'stack' || to === 'battlefield')) n.x = opts.x;
+    if (to === 'battlefield' && opts.bestowed) n.bestowed = true;   // a bestowed Aura spell becomes a bestowed Aura (702.103b)
+    if (from === 'stack' && to === 'battlefield') for (const e of g.effects) if (e.ids && e.ids.includes(id)) e.ids = e.ids.concat(nid);   // what an effect gave the spell stays with the permanent it becomes (400.7a)
     E.logEvent(g, { type: 'move', from, to, oldId: id, newId: nid, card: o.card, token: !!o.token, owner: o.owner, controller: o.controller, cause: opts.cause || null });
     return nid;
   };
