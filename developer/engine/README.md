@@ -39,6 +39,8 @@ The game state is plain data, so a game can be copied, saved or sent. Every deci
 - **What it knows:** only `E.imagine(g, p)`, that player's own view (`E.viewFor`). Hidden cards are blank. A test swaps the hidden cards at every decision and checks that it pictures the same game.
 - **How it decides:** it tries each legal play, target, mode and attack on a copy of the game as it knows it, lets the rules core carry it out, and scores the board (`E.gameValue`: life, permanents, cards in hand). Nothing is written for a single card, so it can play any card the engine reads.
 - **Written rules on top:** lands first; creatures that can't attack yet after combat; instants, flash and counterspells wait for another player's turn; chump blocks only to stay alive; enough blockers kept home.
+- **Attacks:** creatures are tried one at a time and in groups, because one good blocker can stop any single attacker but not several. When no permanent has died and no player has taken combat damage for several rounds, the attack counts for more and the counterattack for less, so a full board doesn't stand still.
+- **Speed:** while a copy is played on, nobody's options are worked out (`E.passing`), and a check that only looks at the board works it out once (`E.steady`). Wrap any new loop that looks at many permanents in `E.steady`.
 - **Limits:** each decision gets a fixed number of tries. It looks one play ahead, doesn't plan several turns, and doesn't guess what is in a hand.
 
 It works for two to four players. Against a simple player (casts its biggest spell, attacks with everything) with the same decks and seats swapped, it won 64 of 86 games.

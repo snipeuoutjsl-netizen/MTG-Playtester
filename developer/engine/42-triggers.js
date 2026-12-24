@@ -63,7 +63,8 @@
   const diedAsCreature = (g, ev) => { const l = g.lki[ev.oldId]; return !!(l && l.chars && l.chars.types.includes('creature')); };
 
   // Called for every event as it's logged (603.2).
-  E.matchTriggers = (g, ev) => {
+  E.matchTriggers = (g, ev) => E.steady(g, () => matchTriggers(g, ev));   // it only notes what triggers
+  const matchTriggers = (g, ev) => {
     if (ev.type === 'replaced' || ev.type === 'mana' || ev.type === 'look') return;
     const sources = [];
     if (g.zones.battlefield.length) { const all = E.allChars(g); for (const o of E.permanents(g)) sources.push({ id: o.id, controller: o.controller, abilities: all[o.id].abilities }); }

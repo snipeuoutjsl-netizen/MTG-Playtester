@@ -4,6 +4,7 @@
 
   // Replacement effects that could apply to an event now: from static abilities of permanents (614.1) and from resolved effects.
   function candidates(g, ev) {
+    if (ev.type === 'damage') return [];   // no replacement of damage is built yet (see fits)
     const out = [], all = E.allChars(g);
     for (const o of E.permanents(g)) for (const a of all[o.id].abilities) if (a.kind === 'static' && a.replace && fits(g, a.replace, ev, o, all)) out.push({ key: o.id + ':' + a.idx, r: a.replace, src: o.id, controller: o.controller });
     // "If a permanent dealt damage by ~ would die this turn, exile it instead."
@@ -135,7 +136,8 @@
   }
 
   // What an Aura could enchant (702.5): objects or players that match its enchant ability; "enchant" isn't targeting, so hexproof doesn't matter.
-  E.enchantOptions = (g, enchant, controller, auraId) => {
+  E.enchantOptions = (g, enchant, controller, auraId) => E.steady(g, () => enchantOptions(g, enchant, controller, auraId));
+  const enchantOptions = (g, enchant, controller, auraId) => {
     const out = [], f = enchant.filter;
     if (f.kind === 'player') { for (const pl of g.players) if (!pl.lost && !E.hasProtection(g, { player: pl.id }, { src: auraId }) && !(f.opponent && pl.id === controller)) out.push({ player: pl.id }); return out; }
     const all = E.allChars(g);

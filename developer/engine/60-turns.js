@@ -82,7 +82,7 @@
     if (step === 'declare attackers') yield* declareAttackers(g);
     if (step === 'declare blockers') yield* declareBlockers(g);
     if (step === 'combat damage') {
-      const fs = combatants(g).some(id => firstish(g, id));
+      const fs = E.steady(g, () => combatants(g).some(id => firstish(g, id)));
       if (fs) { yield* combatDamage(g, true); yield* E.priority(g); E.emptyPools(g); if (g.over) return; }   // 510.4
       yield* combatDamage(g, false);
     }
@@ -110,13 +110,15 @@
 
   // Priority (117): before a player receives priority, state-based actions are checked and triggered abilities go on the stack (117.5).
   // When every player passes in a row, the top of the stack resolves (117.4) or, with an empty stack, the step ends.
+  // E.passing: set while a copy of the game is played on with everyone passing, so what they could do needn't be worked out.
+  E.passing = false;
   E.priority = function* (g) {
     let passes = 0, refused = 0;
     g.turn.priority = g.turn.active;
     for (;;) {
       for (;;) { const a = yield* E.stateBasedActions(g); if (g.over) return; const b = yield* E.flushTriggers(g); if (g.over) return; if (!a && !b) break; }
       if (g.players[g.turn.priority].lost) g.turn.priority = next(g, g.turn.priority);   // a player who has left the game doesn't get priority, and isn't counted as passing (800.4)
-      const p = g.turn.priority, options = E.actions(g, p);
+      const p = g.turn.priority, options = E.passing ? [{ act: 'pass' }] : E.actions(g, p);
       const ch = yield { who: p, type: 'priority', options };
       if (!ch || ch.act === 'pass') {
         if (++passes >= E.livePlayers(g).length) {
@@ -177,15 +179,15 @@
     for (const dp of E.opponents(g, g.turn.active)) {
       const att = g.combat.attackers.filter(a => g.obj[a.id] && !g.obj[a.id].phasedOut).filter(a => (a.defender.player === dp) || (a.defender.obj != null && g.obj[a.defender.obj] && g.obj[a.defender.obj].controller === dp));
       if (!att.length) continue;
-      const mine = E.permanents(g).filter(o => o.controller === dp && !o.tapped && E.chars(g, o.id).types.includes('creature')).map(o => o.id);
+      const all = E.allChars(g), mine = E.permanents(g).filter(o => o.controller === dp && !o.tapped && all[o.id].types.includes('creature')).map(o => o.id);
       if (!mine.length) continue;
       const ans = yield { who: dp, type: 'declareBlockers', attackers: att.map(a => a.id), options: mine };
-      for (const b of Array.isArray(ans) ? ans : []) {
+      E.steady(g, () => { for (const b of Array.isArray(ans) ? ans : []) {   // they are all declared at once (509.1)
         const a = att.find(x => x.id === b.blocks);
         if (!a || !mine.includes(b.id) || g.combat.blockers.some(x => x.id === b.id)) throw E.fail('illegal block');
         const why = E.cantBlock(g, dp, a.id, b.id); if (why) throw E.fail(why);
         g.combat.blockers.push({ id: b.id, blocks: a.id }); a.blockedBy.push(b.id); a.blocked = true;
-      }
+      } });
     }
     for (const a of g.combat.attackers) if (a.blockedBy.length === 1 && E.hasKeyword(E.chars(g, a.id), 'menace')) throw E.fail('a creature with menace can\'t be blocked except by two or more creatures');   // 702.111b
     for (const b of g.combat.blockers) E.logEvent(g, { type: 'blocks', id: b.id, attacker: b.blocks });
@@ -193,13 +195,14 @@
 
   // 510.1-2: combat damage, all at once. In the first-strike step only first and double strikers deal damage; in the second, the rest and double strikers (510.4).
   function* combatDamage(g, firstStep) {
-    const deals = id => { const c = E.chars(g, id); if (!c) return false; const fs = E.hasKeyword(c, 'first strike'), ds = E.hasKeyword(c, 'double strike'); return firstStep ? fs || ds : ds || !fs || !g.combat.firstDone || !g.combat.dealtFirst.includes(id); };
+    const all = E.allChars(g), now = id => all[id] || E.chars(g, id);   // nothing changes until all of it is dealt
+    const deals = id => { const c = now(id); if (!c) return false; const fs = E.hasKeyword(c, 'first strike'), ds = E.hasKeyword(c, 'double strike'); return firstStep ? fs || ds : ds || !fs || !g.combat.firstDone || !g.combat.dealtFirst.includes(id); };
     if (firstStep) { g.combat.firstDone = true; g.combat.dealtFirst = []; }
     const hits = [];
     for (const a of g.combat.attackers) {
       if (!g.obj[a.id] || !deals(a.id)) continue;
       if (firstStep) g.combat.dealtFirst.push(a.id);
-      const c = E.chars(g, a.id), power = Math.max(0, c.power || 0); if (!power) continue;
+      const c = now(a.id), power = Math.max(0, c.power || 0); if (!power) continue;
       const blockers = a.blockedBy.filter(id => g.obj[id]);
       if (!a.blocked) { hits.push({ src: a.id, to: a.defender, n: power }); continue; }
       if (!blockers.length) { if (E.hasKeyword(c, 'trample')) hits.push({ src: a.id, to: a.defender, n: power }); continue; }   // 702.19d
@@ -215,7 +218,7 @@
     for (const b of g.combat.blockers) {
       if (!g.obj[b.id] || !g.obj[b.blocks] || !deals(b.id)) continue;
       if (firstStep) g.combat.dealtFirst.push(b.id);
-      const p = Math.max(0, E.chars(g, b.id).power || 0); if (p) hits.push({ src: b.id, to: { obj: b.blocks }, n: p });
+      const p = Math.max(0, now(b.id).power || 0); if (p) hits.push({ src: b.id, to: { obj: b.blocks }, n: p });
     }
     for (const h of hits) if (h.to.player == null || !g.players[h.to.player].lost) yield* E.dealDamage(g, h.src, h.to, h.n, { combat: true });
   }

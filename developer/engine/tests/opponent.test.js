@@ -107,6 +107,22 @@ async function most() {
     const g = game({ p0: { life: 1, battlefield: cards(3, 'Grizzly Bears'), library: cards(9, 'Forest') }, p1: { life: 4, battlefield: ['Serra Angel'], library: cards(9, 'Forest') } });
     eq(attack(g, 0), cards(3, 'Grizzly Bears'));
   });
+  // Both boards are ones where trying creatures one at a time attacked with nothing.
+  await T('wall', 'one good blocker doesn\'t keep the others at home: creatures that do nothing alone attack together', () => {
+    const g = game({ p0: { life: 40, battlefield: cards(2, 'Craw Wurm').concat('Hill Giant', 'Grizzly Bears'), library: cards(9, 'Forest') }, p1: { life: 40, battlefield: ['Darksteel Myr', 'Hill Giant', 'Hill Giant'], library: cards(9, 'Forest') } });
+    eq(attack(g, 0), ['Craw Wurm', 'Craw Wurm']);
+  });
+  await T('standstill', 'it waits while waiting is safer, but not for ever: after many turns in which nothing died and no one was hit, it attacks', () => {
+    const at = turn => attack(game({ turn, p0: { battlefield: cards(2, 'Centaur Courser').concat('Craw Wurm', 'Hill Giant', 'Hill Giant'), library: cards(9, 'Forest') }, p1: { battlefield: ['Darksteel Myr', 'Giant Spider', 'Hill Giant', 'Wall of Stone'], library: cards(9, 'Forest') } }), 0).length;
+    eq([at(2), at(60) > 2], [0, true]);
+  });
+  await T('big board', 'one check of a board with many permanents and Auras works the board out a fixed number of times, not once for each permanent', () => {
+    const count = n => {
+      const g = game({ p0: { battlefield: cards(n, 'Grizzly Bears').concat(cards(3, 'Holy Strength')) }, p1: {} }), bear = find(g, 'Grizzly Bears'); for (const o of E.permanents(g)) if (o.card === 'Holy Strength') o.attachedTo = { obj: bear };
+      let k = 0; const was = E.steadyChars; E.steadyChars = (g2, make) => was(g2, () => { k++; return make(); }); try { E.run(g, E.stateBasedActions(g), { any: player() }); } finally { E.steadyChars = was; } return k;
+    };
+    eq(count(60), count(5)); ok(count(60) <= 3, count(60) + ' times');
+  });
   await T('block', 'it takes a good block, turns down a bad one, and gives up a creature only to stay alive', () => {
     const at = (life, mine, theirs) => { const g = game({ active: 1, p0: { life, battlefield: mine, library: cards(9, 'Forest') }, p1: { battlefield: [theirs], library: cards(9, 'Forest') } }); return block(g, 0, [find(g, theirs, 1, 'battlefield')]); };
     eq([at(20, ['Hill Giant'], 'Grizzly Bears'), at(20, ['Grizzly Bears'], 'Hill Giant'), at(3, ['Grizzly Bears'], 'Hill Giant')], [['Hill Giant > Grizzly Bears'], [], ['Grizzly Bears > Hill Giant']]);

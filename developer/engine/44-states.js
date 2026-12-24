@@ -17,8 +17,7 @@
   const cantCastBase = E.cantCast; E.cantCast = (g, p) => cantCastBase(g, p) || E.staticsWith(g, 'opponentsCantCastYourTurn').some(x => x.controller !== p && g.turn.active === x.controller);
 
   // Ascend on a permanent (702.131b): with ten or more permanents you get the city's blessing at once, for the rest of the game.
-  E.checkBlessing = g => {
-    let all = null;
+  E.checkBlessing = (g, all = null) => {
     for (const p of g.players) if (!p.blessing && !p.lost) { const mine = E.permanents(g).filter(o => o.controller === p.id); if (mine.length >= 10 && mine.some(o => E.hasKeyword((all = all || E.allChars(g))[o.id], 'ascend'))) { p.blessing = true; E.logEvent(g, { type: 'blessing', player: p.id }); } }
   };
 

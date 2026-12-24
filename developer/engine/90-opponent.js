@@ -13,10 +13,11 @@
   // The game as player p can picture it: cards they can't see are blank. They know their own deck, so the cards of it they haven't seen
   // are put in their library in an order that says nothing about the real one.
   E.imagine = (g, p) => {
-    const v = E.viewFor(g, p); v.cards[HIDDEN] = UNKNOWN; v.seed = 1;
-    const recent = v.turn.n - 2;
-    v.log = v.log.filter(e => e.turn > recent || e.type === 'turn');
-    for (const id in v.lki) { const l = v.lki[id]; if (l.turn < recent) delete v.lki[id]; else if (l.hidden) v.lki[id] = { id: +id, card: HIDDEN, token: null, counters: {}, owner: 0, controller: 0, zone: 'library', turn: v.turn.n, chars: E.clone(FACE) }; }
+    // Only the last turns' history is needed, so only that is copied; every card shown to everyone earlier is still known.
+    const recent = g.turn.n - 2, lki = {}; for (const id in g.lki) if (!(g.lki[id].turn < recent)) lki[id] = g.lki[id];
+    const v = E.viewFor(Object.assign({}, g, { log: g.log.filter(e => e.turn > recent || e.type === 'turn'), lki }), p); v.cards[HIDDEN] = UNKNOWN; v.seed = 1;
+    for (const e of g.log) if (e.type === 'move' && e.card && E.PUBLIC_ZONES.includes(e.to) && !v.cards[e.card] && g.cards[e.card]) v.cards[e.card] = g.cards[e.card];
+    for (const id in v.lki) { const l = v.lki[id]; if (l.hidden) v.lki[id] = { id: +id, card: HIDDEN, token: null, counters: {}, owner: 0, controller: 0, zone: 'library', turn: v.turn.n, chars: E.clone(FACE) }; }
     for (const id in v.obj) if (v.obj[id].hidden) v.obj[id] = Object.assign({ card: HIDDEN, token: null, face: 0, tapped: false, counters: {}, damage: 0, deathtouched: false, ts: 0, controlSince: 0, enteredTurn: 0, attachedTo: null, seen: [], phasedOut: false }, v.obj[id]);
     const mine = g.players[p].zones.library.filter(id => v.obj[id].card === HIDDEN), names = mine.map(id => g.obj[id].card).sort();
     let k = 7; for (let i = names.length - 1; i > 0; i--) { k = (k * 48271) % 2147483647; const j = k % (i + 1); [names[i], names[j]] = [names[j], names[i]]; }
@@ -98,7 +99,7 @@
 
   function quickTargets(g, q) {
     const p = q.who, top = topAbility(g), hurt = q.spec === 'enchant' ? false : top ? harmful(top.ab.effect) : true;
-    const score = r => (ownerOf(g, r) === p) === hurt ? -refWorth(g, p, r) : refWorth(g, p, r);
+    const known = new Map(q.options.map(r => [r, (ownerOf(g, r) === p) === hurt ? -refWorth(g, p, r) : refWorth(g, p, r)])), score = r => known.get(r);
     const list = q.options.slice().sort((a, b) => score(b) - score(a)), out = [];
     for (const r of list) { if (out.length >= q.max || (out.length >= q.min && score(r) < 0)) break; out.push(r); }
     return out;
@@ -106,7 +107,7 @@
 
   const LEAST = /^(discard|sacrifice|exile to|exile from your|exile one you|tap to pay|return to its owner|put on the bottom|the creature that gets the -1|collect evidence)/;
   function quickCards(g, q) {
-    const p = q.who, w = id => (q.keepType || /^(legend|keep)/.test(q.why) ? permanentWorth(g.obj[id], E.chars(g, id)) : cardWorth(g, p, id)), up = q.from.slice().sort((a, b) => w(a) - w(b)), down = up.slice().reverse();
+    const p = q.who, known = new Map(q.from.map(id => [id, q.keepType || /^(legend|keep)/.test(q.why) ? permanentWorth(g.obj[id], E.chars(g, id)) : cardWorth(g, p, id)])), w = id => known.has(id) ? known.get(id) : cardWorth(g, p, id), up = q.from.slice().sort((a, b) => w(a) - w(b)), down = up.slice().reverse();
     if (q.orOne && q.orOne.length) return [q.orOne.slice().sort((a, b) => w(a) - w(b))[0]];   // one card of the kind that's enough
     if (q.total && q.total.atLeast != null) { const out = []; let sum = 0; for (const id of up.slice().sort((a, b) => E.chars(g, b).manaValue - E.chars(g, a).manaValue)) { if (sum >= q.total.atLeast) break; out.push(id); sum += E.chars(g, id).manaValue; } return out; }
     if (q.total != null) { const out = []; let left = q.total; for (const id of down) { const mv = E.chars(g, id).manaValue; if (out.length < q.max && mv <= left) { out.push(id); left -= mv; } } return out; }
@@ -224,7 +225,9 @@
   function crowd(first) { let n = 0; return { any: (g, q) => { if (++n > 400) throw E.fail('too long'); const a = first ? first(g, q) : undefined; return a === undefined ? E.quickAnswer(g, q) : a; } }; }
 
   // Lets the stack resolve, and a combat already begun run through its damage.
-  function settle(s, first) {
+  const passing = f => { const was = E.passing; E.passing = true; try { return f(); } finally { E.passing = was; } };
+  const settle = (s, first) => passing(() => resolveAll(s, first));
+  function resolveAll(s, first) {
     const d = crowd(first), at = s.turn.stepIndex;
     E.run(s, E.priority(s), d);
     if (s.combat && s.combat.attackers.length) for (let k = at + 1; k <= 7 && !s.over; k++) {
@@ -405,15 +408,31 @@
     }
     const life = s.players[p].life; return worst >= life ? 60 : worst * (life - worst < 8 ? 0.6 : 0.25);
   }
+  // How long the board has stood still: 0 while permanents die or players take combat damage, up to 1 when neither has happened for several rounds.
+  function stalled(g) {
+    let last = 0; for (let i = g.log.length - 1; i >= 0; i--) { const e = g.log[i]; if (e.type === 'lose' || (e.type === 'damage' && e.combat && e.to.player != null) || (e.type === 'move' && e.from === 'battlefield' && e.to === 'graveyard')) { last = e.turn; break; } }
+    const round = E.livePlayers(g).length; return Math.max(0, Math.min(1, (g.turn.n - Math.max(last, 5 * round) - round) / (4 * round)));
+  }
   function chooseAttack(mem, g, q) {
-    const p = q.who, im = E.imagine(g, p);
-    const value = list => attempt(mem, () => { const s = E.fork(im); s.combat = { attackers: [], blockers: [] }; s.turn.priority = p; E.setAttack(s, list, q.options, q.defenders); settle(s); return E.gameValue(s, p) - danger(s, p); });
+    const p = q.who, im = E.imagine(g, p), still = stalled(g);
+    // When nothing happens for rounds, waiting is worth less: what the attack does to the others counts for more, and the counterattack for less.
+    const force = (s, who) => (s.players[who].lost ? 0 : lifeWorth(s.players[who].life) + myCreatures(s, who).reduce((n, o) => n + creatureWorth(E.chars(s, o.id)), 0)), before = still ? E.opponents(im, p).map(x => [x, E.steady(im, () => force(im, x))]) : [];
+    const value = list => attempt(mem, () => {
+      const s = E.fork(im); s.combat = { attackers: [], blockers: [] }; s.turn.priority = p; E.setAttack(s, list, q.options, q.defenders); settle(s);
+      const d = danger(s, p), hurt = still && !s.over ? E.steady(s, () => before.reduce((n, [x, f]) => n + f - force(s, x), 0)) : 0;
+      return E.gameValue(s, p) - (d >= 60 ? d : d * (1 - 0.7 * still)) + still * hurt;
+    });
     let bestList = [], v = value([]); if (v == null) return [];
     for (const d of q.defenders.slice().sort((a, b) => (a.player != null ? im.players[a.player].life : 0) - (b.player != null ? im.players[b.player].life : 0))) {
       const order = q.options.slice().sort((a, b) => (E.chars(im, b).power || 0) - (E.chars(im, a).power || 0)).slice(0, 12), taken = new Set(bestList.map(a => a.id));
       const all = bestList.concat(q.options.filter(id => !taken.has(id)).map(id => ({ id, defender: d }))), va = value(all);
       let list = bestList, lv = v;
-      for (const id of order) { if (taken.has(id)) continue; const more = list.concat({ id, defender: d }), x = value(more); if (x != null && x > lv + 0.05) { list = more; lv = x; } }
+      const add = () => { for (const id of order) { if (list.some(a => a.id === id)) continue; const more = list.concat({ id, defender: d }), x = value(more); if (x != null && x > lv + 0.05) { list = more; lv = x; } } };
+      add();
+      // One attacker alone may do nothing against a good blocker where several together get through: the strongest two, three and so on are tried as a group.
+      const fresh = order.filter(id => !taken.has(id)); let group = null;
+      for (const n of [2, 3, 4, 6, 8, 12]) if (n <= fresh.length) { const l = bestList.concat(fresh.slice(0, n).map(id => ({ id, defender: d }))), x = value(l); if (x != null && x > (group ? group.x : lv) + 0.05) group = { l, x }; }
+      if (group) { list = group.l; lv = group.x; add(); }
       if (va != null && va > lv + 0.05) {   // everyone together, then leave home those that needn't go
         list = all; lv = va; for (const id of order.slice().reverse()) { if (taken.has(id)) continue; const fewer = list.filter(a => a.id !== id), x = value(fewer); if (x != null && x > lv + 0.05) { list = fewer; lv = x; } }
       }
@@ -423,13 +442,13 @@
   }
   function chooseBlocks(mem, g, q) {
     const p = q.who, im = E.imagine(g, p);
-    const value = list => attempt(mem, () => {
+    const value = list => attempt(mem, () => passing(() => {
       const s = E.fork(im); let used = false; s.combat.blockers = []; for (const a of s.combat.attackers) { a.blockedBy = []; a.blocked = false; }
       E.run(s, E.runStep(s, 'combat', 'declare blockers', s.turn.stepIndex), crowd((g2, q2) => { if (!used && q2.type === 'declareBlockers' && q2.who === p) { used = true; return list; } return undefined; }));
       s.turn.step = 'combat damage'; s.turn.stepIndex = 7; if (s.combat && s.combat.attackers.length && !s.over) E.run(s, E.runStep(s, 'combat', 'combat damage', 7), crowd());
       return E.gameValue(s, p);
-    });
-    let list = quickBlocks(im, q), v = value(list), none = value([]); if (v == null || (none != null && none > v)) { list = []; v = none; }
+    }));
+    let list = E.steady(im, () => quickBlocks(im, q)), v = value(list), none = value([]); if (v == null || (none != null && none > v)) { list = []; v = none; }
     for (let round = 0, tries = 0; round < 3 && tries < 60; round++) {
       let better = null;
       for (const b of q.options) for (const a of [null].concat(q.attackers)) {
