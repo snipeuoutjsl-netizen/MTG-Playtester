@@ -103,7 +103,8 @@
 
   // ---- targets (115) ----
   // Can `ref` be a target of `spec` for this source? Checked when targets are chosen (601.2c) and again on resolution (608.2b).
-  E.targetLegal = (g, spec, ref, ctx) => {
+  E.targetLegal = (g, spec, ref, ctx) => E.steady(g, () => targetLegal(g, spec, ref, ctx));
+  const targetLegal = (g, spec, ref, ctx) => {
     const f = spec.filter.group ? Object.assign({}, spec.filter, { group: E.fixGroup(g, ctx, spec.filter.group) }) : spec.filter; if (spec.filter.group && !f.group) return false;
     if (ref.player != null) {
       const p = g.players[ref.player]; if (!p || p.lost) return false;
@@ -652,15 +653,15 @@
   // Damage (120). Damage to a player is life loss, to a planeswalker removes loyalty, to a creature is marked on it. Lifelink: 702.15b.
   E.dealDamage = function* (g, srcId, ref, n, opts) {
     if (n <= 0) return;
-    const src = E.lookup(g, srcId), sc = src ? src.chars : null;
+    const all = E.allChars(g), src = E.steady(g, () => E.lookup(g, srcId), all), sc = src ? src.chars : null;
     let ev = { type: 'damage', src: srcId, srcController: src ? src.controller : null, to: ref, n, combat: !!opts.combat };
     ev = yield* E.replaceEvent(g, ev); if (!ev || ev.n <= 0) return;
     // Prevention (615): protection prevents the damage (702.16e) unless damage can't be prevented (615.12).
-    if (E.hasProtection(g, ref, { src: srcId, srcLki: src }) && !E.damageCantBePrevented(g)) { E.logEvent(g, { type: 'prevented', src: srcId, to: ref, n: ev.n, combat: ev.combat }); return; }
+    if (E.steady(g, () => E.hasProtection(g, ref, { src: srcId, srcLki: src }), all) && !E.damageCantBePrevented(g)) { E.logEvent(g, { type: 'prevented', src: srcId, to: ref, n: ev.n, combat: ev.combat }); return; }
     if (ref.player != null) { E.loseLife(g, ref.player, ev.n, true); if (ev.combat) E.commanderHit(g, ref.player, src, ev.n); }
     else {
       const o = g.obj[ref.obj]; if (!o || o.zone !== 'battlefield') return;
-      const c = E.chars(g, o.id);
+      const c = all[o.id] || E.chars(g, o.id);
       if (c.types.includes('planeswalker')) o.counters.loyalty = Math.max(0, (o.counters.loyalty || 0) - ev.n);
       if (c.types.includes('creature')) { o.damage += ev.n; if (sc && E.hasKeyword(sc, 'deathtouch')) o.deathtouched = true; }
     }

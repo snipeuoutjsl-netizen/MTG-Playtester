@@ -285,7 +285,8 @@
 
   // Every legal choice for a target: players, and objects in the zone the target asks for. A spell or ability never targets itself (115.5);
   // "another" or "other" also leaves out its source.
-  E.targetOptions = (g, spec, ctx) => {
+  E.targetOptions = (g, spec, ctx) => E.steady(g, () => targetOptions(g, spec, ctx));
+  const targetOptions = (g, spec, ctx) => {
     const out = [];
     for (const pl of g.players) if (!pl.lost && E.targetLegal(g, spec, { player: pl.id }, ctx)) out.push({ player: pl.id });
     const zone = spec.filter.kind === 'spell' || spec.filter.kind === 'stack' ? 'stack' : spec.filter.kind === 'card' ? spec.filter.zone : 'battlefield';

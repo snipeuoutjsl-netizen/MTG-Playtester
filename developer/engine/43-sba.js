@@ -13,13 +13,14 @@
   };
 
   function* once(g) {
-    let did = false; E.checkBlessing(g);
+    let did = false;
     // 704.5a life 0 or less, 704.5b drew from an empty library, 704.5c ten poison counters
     for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10 || E.commanderLethal(p))) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : p.poison >= 10 ? 'poison' : 'commander damage'); did = true; }
     if (g.over) return true;
     // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
     for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack' && !E.prepareCopyStays(g, o)) { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
-    const all = E.allChars(g), dies = [], pwDies = [], legends = {};
+    let all = E.allChars(g); const blessed = g.players.map(p => p.blessing).join(); E.checkBlessing(g, all); if (g.players.map(p => p.blessing).join() !== blessed) all = E.allChars(g);   // what depends on the city's blessing changes at once
+    const dies = [], pwDies = [], legends = {};
     for (const o of E.permanents(g)) {
       const c = all[o.id];
       if (c.types.includes('creature')) {
@@ -30,13 +31,14 @@
       if (c.supertypes.includes('legendary')) { const k = o.controller + '|' + c.name; (legends[k] = legends[k] || []).push(o.id); }
     }
     // 704.5m: an Aura attached to an illegal object or player, or to nothing, goes to its owner's graveyard (303.4c-d)
-    for (const o of E.permanents(g)) {
-      const c = all[o.id]; if (!c.subtypes.includes('Aura') || !c.types.includes('enchantment')) continue;
+    const auras = E.permanents(g).filter(o => all[o.id].subtypes.includes('Aura') && all[o.id].types.includes('enchantment')), fits = E.steady(g, () => new Map(auras.map(o => { const k = all[o.id].abilities.find(a => a.kind === 'keyword' && a.name === 'enchant'); return [o.id, k && o.attachedTo ? E.enchantOptions(g, k, o.controller, o.id) : []]; })), all);
+    for (const o of auras) {
+      const c = all[o.id];
       const enchant = c.abilities.find(a => a.kind === 'keyword' && a.name === 'enchant');
       const at = o.attachedTo;
       let legal = !!(at && enchant) && !c.types.includes('creature');
-      if (legal && at.obj != null) { const t = g.obj[at.obj]; legal = !!t && t.zone === 'battlefield' && t.id !== o.id && E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.obj === t.id); }
-      if (legal && at.player != null) legal = E.enchantOptions(g, enchant, o.controller, o.id).some(r => r.player === at.player);
+      if (legal && at.obj != null) { const t = g.obj[at.obj]; legal = !!t && t.zone === 'battlefield' && t.id !== o.id && fits.get(o.id).some(r => r.obj === t.id); }
+      if (legal && at.player != null) legal = fits.get(o.id).some(r => r.player === at.player);
       if (!legal && o.bestowed) { o.bestowed = false; o.attachedTo = null; E.logEvent(g, { type: 'unattach', id: o.id }); did = true; }   // 702.103f: it stays, as a creature again
       else if (!legal) dies.push(o.id);
     }

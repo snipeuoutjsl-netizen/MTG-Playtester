@@ -17,9 +17,9 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     const x = {}; for (const k in o) x[k] = SHARED.has(k) ? o[k] : copy(o[k]); return x;
   };
   E.fork = g => { const x = {}; for (const k in g) x[k] = k === 'cards' ? g.cards : k === 'log' ? g.log.slice() : k === 'lki' ? Object.assign({}, g.lki) : copy(g[k]); return x; };
-  // While f looks at a game without changing it, what each permanent is gets worked out only once.
+  // While f looks at a game without changing it, what each permanent is gets worked out only once (all: when that is known already).
   let still = null;
-  E.steady = (g, f) => { if (still && still.g === g) return f(); const was = still; still = { g, all: null }; try { return f(); } finally { still = was; } };
+  E.steady = (g, f, all = null) => { if (still && still.g === g) return f(); const was = still; still = { g, all }; try { return f(); } finally { still = was; } };
   E.steadyChars = (g, make) => (still && still.g === g ? still.all || (still.all = make()) : make());
   E.fail = (msg, extra) => { const e = new Error(msg); e.engine = true; if (extra) Object.assign(e, extra); return e; };
 

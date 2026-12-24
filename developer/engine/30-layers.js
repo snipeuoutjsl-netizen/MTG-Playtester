@@ -26,8 +26,15 @@
 
   // What an object is before any continuous effect (613.1): its copiable values, with layer 1 (copy effects) already in them.
   // A face's abilities with their numbers, worked out once per face. They are never changed, only listed, added to or left out.
-  const lists = new WeakMap();
-  const numbered = f => { let l = lists.get(f); if (!l) lists.set(f, l = (f.abilities || []).map((a, i) => Object.freeze(Object.assign({}, a, { idx: i })))); return l.slice(); };
+  const faces = new WeakMap();
+  const facts = f => {
+    let x = faces.get(f); if (x) return x;
+    const list = (f.abilities || []).map((a, i) => Object.freeze(Object.assign({}, a, { idx: i })));
+    x = { list, layered: list.filter(a => a.kind === 'static' && a.layers), dash: list.some(a => a.kind === 'keyword' && a.name === 'dash'), power: num(f.power), toughness: num(f.toughness), loyalty: num(f.loyalty) };
+    faces.set(f, x); return x;
+  };
+  // The face whose abilities an object has before any continuous effect; none for an ability, or a split card outside the stack.
+  const ownFace = (g, o) => { if (o.ability) return null; if (o.copy) return o.copy; const fi = E.faceIndex(g, o); return fi === 'both' ? null : E.def(g, o).faces[fi]; };
   E.baseChars = (g, o) => {
     if (o.ability) return { name: o.ability.name, names: [], cost: null, manaValue: 0, colors: [], types: [], supertypes: [], subtypes: [], power: null, toughness: null, loyalty: null, abilities: [] };   // 113.7
     const def = E.def(g, o);
@@ -36,12 +43,12 @@
       return { name: fs.map(f => f.name).join(' // '), names: fs.map(f => f.name), cost, manaValue: E.manaValue(cost), colors: E.COLORS.filter(c => fs.some(f => f.colors.includes(c))),
         types: [...new Set([].concat(...fs.map(f => f.types)))], supertypes: [], subtypes: [...new Set([].concat(...fs.map(f => f.subtypes)))], power: null, toughness: null, loyalty: null, abilities: [] };
     }
-    const f = o.copy ? o.copy : def.faces[E.faceIndex(g, o)];
+    const f = o.copy ? o.copy : def.faces[E.faceIndex(g, o)], known = facts(f);
     // 712.6d: a double-faced card with its back face up has the mana value of its front face.
     const mvCost = !o.copy && E.isDoubleFaced(def) && E.faceIndex(g, o) === 1 ? def.faces[0].cost : f.cost;
     const c = { name: f.name, names: [f.name], cost: f.cost, manaValue: E.manaValue(mvCost, o.zone === 'stack' ? o.x : 0), colors: f.colors.slice(), types: f.types.slice(),
-      supertypes: f.supertypes.slice(), subtypes: f.subtypes.slice(), power: num(f.power), toughness: num(f.toughness), loyalty: num(f.loyalty),
-      abilities: numbered(f) };
+      supertypes: f.supertypes.slice(), subtypes: f.subtypes.slice(), power: known.power, toughness: known.toughness, loyalty: known.loyalty,
+      abilities: known.list.slice() };
     const prep = !o.copy && def.layout === 'prepare' ? def.faces[1] : f.prepare; if (prep) c.prepare = prep;
     if (o.bestowed) {   // 702.103b: an Aura enchantment with enchant creature, and not a creature
       c.types = c.types.filter(t => t !== 'creature'); c.subtypes = c.subtypes.filter(s => E.subtypeTypes(s).some(t => c.types.includes(t))).concat('Aura'); c.power = c.toughness = null;
@@ -58,14 +65,15 @@
   // Every continuous effect that applies now: static abilities of permanents on the battlefield (611.3) and effects from resolved spells and abilities (611.2).
   E.continuousEffects = g => {
     const out = [];
-    for (const o of E.permanents(g)) {
-      const abs = E.baseChars(g, o).abilities;
-      for (const a of abs) if (a.kind === 'static' && a.layers) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: o.ts, cda: !!a.cda, abIdx: a.idx }, L));
+    const perms = E.permanents(g);
+    for (const o of perms) {
+      const f = ownFace(g, o), own = f && facts(f); if (!own) continue;
+      for (const a of own.layered) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: o.ts, cda: !!a.cda, abIdx: a.idx }, L));
       // Dash (702.109a): "As long as this permanent's dash cost was paid, it has haste." What was paid stays with the permanent, not with its copies.
-      if (o.cast && o.cast.alt === 'dash' && abs.some(a => a.kind === 'keyword' && a.name === 'dash'))
+      if (o.cast && o.cast.alt === 'dash' && own.dash)
         out.push({ src: o.id, controller: o.controller, ts: o.ts, self: true, layer: '6', op: { addAbilities: [{ kind: 'keyword', name: 'haste' }] } });
     }
-    for (const o of E.permanents(g)) for (const k of E.KEYWORD_COUNTERS) if (o.counters[k] > 0) out.push({ src: o.id, controller: o.controller, ts: (o.counterTs || {})[k] || 0, ids: [o.id], layer: '6', op: { addAbilities: [{ kind: 'keyword', name: k }] } });
+    for (const o of perms) for (const k in o.counters) if (o.counters[k] > 0 && E.KEYWORD_COUNTERS.includes(k)) out.push({ src: o.id, controller: o.controller, ts: (o.counterTs || {})[k] || 0, ids: [o.id], layer: '6', op: { addAbilities: [{ kind: 'keyword', name: k }] } });
     for (const e of g.effects) out.push(e);
     return out;
   };
@@ -80,7 +88,7 @@
   };
   E.allChars = g => E.steadyChars(g, () => applyLayers(g, E.permanents(g), E.continuousEffects(g).concat(...E.permanents(g).map(p => E.ownCdas(g, p)))));
 
-  E.ownCdas = (g, o) => { const out = []; for (const a of E.baseChars(g, o).abilities) if (a.kind === 'static' && a.cda) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: 0, cda: true, self: true, abIdx: a.idx }, L)); return out; };
+  E.ownCdas = (g, o) => { const out = []; const f = ownFace(g, o); if (f) for (const a of facts(f).layered) if (a.cda) for (const L of a.layers) out.push(Object.assign({ src: o.id, controller: o.controller, ts: 0, cda: true, self: true, abIdx: a.idx }, L)); return out; };
 
   function applyLayers(g, objs, effects) {
     const w = {};
