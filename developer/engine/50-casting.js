@@ -152,7 +152,7 @@
       if (!cost) throw E.fail('it has no cost that can be paid');
       // 601.2b: kicker is an additional cost the player chooses to pay or not (702.33)
       const kick = keyword(f.abilities, 'kicker'); let extra = []; const tax = from === 'command' ? E.commanderTax(snap, id) : 0;
-      if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
+      if (kick && (yield { who: p, type: 'yesNo', why: 'pay the kicker cost ' + kick.cost.mana.map(x => '{' + x + '}').join(''), kicker: true, more: kick.cost.mana.slice() })) { o.cast.kicked = true; extra = kick.cost.mana.slice(); }
       if (tax) extra.push(String(tax));   // 903.8: an additional cost, whichever way it's cast
       const rep = keyword(f.abilities, 'replicate');   // 702.56a: any number of times
       if (rep) { const n = yield { who: p, type: 'chooseNumber', min: 0, max: null, why: 'how many times to pay the replicate cost' }; if (!(Number.isInteger(n) && n >= 0)) throw E.fail('choose a whole number'); if (n) { o.cast.replicated = n; for (let i = 0; i < n; i++) extra.push(...rep.cost.mana); } }
@@ -230,7 +230,7 @@
       if (a.mana) { yield* E.activateManaAbility(g, p, id, idx); return { ok: true }; }
       if (!loyaltyOk(g, p, src, a)) throw E.fail('a loyalty ability: once a turn, at sorcery speed (606.3)');
       const aid = E.makeObject(g, { card: src.card, owner: p, zone: 'stack' }), o = g.obj[aid];
-      o.ability = { kind: 'activated', name: c.name, src: id, effect: a.effect, targets: a.targets, srcLki: E.lookup(g, id) };
+      o.ability = { kind: 'activated', name: c.name, said: a.said, src: id, effect: a.effect, targets: a.targets, srcLki: E.lookup(g, id) };
       o.madeSeq = g.seq;
       if (!E.canPayNonMana(g, src, c, a.cost)) throw E.fail('its cost can\'t be paid');   // e.g. not enough loyalty (606.6)
       if (!(yield* E.chooseModesAndTargets(g, o, a, p, { src: id }))) throw E.fail('it has no legal targets');
@@ -256,7 +256,7 @@
       const min = more ? more.n : modal.nPaid && o.cast && o.cast.extraPaid ? modal.nPaid : modal.n, max = Math.max(min, more ? more.max : modal.max || 0);   // "If this spell's additional cost was paid, choose both instead."; spree: one or more
       // a mode whose targets can't be chosen can't be chosen either (601.2c, 603.3c)
       const legal = modal.modes.map((_, i) => i).filter(i => (ab.targets || []).every(t => t.mode !== i || !t.min || E.targetOptions(g, t, ctx).length >= t.min)); if (legal.length < min) return false;
-      const ans = yield Object.assign({ who: p, type: 'chooseModes', count: min, max, legal, of: modal.modes.length, why: 'choose ' + min + (max > min ? ' or more' : '') }, modal.costs ? { costs: modal.costs } : {});
+      const ans = yield Object.assign({ who: p, type: 'chooseModes', count: min, max, legal, of: modal.modes.length, why: 'choose ' + min + (max > min ? ' or more' : '') }, modal.say ? { say: modal.say } : {}, modal.costs ? { costs: modal.costs } : {});
       const ms = Array.isArray(ans) ? ans : [];
       if (ms.some(m => m >= 0 && m < modal.modes.length && !legal.includes(m))) throw E.fail('that mode has no legal targets');
       if (ms.length < min || ms.length > max || new Set(ms).size !== ms.length || ms.some(m => !(m >= 0 && m < modal.modes.length))) throw E.fail('choose ' + min + ' different modes');   // 700.2d

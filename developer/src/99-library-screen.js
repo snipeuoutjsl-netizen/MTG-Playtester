@@ -90,6 +90,7 @@ function drawLibraryScreen(el) {
         h('div', { class: 'lib-head-go' },
           btn('▶  Begin goldfish', () => { libTouch(libSel); beginWith(libSel); }, 'gold big', 'Shuffle up and draw an opening hand with this deck'),
           h('label', { class: 'lib-chk small' }, h('input', { type: 'checkbox', checked: onPlay, onchange: e => { if (playChk) { playChk.checked = e.target.checked; playChk.dispatchEvent(new Event('change')); } } }), h('span', { text: 'I go first (on the play)' })),
+          btn('Play a full game', () => openFullGame(libSel), 'ghost big', 'A whole game by the full rules, against one to three computer opponents'),
           inGame ? btn(`Continue: ${state.deckName}`, () => closeHall(true), 'ghost', 'Back to the game in progress (Esc)') : null)),
       h('section', { class: 'lib-panel lib-profile', 'aria-label': 'Deck profile' },
         h('div', { class: 'lib-cap', text: 'Deck profile' }),

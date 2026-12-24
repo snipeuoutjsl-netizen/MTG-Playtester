@@ -7,6 +7,7 @@ const PARTS = {
   commander4: [['COMMANDER, FOUR PLAYERS', './commander.test.js', 'four']],
   opponent: [['THE COMPUTER OPPONENT', './opponent.test.js', 'rest']],
   table: [['THE SHARED GAME', './table.test.js']],
+  screen: [['WHAT THE SCREEN SHOWS AND ASKS', './screen.test.js']],
   four: [['THE COMPUTER OPPONENT, FOUR PLAYERS', './opponent.test.js', 'four']]
 };
 const one = process.argv[2];

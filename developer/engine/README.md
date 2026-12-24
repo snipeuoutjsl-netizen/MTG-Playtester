@@ -1,6 +1,6 @@
 # The new rules engine
 
-This folder holds the new rules engine described in the design doc "Card translator: engine design" (agreed 16 December 2026). It isn't part of `app.js` yet. The old engine in `src/` keeps running until this one passes the release bar: the 100 most played cards in Standard and in Modern, all proven.
+This folder holds the new rules engine described in the design doc "Card translator: engine design" (agreed 16 December 2026). `build-src.js` builds it into `app.js` as one function, `ENGINE_CODE`. The app's **full game** (`src/98-full-game.js`, v0.99.174) runs on it, in a background worker; the goldfish table does not use it. The old engine in `src/` keeps running the goldfish table until this one passes the release bar: the 100 most played cards in Standard and in Modern, all proven.
 
 Run the checks with `node developer/engine/tests/run.js`. They also run in `developer/tests/run-checks.js`. Card text comes from the local `developer/tests/behaviour-cards.json`, made by `build-behaviour.py`. Card text is never committed.
 
@@ -29,8 +29,14 @@ The files are joined in name order, like `src/`.
 | `80-view.js` | Board view | What the board shows for each object: its values now, after every effect (a `*` power shows its number, added types, copies, the face that is up), with the printed values so changes can be marked |
 | `90-opponent.js` | Computer opponent | Answers every request for one seat (`E.opponent(seat)` is a decider for `E.run`), by written strategy rules |
 | `95-table.js` | Shared game | The referee for a game between several seats: each seat's view, answers, refusals, conceding, saving |
+| `97-screen.js` | The screen | `E.screen(view, defs)`: everything a screen shows for one seat, in plain data and words (cards with their values now, what is asked, the actions with the card's own words, the log). `E.autoAnswer`: what a device answers by itself (paying, forced choices, passing when nothing can be done) |
+| `98-solo.js` | One person against computers | `E.solo(setup, defs, saved)`: a table played one step at a time, so a screen can show each thing as it happens |
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
+
+## The screen
+
+`E.screen` works only from what a seat is sent (`E.tableView`), so the same screen can serve a game against the computer and a game over the internet. Each ability keeps the line of text it was read from (`said`), which is what its button and its entry on the stack show. When the game stops for a person is decided in `E.autoAnswer`: always in their first main phase, for attacks and blocks, and otherwise only when they could pay for something; `how.stops` adds steps to stop at. `tests/screen.test.js` plays whole games with a stand-in person who sees nothing but the screen; `../tests/full-game.js` plays them by clicking in a real browser.
 
 ## The computer opponent
 

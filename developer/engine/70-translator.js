@@ -1450,8 +1450,10 @@
     const lines = E.prepareText(face.text, names), abilities = [], unread = [], notes = [];
     const isSpell = face.types.includes('instant') || face.types.includes('sorcery');
     const isSaga = face.subtypes.includes('Saga');
-    let spell = null, carry = null;
+    let spell = null, carry = null, said = '', told = 0;
+    const tell = () => { for (; told < abilities.length; told++) if (!abilities[told].said) abilities[told].said = said; };   // each ability keeps its line of text, for the players to read ("~" is the card)
     for (let li = 0; li < lines.length; li++) {
+      tell(); said = lines[li];
       const pre = E.deckAbility(lines[li]); if (pre) { abilities.push(...pre); continue; }   // partner and the like (702.124)
       const line = lines[li].replace(ABILITY_WORD, '').replace(FLAVOR_WORD, '');   // ability words and flavor words have no rules meaning (207.2c-d)
       // modal: "Choose two —" with its bullet lines (700.2)
@@ -1459,7 +1461,7 @@
       const mm = /^(?:(.+[,:]) )?choose (one or both|one or more|one|two|three)(?: —|\. If (.+), choose one or more instead\.|\. If (.+) as you cast ~, you may choose both instead\.)$/i.exec(line), orBoth = /^choose one\. if ~'s additional cost was paid, choose both instead\.$/i.test(line);
       const priced = isSpell ? /^(spree|tiered)$/i.exec(line) : null;   // each mode has its own additional cost: "+ {1} — ..." (702.172), "• Fira — {2} — ..." (702.183)
       if (mm || orBoth || priced) {
-        const word = mm ? mm[2].toLowerCase() : 'one', n = NUMS[word] || 1, modes = [], costs = []; let s = S([]), bad = false, head = null, instead = null;
+        const word = mm ? mm[2].toLowerCase() : 'one', n = NUMS[word] || 1, modes = [], say = [], costs = []; let s = S([]), bad = false, head = null, instead = null;
         if (mm && mm[1]) {   // the trigger or the cost before it
           s = S(E.tokenize(mm[1])); const t = isSpell ? null : trigger(s, 0), c = isSpell || t ? null : cost(s, 0);
           if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { unread.push(unreadText(line, s)); bad = true; }
@@ -1471,11 +1473,11 @@
           if (priced) { const cm = /^(?:[^—{]*? — )?((?:\{[^}]+\})+) — (.*)$/.exec(text); if (!cm) { unread.push(lines[li]); bad = true; continue; } costs.push(cm[1].match(/[^{}]+/g)); text = cm[2]; }
           s.t = E.tokenize(text.replace(ABILITY_WORD, '').replace(/^[A-Z][^—{.]*? — (?!\{)/, '')); s.far = 0; s.mode = modes.length; Object.assign(s, known);   // a mode's name is a flavor word (207.2d)
           const r = effectLine(s, 0); if (!r) { unread.push(unreadText(lines[li], s)); bad = true; continue; }
-          modes.push(r.v);
+          modes.push(r.v); say.push(lines[li].replace(/^[•+]\s*/, ''));
         }
         if (!bad) {
           if (instead) instead.max = modes.length;
-          const ab = { kind: 'spell', effect: [Object.assign({ t: 'modal', n, modes }, instead ? { instead } : {}, word === 'one or both' ? { max: 2 } : word === 'one or more' ? { max: modes.length } : {}, orBoth ? { nPaid: 2 } : {}, priced ? { costs, max: /spree/i.test(line) ? modes.length : 1 } : {})], targets: s.specs };
+          const ab = { kind: 'spell', effect: [Object.assign({ t: 'modal', n, modes, say }, instead ? { instead } : {}, word === 'one or both' ? { max: 2 } : word === 'one or more' ? { max: modes.length } : {}, orBoth ? { nPaid: 2 } : {}, priced ? { costs, max: /spree/i.test(line) ? modes.length : 1 } : {})], targets: s.specs };
           if (isSpell) { spell = mergeSpell(spell, ab); carry = null; } else abilities.push(Object.assign(ab, head));
         }
         continue;
@@ -1496,7 +1498,7 @@
       if (r.ability) { abilities.push(r.ability); continue; }
       unread.push(unreadText(line, r.fail));
     }
-    if (spell) abilities.unshift(spell);
+    tell(); if (spell) abilities.unshift(spell);
     // Evoke's second ability (702.74a): "When this permanent enters, if its evoke cost was paid, its controller sacrifices it."
     if (abilities.some(a => a.kind === 'keyword' && a.name === 'evoke'))
       abilities.push({ kind: 'triggered', trigger: { on: 'enters', self: true }, ifCond: { evoked: true }, effect: [{ t: 'sacrifice', what: 'self', byController: true }], targets: [], name: 'evoke' });
