@@ -17,6 +17,7 @@
     // 704.5a life 0 or less, 704.5b drew from an empty library, 704.5c ten poison counters
     for (const p of g.players) if (!p.lost && (p.life <= 0 || p.drewFromEmpty || p.poison >= 10 || E.commanderLethal(p))) { E.playerLoses(g, p.id, p.life <= 0 ? 'life' : p.drewFromEmpty ? 'empty library' : p.poison >= 10 ? 'poison' : 'commander damage'); did = true; }
     if (g.over) return true;
+    if (g.leftGame) { const left = g.leftGame; g.leftGame = null; if (g.untils.some(u => left.includes(u.event.leaves))) { yield* E.checkUntils(g, { left }); did = true; } }
     // 704.5d a token not on the battlefield, 704.5e a copy of a spell not on the stack
     for (const id of Object.keys(g.obj).map(Number)) { const o = g.obj[id]; if (o.token && o.zone !== 'battlefield' && o.zone !== 'stack' && !E.prepareCopyStays(g, o)) { E.zoneList(g, o.zone, o.owner).splice(E.zoneList(g, o.zone, o.owner).indexOf(id), 1); delete g.obj[id]; did = true; } }
     let all = E.allChars(g); const blessed = g.players.map(p => p.blessing).join(); E.checkBlessing(g, all); if (g.players.map(p => p.blessing).join() !== blessed) all = E.allChars(g);   // what depends on the city's blessing changes at once
@@ -78,10 +79,13 @@
     pl.lost = true; E.logEvent(g, { type: 'lose', player: p, why });
     if (g.monarch === p) E.monarchLeft(g);   // 726.4
     if (E.livePlayers(g).length > 1) {   // 800.4a: everything they own leaves the game, in every zone
+      const gone = g.zones.battlefield.filter(id => g.obj[id].owner === p && !g.obj[id].phasedOut).map(id => g.obj[id]);
       for (const o of Object.values(g.obj)) if (o.owner === p) { if (['battlefield', 'stack'].includes(o.zone)) E.remember(g, o.id); const list = E.zoneList(g, o.zone, p), at = list.indexOf(o.id); if (at >= 0) list.splice(at, 1); delete g.obj[o.id]; }
       // then effects that gave them control of something end, abilities they control on the stack cease to exist, and what they still control is exiled
       for (const id of g.zones.battlefield) { const o = g.obj[id]; if (o.controller === p && o.enteredFor != null && o.enteredFor !== p && !g.players[o.enteredFor].lost) { o.controller = o.enteredFor; o.controlSince = g.turn.n; } }
       for (const id of g.zones.stack.slice()) if (g.obj[id].controller === p) { if (g.obj[id].ability) { E.remember(g, id); g.zones.stack.splice(g.zones.stack.indexOf(id), 1); delete g.obj[id]; } else E.moveRaw(g, id, 'exile', { cause: 'player left' }); }
+      for (const o of gone) E.logEvent(g, { type: 'move', from: 'battlefield', to: 'outside', oldId: o.id, newId: null, card: o.card, token: !!o.token, owner: o.owner, controller: o.controller, cause: 'player left' });   // leaving the game is leaving the battlefield (603.6c)
+      g.leftGame = (g.leftGame || []).concat(gone.map(o => o.id), g.zones.battlefield.filter(id => g.obj[id].controller === p));   // for "until ~ leaves the battlefield" (610.3)
       for (const id of g.zones.battlefield.slice()) if (g.obj[id].controller === p) E.moveRaw(g, id, 'exile', { cause: 'player left' });
     }
     const left = E.livePlayers(g);

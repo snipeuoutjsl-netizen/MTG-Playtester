@@ -1,4 +1,4 @@
-// Mana: pools (106), mana abilities (605) and paying a mana cost (601.2g-h, 118).
+// Mana: pools (106), mana abilities (605) and paying a mana cost (601.2g-h, 118). Finding a way to pay is in 32-pay.js.
 (function (E) {
   'use strict';
   const KEYS = ['W', 'U', 'B', 'R', 'G', 'C'];
@@ -72,13 +72,13 @@
 
   // A mana ability is activated and resolves at once, without the stack (605.3).
   // choice: the mana's color when the ability lets its controller choose ("Add {U} or {B}"), given with the payment instead of asked later.
-  E.activateManaAbility = function* (g, p, id, idx, choice) {
+  E.activateManaAbility = function* (g, p, id, idx, choice, spend) {   // spend: what pays its own mana cost, when that's already decided
     const o = g.obj[id], c = E.chars(g, id), a = c.abilities.find(x => x.idx === idx);
     if (!o || o.controller !== p || !a || !a.mana) throw E.fail('not a mana ability you can activate');
     if (!E.activationAllowed(g, o, a)) throw E.fail('it can\'t be activated now (602.5b)');
     if (!E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');
     const srcLki = E.lookup(g, id);
-    if (a.cost.mana && !(yield* E.payMana(g, p, a.cost.mana, { keep: a.cost.tap ? id : null }))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
+    if (a.cost.mana && !(spend ? E.spendMana(g, p, a.cost.mana, spend, null) : yield* E.payMana(g, p, a.cost.mana, { keep: a.cost.tap || a.cost.sacrificeSelf ? id : null }))) throw E.fail('the cost wasn\'t paid');   // a mana cost in a mana ability's cost (605.3b, 602.2b)
     if (g.obj[id] !== o || !E.canPayNonMana(g, o, c, a.cost)) throw E.fail('its cost can\'t be paid');   // what was tapped or sacrificed for the mana can't pay again
     yield* E.payNonMana(g, p, o, a.cost);
     // "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount." (106.12: tapped for mana = {T} is in the cost)
@@ -147,33 +147,6 @@
     pl.special = pl.special.filter(m => !used.includes(m));
     for (const m of used) manaSpentOn(g, p, m, purpose);
     return true;
-  };
-
-  // A simple payment plan, used by test players and the computer opponent: which mana abilities to activate and what to spend.
-  // It only uses abilities that add one fixed mana symbol.
-  // keep: a permanent whose own {T} is part of the cost being paid, so it isn't tapped for this mana.
-  E.planPayment = (g, p, symbols, purpose, keep) => E.steady(g, () => planPayment(g, p, symbols, purpose, keep));
-  const planPayment = (g, p, symbols, purpose, keep) => {
-    // Sources that cost only {T} and add one mana: a fixed one, one of two ("{U} or {B}") or any color. Those with fewer choices are used first.
-    const makes = m => { const e = m.ability.effect[0]; return e.mana ? [e.mana[0]] : e.oneOf ? e.oneOf.slice() : e.anyColor === 1 ? E.anyColors(g, p, e) : []; };
-    const pool = Object.assign({}, g.players[p].pool), sources = E.manaAbilities(g, p).filter(m => m.id !== keep && m.ability.effect.length === 1 && m.ability.effect[0].t === 'addMana' && E.manaFits(g, p, { spec: m.ability.effect[0].spec, src: m.id }, purpose) && !m.ability.cost.exert && m.ability.cost.tap && !m.ability.cost.mana && m.ability.cost.life == null && !m.ability.cost.sacrificeSelf && !m.ability.cost.sacrifice && !m.ability.cost.tapOther && !m.ability.cost.discard && !m.ability.cost.exileGraveyard && makes(m).length)
-      .sort((a, b) => makes(a).length - makes(b).length);
-    for (const m of g.players[p].special) if (E.manaFits(g, p, m, purpose)) pool[m.s]++;
-    const used = new Set(), activate = [], spend = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
-    const take = want => {
-      if (pool[want] > 0) { pool[want]--; spend[want]++; return true; }
-      const s = sources.find(m => !used.has(m.id) && makes(m).includes(want));
-      if (!s) return false; used.add(s.id); activate.push(Object.assign({ id: s.id, idx: s.idx }, makes(s).length > 1 ? { color: want } : {})); spend[want]++; return true;
-    };
-    let generic = 0;
-    for (const sym of symbols || []) { if (/^\d+$/.test(sym)) generic += +sym; else if (KEYS.includes(sym)) { if (!take(sym)) return null; } else if (sym.includes('/')) { if (!sym.split('/').some(h => KEYS.includes(h) && take(h))) return null; } else if (sym !== 'X') return null; }
-    for (let i = 0; i < generic; i++) {
-      const k = KEYS.find(k2 => pool[k2] > 0);
-      if (k) { pool[k]--; spend[k]++; continue; }
-      const s = sources.find(m => !used.has(m.id)); if (!s) return null;
-      const k2 = makes(s)[0]; used.add(s.id); activate.push(Object.assign({ id: s.id, idx: s.idx }, makes(s).length > 1 ? { color: k2 } : {})); spend[k2]++;
-    }
-    return { activate, spend };
   };
 
   // "any color", or "any color in your commander's color identity": none without a commander, or when it is colorless (903.4f)

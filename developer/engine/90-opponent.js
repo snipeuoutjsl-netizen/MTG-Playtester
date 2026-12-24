@@ -203,7 +203,7 @@
         return q.options[0];
       }
       case 'chooseNumber': return q.max == null ? 0 : q.max;
-      case 'chooseX': return 0;
+      case 'chooseX': return q.cost ? mostX(g, q.who, q.cost) : 0;
       case 'chooseCost': return q.payable.slice().sort((a, b) => (q.options[a].life ? (pl.life > 8 ? 0 : 2) : 1) - (q.options[b].life ? (pl.life > 8 ? 0 : 2) : 1))[0];
       case 'chooseReplacement': return q.options[0];
       case 'chooseDefender': return q.options.slice().sort((a, b) => (a.player != null ? g.players[a.player].life : 99) - (b.player != null ? g.players[b.player].life : 99))[0];
@@ -300,7 +300,7 @@
     const quick = () => E.quickAnswer(im, q), judge = answers => { const u = answers[0], b = q.at ? best(answers, a => answerValue(mem, im, q, a), u) : null; return b ? b.a : u; };
     if (q.type === 'chooseTargets') return smartTargets(mem, im, q);
     if (q.type === 'chooseModes') return smartModes(mem, im, q);
-    if (q.type === 'chooseX') return hints.x != null ? hints.x : 0;
+    if (q.type === 'chooseX') return q.cost ? quick() : hints.x != null ? hints.x : 0;
     if (q.commander) return quick();   // to the command zone rather than a graveyard, exile or the library; a hand is better still
     if (q.type === 'yesNo' && (q.kicker || q.optionalCost)) return hints.extra != null ? hints.extra : false;
     if (q.type === 'chooseNumber') return !q.at ? (hints.times || 0) : judge([...new Set([q.max, 0, Math.ceil(q.max / 2)])]);
@@ -331,7 +331,8 @@
     });
   }
   // The largest X that can be paid for the spell on top of the stack.
-  function maxX(g, p) { const o = g.obj[g.zones.stack[g.zones.stack.length - 1]], cost = E.chars(g, o.id).cost || []; for (let x = 12; x > 0; x--) if (E.planPayment(g, p, E.withX(cost, x), { spell: o.id })) return x; return 0; }
+  function mostX(g, p, cost, spell) { for (let x = 12; x > 0; x--) if (E.planPayment(g, p, E.withX(cost, x), spell != null ? { spell } : null)) return x; return 0; }
+  function maxX(g, p) { const o = g.obj[g.zones.stack[g.zones.stack.length - 1]], cost = E.chars(g, o.id).cost || []; return mostX(g, p, cost, o.id); }
 
   function bestWay(mem, im, p, act) {
     const notes = {}, tries = []; let top = null; const go = h => { const r = playValue(mem, im, p, act, h, notes); if (r && (!top || r.v > top.v + 0.01)) top = Object.assign(r, { hints: h }); };
@@ -348,13 +349,13 @@
   // Can the spell being cast be paid for with this added to its cost (a kicker)? Only a sure no is a no: where a cost can change, the player is asked.
   E.affordableWith = (g, p, id, more) => {
     const o = g.obj[id], f = E.def(g, o).faces[o.castFace || 0]; if (!f.cost || (o.cast && o.cast.alt) || f.cost.concat(more).some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length || E.staticsWith(g, 'costLess').length) return true;
-    return g.players[p].special.length > 0 || E.permanents(g).some(x => x.controller === p && E.def(g, x).faces.some(y => y.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || !!E.planPayment(g, p, E.withX(f.cost, 0).concat(more), { spell: id });
+    return g.players[p].special.length > 0 || E.permanents(g).some(x => x.controller === p && E.def(g, x).faces.some(y => y.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || E.couldPay(g, p, E.withX(f.cost, 0).concat(more), { spell: id });
   };
   function affordable(g, p, act) {
-    if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || !!E.planPayment(g, p, E.withX(a.cost.mana, 0), null, a.cost.tap ? act.id : null); }
+    if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || E.couldPay(g, p, E.withX(a.cost.mana, 0), null, a.cost.tap ? act.id : null); }
     const f = E.def(g, g.obj[act.id]).faces[act.face || 0]; if (act.alt || !f.cost) return true;
     if (f.cost.some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length) return true;
-    return g.players[p].special.length > 0 || E.permanents(g).some(o => o.controller === p && E.def(g, o).faces.some(x => x.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || !!E.planPayment(g, p, E.withX(f.cost, 0).concat(E.commanderTax(g, act.id) ? [String(E.commanderTax(g, act.id))] : []));
+    return g.players[p].special.length > 0 || E.permanents(g).some(o => o.controller === p && E.def(g, o).faces.some(x => x.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || E.couldPay(g, p, E.withX(f.cost, 0).concat(E.commanderTax(g, act.id) ? [String(E.commanderTax(g, act.id))] : []));
   }
   const myCreatures = (g, p) => E.permanents(g).filter(o => o.controller === p && is(E.chars(g, o.id), 'creature'));
   function isQuick(g, act) {   // could it wait for another player's turn?

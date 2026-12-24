@@ -72,10 +72,12 @@
     if (ev.type === 'cast' && g.obj[ev.id]) { const own = E.chars(g, ev.id).abilities.filter(a => a.kind === 'triggered' && a.trigger.on === 'cast' && a.trigger.self); if (own.length) sources.push({ id: ev.id, controller: ev.player, abilities: own }); }
     // Leaves-the-battlefield abilities look back in time (603.10a): the object that left, and others that left with it, still count.
     if (ev.type === 'move' && ev.from === 'battlefield') { const l = g.lki[ev.oldId]; if (l && !sources.some(s => s.id === ev.oldId)) sources.push({ id: ev.oldId, controller: l.controller, abilities: l.chars.abilities, gone: true }); for (const x of g.leftTogether || []) if (!sources.some(s => s.id === x.id)) sources.push(Object.assign({ gone: true }, x)); }
+    // "Whenever you sacrifice a permanent" looks back too: the permanent sacrificed can be the source itself (603.10a).
+    if (ev.type === 'sacrifice') { const l = g.lki[ev.oldId]; if (l && !sources.some(s => s.id === ev.oldId)) sources.push({ id: ev.oldId, controller: l.controller, abilities: l.chars.abilities, gone: true }); }
     for (const s of sources) for (const a0 of s.abilities) {
       const a = a0.kind === 'keyword' && E.KEYWORD_TRIGGERS[a0.name] || a0;   // each instance of such a keyword triggers separately
       if (a.kind !== 'triggered' || !E.triggerMatches(g, a.trigger, ev, s.id, s.controller)) continue;
-      if (s.gone && a.trigger.on !== 'leaves') continue;
+      if (s.gone && !(a.trigger.on === 'any' ? a.trigger.of : [a.trigger]).some(t => ['leaves', 'sacrifices'].includes(t.on) && E.triggerMatches(g, t, ev, s.id, s.controller))) continue;
       if (a.ifCond && !E.condition(g, { src: s.id, controller: s.controller, bound: {}, event: eventFacts(ev) }, a.ifCond)) continue;   // intervening "if" (603.4)
       if (a.trigger.batch && ev.batch != null) { const k = s.id + ':' + a0.idx; if (g.batched.includes(k)) continue; g.batched.push(k); }   // "one or more": once for everything that happens at the same time
       g.pending.push({ src: s.id, controller: s.controller, ability: a, event: eventFacts(ev), srcLki: E.lookup(g, s.id) });

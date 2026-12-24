@@ -2,7 +2,8 @@
 // The parts don't depend on each other, so each runs in a process of its own, side by side. One part alone: node run.js rules
 const { spawn } = require('child_process');
 const PARTS = {
-  rules: [['RULES CORE (Comprehensive Rules)', './core.test.js'], ['THE 32 DESIGN-TEST CARDS', './cards.test.js'], ['THE 14 CARDS OF PART 2, MECHANIC BY MECHANIC', './cards-part2.test.js'], ['THE MOST PLAYED CARDS IN STANDARD AND MODERN', './top-cards.test.js']],
+  rules: [['RULES CORE (Comprehensive Rules)', './core.test.js'], ['THE 32 DESIGN-TEST CARDS', './cards.test.js'], ['THE 14 CARDS OF PART 2, MECHANIC BY MECHANIC', './cards-part2.test.js'], ['THE MOST PLAYED CARDS IN STANDARD AND MODERN', './top-cards.test.js'], ['PLAYED WRONGLY ONCE', './right-play.test.js']],
+  sweep: [['EVERY CARD THE ENGINE READS', './sweep.test.js']],
   commander: [['COMMANDER (903)', './commander.test.js', 'rest']],
   commander4: [['COMMANDER, FOUR PLAYERS', './commander.test.js', 'four']],
   opponent: [['THE COMPUTER OPPONENT', './opponent.test.js', 'rest']],

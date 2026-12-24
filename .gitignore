@@ -4,6 +4,7 @@ developer/tests/pt/
 developer/tests/pt2/
 # test fixtures that contain verbatim card text: keep local, never publish
 developer/tests/corpus.json
+developer/tests/readings-full.json
 developer/tests/behaviour-cards.json
 developer/tests/behaviour-sample.json
 developer/tests/behaviour-result.json

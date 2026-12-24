@@ -65,7 +65,7 @@
     if (opts.x != null && (to === 'stack' || to === 'battlefield')) n.x = opts.x;
     if (to === 'battlefield' && opts.bestowed) n.bestowed = true;   // a bestowed Aura spell becomes a bestowed Aura (702.103b)
     if (from === 'stack' && to === 'battlefield') for (const e of g.effects) if (e.ids && e.ids.includes(id)) e.ids = e.ids.concat(nid);   // what an effect gave the spell stays with the permanent it becomes (400.7a)
-    E.logEvent(g, { type: 'move', from, to, oldId: id, newId: nid, card: o.card, token: !!o.token, owner: o.owner, controller: o.controller, cause: opts.cause || null });
+    E.logEvent(g, { type: 'move', from, to, oldId: id, newId: nid, card: o.card, token: !!o.token, owner: o.owner, controller: o.controller, cause: opts.cause || null }, to === 'battlefield' && from !== 'battlefield' ? opts.held : null);
     return nid;
   };
 

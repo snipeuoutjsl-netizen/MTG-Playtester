@@ -1,6 +1,6 @@
 {
   "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "phases": [
     {
       "id": "fixes",
@@ -83,6 +83,10 @@
         },
         {
           "name": "Play a full game against the computer in the app, by the full rules, with 60-card and Commander decks (v0.99.174)",
+          "done": true
+        },
+        {
+          "name": "New engine: every mana source counts, the wrong plays found by the audit are fixed, and every card it reads is checked against its own text (v0.99.175)",
           "done": true
         }
       ]

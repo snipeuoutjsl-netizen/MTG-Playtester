@@ -68,6 +68,7 @@
     const plans = [];
     for (const id of ids) {
       const o = g.obj[id]; if (!o) continue;
+      if (o.token && !['battlefield', 'stack'].includes(o.zone)) continue;   // a token that has left the battlefield can't move again or come back (111.8)
       if (to === 'battlefield' && !o.token && ['graveyard', 'library'].includes(o.zone) && E.chars(g, id).types.includes('creature') && E.staticsWith(g, 'cagedCreatures').length) continue;   // "Creature cards in graveyards and libraries can't enter the battlefield."
       if (to === 'battlefield' && E.baseChars(g, Object.assign({}, o, { zone: 'battlefield', face: opts.face || 0 })).types.some(t => t === 'instant' || t === 'sorcery')) continue;   // 400.4a: it stays where it is
       let ev = { type: 'move', id, from: o.zone, to, token: !!o.token, owner: o.owner, controller: o.controller };
@@ -79,16 +80,18 @@
     }
     const leaving = plans.filter(p => p.from === 'battlefield').map(p => p.id);
     g.leftTogether = leaving.map(id => ({ id, abilities: E.chars(g, id).abilities, controller: g.obj[id].controller }));
-    const out = [], own = E.startBatch(g);
+    const out = [], held = [], own = E.startBatch(g);   // held: what entered. It triggers abilities only once all of it is there with its counters (603.6a, 614.12)
     for (const p of plans) {
       const extra = p.to === 'battlefield' ? { copy: p.copy || null, chosen: p.chosen || null, attachTo: p.attachTo || opts.attachTo || null, tapped: !!(p.tapped || opts.tapped) } : { copy: null, attachTo: null };
-      const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause }));
+      const nid = E.moveRaw(g, p.id, p.to, Object.assign({}, opts, extra, { cause: opts.cause, held }));
       out.push(nid);
       // "You may have ~ enter as a copy of ... When you do, exile that card." (603.12)
       if (p.copied != null && g.obj[nid]) g.pending.push({ src: nid, controller: g.obj[nid].controller, ability: { kind: 'triggered', name: 'when you do', trigger: { on: 'reflexive' }, effect: [{ t: 'exile', what: { bound: 'copied' } }], targets: [] }, event: null, srcLki: E.lookup(g, nid), bound: { copied: [{ obj: p.copied }] } });
     }
-    g.leftTogether = null; E.endBatch(g, own);
+    g.leftTogether = null;
     for (const nid of out) if (g.obj[nid] && g.obj[nid].zone === 'battlefield') yield* E.entering(g, nid, opts);
+    for (const e of held) E.matchTriggers(g, e);
+    E.endBatch(g, own);
     if (leaving.length && g.untils.some(u => leaving.includes(u.event.leaves))) yield* E.checkUntils(g, { left: leaving });   // "until ~ leaves the battlefield" (610.3)
     return out;
   };
@@ -108,15 +111,18 @@
         ev.copy = E.applyCopyExceptions(E.copiableFace(g, g.obj[pick[0]]), c.except && c.except.keepName ? Object.assign({}, c.except, { name: base.name }) : c.except); if (c.thenExile) ev.copied = pick[0];
       }
     }
+    // Its own "as it enters" and "enters tapped" text counts only if it would have it on the battlefield, with every effect already there (614.12): not under Blood Moon.
+    let mine = ev.copy ? ev.copy.abilities : base.abilities;
+    if (mine.some(a => a.kind === 'static' && (a.asEnters || a.entersTapped)) && (E.permanents(g).length || g.effects.length)) mine = wouldHave(g, ev, who, opts);
     // "As ~ enters, choose a card name / a basic land type." (614.12a)
-    for (const a of (ev.copy ? ev.copy.abilities : base.abilities)) if (a.kind === 'static' && a.asEnters) {
+    for (const a of mine) if (a.kind === 'static' && a.asEnters) {
       if (a.asEnters === 'cardName') ev.chosen = Object.assign({}, ev.chosen, { name: yield* E.askName(g, who, false) });
       else if (a.asEnters === 'creatureType') { const all2 = E.SUBTYPE_SETS.creature.slice(), t = yield { who, type: 'chooseOption', options: all2, why: 'choose a creature type', id: ev.id }; if (!all2.includes(t)) throw E.fail('choose a creature type'); ev.chosen = Object.assign({}, ev.chosen, { creatureType: t }); }
       else { const opts2 = Object.keys(E.BASIC_LAND_MANA), t = yield { who, type: 'chooseOption', options: opts2, why: 'choose a basic land type', id: ev.id }; if (!opts2.includes(t)) throw E.fail('choose a basic land type'); ev.chosen = Object.assign({}, ev.chosen, { landType: t }); }
     }
     // 614.1c, 614.12: "enters tapped", "enters tapped unless ...", "As ~ enters, you may pay 2 life. If you don't, it enters tapped."
     // The condition is checked and the choice made as it is about to enter, by the player who will control it.
-    for (const a of (ev.copy ? ev.copy.abilities : base.abilities)) if (a.kind === 'static' && a.entersTapped) {
+    for (const a of mine) if (a.kind === 'static' && a.entersTapped) {
       const r = a.entersTapped; let tapped = true;
       if (r.unless) tapped = !E.condition(g, { src: ev.id, controller: who, bound: {}, entering: true }, r.unless);
       if (r.unlessPayLife != null && E.canPayLife(g, who, r.unlessPayLife) && (yield { who, type: 'yesNo', why: 'pay ' + r.unlessPayLife + ' life so it enters untapped', id: ev.id })) { E.payLife(g, who, r.unlessPayLife); tapped = false; }
@@ -133,6 +139,13 @@
       ev.attachTo = ref;
     }
     return true;
+  }
+
+  // The abilities a permanent about to enter would have on the battlefield: tried on a copy of the game.
+  function wouldHave(g, ev, who, opts) {
+    const im = E.clone(g), o = im.obj[ev.id], from = E.zoneList(im, o.zone, o.owner), at = from.indexOf(o.id); if (at >= 0) from.splice(at, 1);
+    Object.assign(o, { zone: 'battlefield', controller: who, face: opts.face || 0, copy: ev.copy ? E.clone(ev.copy) : null, attachedTo: null, counters: {}, damage: 0 }); im.zones.battlefield.push(o.id);
+    return E.chars(im, o.id).abilities;
   }
 
   // What an Aura could enchant (702.5): objects or players that match its enchant ability; "enchant" isn't targeting, so hexproof doesn't matter.
