@@ -1,0 +1,17 @@
+# The relay on Cloudflare's free plan. See ../README.md for how to put it online.
+name = "mtg-playtester-relay"
+main = "worker.mjs"
+compatibility_date = "2026-04-07"
+workers_dev = true
+
+[vars]
+# The web app's own address(es), separated by spaces. The desktop app and this computer are always let in.
+ORIGINS = "https://snipeuoutjsl-netizen.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
