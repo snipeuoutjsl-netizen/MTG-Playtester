@@ -344,6 +344,12 @@
   }
 
   // Could the mana for it be found at all? Only a clear no counts: a cost that something may lower, or that more than mana can pay, is tried.
+  E.affordable = (g, p, act) => affordable(g, p, act);
+  // Can the spell being cast be paid for with this added to its cost (a kicker)? Only a sure no is a no: where a cost can change, the player is asked.
+  E.affordableWith = (g, p, id, more) => {
+    const o = g.obj[id], f = E.def(g, o).faces[o.castFace || 0]; if (!f.cost || (o.cast && o.cast.alt) || f.cost.concat(more).some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length || E.staticsWith(g, 'costLess').length) return true;
+    return g.players[p].special.length > 0 || E.permanents(g).some(x => x.controller === p && E.def(g, x).faces.some(y => y.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || !!E.planPayment(g, p, E.withX(f.cost, 0).concat(more), { spell: id });
+  };
   function affordable(g, p, act) {
     if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || !!E.planPayment(g, p, E.withX(a.cost.mana, 0), null, a.cost.tap ? act.id : null); }
     const f = E.def(g, g.obj[act.id]).faces[act.face || 0]; if (act.alt || !f.cost) return true;

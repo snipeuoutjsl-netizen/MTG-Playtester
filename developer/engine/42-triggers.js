@@ -133,7 +133,7 @@
   E.putTriggerOnStack = function* (g, w) {
     const id = E.makeObject(g, { card: w.srcLki ? w.srcLki.card : null, owner: w.controller, zone: 'stack' });
     const o = g.obj[id];
-    o.ability = { kind: 'triggered', name: abilityName(g, w), src: w.src, effect: w.ability.effect, targets: w.ability.targets, event: w.event, srcLki: w.srcLki,
+    o.ability = { kind: 'triggered', name: abilityName(g, w), said: w.ability.said, src: w.src, effect: w.ability.effect, targets: w.ability.targets, event: w.event, srcLki: w.srcLki,
       ifCond: w.ability.ifCond || null, chapter: !!(w.ability.trigger && w.ability.trigger.on === 'chapter'), delayed: !!w.ability.delayed, createdSeq: w.createdSeq != null ? w.createdSeq : null };
     // 107.3m: X in an enters ability is the X of the spell that became the permanent
     const entersSelf = t => !!t && (t.on === 'any' ? t.of.some(entersSelf) : t.on === 'enters' && !!t.self);

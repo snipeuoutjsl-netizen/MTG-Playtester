@@ -1,5 +1,5 @@
 // The new rules engine (design: "Card translator: engine design", agreed 16 December 2026).
-// These files are joined in file-name order, like src/, but are not part of app.js yet: the old engine keeps running until this one is proven.
+// These files are joined in file-name order, like src/, and built into app.js as one function (build-src.js). Full games run on them; the goldfish table still runs on the old engine.
 // Everything here works on one plain-data game state (no functions or DOM objects in it), so a game can be copied, saved or sent to another player.
 // Anything that needs a player's decision is a generator: it yields a request { who, type, ... } and gets the answer back (E.run drives it).
 var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
