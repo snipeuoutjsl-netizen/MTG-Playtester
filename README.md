@@ -15,6 +15,7 @@ It is built for people who want a playtester that **understands the rules and te
 ## Features
 
 - **Play a full game.** Play one to three computer opponents by the full rules, with 60-card or Commander decks: the stack, blocks, targets and priority, with the game saved as you go. Use a ready-made deck, or your own when the rules engine reads every card in it; if not, it names the cards it can't read yet.
+- **Deck report.** Add a deck and see how many of its cards are ready for a full game, with the exact words that hold the others back.
 - **Rules-aware play.** Cast costs and alternative costs (evoke, delve, convoke, flashback, warp, suspend, and more), the stack and priority, triggered and activated abilities, replacement effects (CR 614), spell copies and storm, state-based actions, sagas, transform and double-faced cards, and many "return from graveyard" effects.
 - **Teaching mode.** Every teaching aid (rule explanations, timing hints, cost breakdowns, trigger prompts, keyword tooltips) is its own switch, so you can learn with all of them or play with none.
 - **Combat helper.** Declare attackers with one click per creature, or **Attack with all**, which skips anything tapped, summoning sick (unless it has haste), with defender, or under a "can't attack" effect.

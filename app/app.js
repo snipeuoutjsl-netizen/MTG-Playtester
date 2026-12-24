@@ -7801,10 +7801,10 @@ function openDeckEditor(opts) {
     if (!list.length) { toast('Not a decklist', 'Choose a .txt file (an MTGO, Arena or plain-text decklist).'); return; }
     const nm = f => f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
     if (list.length === 1) { const t = await list[0].text(); ta.value = t.replace(/\r\n?/g, '\n'); nameIn.value = nm(list[0]); updateInfo(); toast('Decklist loaded', `${list[0].name} is in the box. Check it and press Save.`); return; }
-    const all = loadDecks(); let last = '';
-    for (const f of list) { const t = (await f.text()).replace(/\r\n?/g, '\n'); if (!parseDeck(t).main.length) continue; all[nm(f)] = Object.assign({}, all[nm(f)] || {}, { text: t, updated: Date.now() }); last = nm(f); }
+    const all = loadDecks(), added = []; let last = '';
+    for (const f of list) { const t = (await f.text()).replace(/\r\n?/g, '\n'); if (!parseDeck(t).main.length) continue; all[nm(f)] = Object.assign({}, all[nm(f)] || {}, { text: t, updated: Date.now() }); last = nm(f); if (!added.includes(last)) added.push(last); }
     if (!last) { toast('Nothing imported', 'None of those files looked like a decklist.'); return; }
-    saveDecks(all); lsSet('mtgpt.current', last); refreshDeckSelect(); m.close(); render(); prepareImages(); toast('Decks imported', `${list.length} files added. “${last}” is selected.`);
+    saveDecks(all); lsSet('mtgpt.current', last); refreshDeckSelect(); m.close(); render(); prepareImages(); toast('Decks imported', `${added.length} ${added.length === 1 ? 'deck' : 'decks'} added. “${last}” is selected.`); deckReportAfterSave(added);
   };
   m.el.addEventListener('dragover', ev => { if (ev.dataTransfer && [...ev.dataTransfer.types].includes('Files')) ev.preventDefault(); });
   m.el.addEventListener('drop', ev => { if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) { ev.preventDefault(); ev.stopPropagation(); loadFiles(ev.dataTransfer.files); } });
@@ -7848,13 +7848,14 @@ function openDeckEditor(opts) {
       const keepSb = base && base.text === ta.value ? base.sb : undefined;   // editing the list itself discards any sideboard changes
       all[name] = Object.assign({}, base || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
       if (renaming) { delete all[curName]; try { renameDeckData(curName, name); } catch (e) { console.error(e); } }
+      const was = base ? base.text : null;
       saveDecks(all);
       lsSet('mtgpt.current', name);
       refreshDeckSelect();
       m.close(); render();
       try { if (typeof libSel !== 'undefined' && curName && (libSel === curName || libSel === name)) libSel = name; if (hallOpen()) drawHall(); } catch (e) { /* the Library is not open */ }   // the deck page shows what was saved
       if (renaming) toast('Deck renamed', `"${curName}" is now "${name}".`);
-      prepareImages();
+      prepareImages(); if (was !== ta.value) deckReportAfterSave([name], was);   // v0.99.176
     } })
   );
   updateInfo();
@@ -8177,8 +8178,9 @@ function promptFirstBoot() {
 }
 
 // ---------------------------------------------------------------- version + changelog
-const APP_VERSION = '0.99.175';
+const APP_VERSION = '0.99.176';
 const CHANGELOG = [
+  { v: '0.99.176', title: 'Deck report', notes: ["DECK REPORT: when you add a deck, the app now reads every card and tells you how many are ready for a full game. For each card that isn't, it shows what is missing: a keyword, a kind of card, a mana symbol, or the exact words on the card where the rules engine stopped reading.", "WHERE: it opens when you add a deck in the Library, and after an edit that brings in a card that isn't ready. At the goldfish table you get a short message instead. You can open it any time from a deck's page in the Library, or with See why when you set up a full game.", "ALL DECKS: the report's All decks button lists every deck with its count, and what holds them back most. Copy report puts it on your clipboard.", "RENAMED: the older report about the goldfish table is now called Goldfish table report. It is still at the bottom of the Library's menu and in Settings."] },
   { v: '0.99.175', title: 'Full games: mana and wrong plays put right', notes: ["MANA: in Play a full game, the game now counts all the mana you really have: both mana from Sol Ring, colored mana from pain lands, and Signets, Talismans, Treasures and lands such as Mana Confluence. Before, it could pass for you when you held a Counterspell you could pay for that way, and the computer didn't use that mana. Free mana is used first, then mana that costs life, and Treasures and the like last. To choose yourself, tap for mana before you cast.", "PLAYED WRONGLY BEFORE: Syncopate and other cards that ask for {X} mana now ask for the right amount. \"Another target creature\" can't be the same creature twice. Creatures and tokens that enter together see each other. A token that has left the battlefield can't come back. Steam Vents under Blood Moon asks for no life. When a player leaves a game with more than two players, what their cards were holding in exile comes back.", "EVERY CARD CHECKED: all 6,950 cards the full game can play were compared with their own text by a new set of checks, and all but 23 were cast or put into play in a test game. The checks now run before each update. They catch most mistakes, not every one, so please report a card that plays wrongly."] },
   { v: '0.99.174', title: 'Play a full game against the computer', notes: ["A FULL GAME: a deck's page in the Library has a new button, Play a full game (it is in the table's ☰ menu too). You play a whole game by the full rules against one to three computer opponents: priority and the stack, targets, blocks, first strike and all. The computer plays its own deck, can't see your hand, and shows each thing it does.","DECKS: five ready-made 60-card decks and two Commander decks always work, for you and for the computer. Your own decks work when the new rules engine reads every card in them; if it can't, the setup window names the cards. A card is played by its full rules or not at all.","WHEN IT STOPS: the game asks you when there is something to decide and passes when you can't do anything. Click a step's name at the top to always stop there. Lands are tapped for you; click them first to choose the mana yourself.","COMMANDER: two to four players, 40 life, the command zone, the tax and 21 commander damage.","ALSO: the game is saved as you play, so you can leave and continue later. It works on a phone, upright or sideways: press and hold a card to see it large. The goldfish table and the practice opponent are unchanged."] },
   { v: '0.99.173', title: 'High ground that fits the land', notes: ["HIGH GROUND THAT BELONGS: the hills and cliffs of the Open World are drawn by hand for each land now, instead of placed at random. High ground joins the woods, rocks or hills behind it, cliffs end at trees, rocks or water, fields and lakes are all on one level, and roads climb by stairs as wide as the road.","WHAT TO LOOK FOR: the Deepwood's river falls from a wooded ridge beside the Hollow Oak; Sunspire Keep looks out from a grassy upland (hop down its banks); the Ember Peaks road runs between a tall mesa and the crater's rim, with lava pouring into the lake; the Frostfang Heights climb in three steps to the Frozen Hall; the Foundry stands behind a riveted wall; the Tidal Grotto is a rock in the sea with surf at its foot; the Hedron Fields have a long ledge with the camp in its lee; the Gloomfen's crypt is on a mound; the Shrine of Five has a stone terrace; and the Elder Rift's islands float."] },
@@ -9616,7 +9618,7 @@ function openDeckScanReport() {
   const names = Object.keys(loadDecks());
   if (!names.length) { toast('No decks', 'Import a deck first.'); return; }
   const txt = deckScanReportText(), lines = txt.split('\n');
-  const m = modal('Deck report', { width: 760 });
+  const m = modal('Goldfish table report', { width: 760 });
   const head = lines.slice(0, 12).join('\n');
   m.body.append(h('div', { class: 'psub', text: `Every card in your ${names.length} deck${names.length === 1 ? '' : 's'} was read. The report lists what the app understands, what it only partly handles, cards missing from the card data, and the full deck lists. Copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).` }),
     h('pre', { class: 'small', style: 'max-height:46vh;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:10px;border-radius:8px', text: head + '\n…' }));
@@ -11028,7 +11030,7 @@ function openSettings() {
   // v0.99.108 the Library tab is gone: its looks belonged to the shelved 3D room, and "Open the Library when the app starts" is in the Library's own sidebar
   { const go = (t, d, f) => h('div', { class: 'setrow' }, h('label', { text: t }), h('button', { text: 'Open\u2026', onclick: () => { m.close(); f(); } }), h('span', { class: 'muted small', text: d }));
     const upd = (k, t) => { const cb = h('input', { type: 'checkbox' }); cb.checked = settings[k] !== false; cb.addEventListener('change', () => { settings[k] = cb.checked; saveSettings(); }); return h('label', { class: 'teachopt' }, cb, h('span', null, h('b', { text: t }))); };
-    P.data.append(h('div', { class: 'fhead', text: 'Backup' }), go('Backup and restore', 'Save everything that is yours to one file, or restore it on this or another device', openBackupWindow), go('Deck report', 'Read every card in every deck and list what the app does not fully handle (copy it or save it as a file)', openDeckScanReport),   // v0.99.109
+    P.data.append(h('div', { class: 'fhead', text: 'Backup' }), go('Backup and restore', 'Save everything that is yours to one file, or restore it on this or another device', openBackupWindow), go('Goldfish table report', 'Read every card in every deck and list what the app does not fully handle (copy it or save it as a file)', openDeckScanReport),   // v0.99.109
       h('div', { class: 'fhead', text: 'Card data' }), go('Card data', `Names, costs and rules text (${cardCount ? cardCount.toLocaleString() + ' cards loaded' : 'not loaded yet'})`, openCardData), go('Card pictures', 'Download pictures, or play with text cards', openImages),
       h('div', { class: 'fhead', text: 'Updates' }), h('div', { class: 'setrow' }, h('span', { class: 'muted small', text: window.desktop ? 'To check for a new version, click the version number at the top of the Library.' : 'Click the version number at the top of the Library to check for a new version. The web app also updates itself the next time it is opened.' })),   // v0.99.112 the check lives on the version number
       ...(window.desktop ? [upd('autoUpdateCheck', 'Check for updates when the app starts'), upd('updatePrompt', 'Open the update window when an update is found (otherwise a small notice)')] : [])); }
@@ -26850,6 +26852,96 @@ function openPractice() {
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#btnPractice'); if (!b) return; try { document.getElementById('gameMenu').hidden = true; } catch (er) {} openPractice(); });
 // the opponent's life box says who you are playing against
 function practiceHud() { const l = document.querySelector('#oppBox .hudlabel'); if (!l) return; const P = practice(), on = practiceOn(); const t = on ? `Opp · ${PRACTICE_STYLES.find(s => s[0] === P.style)[1]}` : 'Opp'; if (l.textContent !== t) { l.textContent = t; l.title = on ? 'Practice opponent: Game tools → Practice opponent' : ''; } }
+// ---- v0.99.176 The deck report: which cards of a deck the rules engine can play in a full game, and for the others the printed words it stopped at.
+// It opens when a deck is added in the Library, and when an edit there brings in a card that isn't ready. At the goldfish table a short message says it,
+// so nothing stands between saving a deck and starting a game with it. The causes come from the engine (engine/71-gaps.js), read in the
+// same worker as a full game; nothing leaves the device except the usual card data lookup for a name the app doesn't know.
+const DR_LAYOUT = { class: 'Class cards', case: 'Case cards', leveler: 'Leveler cards', flip: 'Flip cards', meld: 'Meld cards', mutate: 'Cards with mutate', prototype: 'Prototype cards', battle: 'Battles', host: 'Host cards', augment: 'Augment cards' };
+function drCause(g) {   // the short name of what is missing
+  return g.kind === 'keyword' ? 'Keyword: ' + g.name : g.kind === 'layout' ? (DR_LAYOUT[g.name] || 'Card layout: ' + g.name.replace(/_/g, ' ')) : g.kind === 'mana' ? 'Mana symbol ' + g.name : g.kind === 'aura' ? 'What this Aura enchants' : 'Wording';
+}
+// { name, total, ready, commander, short, edh: [problems], cards: [{ qty, name, gaps }], nodata: [{ qty, name, why }] }
+async function deckReport(name, o = {}) {
+  let d = fgDeck('own', name); if (!d) return null; const why = {};
+  if (d.missing.length && o.fetch) {
+    let i = 0; for (const n of d.missing) {
+      if (navigator.onLine === false) { why[n] = 'no card data, and you are offline'; continue; }
+      if (o.say) o.say(`Getting card data ${++i} of ${d.missing.length}…`);
+      try { const c = await fetchScryfallCard(n); if (c) setMeta(c, n); else why[n] = 'no card has this name'; } catch (e) { why[n] = 'the card data could not be loaded'; }
+      await sleep(100);
+    }
+    saveMeta(); d = fgDeck('own', name); if (!d) return null;
+  }
+  const qty = new Map(), nodata = new Map(); for (const l of parseDeck(loadDecks()[name].text).main) { const c = resolve(l.name), m = c && c.t ? qty : nodata, k = c && c.t ? c.name : l.name; m.set(k, (m.get(k) || 0) + l.qty); }
+  const r = await fgCheck(d), cards = r.bad.map(b => ({ qty: qty.get(b.name) || 1, name: b.name, gaps: b.gaps })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)), no = [...nodata].map(([n, q]) => ({ qty: q, name: n, why: why[n] || 'no card data yet' }));
+  const total = d.deck.length + d.commanders.length + no.reduce((a, x) => a + x.qty, 0), off = cards.concat(no).reduce((a, x) => a + x.qty, 0);
+  return { name, total, ready: total - off, commander: d.commanders.length > 0, short: !d.commanders.length && total < 40, edh: no.length ? r.edh.filter(x => !/exactly 100/.test(x)) : r.edh, cards, nodata: no };
+}
+const drOk = r => r.ready === r.total && !r.edh.length && !r.short;
+const drClean = x => x.replace(/ \([\d.a-z]+\)$/, '');
+function drText(r) {
+  const out = [`Deck report: ${r.name}`, `${r.ready} of ${r.total} cards ready for a full game (version ${APP_VERSION})`];
+  if (r.short) out.push('A full game needs at least 40 cards.'); for (const x of r.edh) out.push('Commander rules: ' + drClean(x));
+  for (const c of r.cards) { out.push('', `${c.qty}x ${c.name}`); for (const g of c.gaps) out.push('  ' + drCause(g) + (g.parts ? ': ' + (g.kind === 'words' && g.parts[1] ? `${g.parts[0]}>>${g.parts[1]}<<${g.parts[2]}` : g.parts.join('')) : '')); }
+  if (r.nodata.length) out.push('', ...r.nodata.map(x => `${x.qty}x ${x.name}: ${x.why}`)); return out.join('\n');
+}
+async function drCopy(txt) { try { await navigator.clipboard.writeText(txt); toast('Copied', 'The report is on your clipboard. Paste it into a chat.'); } catch (e) { toast('Could not copy', 'The app is not allowed to use the clipboard here.'); } }
+const drMeter = (n, of) => h('div', { class: 'dr-meter' + (n === of ? ' full' : ''), role: 'img', 'aria-label': `${n} of ${of} ready` }, h('i', { style: `width:${of ? Math.round(1000 * n / of) / 10 : 0}%` }));
+function drGap(g) {
+  const p = g.parts; return h('div', { class: 'dr-gap' }, h('span', { class: 'dr-kind' }, symbols(drCause(g))),
+    p ? h('p', null, g.face ? h('em', { text: g.face + ': ' }) : null, symbols(p[0]), p[1] ? h('mark', null, symbols(p[1])) : null, symbols(p[2])) : g.face ? h('p', null, h('em', { text: g.face })) : null);
+}
+function openDeckReport(name, given) {
+  const m = modal('Deck report', { width: 640 }); m.el.classList.add('dr');
+  const say = t => m.body.replaceChildren(h('p', { class: 'muted', role: 'status', text: t }));
+  const draw = r => {
+    if (!m.el.isConnected) return; if (!r) { m.close(); return; } const left = r.total - r.ready, only = r.cards.length + r.nodata.length;
+    m.body.replaceChildren(h('div', { class: 'dr-head' }, h('h3', { text: r.name }), h('p', { class: 'dr-n' }, h('b', { text: String(r.ready) }), ` of ${r.total} cards ready for a full game`), drMeter(r.ready, r.total),
+      h('p', { class: drOk(r) ? 'fg-ok' : 'muted', text: drOk(r) ? '✓ Every card is read in full. This deck can play a full game.' : left ? `${left === 1 ? '1 card can’t' : left + ' cards can’t'} be played yet${only < left ? ` (${only} different)` : ''}. A card is played by its full rules or not at all. The goldfish table still takes the whole deck.` : 'Every card is read in full.' })));
+    if (r.short) m.body.append(h('p', { class: 'bad', text: `This deck has ${r.total} cards. A full game needs at least 40.` }));
+    if (r.edh.length) m.body.append(h('h4', { text: 'Commander rules' }), h('ul', { class: 'dr-edh' }, r.edh.map(x => h('li', { text: drClean(x) }))));
+    if (r.cards.length) m.body.append(h('h4', { text: 'Not ready yet' }), r.cards.some(c => c.gaps.some(g => g.kind === 'words' && g.parts[1])) ? h('p', { class: 'muted small' }, 'The ', h('mark', { text: 'marked words' }), ' are where the rules engine stopped reading.') : null,
+      h('div', { class: 'dr-list' }, r.cards.map(c => h('section', { class: 'dr-card' }, h('h5', null, h('span', { class: 'dr-q', text: c.qty + '×' }), c.name), c.gaps.map(drGap)))));
+    if (r.nodata.length) m.body.append(h('h4', { text: 'No card data' }), h('ul', { class: 'dr-edh' }, r.nodata.map(x => h('li', { text: `${x.qty}× ${x.name}: ${x.why}` }))));
+    m.foot.replaceChildren(h('button', { text: 'All decks', title: 'Every deck, and what holds them back most', onclick: () => { m.close(); openDeckReports(); } }), h('button', { text: 'Copy report', onclick: () => drCopy(drText(r)) }),
+      drOk(r) ? h('button', { class: 'primary', text: 'Play a full game', onclick: () => { m.close(); openFullGame(r.name); } }) : h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));
+  };
+  if (given) { draw(given); return; }
+  say('Reading the cards…'); deckReport(name, { fetch: true, say: t => { if (m.el.isConnected) say(t); } }).then(draw).catch(e => { if (m.el.isConnected) m.body.replaceChildren(h('p', { class: 'bad', text: e.reason || e.message })); });
+}
+// What the decks are missing, counted over all of them: { cause, decks, cards, alone (cards with no other cause) }, the most useful first.
+function drCauses(reports) {
+  const by = new Map(); for (const r of reports) for (const c of r.cards) { const keys = new Set(c.gaps.map(g => g.key)); for (const g of c.gaps) { let e = by.get(g.key); if (!e) by.set(g.key, e = { g, decks: new Set(), cards: new Set(), alone: new Set() }); e.decks.add(r.name); e.cards.add(c.name); if (keys.size === 1) e.alone.add(c.name); } }
+  return [...by.values()].map(e => ({ g: e.g, decks: e.decks.size, cards: [...e.cards].sort(), alone: e.alone.size })).sort((a, b) => b.alone - a.alone || b.cards.length - a.cards.length || b.decks - a.decks || a.g.key.localeCompare(b.g.key));
+}
+const drCauseText = g => (g.kind === 'words' ? '“' + (g.parts[1] || g.parts[0]).trim() + '”' : drCause(g));
+function openDeckReports(only) {
+  const m = modal('Deck report', { width: 640 }); m.el.classList.add('dr'); const names = (only || Object.keys(loadDecks())).slice().sort((a, b) => a.localeCompare(b)), plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (!names.length) { m.body.append(h('p', { class: 'muted', text: 'You have no decks yet.' })); return; }
+  m.body.append(h('p', { class: 'muted', role: 'status', text: 'Reading the cards…' }));
+  (async () => {
+    const rs = []; for (const n of names) { const r = await deckReport(n); if (!m.el.isConnected) return; if (r) rs.push(r); }
+    const okN = rs.filter(drOk).length, causes = drCauses(rs).slice(0, 10); rs.sort((a, b) => drOk(b) - drOk(a) || b.ready / (b.total || 1) - a.ready / (a.total || 1) || a.name.localeCompare(b.name));
+    m.body.replaceChildren(h('div', { class: 'dr-head' }, h('p', { class: 'dr-n' }, h('b', { text: String(okN) }), ` of ${plural(rs.length, 'deck')} ready for a full game`)),
+      h('div', { class: 'dr-decks' }, rs.map(r => h('button', { type: 'button', class: 'dr-deck', onclick: () => { m.close(); openDeckReport(r.name); } }, h('span', { text: r.name }), h('b', { text: `${r.ready} of ${r.total}` }), drMeter(r.ready, r.total)))));
+    if (causes.length) m.body.append(h('h4', { text: 'What holds these decks back most' }), h('ol', { class: 'dr-causes' }, causes.map(c => h('li', null, h('b', null, symbols(drCauseText(c.g))), h('span', { class: 'muted small', title: c.cards.join(', '), text: `${plural(c.cards.length, 'card')} in ${plural(c.decks, 'deck')}${c.alone ? `, the only thing missing on ${c.alone}` : ''}` })))));
+    m.foot.append(h('button', { text: 'Copy report', onclick: () => drCopy([`${okN} of ${rs.length} decks ready for a full game (version ${APP_VERSION})`].concat(drCauses(rs).map(c => `${drCauseText(c.g)}: ${c.cards.join(', ')}`), rs.filter(r => !drOk(r)).map(r => '\n' + drText(r))).join('\n')) }), h('button', { class: 'primary', text: 'Close', onclick: () => m.close() }));
+  })().catch(e => { if (m.el.isConnected) m.body.replaceChildren(h('p', { class: 'bad', text: e.reason || e.message })); });
+}
+// After decks were saved. before: the list as it was, for an edited deck: the same unread cards aren't reported twice.
+let drSaves = 0;
+async function deckReportAfterSave(names, before) {
+  const my = ++drSaves;   // looking up a card can take a while: a report that a newer save has overtaken isn't shown
+  try {
+    if (!cardCount) return;   // no card data loaded yet: the report is on the deck's page
+    const rs = []; for (const n of names) { const r = await deckReport(n, { fetch: names.length === 1 }); if (my !== drSaves) return; if (r) rs.push(r); } if (!rs.length) return;
+    const known = new Set((before ? parseDeck(before).main : []).map(l => { const c = resolve(l.name); return c ? c.name : l.name; })), news = rs.some(r => r.cards.concat(r.nodata).some(c => !known.has(c.name)));
+    const busy = !hallOpen() || !!document.querySelector('#modalRoot .backdrop') || !!FG;
+    if (before && !news) return;
+    if (busy) toast('Deck report', rs.length === 1 ? `${rs[0].ready} of ${rs[0].total} cards are ready for a full game. More on the deck’s page in the Library.` : `${rs.filter(drOk).length} of ${rs.length} decks are ready for a full game.`);
+    else if (rs.length === 1) openDeckReport(rs[0].name, rs[0]); else openDeckReports(names);
+  } catch (e) { console.error('deck report:', e); }
+}
 // ---- v0.99.174 A full game against the computer, on the new rules engine (developer/engine, built in as ENGINE_CODE).
 // The goldfish table is untouched: this is its own screen (#fg) with its own saved game. The engine runs in a background worker, so the screen stays
 // smooth while the computer thinks. The worker holds the game; the screen is only sent what your seat may know (E.screen) and sends back answers.
@@ -26870,7 +26962,9 @@ let FG = null;
 // ---- the app's card data as the engine reads it
 function fgRaw(c) {
   const num = pt => { const l = /^Loyalty (.+)$/.exec(pt || ''), m = /^([^/]+)\/(.+)$/.exec(pt || ''); return l ? { loyalty: l[1] } : m ? { power: m[1], toughness: m[2] } : {}; };
-  const lo = meldPairOf(c.name) || isMeldResult(c.name) ? 'meld' : c.lo || 'normal';   // meld isn't built in the engine yet, so those cards are refused
+  // the app's card data names the layout of two-faced cards only; the others are known by what is printed: a Class or Case type line, level symbols, prototype, mutate
+  const tx = c.tx || '', printed = /— .*\bClass\b/.test(c.t || '') ? 'class' : /— .*\bCase\b/.test(c.t || '') ? 'case' : /^LEVEL \d/m.test(tx) ? 'leveler' : /^Prototype \{/m.test(tx) ? 'prototype' : /^Mutate \{/m.test(tx) ? 'mutate' : 'normal';
+  const lo = meldPairOf(c.name) || isMeldResult(c.name) ? 'meld' : c.lo || printed;   // meld isn't built in the engine yet, so those cards are refused
   if (!c.fc) return Object.assign({ name: c.name, layout: lo, mana_cost: c.mc || '', type_line: c.t || '', oracle_text: c.tx || '', colors: c.col || [], cmc: c.cmc }, num(c.pt));
   return { name: c.name, layout: lo, cmc: c.cmc, card_faces: c.fc.map((f, i) => Object.assign({ name: f.name, mana_cost: f.mc || '', type_line: f.t || '', oracle_text: f.tx || '', colors: c.kind === 'prepare' && i ? faceCostCols(f.mc) : f.col || [] }, num(f.pt))) };
 }
@@ -26910,14 +27004,14 @@ function fgRunner(E, post) {
   };
   return m => {
     try {
-      if (m.t === 'check') { load(m.cards); post({ t: 'checked', id: m.id, bad: m.cards.filter(c => !defs[c.name].playable).map(c => ({ name: c.name, why: defs[c.name].unread[0] || '' })), edh: m.commanders ? E.commanderProblems({ commanders: m.commanders, deck: m.deck }, defs) : [] }); }
+      if (m.t === 'check') { load(m.cards); post({ t: 'checked', id: m.id, bad: m.cards.filter(c => !defs[c.name].playable).map(c => ({ name: c.name, why: defs[c.name].unread[0] || '', gaps: E.gapsOf(defs[c.name]) })), edh: m.commanders ? E.commanderProblems({ commanders: m.commanders, deck: m.deck }, defs) : [] }); }
       else if (m.t === 'start') { load(m.cards); solo = E.solo(m.setup, defs, m.saved ? m.saved.game : undefined); solo.how = m.how || {}; turn = solo.table.game().turn.n; waiting = false; if (m.saved && finger() !== m.saved.finger) { solo = null; throw new Error('this game was saved by an earlier version of the rules engine and can’t go on'); } go(); }
       else if (!solo) return;
       else if (m.t === 'next') { waiting = false; go(); }
       else if (m.t === 'how') solo.how = m.how;
       else if (m.t === 'answer') { if (m.how) solo.how = m.how; const r = solo.answer(m.reply); if (!r.ok) { const s = solo.screen(); post({ t: 'screen', s, asks: true, why: r.why }); } else go(); }
       else if (m.t === 'concede') { solo.concede(); waiting = false; go(); }
-    } catch (e) { fail(e); }
+    } catch (e) { if (m.t === 'check') post({ t: 'checked', id: m.id, error: String((e && e.message) || e) }); else fail(e); }
   };
 }
 let fgLink = null;   // { send(message), on: handler } — one engine for the setup window and the game
@@ -26938,7 +27032,7 @@ function fgEngineStop() { if (fgLink && fgLink.stop) fgLink.stop(); fgLink = nul
 let fgCheckId = 0; const fgChecks = new Map();
 function fgCheck(d) {
   const e = fgEngine(), id = ++fgCheckId, names = [...new Set(d.commanders.concat(d.deck))]; e.on = fgHeard;
-  return new Promise(res => { fgChecks.set(id, res); e.send({ t: 'check', id, cards: names.map(n => fgRaw(resolve(n))), deck: d.deck, commanders: d.commanders.length ? d.commanders : null }); });
+  return new Promise((res, rej) => { fgChecks.set(id, r => (r.error ? rej(new Error(r.error)) : res(r))); e.send({ t: 'check', id, cards: names.map(n => fgRaw(resolve(n))), deck: d.deck, commanders: d.commanders.length ? d.commanders : null }); });
 }
 function fgHeard(m) {
   if (m.t === 'checked') { const f = fgChecks.get(m.id); fgChecks.delete(m.id); if (f) f(m); return; }
@@ -26983,7 +27077,7 @@ function openFullGame(deckName) {
       for (const v of [...new Set(chosen())]) {
         const r = await ready(pick(v), v); if (my !== turnNo) return; const nm = v.slice(v.indexOf(':') + 1);
         if (r.short != null) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` has ${r.short} cards. A deck needs at least 40.`));
-        else if (r.bad.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` can’t be played yet: the rules engine doesn’t read ${r.bad.length === 1 ? 'this card' : 'these ' + r.bad.length + ' cards'} in full.`, h('ul', null, r.bad.map(x => h('li', { text: x.name })))));
+        else if (r.bad.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` can’t be played yet: the rules engine doesn’t read ${r.bad.length === 1 ? 'this card' : 'these ' + r.bad.length + ' cards'} in full.`, h('ul', null, r.bad.map(x => h('li', { text: x.name }))), v.startsWith('own:') ? h('button', { class: 'dr-open', text: 'See why', onclick: () => openDeckReport(nm) }) : null));
         else if (r.edh.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ' isn’t a legal Commander deck.', h('ul', null, r.edh.map(x => h('li', { text: x.replace(/ \([\d.a-z]+\)$/, '') })))));
       }
     } catch (e) { if (my !== turnNo) return; out.push(h('div', { class: 'fg-bad', text: e.reason || e.message })); }
@@ -28043,7 +28137,7 @@ function drawLibraryScreen(el) {
   const btn = (text, fn, cls, title) => h('button', { class: 'lib-btn ' + (cls || ''), text, title: title || '', onclick: fn });
   // top bar
   const helpMenu = () => { const m = modal('Help', { width: 380 }); m.el.classList.add('lib-menu');
-    for (const [t, fn] of [['Rules & help', () => openWelcome()], ['How cards are read', () => { try { $('#btnReading').click(); } catch (e) {} }], [`What’s new (v${APP_VERSION})`, () => { try { $('#btnVersion').click(); } catch (e) {} }], ['Accessibility', () => { openSettings(); setTimeout(() => { const b = document.querySelector('.settabbtn[data-k=a11y]'); if (b) b.click(); }, 30); }], ['Deck report (find errors)', () => openDeckScanReport()]])
+    for (const [t, fn] of [['Rules & help', () => openWelcome()], ['How cards are read', () => { try { $('#btnReading').click(); } catch (e) {} }], [`What’s new (v${APP_VERSION})`, () => { try { $('#btnVersion').click(); } catch (e) {} }], ['Accessibility', () => { openSettings(); setTimeout(() => { const b = document.querySelector('.settabbtn[data-k=a11y]'); if (b) b.click(); }, 30); }], ['Goldfish table report', () => openDeckScanReport()]])
       m.body.append(h('button', { class: 'lib-menu-row', text: t, onclick: () => { m.close(); fn(); } })); };
   const top = h('header', { class: 'lib-top' },
     h('div', { class: 'lib-brand' }, (() => { const x = h('span', { class: 'lib-logo', 'aria-hidden': 'true' }); x.innerHTML = HALL_LOGO; return x; })(),
@@ -28079,7 +28173,7 @@ function drawLibraryScreen(el) {
     h('div', { class: 'lib-cap', text: libFilter === 'fav' ? 'Favorites' : 'Decks' }), search,
     h('div', { class: 'lib-decklist' }, ...(shown.length ? shown.map(deckRow) : [h('div', { class: 'lib-empty-s', text: inMode.length ? (libFilter === 'fav' ? 'No favorites yet: star a deck on its page.' : 'No deck matches.') : 'No decks yet.' })])),
     h('div', { class: 'lib-local' }, h('b', { text: 'Local library' }), h('span', { text: `${Object.keys(decks).length} deck${Object.keys(decks).length === 1 ? '' : 's'} · ${archiveLine().replace(/^The Archive holds /, 'card data: ').replace(/\.$/, '')}` }), startChk,
-      h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: lsGet('mtgpt.lastBackup', 0) ? 'Backup and restore' : 'Back up your library', title: 'Save your decks, Archive, packs and settings to one file, or restore them', onclick: () => openBackupWindow() }), h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: 'Deck report (find errors)', title: 'Read every card in every deck and list what the app does not fully handle: copy it into a chat or save it as a file', onclick: () => openDeckScanReport() })));   // v0.99.109
+      h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: lsGet('mtgpt.lastBackup', 0) ? 'Backup and restore' : 'Back up your library', title: 'Save your decks, Archive, packs and settings to one file, or restore them', onclick: () => openBackupWindow() }), h('button', { class: 'lib-btn link small lib-backup', type: 'button', text: 'Goldfish table report', title: 'Read every card in every deck and list what the app does not fully handle: copy it into a chat or save it as a file', onclick: () => openDeckScanReport() })));   // v0.99.109
   // main: the selected deck
   const main = h('main', { class: 'lib-main' });
   if (libFilter === 'collection') main.append(...collectionPage(redraw).filter(Boolean));   // v0.99.106
@@ -28129,6 +28223,7 @@ function drawLibraryScreen(el) {
             : h('p', { class: 'lib-muted', text: 'No spells in this list yet.' }))),
       h('section', { class: 'lib-callout' }, h('div', { class: 'lib-callout-t' }, h('div', { class: 'lib-cap', text: 'Librarian’s note' }), libraryNotesEl(libSel)),
         h('div', { class: 'lib-actions' },
+          btn('Deck report', () => openDeckReport(libSel), 'ghost small', 'Which cards are ready for a full game, and what the others are missing'),
           btn('Deck stats', () => openStats(libSel), 'ghost small', 'Every card by type and mana value, the curve, colours and lands'),
           btn('Sideboard' + (sideN ? ` (${sideN})` : ''), () => openSideboarding(libSel, redraw), 'ghost small', 'Swap cards between your main deck and sideboard'),
           btn('Hand lab', () => openHandLab(libSel), 'ghost small', 'Opening hands for this deck'),
@@ -28600,10 +28695,10 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     const def = { name: raw.name, layout: raw.layout || 'normal', faces };
     for (const f of faces) {
       const r = E.translateFace(f, def);
-      f.abilities = r.abilities; f.unread = r.unread; f.notes = r.notes;
+      f.abilities = r.abilities; f.unread = r.unread; f.gaps = r.gaps; f.notes = r.notes;
       // 107.4: the mana symbols that can be paid so far are {W}{U}{B}{R}{G}{C}, generic, {X}, two-colour hybrid and Phyrexian {B/P}. A cost with another symbol
       // (Phyrexian {U/P}, monocoloured hybrid {2/W}, snow {S} ...) would offer only some of its ways to pay, so the card isn't played.
-      for (const sym of f.cost || []) if (!E.manaSymbolBuilt(sym)) f.unread.push('the mana symbol {' + sym + '} in its cost (not built yet)');
+      for (const sym of f.cost || []) if (!E.manaSymbolBuilt(sym)) { f.unread.push('the mana symbol {' + sym + '} in its cost (not built yet)'); f.gaps.push({ kind: 'mana', name: '{' + sym + '}' }); }
     }
     def.playable = faces.every(f => !f.unread.length) && E.layoutKnown(def);
     def.unread = [].concat(...faces.map(f => f.unread.map(u => (faces.length > 1 ? f.name + ': ' : '') + u)));
@@ -31401,7 +31496,8 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     t = t.replace(SELF_WORDS, '~').replace(/−/g, '-');
     return t.split('\n').map(l => l.trim()).filter(Boolean);
   };
-  E.tokenize = line => (line.toLowerCase().match(/\{[^}]+\}|~'s|~|[+-]?\d+\/[+-]?\d+|[+-]\d+|[a-z0-9'’-]+|[.,:;—•"]/g) || []).map(w => w.replace(/’/g, '\''));
+  E.TOKEN = /\{[^}]+\}|~'s|~|[+-]?\d+\/[+-]?\d+|[+-]\d+|[a-z0-9'’-]+|[.,:;—•"]/g;
+  E.tokenize = line => (line.toLowerCase().match(E.TOKEN) || []).map(w => w.replace(/’/g, '\''));
 
   // ---------- small parsing helpers (ordered choice, like a PEG) ----------
   const NUMS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -32839,7 +32935,7 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     const names = [face.name, def.name];
     if (face.supertypes.includes('legendary') && face.name.includes(',')) names.push(face.name.split(',')[0]);   // a legendary card's short name means the card too (201.5c)
     if (face.supertypes.includes('legendary')) names.push(...shortNames(face.name, face.text || ''));
-    const lines = E.prepareText(face.text, names), abilities = [], unread = [], notes = [];
+    const lines = E.prepareText(face.text, names), abilities = [], unread = [], gaps = [], notes = [], miss = (line, s) => { unread.push(s ? unreadText(line, s) : line); gaps.push({ line, tokens: s ? s.t : null, far: s ? s.far : 0 }); };   // gaps: the same, for the deck report (71-gaps.js)
     const isSpell = face.types.includes('instant') || face.types.includes('sorcery');
     const isSaga = face.subtypes.includes('Saga');
     let spell = null, carry = null, said = '', told = 0;
@@ -32856,15 +32952,15 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
         const word = mm ? mm[2].toLowerCase() : 'one', n = NUMS[word] || 1, modes = [], say = [], costs = []; let s = S([]), bad = false, head = null, instead = null;
         if (mm && mm[1]) {   // the trigger or the cost before it
           s = S(E.tokenize(mm[1])); const t = isSpell ? null : trigger(s, 0), c = isSpell || t ? null : cost(s, 0);
-          if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { unread.push(unreadText(line, s)); bad = true; }
-        } else if (mm && !isSpell) { unread.push(line); bad = true; }
-        if (mm && (mm[3] || mm[4])) { const s2 = S(E.tokenize(mm[3] || mm[4])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { unread.push(unreadText(line, s2)); bad = true; } }
+          if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { miss(line, s); bad = true; }
+        } else if (mm && !isSpell) { miss(line); bad = true; }
+        if (mm && (mm[3] || mm[4])) { const s2 = S(E.tokenize(mm[3] || mm[4])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { miss(line, s2); bad = true; } }
         const known = {}; for (const f of ['lastObj', 'lastPlayer', 'thatSpell', 'thatMany']) known[f] = s[f];
         while (li + 1 < lines.length && /^[•+]/.test(lines[li + 1])) {
           li++; let text = lines[li].replace(/^[•+]\s*/, '');
-          if (priced) { const cm = /^(?:[^—{]*? — )?((?:\{[^}]+\})+) — (.*)$/.exec(text); if (!cm) { unread.push(lines[li]); bad = true; continue; } costs.push(cm[1].match(/[^{}]+/g)); text = cm[2]; }
+          if (priced) { const cm = /^(?:[^—{]*? — )?((?:\{[^}]+\})+) — (.*)$/.exec(text); if (!cm) { miss(lines[li]); bad = true; continue; } costs.push(cm[1].match(/[^{}]+/g)); text = cm[2]; }
           s.t = E.tokenize(text.replace(ABILITY_WORD, '').replace(/^[A-Z][^—{.]*? — (?!\{)/, '')); s.far = 0; s.mode = modes.length; Object.assign(s, known);   // a mode's name is a flavor word (207.2d)
-          const r = effectLine(s, 0); if (!r) { unread.push(unreadText(lines[li], s)); bad = true; continue; }
+          const r = effectLine(s, 0); if (!r) { miss(lines[li], s); bad = true; continue; }
           modes.push(r.v); say.push(lines[li].replace(/^[•+]\s*/, ''));
         }
         if (!bad) {
@@ -32880,15 +32976,15 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
         const ns = ch[1].split(/\s*,\s*/).map(r => ROMAN[r.toLowerCase()]);
         const s = S(E.tokenize(ch[2])), r = ns.every(Boolean) ? effectLine(s, 0) : null;
         if (r) abilities.push({ kind: 'triggered', trigger: { on: 'chapter', n: ns }, effect: r.v, targets: s.specs });
-        else unread.push(unreadText(line, s));
+        else miss(line, s);
         continue;
       }
       const r = lineAbility(E.tokenize(line), isSpell, isSpell ? carry : null);
-      if (r.abilities && isSpell && r.abilities.some(a => a.name === 'ascend')) { unread.push(line); continue; }   // on an instant or sorcery it's an instruction (702.131a), not built yet
+      if (r.abilities && isSpell && r.abilities.some(a => a.name === 'ascend')) { miss(line); continue; }   // on an instant or sorcery it's an instruction (702.131a), not built yet
       if (r.abilities) { abilities.push(...r.abilities); continue; }
       if (r.spell) { if (r.carry && (!spell || carry)) { spell = r.spell; carry = r.carry; } else { spell = mergeSpell(spell, r.spell); carry = null; } continue; }
       if (r.ability) { abilities.push(r.ability); continue; }
-      unread.push(unreadText(line, r.fail));
+      miss(line, r.fail);
     }
     tell(); if (spell) abilities.unshift(spell);
     // Evoke's second ability (702.74a): "When this permanent enters, if its evoke cost was paid, its controller sacrifices it."
@@ -32899,9 +32995,9 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     // 715.3a: a Saga without read ahead enters with a lore counter.
     if (isSaga && abilities.some(a => a.kind === 'triggered' && a.trigger.on === 'chapter')) abilities.push({ kind: 'static', entersWith: { kind: 'lore', n: 1 }, intrinsic: 'saga' });
     // An Aura needs its enchant ability to be cast or enter (303.4a); without one it isn't read.
-    if (face.subtypes.includes('Aura') && !abilities.some(a => a.kind === 'keyword' && a.name === 'enchant') && !unread.length) unread.push('an Aura without an enchant ability it can read');
+    if (face.subtypes.includes('Aura') && !abilities.some(a => a.kind === 'keyword' && a.name === 'enchant') && !unread.length) { unread.push('an Aura without an enchant ability it can read'); gaps.push({ kind: 'aura' }); };
     markDone(abilities);
-    return { abilities, unread, notes };
+    return { abilities, unread, gaps, notes };
   };
 
   // Two lines of one spell (e.g. Ice: "Tap target permanent." "Draw a card.") are one spell ability; target ids are renumbered so they stay apart.
@@ -32914,6 +33010,8 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
   }
 
   E.mergeSpell = mergeSpell;
+  E.keywordLine = keywordLine;
+  E.shortNames = shortNames;
 
   // The words from where the grammar stopped: what the card asks for that isn't built yet.
   function unreadText(line, s) {
@@ -32921,6 +33019,87 @@ var ENGINE = (typeof ENGINE !== 'undefined' && ENGINE) || {};
     const at = Math.min(s.far, s.t.length - 1);
     return at <= 0 ? line : line + '  [stopped at: "' + s.t.slice(Math.max(0, at - 1), at + 6).join(' ') + '"]';
   }
+})(ENGINE);
+
+// ---- Why a card isn't read in full, for the deck report ----
+// E.gapsOf(def): [{ kind, name, parts, key, face }]
+//   kind 'keyword' (name: the keyword ability), 'layout' (name: the kind of card), 'mana' (name: the symbol), 'words' (a sentence the grammar stopped in), 'aura'
+//   parts: [before, the words it stopped at, after], in the card's own printed words. The middle is '' when every word was reached but not as one sentence.
+//   key: the same for every card held back by the same thing, so they can be counted together
+// It only says what the translator knows: where reading stopped. It doesn't guess what the rest would take to build.
+(function (E) {
+  'use strict';
+  // Every keyword ability of the Comprehensive Rules (702), effective 6 November 2026, and the two variants with names of their own (702.33c, 702.37b).
+  E.KEYWORD_ABILITIES = [
+    'Deathtouch', 'Defender', 'Double Strike', 'Enchant', 'Equip', 'First Strike', 'Flash', 'Flying', 'Haste', 'Hexproof', 'Indestructible',
+    'Intimidate', 'Landwalk', 'Lifelink', 'Protection', 'Reach', 'Shroud', 'Trample', 'Vigilance', 'Ward', 'Banding', 'Rampage', 'Cumulative Upkeep',
+    'Flanking', 'Phasing', 'Buyback', 'Shadow', 'Cycling', 'Echo', 'Horsemanship', 'Fading', 'Kicker', 'Flashback', 'Madness', 'Fear', 'Morph',
+    'Amplify', 'Provoke', 'Storm', 'Affinity', 'Entwine', 'Modular', 'Sunburst', 'Bushido', 'Soulshift', 'Splice', 'Offering', 'Ninjutsu', 'Epic',
+    'Convoke', 'Dredge', 'Transmute', 'Bloodthirst', 'Haunt', 'Replicate', 'Forecast', 'Graft', 'Recover', 'Ripple', 'Split Second', 'Suspend',
+    'Vanishing', 'Absorb', 'Aura Swap', 'Delve', 'Fortify', 'Frenzy', 'Gravestorm', 'Poisonous', 'Transfigure', 'Champion', 'Changeling', 'Evoke',
+    'Hideaway', 'Prowl', 'Reinforce', 'Conspire', 'Persist', 'Wither', 'Retrace', 'Devour', 'Exalted', 'Unearth', 'Cascade', 'Annihilator', 'Level Up',
+    'Rebound', 'Umbra Armor', 'Infect', 'Battle Cry', 'Living Weapon', 'Undying', 'Miracle', 'Soulbond', 'Overload', 'Scavenge', 'Unleash', 'Cipher',
+    'Evolve', 'Extort', 'Fuse', 'Bestow', 'Tribute', 'Dethrone', 'Hidden Agenda', 'Outlast', 'Prowess', 'Dash', 'Exploit', 'Menace', 'Renown',
+    'Awaken', 'Devoid', 'Ingest', 'Myriad', 'Surge', 'Skulk', 'Emerge', 'Escalate', 'Melee', 'Crew', 'Fabricate', 'Partner', 'Undaunted', 'Improvise',
+    'Aftermath', 'Embalm', 'Eternalize', 'Afflict', 'Ascend', 'Assist', 'Jump-Start', 'Mentor', 'Afterlife', 'Riot', 'Spectacle', 'Escape',
+    'Companion', 'Mutate', 'Encore', 'Boast', 'Foretell', 'Demonstrate', 'Daybound', 'Nightbound', 'Disturb', 'Decayed', 'Cleave', 'Training',
+    'Compleated', 'Reconfigure', 'Blitz', 'Casualty', 'Enlist', 'Read Ahead', 'Ravenous', 'Squad', 'Space Sculptor', 'Visit', 'Prototype',
+    'Living Metal', 'More Than Meets the Eye', 'For Mirrodin!', 'Toxic', 'Backup', 'Bargain', 'Craft', 'Disguise', 'Solved', 'Plot', 'Saddle', 'Spree',
+    'Freerunning', 'Gift', 'Offspring', 'Impending', 'Exhaust', 'Max Speed', 'Start Your Engines!', 'Harmonize', 'Mobilize', 'Job Select', 'Tiered',
+    'Station', 'Warp', '∞ (Infinity)', 'Mayhem', 'Web-slinging', 'Firebending', 'Sneak', 'Increment', 'Paradigm', 'Power-up', 'Teamwork', 'Storied',
+    'Beam me up', 'Multikicker', 'Megamorph'];
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const KEYWORD = new RegExp('^(' + E.KEYWORD_ABILITIES.slice().sort((a, b) => b.length - a.length).map(esc).join('|') + '|[a-z ]*[a-z]cycling|[a-z ]*[a-z]walk)(?![a-z])', 'i');
+  const keywordOf = t => { const m = KEYWORD.exec(t); return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : null; };
+
+  // A line that is a keyword ability, or a list of them ("Flying, exalted"): the ones that aren't read. A sentence about a keyword ("Equip abilities cost ...") is not one.
+  function keywordsIn(line) {
+    const k = keywordOf(line); if (!k) return null;
+    if (/^\s*—/.test(line.slice(k.length))) return [{ name: k, text: line }];
+    if (/[.:]/.test(line)) return null;
+    const segs = line.split(/[,;]\s*/), out = []; if (!segs.every(keywordOf)) return [{ name: k, text: line }];
+    for (const t of segs) if (!E.keywordLine(E.tokenize(t))) out.push({ name: keywordOf(t), text: t });
+    return out.length ? out : [{ name: k, text: line }];
+  }
+
+  // Where in the line the grammar stopped: from the first word it couldn't take to the end of that clause.
+  function stop(line, tokens, far) {
+    const at = [...line.toLowerCase().matchAll(E.TOKEN)].map(m => [m.index, m.index + m[0].length, m[0]]), n = tokens ? tokens.length : 0, punct = w => /^[.,:;—•"]$/.test(w);
+    if (!tokens || !n) return null;
+    let base = 0; for (; base + n <= at.length; base++) if (tokens.every((w, i) => at[base + i][2].replace(/’/g, '\'') === w)) break;   // the words read may be a part of the line (a mode, a chapter)
+    if (base + n > at.length || far >= n) return null;
+    let a = base + far; while (a < base + n - 1 && punct(at[a][2])) a++; if (punct(at[a][2])) return null;
+    let b = a; while (b + 1 < base + n && !punct(at[b + 1][2])) b++;
+    return [at[a][0], at[b][1]];
+  }
+
+  // The translator reads "~" for the card itself; the report shows what is printed there.
+  function printed(parts, face, names) {
+    const text = String(face.text || '').replace(/\s*\([^()]*\)/g, ''), self = '(?:' + names.filter(Boolean).sort((a, b) => b.length - a.length).map(esc).concat('this [a-z]+').join('|') + ')';
+    const rx = t => t.split(/(~|the-card-itself)/).map((x, i) => (i % 2 ? self : esc(x).replace(/-/g, '[-−]'))).join('');
+    const m = new RegExp(parts.map(p => '(' + rx(p) + ')').join(''), 'i').exec(text);
+    return m ? m.slice(1) : parts.map(p => p.replace(/~|the-card-itself/g, face.name));
+  }
+
+  // Lines that belong to such a kind of card: naming the kind says it all.
+  const OF_LAYOUT = { leveler: /^(Level up|LEVEL \d|\d+\/\d+$)/, class: /: Level \d+$/, prototype: /^Prototype /, mutate: /^Mutate /, case: /^(To solve|Solved) — / };
+
+  E.gapsOf = def => {
+    const out = [];
+    if (!E.layoutKnown(def)) out.push({ kind: 'layout', name: def.layout, parts: null, key: 'layout ' + def.layout });
+    for (const f of def.faces) {
+      const face = def.faces.length > 1 ? f.name : null, names = [f.name, def.name].concat(f.supertypes.includes('legendary') ? E.shortNames(f.name, f.text || '').concat(f.name.split(',')[0]) : []);
+      for (const g of f.gaps || []) {
+        if (g.kind) { if (!out.some(x => x.kind === g.kind && x.name === g.name && x.face === face)) out.push({ kind: g.kind, name: g.name || null, parts: null, key: g.kind + ' ' + (g.name || ''), face }); continue; }
+        if (!E.layoutKnown(def) && OF_LAYOUT[def.layout] && OF_LAYOUT[def.layout].test(g.line)) continue;
+        const kw = keywordsIn(g.line);
+        if (kw) { for (const k of kw) out.push({ kind: 'keyword', name: k.name, parts: printed(['', k.text, ''], f, names), key: 'keyword ' + k.name.toLowerCase(), face }); continue; }
+        const s = stop(g.line, g.tokens, g.far), parts = s ? [g.line.slice(0, s[0]), g.line.slice(s[0], s[1]), g.line.slice(s[1])] : [g.line, '', ''];
+        out.push({ kind: 'words', name: null, parts: printed(parts, f, names), key: 'words ' + (parts[1] || parts[0]).toLowerCase().trim(), face });
+      }
+    }
+    return out;
+  };
 })(ENGINE);
 
 // What the board shows for an object (owner's rule, 16 December 2026: "the board should always display its newest rulings").

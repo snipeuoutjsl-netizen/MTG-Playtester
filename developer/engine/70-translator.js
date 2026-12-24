@@ -16,7 +16,8 @@
     t = t.replace(SELF_WORDS, '~').replace(/−/g, '-');
     return t.split('\n').map(l => l.trim()).filter(Boolean);
   };
-  E.tokenize = line => (line.toLowerCase().match(/\{[^}]+\}|~'s|~|[+-]?\d+\/[+-]?\d+|[+-]\d+|[a-z0-9'’-]+|[.,:;—•"]/g) || []).map(w => w.replace(/’/g, '\''));
+  E.TOKEN = /\{[^}]+\}|~'s|~|[+-]?\d+\/[+-]?\d+|[+-]\d+|[a-z0-9'’-]+|[.,:;—•"]/g;
+  E.tokenize = line => (line.toLowerCase().match(E.TOKEN) || []).map(w => w.replace(/’/g, '\''));
 
   // ---------- small parsing helpers (ordered choice, like a PEG) ----------
   const NUMS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -1454,7 +1455,7 @@
     const names = [face.name, def.name];
     if (face.supertypes.includes('legendary') && face.name.includes(',')) names.push(face.name.split(',')[0]);   // a legendary card's short name means the card too (201.5c)
     if (face.supertypes.includes('legendary')) names.push(...shortNames(face.name, face.text || ''));
-    const lines = E.prepareText(face.text, names), abilities = [], unread = [], notes = [];
+    const lines = E.prepareText(face.text, names), abilities = [], unread = [], gaps = [], notes = [], miss = (line, s) => { unread.push(s ? unreadText(line, s) : line); gaps.push({ line, tokens: s ? s.t : null, far: s ? s.far : 0 }); };   // gaps: the same, for the deck report (71-gaps.js)
     const isSpell = face.types.includes('instant') || face.types.includes('sorcery');
     const isSaga = face.subtypes.includes('Saga');
     let spell = null, carry = null, said = '', told = 0;
@@ -1471,15 +1472,15 @@
         const word = mm ? mm[2].toLowerCase() : 'one', n = NUMS[word] || 1, modes = [], say = [], costs = []; let s = S([]), bad = false, head = null, instead = null;
         if (mm && mm[1]) {   // the trigger or the cost before it
           s = S(E.tokenize(mm[1])); const t = isSpell ? null : trigger(s, 0), c = isSpell || t ? null : cost(s, 0);
-          if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { unread.push(unreadText(line, s)); bad = true; }
-        } else if (mm && !isSpell) { unread.push(line); bad = true; }
-        if (mm && (mm[3] || mm[4])) { const s2 = S(E.tokenize(mm[3] || mm[4])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { unread.push(unreadText(line, s2)); bad = true; } }
+          if (t && t.i === s.t.length) head = { kind: 'triggered', trigger: t.v }; else if (c && c.i === s.t.length) head = { kind: 'activated', cost: c.v, mana: false }; else { miss(line, s); bad = true; }
+        } else if (mm && !isSpell) { miss(line); bad = true; }
+        if (mm && (mm[3] || mm[4])) { const s2 = S(E.tokenize(mm[3] || mm[4])), q = condition(s2, 0); if (q && q.i === s2.t.length && !q.v.did && !q.v.revealed) instead = { cond: q.v, n: 1 }; else { miss(line, s2); bad = true; } }
         const known = {}; for (const f of ['lastObj', 'lastPlayer', 'thatSpell', 'thatMany']) known[f] = s[f];
         while (li + 1 < lines.length && /^[•+]/.test(lines[li + 1])) {
           li++; let text = lines[li].replace(/^[•+]\s*/, '');
-          if (priced) { const cm = /^(?:[^—{]*? — )?((?:\{[^}]+\})+) — (.*)$/.exec(text); if (!cm) { unread.push(lines[li]); bad = true; continue; } costs.push(cm[1].match(/[^{}]+/g)); text = cm[2]; }
+          if (priced) { const cm = /^(?:[^—{]*? — )?((?:\{[^}]+\})+) — (.*)$/.exec(text); if (!cm) { miss(lines[li]); bad = true; continue; } costs.push(cm[1].match(/[^{}]+/g)); text = cm[2]; }
           s.t = E.tokenize(text.replace(ABILITY_WORD, '').replace(/^[A-Z][^—{.]*? — (?!\{)/, '')); s.far = 0; s.mode = modes.length; Object.assign(s, known);   // a mode's name is a flavor word (207.2d)
-          const r = effectLine(s, 0); if (!r) { unread.push(unreadText(lines[li], s)); bad = true; continue; }
+          const r = effectLine(s, 0); if (!r) { miss(lines[li], s); bad = true; continue; }
           modes.push(r.v); say.push(lines[li].replace(/^[•+]\s*/, ''));
         }
         if (!bad) {
@@ -1495,15 +1496,15 @@
         const ns = ch[1].split(/\s*,\s*/).map(r => ROMAN[r.toLowerCase()]);
         const s = S(E.tokenize(ch[2])), r = ns.every(Boolean) ? effectLine(s, 0) : null;
         if (r) abilities.push({ kind: 'triggered', trigger: { on: 'chapter', n: ns }, effect: r.v, targets: s.specs });
-        else unread.push(unreadText(line, s));
+        else miss(line, s);
         continue;
       }
       const r = lineAbility(E.tokenize(line), isSpell, isSpell ? carry : null);
-      if (r.abilities && isSpell && r.abilities.some(a => a.name === 'ascend')) { unread.push(line); continue; }   // on an instant or sorcery it's an instruction (702.131a), not built yet
+      if (r.abilities && isSpell && r.abilities.some(a => a.name === 'ascend')) { miss(line); continue; }   // on an instant or sorcery it's an instruction (702.131a), not built yet
       if (r.abilities) { abilities.push(...r.abilities); continue; }
       if (r.spell) { if (r.carry && (!spell || carry)) { spell = r.spell; carry = r.carry; } else { spell = mergeSpell(spell, r.spell); carry = null; } continue; }
       if (r.ability) { abilities.push(r.ability); continue; }
-      unread.push(unreadText(line, r.fail));
+      miss(line, r.fail);
     }
     tell(); if (spell) abilities.unshift(spell);
     // Evoke's second ability (702.74a): "When this permanent enters, if its evoke cost was paid, its controller sacrifices it."
@@ -1514,9 +1515,9 @@
     // 715.3a: a Saga without read ahead enters with a lore counter.
     if (isSaga && abilities.some(a => a.kind === 'triggered' && a.trigger.on === 'chapter')) abilities.push({ kind: 'static', entersWith: { kind: 'lore', n: 1 }, intrinsic: 'saga' });
     // An Aura needs its enchant ability to be cast or enter (303.4a); without one it isn't read.
-    if (face.subtypes.includes('Aura') && !abilities.some(a => a.kind === 'keyword' && a.name === 'enchant') && !unread.length) unread.push('an Aura without an enchant ability it can read');
+    if (face.subtypes.includes('Aura') && !abilities.some(a => a.kind === 'keyword' && a.name === 'enchant') && !unread.length) { unread.push('an Aura without an enchant ability it can read'); gaps.push({ kind: 'aura' }); };
     markDone(abilities);
-    return { abilities, unread, notes };
+    return { abilities, unread, gaps, notes };
   };
 
   // Two lines of one spell (e.g. Ice: "Tap target permanent." "Draw a card.") are one spell ability; target ids are renumbered so they stay apart.
@@ -1529,6 +1530,8 @@
   }
 
   E.mergeSpell = mergeSpell;
+  E.keywordLine = keywordLine;
+  E.shortNames = shortNames;
 
   // The words from where the grammar stopped: what the card asks for that isn't built yet.
   function unreadText(line, s) {

@@ -103,7 +103,7 @@ function openDeckScanReport() {
   const names = Object.keys(loadDecks());
   if (!names.length) { toast('No decks', 'Import a deck first.'); return; }
   const txt = deckScanReportText(), lines = txt.split('\n');
-  const m = modal('Deck report', { width: 760 });
+  const m = modal('Goldfish table report', { width: 760 });
   const head = lines.slice(0, 12).join('\n');
   m.body.append(h('div', { class: 'psub', text: `Every card in your ${names.length} deck${names.length === 1 ? '' : 's'} was read. The report lists what the app understands, what it only partly handles, cards missing from the card data, and the full deck lists. Copy it and paste it into a chat, or save it as a file (it goes to your Downloads folder).` }),
     h('pre', { class: 'small', style: 'max-height:46vh;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:10px;border-radius:8px', text: head + '\n…' }));

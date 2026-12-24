@@ -52,10 +52,10 @@
     const def = { name: raw.name, layout: raw.layout || 'normal', faces };
     for (const f of faces) {
       const r = E.translateFace(f, def);
-      f.abilities = r.abilities; f.unread = r.unread; f.notes = r.notes;
+      f.abilities = r.abilities; f.unread = r.unread; f.gaps = r.gaps; f.notes = r.notes;
       // 107.4: the mana symbols that can be paid so far are {W}{U}{B}{R}{G}{C}, generic, {X}, two-colour hybrid and Phyrexian {B/P}. A cost with another symbol
       // (Phyrexian {U/P}, monocoloured hybrid {2/W}, snow {S} ...) would offer only some of its ways to pay, so the card isn't played.
-      for (const sym of f.cost || []) if (!E.manaSymbolBuilt(sym)) f.unread.push('the mana symbol {' + sym + '} in its cost (not built yet)');
+      for (const sym of f.cost || []) if (!E.manaSymbolBuilt(sym)) { f.unread.push('the mana symbol {' + sym + '} in its cost (not built yet)'); f.gaps.push({ kind: 'mana', name: '{' + sym + '}' }); }
     }
     def.playable = faces.every(f => !f.unread.length) && E.layoutKnown(def);
     def.unread = [].concat(...faces.map(f => f.unread.map(u => (faces.length > 1 ? f.name + ': ' : '') + u)));

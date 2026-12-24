@@ -53,10 +53,10 @@ function openDeckEditor(opts) {
     if (!list.length) { toast('Not a decklist', 'Choose a .txt file (an MTGO, Arena or plain-text decklist).'); return; }
     const nm = f => f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
     if (list.length === 1) { const t = await list[0].text(); ta.value = t.replace(/\r\n?/g, '\n'); nameIn.value = nm(list[0]); updateInfo(); toast('Decklist loaded', `${list[0].name} is in the box. Check it and press Save.`); return; }
-    const all = loadDecks(); let last = '';
-    for (const f of list) { const t = (await f.text()).replace(/\r\n?/g, '\n'); if (!parseDeck(t).main.length) continue; all[nm(f)] = Object.assign({}, all[nm(f)] || {}, { text: t, updated: Date.now() }); last = nm(f); }
+    const all = loadDecks(), added = []; let last = '';
+    for (const f of list) { const t = (await f.text()).replace(/\r\n?/g, '\n'); if (!parseDeck(t).main.length) continue; all[nm(f)] = Object.assign({}, all[nm(f)] || {}, { text: t, updated: Date.now() }); last = nm(f); if (!added.includes(last)) added.push(last); }
     if (!last) { toast('Nothing imported', 'None of those files looked like a decklist.'); return; }
-    saveDecks(all); lsSet('mtgpt.current', last); refreshDeckSelect(); m.close(); render(); prepareImages(); toast('Decks imported', `${list.length} files added. “${last}” is selected.`);
+    saveDecks(all); lsSet('mtgpt.current', last); refreshDeckSelect(); m.close(); render(); prepareImages(); toast('Decks imported', `${added.length} ${added.length === 1 ? 'deck' : 'decks'} added. “${last}” is selected.`); deckReportAfterSave(added);
   };
   m.el.addEventListener('dragover', ev => { if (ev.dataTransfer && [...ev.dataTransfer.types].includes('Files')) ev.preventDefault(); });
   m.el.addEventListener('drop', ev => { if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) { ev.preventDefault(); ev.stopPropagation(); loadFiles(ev.dataTransfer.files); } });
@@ -100,13 +100,14 @@ function openDeckEditor(opts) {
       const keepSb = base && base.text === ta.value ? base.sb : undefined;   // editing the list itself discards any sideboard changes
       all[name] = Object.assign({}, base || {}, { text: ta.value, updated: Date.now() }); if (keepSb) all[name].sb = keepSb; else delete all[name].sb;
       if (renaming) { delete all[curName]; try { renameDeckData(curName, name); } catch (e) { console.error(e); } }
+      const was = base ? base.text : null;
       saveDecks(all);
       lsSet('mtgpt.current', name);
       refreshDeckSelect();
       m.close(); render();
       try { if (typeof libSel !== 'undefined' && curName && (libSel === curName || libSel === name)) libSel = name; if (hallOpen()) drawHall(); } catch (e) { /* the Library is not open */ }   // the deck page shows what was saved
       if (renaming) toast('Deck renamed', `"${curName}" is now "${name}".`);
-      prepareImages();
+      prepareImages(); if (was !== ta.value) deckReportAfterSave([name], was);   // v0.99.176
     } })
   );
   updateInfo();
