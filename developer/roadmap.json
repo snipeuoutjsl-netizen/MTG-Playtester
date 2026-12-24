@@ -94,7 +94,7 @@
           "done": true
         },
         {
-          "name": "Connect the devices of up to four players",
+          "name": "Connect the devices of up to four players over the internet (built and tested; the relay still has to go online, and it isn't in the app yet)",
           "done": false
         }
       ]

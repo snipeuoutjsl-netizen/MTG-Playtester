@@ -55,7 +55,7 @@ It works for two to four players. Against a simple player (casts its biggest spe
 - `save()` and `E.resumeTable(saved, defs)`: a save is the decks, the seed and every answer, played again from the start. It holds every card, so it stays with the referee. A save from an engine that answers differently is refused.
 - A deck with a card the engine can't read in full is turned away by name.
 
-Not built yet: the connection between devices.
+The connection between devices is in `../online` (see its README).
 
 ## Commander
 
