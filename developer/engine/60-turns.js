@@ -196,12 +196,11 @@
   // 510.1-2: combat damage, all at once. In the first-strike step only first and double strikers deal damage; in the second, the rest and double strikers (510.4).
   function* combatDamage(g, firstStep) {
     const all = E.allChars(g), now = id => all[id] || E.chars(g, id);   // nothing changes until all of it is dealt
-    const deals = id => { const c = now(id); if (!c) return false; const fs = E.hasKeyword(c, 'first strike'), ds = E.hasKeyword(c, 'double strike'); return firstStep ? fs || ds : ds || !fs || !g.combat.firstDone || !g.combat.dealtFirst.includes(id); };
-    if (firstStep) { g.combat.firstDone = true; g.combat.dealtFirst = []; }
+    const deals = id => { const c = now(id); if (!c) return false; const fs = E.hasKeyword(c, 'first strike'), ds = E.hasKeyword(c, 'double strike'); return firstStep ? fs || ds : ds || !g.combat.firstDone || !g.combat.hadFirst.includes(id); };   // 510.4: in the second step, those with double strike now, and those that had neither as the first step began
+    if (firstStep) { g.combat.firstDone = true; g.combat.hadFirst = g.combat.attackers.concat(g.combat.blockers).map(x => x.id).filter(id => g.obj[id] && deals(id)); }
     const hits = [];
     for (const a of g.combat.attackers) {
       if (!g.obj[a.id] || !deals(a.id)) continue;
-      if (firstStep) g.combat.dealtFirst.push(a.id);
       const c = now(a.id), power = Math.max(0, c.power || 0); if (!power) continue;
       const blockers = a.blockedBy.filter(id => g.obj[id]);
       if (!a.blocked) { hits.push({ src: a.id, to: a.defender, n: power }); continue; }
@@ -217,7 +216,6 @@
     }
     for (const b of g.combat.blockers) {
       if (!g.obj[b.id] || !g.obj[b.blocks] || !deals(b.id)) continue;
-      if (firstStep) g.combat.dealtFirst.push(b.id);
       const p = Math.max(0, now(b.id).power || 0); if (p) hits.push({ src: b.id, to: { obj: b.blocks }, n: p });
     }
     for (const h of hits) if (h.to.player == null || !g.players[h.to.player].lost) yield* E.dealDamage(g, h.src, h.to, h.n, { combat: true });

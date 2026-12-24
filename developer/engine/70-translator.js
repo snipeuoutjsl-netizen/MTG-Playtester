@@ -30,7 +30,11 @@
   const restore = (s, k) => { s.specs.length = k.specs; for (const f of KEEP) s[f] = k[f]; };
   function first(s, i, fns) { for (const f of fns) { const k = save(s), r = f(s, i); if (r) return r; restore(s, k); } return null; }
   function number(s, i) { const w = s.t[i]; if (w == null) return null; if (/^\d+$/.test(w)) return { v: +w, i: reach(s, i + 1) }; if (NUMS[w] != null) return { v: NUMS[w], i: reach(s, i + 1) }; if (w === 'x') return { v: { x: true }, i: reach(s, i + 1) }; return null; }
-  const newTarget = (s, filter, min = 1, max = 1, extra = {}) => { const id = 't' + s.nextTarget++; s.specs.push(Object.assign({ id, filter, min, max }, s.mode != null ? { mode: s.mode } : {}, extra)); return { target: id }; };
+  const newTarget = (s, filter, min = 1, max = 1, extra = {}) => {
+    // "another target creature" after a target of the same spell, ability or mode: a different one from those (115.3). With no target before it, "another" means not the source.
+    const id = 't' + s.nextTarget++, before = filter.group && filter.group.other ? s.specs.filter(t => t.mode === (s.mode != null ? s.mode : undefined) && t.filter.kind === filter.kind).map(t => t.id) : [];
+    if (before.length) { filter = Object.assign({}, filter, { group: Object.assign({}, filter.group) }); delete filter.group.other; extra = Object.assign({ notSame: before }, extra); }
+    s.specs.push(Object.assign({ id, filter, min, max }, s.mode != null ? { mode: s.mode } : {}, extra)); return { target: id }; };
   const cap = w => w.split('-').map(x => x[0].toUpperCase() + x.slice(1)).join('-');
   // A word read as a subtype must be one (205.3): "Goblin", "Aura", "Treasure". Anything else leaves the phrase unread.
   const subtypeWord = w => { const c = w && /^[a-z][a-z'’-]*$/.test(w) ? cap(w) : null; return c && E.subtypeSet(c) ? c : null; };
@@ -965,7 +969,6 @@
         const s2 = S(s.t); for (const f of ['lastObj', 'lastPlayer', 'thatSpell']) s2[f] = s[f]; s2.thatMany = many;
         let ifCond = null; const f = words(s2, k, 'if'); if (f >= 0) { const q = condition(s2, f), e = q ? words(s2, q.i, ',') : -1; if (e < 0) return null; ifCond = q.v; k = e; }
         const r = effectLine(s2, k); reach(s, s2.far); if (!r || s2.onlyIf || s2.costLess || s2.sorcery) return null;
-        if (!cond && s.lastObj && s.lastObj.bound === 'created') return { v: [{ t: 'reflexive', perCreated: true, ability: Object.assign({ kind: 'triggered', name: 'when you do', trigger: { on: 'reflexive' }, effect: r.v, targets: s2.specs }, ifCond ? { ifCond } : {}) }], i: r.i };
         return { v: [Object.assign({ t: 'reflexive', ability: Object.assign({ kind: 'triggered', name: 'when you do', trigger: { on: 'reflexive' }, effect: r.v, targets: s2.specs }, ifCond ? { ifCond } : {}) }, cond ? { cond } : {})], i: r.i };
       }
       if ((k = words(s, i, 'whenever you attack this turn ,')) >= 0) {   // a delayed triggered ability that can trigger more than once (603.7b)
@@ -1006,7 +1009,7 @@
     return b;
   }
   function clauses(s, i) {
-    const out = []; let j = i;
+    const out = [], before = s.lastObj; let j = i;
     for (;;) {
       const c = clause(s, j); if (!c) return null;
       out.push(...c.v);
@@ -1017,7 +1020,8 @@
       if (cm > 0 && clause(Object.assign({}, s, { specs: [] }), cm)) { j = reach(s, cm); continue; }
       break;
     }
-    { const w = words(s, j, ', where x is'); if (w >= 0) { const q = quantity(s, w); if (!q || q.v.x) return null; out.unshift({ t: 'setX', n: q.v }); j = q.i; } }
+    { const w = words(s, j, ', where x is'); if (w >= 0) { const now = s.lastObj; if (now && now.bound === 'created') s.lastObj = before;   // "create X tokens, where X is its power": not the tokens this makes
+      const q = quantity(s, w); if (!q || q.v.x) return null; s.lastObj = now; out.unshift({ t: 'setX', n: q.v }); j = q.i; } }
     // "... instead" / "... instead if <condition>": this sentence replaces the one before it (614.1a); effectLine puts them together
     let instead = null;
     { const w = words(s, j, 'instead'); if (w >= 0) { j = w; instead = {}; const f = words(s, j, 'if'); if (f >= 0) { const c = condition(s, f); if (!c) return null; instead.cond = c.v; j = c.i; } } }
@@ -1384,13 +1388,15 @@
   // Returns { ability } or { spell } or { fail: s } (s holds how far the grammar got).
   // What a spell's earlier lines leave for its next line: its steps, targets and what "it" and "that player" mean.
   const CARRY = KEEP.concat(['lastStart']);
+  const LIBRARY = ['draw', 'mill', 'scry', 'surveil', 'search', 'searchExile', 'explore', 'exileTop', 'putLooked', 'putLookedHand', 'handToLibrary', 'topOrBottom', 'graveyardToBottom', 'shuffle'];
+  const movesLibrary = steps => (steps || []).some(x => LIBRARY.includes(x.t) || (x.t !== 'delayed' && (movesLibrary(x.body) || movesLibrary(x.else))));   // what a delayed ability does later isn't this ability's doing
   function lineAbility(tk, isSpell, carry) {
     const kw = keywordLine(tk); if (kw) return { abilities: kw, ability: kw.length === 1 ? kw[0] : null };
     const s = S(tk);
     const c = cost(s, 0);   // activated ability: "<cost>: <effect>" (602.1)
     if (c) {
       const r = effectLine(s, c.i); if (!r) return { fail: s };
-      const mana = r.v.some(x => x.t === 'addMana') && !s.specs.length && c.v.loyalty == null;   // 605.1a: it adds mana, has no target, isn't a loyalty ability (other effects may come with it)
+      const mana = r.v.some(x => x.t === 'addMana') && !s.specs.length && c.v.loyalty == null && !movesLibrary(r.v);   // 605.1a: it adds mana, has no target, isn't a loyalty ability and moves no card to or from a library (other effects may come with it)
       return { ability: Object.assign({ kind: 'activated', cost: c.v, effect: r.v, targets: s.specs, mana }, s.onlyIf ? { onlyIf: s.onlyIf } : {}, s.costLess ? { costLess: s.costLess } : {}, s.sorcery ? { sorcery: true } : {}, c.v.discardSelf ? { zone: 'hand' } : c.v.exileSelf ? { zone: 'graveyard' } : {}) };
     }
     const t = trigger(s, 0);
@@ -1430,13 +1436,14 @@
   }
 
   // "Sacrifice this Saga. If you do, ...", "surveil 4. When you do, ..." (608.2c, 603.12): the action before records whether it happened.
-  const RECORDS = ['exile', 'bounce', 'sacrifice', 'surveil', 'discardChoose'];
+  const RECORDS = ['exile', 'bounce', 'sacrifice', 'surveil', 'discardChoose', 'createToken', 'createCopyToken'];
   function markDone(x) {
     if (!x || typeof x !== 'object') return;
     if (Array.isArray(x)) x.forEach((step, i) => {
-      if (i && step && ((step.t === 'if' && step.cond && step.cond.did) || (step.t === 'reflexive' && !step.cond && !step.perCreated))) {
+      if (i && step && ((step.t === 'if' && step.cond && step.cond.did) || (step.t === 'reflexive' && !step.cond))) {
         let p = x[i - 1]; while (p && (p.t === 'if' || p.t === 'may') && p.body && p.body.length) p = p.body[p.body.length - 1];
         if (p && RECORDS.includes(p.t)) p.setsDid = true;
+        if (p && step.t === 'reflexive' && (p.t === 'createCopyToken' ? !p.each : p.t === 'createToken' && p.n === 1)) step.perToken = true;
       }
     });
     for (const k of Object.keys(x)) markDone(x[k]);

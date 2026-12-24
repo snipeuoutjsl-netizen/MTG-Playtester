@@ -94,21 +94,25 @@
     const w = {};
     for (const o of objs) w[o.id] = Object.assign(E.baseChars(g, o), { id: o.id, controller: o.controller, owner: o.owner, zone: o.zone, counters: o.counters, token: !!o.token });
     const sets = new Map(), started = new Set();
+    const reach = e => (e.self ? [e.src] : e.ids ? e.ids.filter(i => w[i]) : Object.keys(w).map(Number).filter(i => E.inGroup(g, w[i], e.affects, { src: e.src, controller: e.controller }, w)));
+    const takesAway = (f, e) => e.abIdx != null && !!w[e.src] && f.src !== e.src && !started.has(e.src + ':' + e.abIdx) && !!(f.op.setLandTypes || f.op.chosenLandType || f.op.loseAll) && reach(f).includes(e.src);
     for (const L of LAYERS) {
       const here = effects.filter(e => e.layer === L).sort((a, b) => (b.cda - a.cda) || (a.ts - b.ts));   // CDAs first (613.3), then timestamp order (613.7)
-      for (const e of here) {
+      while (here.length) {
+        // 613.8: an effect whose ability another one would take away waits for that one, whichever is older (Multiversal Passage under Blood Moon). A loop is ignored (613.8b).
+        const at = L === '4' && here.length > 1 ? Math.max(0, here.findIndex(e => !here.some(f => f !== e && takesAway(f, e)))) : 0, e = here.splice(at, 1)[0];
         // An ability its source lost in an earlier layer no longer does anything, unless it had already started to apply (613.6).
         // A characteristic-defining "*" that is gone counts as 0 (208.2a).
         if (e.abIdx != null) {
           const key = e.src + ':' + e.abIdx;
-          if (L > '4' && !started.has(key) && w[e.src] && !w[e.src].abilities.some(a => a.idx === e.abIdx)) {
+          if (L >= '4' && !started.has(key) && w[e.src] && !w[e.src].abilities.some(a => a.idx === e.abIdx)) {
             if (e.cda && e.op.pt && w[e.src].power == null) { const t = e.op.pt[1]; w[e.src].power = 0; w[e.src].toughness = t && t.plus ? t.plus[1] : 0; }
             continue;
           }
           started.add(key);
         }
         let ids = sets.get(e);
-        if (!ids) { ids = e.self ? [e.src] : e.ids ? e.ids.filter(i => w[i]) : Object.keys(w).map(Number).filter(i => E.inGroup(g, w[i], e.affects, { src: e.src, controller: e.controller }, w)); sets.set(e, ids); }
+        if (!ids) { ids = reach(e); sets.set(e, ids); }
         for (const i of ids) if (w[i]) applyOp(g, w[i], e, w);
       }
       if (L === '4') for (const i in w) addIntrinsic(w[i]);

@@ -71,7 +71,8 @@
     if (q.type === 'divide') a.shares = q.among.map(r => ({ ref: r, text: cap(refName(g, r, me)) }));
     if (q.type === 'assignCombatDamage') { a.detail = nameOf(g, q.attacker) + ' deals ' + q.n + '. ' + (q.trample ? 'Lethal damage must go to every blocker before the rest can go through.' : ''); const at = g.combat && g.combat.attackers.find(x => x.id === q.attacker); a.shares = q.blockers.map((id, i) => ({ ref: { obj: id }, text: nameOf(g, id), lethal: q.lethal[i] })).concat(q.trample && at ? [{ ref: at.defender, text: cap(refName(g, at.defender, me)) }] : []); a.start = E.quickAnswer(g, q); }
     if (q.type === 'payOptional') { a.title = cap(q.why.replace(/ or not$/, '')) + '?'; a.detail = ''; const y = E.quickAnswer(g, q); a.yes = y.pay ? y : null; }
-    if (q.type === 'chooseX') { a.most = null; const o = top != null ? g.obj[top] : null; if (o && !o.ability) { const cost = E.chars(g, top).cost || []; if (cost.includes('X')) { let x = 0; while (x < 60 && E.planPayment(g, me, E.withX(cost, x + 1), { spell: top })) x++; a.most = x; } } }
+    if (q.type === 'chooseX' && q.cost) { let x = 0; while (x < 60 && E.planPayment(g, me, E.withX(q.cost, x + 1), null)) x++; a.most = x; a.detail = 'You may pay ' + q.cost.map(s => '{' + s + '}').join('') + '.'; }
+    else if (q.type === 'chooseX') { a.most = null; const o = top != null ? g.obj[top] : null; if (o && !o.ability) { const cost = E.chars(g, top).cost || []; if (cost.includes('X')) { let x = 0; while (x < 60 && E.planPayment(g, me, E.withX(cost, x + 1), { spell: top })) x++; a.most = x; } } }
     if (q.type === 'priority') { a.actions = q.options.filter(o => o.act !== 'pass').map(o => Object.assign({ do: o, id: o.id, mana: o.act === 'mana', text: actionWords(g, o) }, o.act === 'cast' || o.act === 'activate' ? { ok: E.affordable(g, me, o) } : { ok: true })); delete a.options; }
     return a;
   };
@@ -147,6 +148,7 @@
     switch (q.type) {
       case 'pay': return E.quickAnswer(g, q) || { activate: [], spend: {} };   // it can't be paid: the engine takes the spell back
       case 'yesNo': return q.kicker && q.more && g.zones.stack.length && !E.affordableWith(g, me, g.zones.stack[g.zones.stack.length - 1], q.more) ? false : undefined;   // a kicker that can't be paid isn't offered
+      case 'chooseX': return q.cost && !E.planPayment(g, me, E.withX(q.cost, 0), null) ? 0 : undefined;   // it can't be paid at all
       case 'orderTriggers': return new Set(q.names).size < 2 ? null : undefined;
       case 'chooseCards': if (!q.from.length) return []; return q.min === q.from.length && (!q.ordered || q.from.length === 1) ? q.from.slice() : undefined;
       case 'chooseTargets': return q.options.length ? undefined : [];

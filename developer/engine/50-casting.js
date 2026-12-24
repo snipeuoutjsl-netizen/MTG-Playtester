@@ -265,7 +265,9 @@
     for (const spec0 of ab.targets || []) {
       if (spec0.mode != null && !(o.modes || []).includes(spec0.mode)) continue;
       const spec = typeof spec0.max === 'object' && spec0.max ? Object.assign({}, spec0, { max: E.quantity(g, ctx, spec0.max) }) : spec0;   // "up to X target ...", "up to that many target ..."
-      const options = E.targetOptions(g, spec, ctx);
+      // "another target creature": not what this spell or ability already targets (115.3). And a choice that would leave a later "another target" with nothing isn't offered (601.2c).
+      const apart = [].concat(...(spec.notSame || []).map(id => o.targets[id] || [])), later = (ab.targets || []).filter(t => t.min && (t.notSame || []).includes(spec0.id) && (t.mode == null || (o.modes || []).includes(t.mode))).map(t => ({ min: t.min, can: E.targetOptions(g, t, ctx) }));
+      const options = E.targetOptions(g, spec, ctx).filter(r => !apart.some(x => E.sameRef(x, r)) && later.every(l => l.can.filter(x => !E.sameRef(x, r)).length >= l.min));
       if (options.length < spec.min) return false;
       const ans = yield { who: p, type: 'chooseTargets', spec: spec.id, filter: spec.filter, min: spec.min, max: spec.max, options };
       const pick = (Array.isArray(ans) ? ans : []).filter(r => options.some(x => E.sameRef(x, r)));
@@ -335,7 +337,7 @@
   };
   E.payManaNow = function* (g, p, symbols, ans, purpose) {
     if (!ans) return false;
-    for (const m of ans.activate || []) yield* E.activateManaAbility(g, p, m.id, m.idx, m.color);
+    for (const m of ans.activate || []) yield* E.activateManaAbility(g, p, m.id, m.idx, m.color, m.spend);
     if (!symbols.length) return true;
     return E.spendMana(g, p, symbols, ans.spend || {}, purpose, ans.special);
   };
