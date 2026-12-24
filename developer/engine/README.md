@@ -16,6 +16,7 @@ The files are joined in name order, like `src/`.
 | `21-memory.js` | Memory | The log of events, who can see each card (400.2), and each player's own view of the game |
 | `30-layers.js` | Rules core | Characteristics and continuous effects in layers (613), and groups such as "creatures your opponents control" |
 | `31-mana.js` | Rules core | Mana pools, mana abilities and paying costs |
+| `32-pay.js` | Rules core | Finds a way to pay a cost with every mana source a player has (`E.planPayment`), and whether it could be paid at all (`E.couldPay`) |
 | `40-actions.js` | Game actions | One definition of each action (damage, counter, draw, destroy and so on) and the references a card's words point at |
 | `41-replace.js` | Rules core | Replacement effects (614, 616), moving objects, and entering with counters |
 | `42-triggers.js` | Rules core | Triggered and delayed triggered abilities (603), in APNAP order |
@@ -33,6 +34,14 @@ The files are joined in name order, like `src/`.
 | `98-solo.js` | One person against computers | `E.solo(setup, defs, saved)`: a table played one step at a time, so a screen can show each thing as it happens |
 
 The game state is plain data, so a game can be copied, saved or sent. Every decision is a request with a `who`, so the right player is always the one asked. The rules core never decides for a player.
+
+## Checking every reading
+
+Three checks look at every card the engine reads (part `sweep` of `tests/run.js`):
+
+- `tests/readings.js`: a fingerprint of each card's reading is stored in `tests/readings.json` (no card text). A change to the translator that alters, loses or adds any card shows up. Look at the differences (`--show 40`), then store them with `--update`.
+- `tests/meaning.js`: compares each printed line with its reading, without using the translator's grammar: amounts, costs, targets, "may", who is affected, when it triggers, keywords, types and colors, and readings that can't work (an X nobody set, "it" that nothing named). A doubt is a fault in the engine or in the check. Look at which one before changing either.
+- `tests/play-all.js`: casts or plays each card, uses it, and looks for errors and impossible games. The run takes every 12th card. With no number it takes them all.
 
 ## The screen
 
