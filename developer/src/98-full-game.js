@@ -18,7 +18,9 @@ let FG = null;
 // ---- the app's card data as the engine reads it
 function fgRaw(c) {
   const num = pt => { const l = /^Loyalty (.+)$/.exec(pt || ''), m = /^([^/]+)\/(.+)$/.exec(pt || ''); return l ? { loyalty: l[1] } : m ? { power: m[1], toughness: m[2] } : {}; };
-  const lo = meldPairOf(c.name) || isMeldResult(c.name) ? 'meld' : c.lo || 'normal';   // meld isn't built in the engine yet, so those cards are refused
+  // the app's card data names the layout of two-faced cards only; the others are known by what is printed: a Class or Case type line, level symbols, prototype, mutate
+  const tx = c.tx || '', printed = /— .*\bClass\b/.test(c.t || '') ? 'class' : /— .*\bCase\b/.test(c.t || '') ? 'case' : /^LEVEL \d/m.test(tx) ? 'leveler' : /^Prototype \{/m.test(tx) ? 'prototype' : /^Mutate \{/m.test(tx) ? 'mutate' : 'normal';
+  const lo = meldPairOf(c.name) || isMeldResult(c.name) ? 'meld' : c.lo || printed;   // meld isn't built in the engine yet, so those cards are refused
   if (!c.fc) return Object.assign({ name: c.name, layout: lo, mana_cost: c.mc || '', type_line: c.t || '', oracle_text: c.tx || '', colors: c.col || [], cmc: c.cmc }, num(c.pt));
   return { name: c.name, layout: lo, cmc: c.cmc, card_faces: c.fc.map((f, i) => Object.assign({ name: f.name, mana_cost: f.mc || '', type_line: f.t || '', oracle_text: f.tx || '', colors: c.kind === 'prepare' && i ? faceCostCols(f.mc) : f.col || [] }, num(f.pt))) };
 }
@@ -58,14 +60,14 @@ function fgRunner(E, post) {
   };
   return m => {
     try {
-      if (m.t === 'check') { load(m.cards); post({ t: 'checked', id: m.id, bad: m.cards.filter(c => !defs[c.name].playable).map(c => ({ name: c.name, why: defs[c.name].unread[0] || '' })), edh: m.commanders ? E.commanderProblems({ commanders: m.commanders, deck: m.deck }, defs) : [] }); }
+      if (m.t === 'check') { load(m.cards); post({ t: 'checked', id: m.id, bad: m.cards.filter(c => !defs[c.name].playable).map(c => ({ name: c.name, why: defs[c.name].unread[0] || '', gaps: E.gapsOf(defs[c.name]) })), edh: m.commanders ? E.commanderProblems({ commanders: m.commanders, deck: m.deck }, defs) : [] }); }
       else if (m.t === 'start') { load(m.cards); solo = E.solo(m.setup, defs, m.saved ? m.saved.game : undefined); solo.how = m.how || {}; turn = solo.table.game().turn.n; waiting = false; if (m.saved && finger() !== m.saved.finger) { solo = null; throw new Error('this game was saved by an earlier version of the rules engine and can’t go on'); } go(); }
       else if (!solo) return;
       else if (m.t === 'next') { waiting = false; go(); }
       else if (m.t === 'how') solo.how = m.how;
       else if (m.t === 'answer') { if (m.how) solo.how = m.how; const r = solo.answer(m.reply); if (!r.ok) { const s = solo.screen(); post({ t: 'screen', s, asks: true, why: r.why }); } else go(); }
       else if (m.t === 'concede') { solo.concede(); waiting = false; go(); }
-    } catch (e) { fail(e); }
+    } catch (e) { if (m.t === 'check') post({ t: 'checked', id: m.id, error: String((e && e.message) || e) }); else fail(e); }
   };
 }
 let fgLink = null;   // { send(message), on: handler } — one engine for the setup window and the game
@@ -86,7 +88,7 @@ function fgEngineStop() { if (fgLink && fgLink.stop) fgLink.stop(); fgLink = nul
 let fgCheckId = 0; const fgChecks = new Map();
 function fgCheck(d) {
   const e = fgEngine(), id = ++fgCheckId, names = [...new Set(d.commanders.concat(d.deck))]; e.on = fgHeard;
-  return new Promise(res => { fgChecks.set(id, res); e.send({ t: 'check', id, cards: names.map(n => fgRaw(resolve(n))), deck: d.deck, commanders: d.commanders.length ? d.commanders : null }); });
+  return new Promise((res, rej) => { fgChecks.set(id, r => (r.error ? rej(new Error(r.error)) : res(r))); e.send({ t: 'check', id, cards: names.map(n => fgRaw(resolve(n))), deck: d.deck, commanders: d.commanders.length ? d.commanders : null }); });
 }
 function fgHeard(m) {
   if (m.t === 'checked') { const f = fgChecks.get(m.id); fgChecks.delete(m.id); if (f) f(m); return; }
@@ -131,7 +133,7 @@ function openFullGame(deckName) {
       for (const v of [...new Set(chosen())]) {
         const r = await ready(pick(v), v); if (my !== turnNo) return; const nm = v.slice(v.indexOf(':') + 1);
         if (r.short != null) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` has ${r.short} cards. A deck needs at least 40.`));
-        else if (r.bad.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` can’t be played yet: the rules engine doesn’t read ${r.bad.length === 1 ? 'this card' : 'these ' + r.bad.length + ' cards'} in full.`, h('ul', null, r.bad.map(x => h('li', { text: x.name })))));
+        else if (r.bad.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ` can’t be played yet: the rules engine doesn’t read ${r.bad.length === 1 ? 'this card' : 'these ' + r.bad.length + ' cards'} in full.`, h('ul', null, r.bad.map(x => h('li', { text: x.name }))), v.startsWith('own:') ? h('button', { class: 'dr-open', text: 'See why', onclick: () => openDeckReport(nm) }) : null));
         else if (r.edh.length) out.push(h('div', { class: 'fg-bad' }, h('b', { text: nm }), ' isn’t a legal Commander deck.', h('ul', null, r.edh.map(x => h('li', { text: x.replace(/ \([\d.a-z]+\)$/, '') })))));
       }
     } catch (e) { if (my !== turnNo) return; out.push(h('div', { class: 'fg-bad', text: e.reason || e.message })); }

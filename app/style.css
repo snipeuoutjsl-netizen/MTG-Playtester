@@ -3888,6 +3888,16 @@ button.fg-chip { cursor: pointer; } button.fg-chip:disabled { cursor: default; o
 .fg-status { min-height: 40px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel-2); max-height: 240px; overflow: auto; } .fg-ok { color: var(--good); } .fg-bad ul { margin: 6px 0; padding-left: 18px; columns: 2; } .fg-bad + .fg-bad { margin-top: 8px; }
 .fg-big { display: flex; gap: 14px; align-items: flex-start; } .fg-big .fg-pkim { width: 230px; flex: none; margin: 0; } .fg-big .fg-ax { font-size: 13px; }
 .fg-mline { display: block; width: 100%; margin: 6px 0; min-height: 40px; font-size: 13px; } .fg-mline.danger { color: var(--danger); }
+/* the deck report (v0.99.176) */
+.dr h3 { margin: 0 0 6px; font: 600 20px/1.25 var(--font-serif); color: var(--title); overflow-wrap: anywhere; } .dr h4 { margin: 18px 0 8px; font: 600 16px/1.3 var(--font-serif); color: var(--title); }
+.dr-n { margin: 0 0 8px; font-size: 15px; } .dr-n b { font: 700 28px/1 var(--font-serif); color: var(--title); } .dr-head > p:last-child { margin: 10px 0 0; line-height: 1.5; }
+.dr-meter { height: 8px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; } .dr-meter i { display: block; height: 100%; background: var(--accent); } .dr-meter.full i { background: var(--good); }
+.dr-list { display: flex; flex-direction: column; gap: 10px; } .dr-card { padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.dr-card h5 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; } .dr-q { display: inline-block; min-width: 26px; color: var(--muted); font-weight: 400; } .dr-gap { margin-top: 8px; } .dr-gap p { margin: 3px 0 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.dr-kind { font-size: 12px; color: var(--muted); } .dr mark { padding: 1px 3px; color: inherit; background: color-mix(in srgb, var(--accent) 34%, transparent); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.dr-edh { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; } .fg-bad .dr-open { margin-top: 4px; }
+.dr-decks { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; } .dr-deck { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 9px 12px; min-height: 44px; font-size: 14px; text-align: left; border-radius: var(--ctl-r); } .dr-deck span { overflow-wrap: anywhere; white-space: normal; } .dr-deck b { font-weight: 600; } .dr-deck .dr-meter { grid-column: 1 / -1; }
+.dr-causes { margin: 0; padding-left: 24px; } .dr-causes li { margin: 7px 0; line-height: 1.45; } .dr-causes b { display: block; font-size: 14px; font-weight: 600; } .dr-causes span.muted { display: block; }
 /* a phone held upright: one column; the card, the stack and the log slide over the table */
 html.portrait-ui .fg { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 html.portrait-ui .fg-top { flex-wrap: wrap; padding: 6px 8px; } html.portrait-ui .fg-steps { order: 9; flex: 1 0 100%; justify-content: space-between; } html.portrait-ui .fg-step { padding: 5px 5px; font-size: 11px; } html.portrait-ui .fg-turn { flex: 1; } html.portrait-ui .fg-logbtn { display: block; min-height: 34px; }
