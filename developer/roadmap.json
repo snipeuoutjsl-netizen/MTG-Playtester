@@ -1,6 +1,6 @@
 {
   "about": "The roadmap's phases, in order, as the owner set them (2026-12-01). The mtg-roadmap pane reads this file and adds live measures from the code: keyword rules tested (src/40-rules-table.js), rules checks (tests/cr-rules.js) and the version (app/package.json). Update it when a reported item is fixed or a phase starts.",
-  "updated": "2026-12-24",
+  "updated": "2026-12-28",
   "phases": [
     {
       "id": "fixes",
@@ -91,6 +91,10 @@
         },
         {
           "name": "Deck report: how many cards of a deck are ready for a full game, and the exact words that hold the others back (v0.99.176)",
+          "done": true
+        },
+        {
+          "name": "The most played cards: 13,934 real cards ready for a full game, up from 6,950 (v0.99.177)",
           "done": true
         }
       ]

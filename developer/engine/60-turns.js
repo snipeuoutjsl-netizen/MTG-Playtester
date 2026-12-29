@@ -36,7 +36,10 @@
 
   E.playTurn = function* (g) {
     g.turn.n++;
-    if (g.turn.n > 1) { const prev = g.turn.active; g.turn.active = next(g, g.turn.active); E.endEffectsAtTurnStart(g, prev, g.turn.active); }
+    if (g.turn.n > 1) {
+      // 500.7: extra turns come right after this one, the last one created first; then the turn order goes on from where it was
+      const prev = g.turn.active, was = g.turn.order != null ? g.turn.order : prev; let extra = null; while (g.extraTurns && g.extraTurns.length && extra == null) { const q = g.extraTurns.pop(); if (!g.players[q].lost) extra = q; }
+      if (extra != null) { if (g.turn.order == null) g.turn.order = prev; g.turn.active = extra; } else { g.turn.active = next(g, was); g.turn.order = null; } const n = g.players.length; E.endEffectsAtTurnStart(g, extra != null ? (extra + n - 1) % n : was, g.turn.active); }
     const ap = g.players[g.turn.active];
     ap.lastTurnStart = g.turn.n; for (const p of g.players) p.landsThisTurn = 0;
     E.logEvent(g, { type: 'turn', player: g.turn.active });
@@ -67,10 +70,16 @@
     if (step === 'untap') {   // 502: no player gets priority
       E.logEvent(g, { type: 'step', step, phase, stepIndex: i });
       E.phaseInFor(g, ap);   // 502.1 (no permanent has the phasing keyword yet, so nothing phases out here)
+      // "~ doesn't untap during your untap step.", "Enchanted creature doesn't untap during its controller's untap step."
+      const no = E.staticsWith(g, 'doesntUntap'), stay = no.length || g.effects.some(e => e.rule === 'doesntUntap') ? E.permanents(g).filter(o => o.controller === ap && (no.some(x => E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: ap }), x.v, x)) || g.effects.some(e => e.rule === 'doesntUntap' && e.ids.includes(o.id)))).map(o => o.id) : [];
+      for (const e of g.effects) if (e.rule === 'doesntUntap') e.ids = e.ids.filter(id => g.obj[id] && g.obj[id].controller !== ap);   // "during its controller's next untap step": this was that step
+      g.effects = g.effects.filter(e => e.rule !== 'doesntUntap' || e.ids.length);
       for (const id of g.zones.battlefield) {   // an exerted permanent doesn't untap in the untap step of the player who exerted it (701.43a)
         const o = g.obj[id], ex = (o.exerted || []).includes(ap); if (ex) o.exerted = o.exerted.filter(x => x !== ap);
-        if (!o.phasedOut && o.controller === ap && o.tapped && !ex) E.untap(g, id);
+        if (!o.phasedOut && o.controller === ap && o.tapped && !ex && !stay.includes(id)) E.untap(g, id);
       }
+      // "Untap all permanents you control during each other player's untap step."
+      for (const x of E.staticsWith(g, 'untapInOthers')) if (x.controller !== ap) for (const o of E.permanents(g).filter(q => q.tapped && q.controller === x.controller && E.inGroup(g, Object.assign({}, E.chars(g, q.id), { id: q.id, controller: q.controller }), x.v, x))) E.untap(g, o.id);
       return;
     }
     if (step === 'cleanup') return yield* cleanup(g, i);
@@ -93,13 +102,14 @@
   function* cleanup(g, i) {
     for (;;) {
       E.logEvent(g, { type: 'step', step: 'cleanup', phase: 'ending', stepIndex: i });
-      const ap = g.players[g.turn.active], over = ap.zones.hand.length - ap.maxHand;   // 514.1
+      const ap = g.players[g.turn.active], over = E.noMaxHand(g, ap.id) ? 0 : ap.zones.hand.length - ap.maxHand;   // 514.1
       if (over > 0) {
         const hand = ap.zones.hand.slice(), pick = E.checkPick(yield { who: ap.id, type: 'chooseCards', from: hand, min: over, max: over, why: 'discard down to ' + ap.maxHand }, hand, over, over);
         for (const id of pick) { const card = g.obj[id].card, nid = yield* E.move(g, id, 'graveyard', { cause: 'cleanup' }); E.logEvent(g, { type: 'discard', player: ap.id, newId: nid, card }); }
       }
       for (const id of g.zones.battlefield) { const o = g.obj[id]; o.damage = 0; o.deathtouched = false; }   // 514.2, phased-out permanents too
       const lasts = e => e.duration !== 'eot' && !(e.duration && e.duration.endOfTurnOf === g.turn.active && g.turn.n > e.duration.after);   // "until the end of your next turn": not the turn it was made in
+      for (const e of g.effects) if (e.rule === 'controlUntil' && !lasts(e)) for (const id of e.ids) if (g.obj[id] && g.obj[id].zone === 'battlefield' && g.obj[id].controller === e.to && !g.players[e.back].lost) E.setController(g, id, e.back);   // borrowed "until end of turn"
       g.effects = g.effects.filter(lasts); g.permissions = g.permissions.filter(lasts); g.delayed = g.delayed.filter(d => d.repeat !== 'eot');
       // 514.3a: if state-based actions or triggers happen now, players get priority and there's another cleanup step
       const sba = yield* E.stateBasedActions(g); if (g.over) return;
@@ -142,7 +152,9 @@
   const combatants = g => (g.combat ? g.combat.attackers.map(a => a.id).concat(g.combat.blockers.map(b => b.id)) : []).filter(id => g.obj[id] && !g.obj[id].phasedOut);
 
   // 302.6: a creature can attack only if its controller has controlled it since their most recent turn began, or it has haste.
-  E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !g.effects.some(e => e.rule === 'cantAttack' && E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), e.group, { controller: o.controller })) && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };
+  // "Enchanted creature can't attack or block.", "~ can't block.": from permanents, and from effects that name the creatures themselves
+  E.barred = (g, id, key, c = E.chars(g, id)) => E.staticsWith(g, key).some(x => E.inGroup(g, Object.assign({}, c, { id, controller: g.obj[id].controller }), x.v, x)) || g.effects.some(e => e.rule === key && (e.ids ? e.ids.includes(id) : key !== 'cantAttack' && !!e.group && E.inGroup(g, Object.assign({}, c, { id, controller: g.obj[id].controller }), e.group, { src: e.src, controller: e.controller })));
+  E.canAttack = (g, o) => { const c = E.chars(g, o.id); return c.types.includes('creature') && !E.barred(g, o.id, 'cantAttack', c) && !g.effects.some(e => e.rule === 'cantAttack' && !!e.group && E.inGroup(g, Object.assign({}, c, { id: o.id, controller: o.controller }), e.group, { controller: o.controller })) && !o.tapped && !E.hasKeyword(c, 'defender') && (E.hasKeyword(c, 'haste') || o.controlSince < g.players[o.controller].lastTurnStart); };
 
   // What a player's creatures can attack: each opponent and the planeswalkers other players control (508.1b)
   E.defenders = (g, ap) => E.opponents(g, ap).map(p => ({ player: p })).concat(E.permanents(g).filter(o => o.controller !== ap && E.chars(g, o.id).types.includes('planeswalker')).map(o => ({ obj: o.id })));
@@ -152,23 +164,42 @@
     const defenders = E.defenders(g, ap);
     g.combat = { attackers: [], blockers: [] };
     if (!can.length) return;
-    const ans = yield { who: ap, type: 'declareAttackers', options: can, defenders };
-    E.setAttack(g, Array.isArray(ans) ? ans : [], can, defenders);
+    const must = E.mustAttack(g, can), ans = yield Object.assign({ who: ap, type: 'declareAttackers', options: can, defenders }, must.length ? { must } : {}), list = Array.isArray(ans) ? ans : [];
+    if (must.some(id => !list.some(a => a.id === id) && defenders.some(d => !E.attackCost(g, [{ id, defender: d }])))) throw E.fail('a creature that attacks each combat if able has to attack');   // 508.1d: one that would cost mana to attack needn't
+    const n = E.attackCost(g, list);   // 508.1h-i: a cost to attack is paid as attackers are declared; without it that attack isn't legal
+    if (n) {
+      const cost = [String(n)], pay = yield { who: ap, type: 'payOptional', cost, why: 'pay {' + n + '} to attack' };
+      if (!(pay && pay.pay && (yield* E.payManaNow(g, ap, cost, pay)))) { const free = list.filter(a => !E.attackCost(g, [a])); E.setAttack(g, free, can, defenders); return; }   // not paid: only the attacks that cost nothing
+    }
+    E.setAttack(g, list, can, defenders);
   }
+  // "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."
+  E.attackCost = (g, list) => { const st = E.staticsWith(g, 'attackTax'); return list.reduce((n, a) => n + st.reduce((m, x) => m + (a.defender.player === x.controller || (x.v.walkers && a.defender.obj != null && g.obj[a.defender.obj].controller === x.controller) ? x.v.n : 0), 0), 0); };
+  E.mustAttack = (g, can) => { const st = E.staticsWith(g, 'mustAttack'); return can.filter(id => { const c = Object.assign({}, E.chars(g, id), { id, controller: g.obj[id].controller }); return st.some(x => E.inGroup(g, c, x.v, x)) || g.effects.some(e => e.rule === 'mustAttack' && (e.ids ? e.ids.includes(id) : E.inGroup(g, c, e.group, { controller: e.controller }))); }); };
   E.setAttack = (g, list, can, defenders) => {
     const ap = g.turn.active;
     for (const a of list) {
       if (!can.includes(a.id) || !defenders.some(d => E.sameRef(d, a.defender)) || g.combat.attackers.some(x => x.id === a.id)) throw E.fail('illegal attack');
       g.combat.attackers.push({ id: a.id, defender: a.defender, blockedBy: [] });
     }
-    for (const a of g.combat.attackers) { const o = g.obj[a.id]; if (!E.hasKeyword(E.chars(g, a.id), 'vigilance')) o.tapped = true; }   // 508.1f
-    for (const a of g.combat.attackers) E.logEvent(g, { type: 'attacks', id: a.id, defender: a.defender, player: g.obj[a.id].controller });   // 508.3a
+    for (const a of g.combat.attackers) { const o = g.obj[a.id]; if (!E.hasKeyword(E.chars(g, a.id), 'vigilance')) { o.tapped = true; E.logEvent(g, { type: 'tap', id: a.id, attack: true }); } }   // 508.1f
+    const own = E.startBatch(g);   // they attack at the same time: "whenever one or more creatures you control attack"
+    for (const a of g.combat.attackers) E.logEvent(g, { type: 'attacks', id: a.id, defender: a.defender, defending: a.defender.player != null ? a.defender.player : g.obj[a.defender.obj].controller, player: g.obj[a.id].controller });   // 508.3a
+    E.endBatch(g, own);
     if (g.combat.attackers.length) E.logEvent(g, { type: 'youAttack', player: ap, n: g.combat.attackers.length });   // 508.3d
   };
 
   // Why a creature can't block an attacker, or null when it can. dp is the defending player.
   E.cantBlock = (g, dp, attacker, blocker) => {
     const ac = E.chars(g, attacker), bc = E.chars(g, blocker);
+    if (E.barred(g, blocker, 'cantBlock', bc)) return 'that creature can\'t block';
+    if (E.barred(g, attacker, 'cantBeBlocked', ac)) return 'that creature can\'t be blocked';
+    if (E.hasKeyword(ac, 'shadow') !== E.hasKeyword(bc, 'shadow')) return 'only creatures with shadow can block, and be blocked by, creatures with shadow';   // 702.28b
+    if (E.hasKeyword(ac, 'horsemanship') && !E.hasKeyword(bc, 'horsemanship')) return 'only a creature with horsemanship can block it';   // 702.31b
+    if (E.hasKeyword(ac, 'fear') && !bc.types.includes('artifact') && !bc.colors.includes('B')) return 'only artifact and black creatures can block a creature with fear';   // 702.36b
+    if (E.hasKeyword(ac, 'intimidate') && !bc.types.includes('artifact') && !bc.colors.some(k => ac.colors.includes(k))) return 'only artifact creatures and creatures that share a color can block a creature with intimidate';   // 702.13b
+    if (E.hasKeyword(ac, 'skulk') && (bc.power || 0) > (ac.power || 0)) return 'a creature with greater power can\'t block a creature with skulk';   // 702.118b
+    for (const x of E.staticsWith(g, 'blockedOnlyBy')) if (E.inGroup(g, Object.assign({}, ac, { id: attacker, controller: g.obj[attacker].controller }), x.v.group, x) && !E.inGroup(g, Object.assign({}, bc, { id: blocker, controller: dp }), x.v.by, x)) return 'that creature can\'t block it';   // "can't be blocked by creatures with power 2 or less"
     if (E.hasKeyword(ac, 'flying') && !E.hasKeyword(bc, 'flying') && !E.hasKeyword(bc, 'reach')) return 'that creature can\'t block a creature with flying';
     if (E.hasProtection(g, { obj: attacker }, { src: blocker })) return 'that creature has protection from the blocker';   // 702.16f
     const lw = ac.abilities.find(x => x.kind === 'keyword' && x.name === 'landwalk' && E.permanents(g).some(o => o.controller === dp && (c => c.types.includes('land') && c.subtypes.includes(x.landType))(E.chars(g, o.id))));
@@ -191,6 +222,7 @@
     }
     for (const a of g.combat.attackers) if (a.blockedBy.length === 1 && E.hasKeyword(E.chars(g, a.id), 'menace')) throw E.fail('a creature with menace can\'t be blocked except by two or more creatures');   // 702.111b
     for (const b of g.combat.blockers) E.logEvent(g, { type: 'blocks', id: b.id, attacker: b.blocks });
+    for (const a of g.combat.attackers) if (a.blockedBy.length) E.logEvent(g, { type: 'blocked', id: a.id, by: a.blockedBy.slice() });
   }
 
   // 510.1-2: combat damage, all at once. In the first-strike step only first and double strikers deal damage; in the second, the rest and double strikers (510.4).
@@ -218,7 +250,10 @@
       if (!g.obj[b.id] || !g.obj[b.blocks] || !deals(b.id)) continue;
       const p = Math.max(0, now(b.id).power || 0); if (p) hits.push({ src: b.id, to: { obj: b.blocks }, n: p });
     }
+    if (g.effects.some(e => e.rule === 'noCombatDamage') && !E.damageCantBePrevented(g)) return;   // "Prevent all combat damage that would be dealt this turn."
+    const own = E.startBatch(g);   // it is all dealt at the same time (510.2)
     for (const h of hits) if (h.to.player == null || !g.players[h.to.player].lost) yield* E.dealDamage(g, h.src, h.to, h.n, { combat: true });
+    E.endBatch(g, own);
   }
   // Lethal damage counts damage already marked (702.19b), and 1 is lethal from a deathtouch source (702.2c).
   const lethalFor = (g, id, attackerChars) => { const c = E.chars(g, id), o = g.obj[id]; if (E.hasKeyword(attackerChars, 'deathtouch')) return 1; return Math.max(0, (c.toughness || 0) - o.damage); };

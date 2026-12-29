@@ -22,12 +22,14 @@ The files are joined in name order, like `src/`.
 | `42-triggers.js` | Rules core | Triggered and delayed triggered abilities (603), in APNAP order |
 | `43-sba.js` | Rules core | State-based actions (704), and winning and losing |
 | `44-states.js` | Rules core | Game-wide states: protection (702.16), life totals that can't change (119.7), control changes, transforming (701.27), phasing (702.26), the monarch (726), "until" effects (610.3), effects that last until a player's next turn |
+| `45-more-actions.js` | Game actions | Amounts, conditions and actions that came with the wordings of `72-wordings.js` (cumulative upkeep, cards out of graveyards, granted protection and so on) |
 | `46-commander.js` | Rules core | The Commander variant (903): color identity, deck checks, partners (702.124), the command zone, the tax, commander damage |
 | `50-casting.js` | Casting | What a player may do with priority, casting (601.2) from hand, graveyard (flashback) or with a permission, alternative costs (dash, evoke, flashback), delve, activating (602.2) including loyalty abilities (606), modes, targets, dividing, paying |
 | `51-stack.js` | Rules core | Resolving (608), including checking targets again |
 | `60-turns.js` | Rules core | Starting the game and mulligans (103), turns and steps, priority (117), combat (506-511) |
 | `70-translator.js` | Translator, Grammar | Splits the text, reads it with the grammar, checks every word and builds the actions |
 | `71-gaps.js` | Card reader | Why a card isn't read in full, in its own printed words (`E.gapsOf`), for the deck report |
+| `72-wordings.js` | Translator, Grammar | More wordings, chosen by how much the cards are played: each adds to one of the grammar's lists in `MORE` (amounts, conditions, costs, triggers, clauses, statics) |
 | `80-view.js` | Board view | What the board shows for each object: its values now, after every effect (a `*` power shows its number, added types, copies, the face that is up), with the printed values so changes can be marked |
 | `90-opponent.js` | Computer opponent | Answers every request for one seat (`E.opponent(seat)` is a decider for `E.run`), by written strategy rules |
 | `95-table.js` | Shared game | The referee for a game between several seats: each seat's view, answers, refusals, conceding, saving |

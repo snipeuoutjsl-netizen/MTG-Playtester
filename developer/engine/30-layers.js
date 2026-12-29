@@ -106,13 +106,13 @@
         if (e.abIdx != null) {
           const key = e.src + ':' + e.abIdx;
           if (L >= '4' && !started.has(key) && w[e.src] && !w[e.src].abilities.some(a => a.idx === e.abIdx)) {
-            if (e.cda && e.op.pt && w[e.src].power == null) { const t = e.op.pt[1]; w[e.src].power = 0; w[e.src].toughness = t && t.plus ? t.plus[1] : 0; }
+            if (e.cda && e.op.pt && w[e.src].power == null) { const t = e.op.pt[1]; w[e.src].power = 0; if (t != null) w[e.src].toughness = t.plus ? t.plus[1] : 0; }
             continue;
           }
           started.add(key);
         }
         let ids = sets.get(e);
-        if (!ids) { ids = reach(e); sets.set(e, ids); }
+        if (!ids) { ids = e.cond && !E.condition(g, { src: e.src, controller: e.controller, bound: {}, w }, e.cond) ? [] : reach(e); sets.set(e, ids); }   // "As long as ...": as it starts to apply
         for (const i of ids) if (w[i]) applyOp(g, w[i], e, w);
       }
       if (L === '4') for (const i in w) addIntrinsic(w[i]);
@@ -139,6 +139,8 @@
     if (op.setSubtypes && op.setSubtypes.length) { const sets = op.setSubtypes.map(E.subtypeSet); c.subtypes = c.subtypes.filter(s => !sets.includes(E.subtypeSet(s))).concat(op.setSubtypes); }
     if (op.addTypes) for (const t of op.addTypes) if (!c.types.includes(t)) c.types.push(t);   // 205.1b "in addition to its other types"
     if (op.addSubtypes) for (const t of op.addSubtypes) if (!c.subtypes.includes(t)) c.subtypes.push(t);
+    if (op.allCreatureTypes) { for (const t of E.SUBTYPE_SETS.creature) if (!c.subtypes.includes(t)) c.subtypes.push(t); c.everyCreatureType = true; }   // changeling (702.73a)
+    if (op.chosenCreatureType) { const s = g.obj[e.src], t = s && s.chosen && s.chosen.creatureType; if (t && !c.subtypes.includes(t)) c.subtypes.push(t); }   // "~ is the chosen type in addition to its other types."
     if (op.setColors) c.colors = op.setColors.slice();   // layer 5
     if (op.chosenLandType) { const s = g.obj[e.src], t = s && s.chosen && s.chosen.landType; if (t) { c.subtypes = c.subtypes.filter(x => !E.LAND_TYPES.includes(x)).concat(t); c.abilities = []; } }   // "This land is the chosen type." (305.7)
     if (op.setLandTypes) {   // 305.7: the old land types and the abilities from the land's rules text go; the new types' mana abilities come with them
@@ -147,8 +149,8 @@
     }
     if (op.loseAll) c.abilities = [];
     if (op.loseKeywords) c.abilities = c.abilities.filter(a => !(a.kind === 'keyword' && op.loseKeywords.includes(a.name)));
-    if (op.addAbilities) op.addAbilities.forEach((a, k) => c.abilities.push(a.idx != null ? a : Object.assign({}, a, { idx: 'gained-' + (e.src || 0) + '-' + e.ts + '-' + k })));   // each has its own index, so it can be activated
-    if (op.pt) { c.power = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[0]); c.toughness = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[1]); }
+    if (op.addAbilities) op.addAbilities.forEach((a, k) => { let idx = 'gained-' + (e.src || 0) + '-' + e.ts + (e.abIdx != null ? '-a' + e.abIdx : '') + '-' + k; while (c.abilities.some(x => x.idx === idx)) idx += '+'; c.abilities.push(a.idx != null ? a : Object.assign({}, a, { idx })); });   // each has its own index, so it can be activated
+    if (op.pt) { c.power = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[0]); if (op.pt[1] != null) c.toughness = E.quantity(g, { src: e.src, controller: e.controller, w }, op.pt[1]); }
     if (op.basePtFromManaValue) { c.power = c.manaValue; c.toughness = c.manaValue; }
     if (op.mod && c.power != null) { const k = op.by != null ? E.quantity(g, { src: e.src, controller: e.controller, w }, op.by) : 1; c.power += op.mod[0] * k; c.toughness += op.mod[1] * k; }
     if (op.switchPt && c.power != null) [c.power, c.toughness] = [c.toughness, c.power];
@@ -213,11 +215,17 @@
   };
 
   // Does an object (its characteristics c) belong to a group such as { types: ['creature'], controller: 'opponent' }?
+  const LIMITS = ['manaValueMax', 'manaValueMin', 'manaValueEq', 'powerMax', 'powerMin'];
   E.inGroup = (g, c, grp, ctx, w) => {
     if (!grp) return false;
+    for (const k of LIMITS) if (grp[k] != null && typeof grp[k] === 'object') { grp = E.fixGroup(g, ctx, grp); if (!grp) return false; break; }   // "mana value X or less": the number it is now
     if (grp.other && c.id === ctx.src) return false;
     if (grp.self) return c.id === ctx.src;
     if (grp.attacking && !(g.combat && g.combat.attackers.some(a => a.id === c.id))) return false;
+    if (grp.blocking && !(g.combat && g.combat.blockers.some(b => b.id === c.id))) return false;
+    if (grp.inCombat && !(g.combat && g.combat.attackers.concat(g.combat.blockers).some(x => x.id === c.id))) return false;   // "attacking or blocking"
+    if (grp.tapped != null) { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || !!o.tapped !== grp.tapped) return false; }
+    if (grp.colorCount && (grp.colorCount === 'multi' ? c.colors.length < 2 : c.colors.length !== 1)) return false;   // 105.2a-b
     if (grp.hasCounter) { const o = g.obj[c.id] || g.lki[c.id]; if (!o || !(o.counters[grp.hasCounter] > 0)) return false; }
     if (grp.commander) { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || o.commander == null) return false; }   // 903.3d
     if (grp.owner === 'you') { const o = c.id != null ? g.obj[c.id] || g.lki[c.id] : null; if (!o || o.owner !== ctx.controller) return false; }
@@ -250,8 +258,11 @@
     if (grp.subtypes && !grp.subtypes.every(t => c.subtypes.includes(t))) return false;
     if (grp.anySubtype && !grp.anySubtype.some(t => c.subtypes.includes(t))) return false;
     // "enchanted creature": the object the source Aura is attached to (303.4b)
-    if (grp.attachedBySrc) { const src = g.obj[ctx.src]; if (!src || !src.attachedTo || src.attachedTo.obj !== c.id) return false; }
+    if (grp.attachedBySrc) { const src = g.obj[ctx.src] || g.lki[ctx.src]; if (!src || !src.attachedTo || src.attachedTo.obj !== c.id) return false; }
     if (grp.powerMax != null && (c.power == null || c.power > grp.powerMax)) return false;
+    if (grp.powerMin != null && (c.power == null || c.power < grp.powerMin)) return false;
+    if (grp.toughnessMax != null && (c.toughness == null || c.toughness > grp.toughnessMax)) return false;
+    if (grp.toughnessMin != null && (c.toughness == null || c.toughness < grp.toughnessMin)) return false;
     return true;
   };
 })(ENGINE);

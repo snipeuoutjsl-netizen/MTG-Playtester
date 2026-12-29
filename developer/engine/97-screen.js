@@ -39,7 +39,7 @@
 
   // ---- an action with priority, in words
   const costWords = c => { const out = []; if (!c) return ''; if (c.mana && c.mana.length) out.push(c.mana.map(x => '{' + x + '}').join('')); if (c.tap) out.push('{T}'); if (c.loyalty != null) out.push((c.loyalty > 0 ? '+' : '') + c.loyalty); return out.join(', '); };
-  const ALT = { dash: 'Dash', evoke: 'Evoke', bestow: 'Bestow', warp: 'Warp', 'web-slinging': 'Web-slinging', fuse: 'Fuse (both halves)', altCost: 'Alternative cost', flashback: 'Flashback', escape: 'Escape' };
+  const ALT = { overload: 'Overload', dash: 'Dash', evoke: 'Evoke', bestow: 'Bestow', warp: 'Warp', 'web-slinging': 'Web-slinging', fuse: 'Fuse (both halves)', altCost: 'Alternative cost', flashback: 'Flashback', escape: 'Escape' };
   const actionWords = (g, a) => {
     if (a.act === 'pass') return 'Pass';
     const o = g.obj[a.id], def = E.def(g, o), f = def.faces[a.face || 0];
@@ -65,6 +65,7 @@
     if (q.type === 'chooseModes') { a.title = 'Choose ' + (q.count === q.max || !q.max ? q.count : q.count + ' to ' + q.max); a.modes = Array.from({ length: q.of }, (_, i) => ({ i, ok: q.legal.includes(i), text: words((q.say || [])[i] || 'Option ' + (i + 1), a.source && a.source.name) })); }
     if (q.type === 'chooseTargets' || q.type === 'chooseNewTargets') { const lo = q.type === 'chooseNewTargets' ? q.current.length : q.min, hi = q.type === 'chooseNewTargets' ? q.current.length : q.max; a.min = lo; a.max = Math.min(hi, q.options.length); a.title = q.spec === 'enchant' ? 'What will it enchant?' : lo === hi ? 'Choose ' + many(lo, 'target') : lo ? 'Choose ' + lo + ' to ' + a.max + ' targets' : 'Choose up to ' + many(a.max, 'target').replace(/^an? /, 'one '); }
     if (q.type === 'chooseCards') { a.title = q.min === q.max ? 'Choose ' + many(q.min, 'card') : q.min ? 'Choose at least ' + q.min : 'Choose any you want' + (q.max < q.from.length ? ', up to ' + q.max : ''); }
+    if (q.convoke) { a.title = 'Tap creatures to help pay?'; a.detail = 'Convoke: each one you tap pays for {1} or one mana of its color. Choose none to pay with mana only.'; }
     if (q.type === 'chooseCost') a.choices = q.options.map((o, i) => ({ i, ok: q.payable.includes(i), text: costChoice(o) }));
     if (q.type === 'chooseReplacement') a.choices = q.options.map(k => ({ i: k, ok: true, text: (/^(\w+):(\d+)/.test(k) ? cap(k.split(':')[0]) + ' (' + nameOf(g, +k.split(':')[1]) + ')' : nameOf(g, +k.split(':')[0])) }));
     if (q.type === 'chooseDefender' || q.type === 'declareAttackers') a.places = (q.defenders || q.options).map(r => ({ ref: r, text: refName(g, r, me) }));

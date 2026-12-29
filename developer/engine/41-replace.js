@@ -26,7 +26,7 @@
       return true;
     }
     if (ev.type === 'tokens') return !r.yours || ev.player === you;
-    if (ev.type === 'counters') { if (ev.notEffect) return false; const c = all[ev.id] || E.chars(g, ev.id); return !!c && (!r.onYourPermanent || (c.controller === you && (g.obj[ev.id].zone === 'battlefield'))); }
+    if (ev.type === 'counters') { if (ev.notEffect && !r.any) return false; const c = all[ev.id] || E.chars(g, ev.id); if (r.kind && ev.kind !== r.kind) return false; if (r.group && !(c && E.inGroup(g, Object.assign({}, c, { id: ev.id, controller: g.obj[ev.id].controller }), r.group, { src: srcObj.id, controller: you }))) return false; return !!c && (!r.onYourPermanent || (c.controller === you && (g.obj[ev.id].zone === 'battlefield'))); }
     if (ev.type === 'damage') return false;
     return false;
   }
@@ -35,6 +35,7 @@
     const n = Object.assign({}, ev);
     if (r.moveTo) n.to = r.moveTo;
     if (r.times) n.n = ev.n * r.times;
+    if (r.plus) n.n = ev.n + r.plus;
     return n;
   }
 
@@ -118,6 +119,7 @@
     for (const a of mine) if (a.kind === 'static' && a.asEnters) {
       if (a.asEnters === 'cardName') ev.chosen = Object.assign({}, ev.chosen, { name: yield* E.askName(g, who, false) });
       else if (a.asEnters === 'creatureType') { const all2 = E.SUBTYPE_SETS.creature.slice(), t = yield { who, type: 'chooseOption', options: all2, why: 'choose a creature type', id: ev.id }; if (!all2.includes(t)) throw E.fail('choose a creature type'); ev.chosen = Object.assign({}, ev.chosen, { creatureType: t }); }
+      else if (a.asEnters === 'color') { const t = yield { who, type: 'chooseColor', options: E.COLORS.slice(), why: 'choose a color', id: ev.id }; if (!E.COLORS.includes(t)) throw E.fail('choose a color'); ev.chosen = Object.assign({}, ev.chosen, { color: t }); }
       else { const opts2 = Object.keys(E.BASIC_LAND_MANA), t = yield { who, type: 'chooseOption', options: opts2, why: 'choose a basic land type', id: ev.id }; if (!opts2.includes(t)) throw E.fail('choose a basic land type'); ev.chosen = Object.assign({}, ev.chosen, { landType: t }); }
     }
     // 614.1c, 614.12: "enters tapped", "enters tapped unless ...", "As ~ enters, you may pay 2 life. If you don't, it enters tapped."
@@ -126,8 +128,12 @@
       const r = a.entersTapped; let tapped = true;
       if (r.unless) tapped = !E.condition(g, { src: ev.id, controller: who, bound: {}, entering: true }, r.unless);
       if (r.unlessPayLife != null && E.canPayLife(g, who, r.unlessPayLife) && (yield { who, type: 'yesNo', why: 'pay ' + r.unlessPayLife + ' life so it enters untapped', id: ev.id })) { E.payLife(g, who, r.unlessPayLife); tapped = false; }
+      // "As ~ enters, you may reveal an Island or Swamp card from your hand. If you don't, ~ enters tapped."
+      if (r.unlessReveal) { const pool = g.players[who].zones.hand.filter(id => id !== ev.id && E.inGroup(g, Object.assign({}, E.chars(g, id), { id }), r.unlessReveal, { controller: who })); if (pool.length) { const pick = E.checkPick(yield { who, type: 'chooseCards', from: pool, min: 0, max: 1, why: 'reveal so it enters untapped' }, pool, 0, 1); if (pick.length) { E.reveal(g, pick, who); tapped = false; } } }
       if (tapped) ev.tapped = true;
     }
+    // "Creatures your opponents control enter tapped." (614.1c): as it would be on the battlefield
+    if (E.mustEnterTapped(g, Object.assign({}, base, ev.copy ? { types: ev.copy.types, subtypes: ev.copy.subtypes, supertypes: ev.copy.supertypes || [], colors: ev.copy.colors } : {}, { id: ev.id, controller: who }))) ev.tapped = true;
     const kinds = ev.copy ? ev.copy.subtypes : base.subtypes;
     if (kinds.includes('Aura') && !opts.attachTo) {
       const enchant = (ev.copy ? ev.copy.abilities : base.abilities).find(a => a.kind === 'keyword' && a.name === 'enchant');
@@ -140,6 +146,8 @@
     }
     return true;
   }
+
+  E.mustEnterTapped = (g, c) => E.staticsWith(g, 'othersEnterTapped').some(x => E.inGroup(g, c, x.v, x));
 
   // The abilities a permanent about to enter would have on the battlefield: tried on a copy of the game.
   function wouldHave(g, ev, who, opts) {

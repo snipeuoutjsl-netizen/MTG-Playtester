@@ -14,7 +14,7 @@ function broken(E, face, a) {
   for (const t of used) if (!ids.includes(t)) out.push('uses a target it never chose (' + t + ')');
   for (const t of specs) if (!used.has(t.id) && !(t.notSame || []).length) out.push('chooses a target and does nothing with it');
   // X: the spell's own, one the text works out, or one chosen while paying
-  const hasX = (face.cost || []).includes('X') || (a.cost && (J(a.cost).includes('"X"') || a.cost.loyalty === 'X')) || (a.trigger && a.trigger.on === 'enters' && a.trigger.self) || /"t":"(setX|payEnergyAny)"|"x":\{|"defineX"/.test(J(a.effect || '')) || /"t":"mayPay"[^}]*"X"/.test(J(a.effect || ''));
+  const hasX = (face.cost || []).includes('X') || (face.abilities || []).some(b => b.additionalCost && /"x":true/.test(J(b.additionalCost))) || (a.cost && (J(a.cost).includes('"X"') || a.cost.loyalty === 'X')) || (a.trigger && a.trigger.on === 'enters' && a.trigger.self) || /"t":"(setX|payEnergyAny)"|"x":\{|"defineX"/.test(J(a.effect || '')) || /"t":"mayPay"[^}]*"X"|"mana":\[[^\]]*"X"/.test(J(a.effect || ''));
   if (!hasX && /"x":true|"X"/.test(J([a.effect || '', specs]))) out.push('uses X, but nothing says what X is');
   // what "it" and "them" point at must exist by then, and "if you do" needs an action that can say whether it happened
   const known = new Set(['copied', 'dashed', 'warped']);
@@ -22,7 +22,7 @@ function broken(E, face, a) {
     (list || []).forEach((s, i) => {
       if (!s || !s.t) return;
       const self = Object.assign({}, s); delete self.body; delete self.else; delete self.modes; delete self.ability; delete self.bind; delete self.and;
-      walk(self, x => { if (x.abilities || x.addAbilities) return false; if (x.bound && typeof x.bound === 'string' && !known.has(x.bound)) out.push('points at "' + x.bound + '" before anything made it'); });
+      walk(self, x => { if (x.abilities || x.addAbilities) return false; if (x.bound && typeof x.bound === 'string' && !known.has(x.bound) && !/^was_/.test(x.bound)) out.push('points at "' + x.bound + '" before anything made it'); });
       if ((s.t === 'if' && s.cond && s.cond.did) || (s.t === 'reflexive' && !s.cond)) {
         let p = i ? list[i - 1] : outer; while (p && (p.t === 'if') && p.body && p.body.length) p = p.body[p.body.length - 1];
         const okay = p && (p.setsDid || ['may', 'mayPay', 'mayPayEnergy', 'payEnergyAny', 'sacrificeChoose', 'removeCounters', 'exileFromYours'].includes(p.t)); if (!okay) out.push('"if you do" after ' + (p ? p.t : 'nothing') + ', which never says whether it happened');
@@ -60,11 +60,15 @@ const FACTS = [
   [/\bfrom your graveyard\b|\bin your graveyard\b/, /graveyard|exileSelf/i, 'your graveyard'], [/\byour hand\b/, /hand/i, 'your hand'], [/\bscry\b/, /scry/, 'scry'], [/\bsurveil\b/, /surveil/, 'surveil'], [/\bmills?\b/, /mill/, 'mill'], [/\breveal/, /reveal|search|show/i, 'reveal'],
   [/\bcopy\b|\bcopies\b/, /cop(y|ies)/i, 'copy'], [/\bequipped creature\b/, /equipped|attachedTo|"attached"/i, 'equipped creature'], [/\benchanted (creature|permanent|land|artifact)\b/, /enchanted|attachedTo|"attached"/i, 'enchanted']
 ];
+// What the reading's own names stand for, in the words a card uses
+const GLOSS = [[/livingDeath/, 'each player creature graveyard exile'], [/eachHitsController/, '"t":"damage" controller'], [/winOnEmptyDraw/, '"t":"draw","n":1 "t":"win"'], [/"differentNames"/, '"controller":"you"'], [/foesEnterTriggers/, '"controller":"opponent"'], [/"t":"unless","payer":("defendingPlayer"|"eventPlayer"|\{)/, '"optional"'], [/"inCombat":true/, 'attacking blocking'], [/playerOrPlaneswalker/, 'planeswalker'], [/"yard":|"yardMin":/, 'graveyard'], [/landTypesAmong/, 'basic land'], [/"extraLands"/, 'land'], [/opponentControls(More)?"/, '"controller":"opponent"'], [/totalPowerMin":(\d+)/, '"powerMin":$1 "yours":true'],
+  [/"t":"retarget"/, '"optionalTargets"'], [/"t":"modal"[^]*"instead":/, '"optionalModes"'], [/untapInOthers/, '"other":true each opponent'], [/attackTax|manaBonus/, '"unless" "tap" cant "yours":true'], [/othersEnterTapped/, 'entersTapped'], [/blockedOnlyBy|"name":"(shadow|horsemanship|fear|intimidate|skulk)"/, 'cant'], [/"on":"dealsDamage"[^}]*"combat":true/, 'dealsCombatDamage'], [/bounceChoose|returnGroup|returnSelf/, 'bounce "hand" "yours":true'], [/"t":"returnChoose"/, 'graveyard'], [/splitFound/, '"hand"'], [/"t":"(bounce|returnChoose)"/, '"hand"'], [/"sacrificed"/, 'creature artifact'], [/"addSubtypes":\["(\w+)"\]/, '$1']];
+const gloss = r => { let more = ''; for (const [re, words] of GLOSS) { const m = re.exec(r); if (m) more += ' ' + words.replace('$1', m[1]); } const tax = /"attackTax":\{"n":(\d+)/.exec(r); return r + more + (tax ? ' "' + tax[1] + '"' : ''); };
 const TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle'];
 
 function lineProblems(face, a, line) {
-  const r = J(a, (k, v) => (SAID.includes(k) ? undefined : v)), out = [];
-  const t = ' ' + line.toLowerCase().replace(/’/g, '\'').replace(/in addition to (its|their) other (land |creature )?types?( and colors)?|unless they're mana abilities|costs? (\{[^}]*\})+ (less|more)|and the other|cast another spell|it's still a land/g, ' ') + ' ';
+  const r = gloss(J(a, (k, v) => (SAID.includes(k) ? undefined : v))), out = [];
+  const t = ' ' + line.toLowerCase().replace(/’/g, '\'').replace(/each other player/g, 'each opponent').replace(/that land's controller/g, 'its controller').replace(/in addition to (its|their) other (land |creature )?types?( and colors)?|unless they're mana abilities|costs? (\{[^}]*\})+ (less|more)|and the other|cast another spell|if you would draw a card while your library has no cards in it|deals \d+ damage to its controller|it's still a land/g, ' ') + ' ';
 
   for (const [says, holds, what] of FACTS) if (says.test(t) && !holds.test(r)) out.push('"' + what + '" is not in the reading');
   // the other way round: something read that the text never says
@@ -74,7 +78,7 @@ function lineProblems(face, a, line) {
   const mays = count(t, /\byou may\b|\bplayer may\b|\bcontroller may\b|\bopponent may\b/g); if (mays && !/may|optional|"min":0|permitCast|unlessPayLife|castFree|"upTo"|entersAsCopy|playerEffect|"alt|any/i.test(r)) out.push('"may" is not in the reading');
   // targets: one choice for each "target" (a list such as "target artifact or enchantment" is one)
   let specs = 0; walk(a, (x, k) => { if (x.abilities || x.addAbilities || k === 'ability' && x.kind !== 'triggered') return false; if (Array.isArray(x) && k === 'targets') specs += x.length; });
-  const says = count(t.replace(/becomes? the targets?( of)?|(if it|that) targets?|targets only|new targets|the targets?( of)?|"[^"]*"/g, ' '), /\btargets?\b|\bearthbend\b/g);
+  const says = count(t.replace(/becomes? the targets?( of)?|(if it|that) targets?|targets only|new targets|with a single target|the targets?( of)?|"[^"]*"/g, ' '), /\btargets?\b|\bearthbend\b/g);
   if (a.kind !== 'keyword' && a.kind !== 'static' && !/equip|token \(|partner with/.test(t) && says !== specs) out.push('the text has ' + says + ' target(s), the reading ' + specs);
   if (/\btarget\b[^•]*\b(another|other) target\b/.test(t.replace(/"[^"]*"/g, ' ')) && !r.includes('"notSame"')) out.push('"another target" may be the same one');   // 115.3
   if (a.mana && (/library|\bdraws? /.test(t.replace(/at the beginning.*$/, ' ').replace(/draw a card at/, ' ')) && !/next turn's upkeep/.test(t))) out.push('a mana ability that moves a card to or from a library');   // 605.1a
@@ -97,9 +101,9 @@ function exact(E, face, a, line) {
   // a keyword with a cost, read as the ability it stands for: only its cost is in the line
   const kw = /^\s*(equip|(?:\w+ ?)?cycling|mobilize)\b[^{\d]*((?:\{[^}]+\})*)/i.exec(line);
   if (kw && !line.includes(':')) { const want = [...kw[2].matchAll(/\{([^}]+)\}/g)].map(m => m[1].toUpperCase()).sort().join(), read = ((a.cost && a.cost.mana) || []).slice().sort().join(); return want === read || !a.cost ? [] : ['costs ' + want + ', read as ' + read]; }
-  const out = [], r = J(a, (k, v) => (SAID.includes(k) ? undefined : v)), own = String(face.name || '').toLowerCase().replace(/’/g, '\'');
+  const out = [], r = gloss(J(a, (k, v) => (SAID.includes(k) ? undefined : v))), own = String(face.name || '').toLowerCase().replace(/’/g, '\'');
   let t = ' ' + line.toLowerCase().replace(/’/g, '\'') + ' '; if (own) t = t.split(own).join('~').split(own.split(',')[0]).join('~');
-  const bare = t.replace(/"[^"]*"/g, ' '), num = w => (w === 'x' ? 'x' : WORDS[w] || +w);
+  const bare = t.replace(/"[^"]*"/g, ' ').replace(/if you would draw a card while your library has no cards in it|deals \d+ damage to its controller/g, ' '), num = w => (w === 'x' ? 'x' : WORDS[w] || +w);
   const amounts = kinds => all(a, y => (kinds.includes(y.t) ? (typeof y.n === 'object' && y.n ? (y.n.x ? 'x' : 'some') : y.n == null ? 1 : y.n) : undefined));
   const same = (re, kinds, what) => { const got = amounts(kinds); for (const m of does.matchAll(re)) { const n = num(m[1]); if (!got.includes(n) && !got.includes('some') && !(n === 'x' && got.length)) out.push(what + ' ' + m[1] + ': the reading has ' + (got.join(', ') || 'none')); } };
   const does = bare.replace(/^[^,]*\bwhen(ever)?\b[^,]*,/, ' ');   // what it does, without the moment it triggers
@@ -116,7 +120,7 @@ function exact(E, face, a, line) {
   }
   // when it triggers
   if (a.kind === 'triggered' && a.trigger && a.trigger.on !== 'chapter') {
-    const h = bare.replace(/ choose (one|two|up to|any)\b.*$/, ',').replace(/^[^,]*?—\s*/, ' ').split(',')[0], tr = J(a.trigger);
+    const h = bare.replace(/ choose (one|two|up to|any)\b.*$/, ',').replace(/^[^,]*?—\s*/, ' ').split(',')[0], tr = gloss(J(a.trigger));
     for (const [re, holds] of [[/\benters?\b/, /enters/], [/\bdies?\b/, /dies/], [/\bleaves the battlefield\b/, /leaves/], [/\battacks?\b/, /attack/i], [/\bblocks\b/, /block/i], [/\bupkeep\b/, /upkeep/], [/\bend step\b/, /"end"/], [/\bdraw step\b/, /"draw"/], [/\bcombat damage\b/, /ombatDamage/], [/\bdealt damage\b/, /amage/], [/\bcasts?\b/, /"cast"/], [/\bdraws?\b/, /draw/], [/\bdiscards?\b/, /discard/i], [/\bsacrifices?\b/, /sacrific/], [/\byour (upkeep|end step|draw step)\b/, /"whose":"you"/], [/\bbeginning of combat on your turn\b/, /"whose":"you"/], [/\beach opponent's\b/, /"whose":"opponent"/], [/\ban opponent\b|\bopponents?\b/, /pponent|searches|yourCreatureTargeted/], [/\bfirst time each turn\b/, /irst|once/], [/\bfrom (a|your) graveyard\b/, /graveyard/], [/\bto a player\b/, /"player"|playerOrPlaneswalker/], [/\bone or more\b/, /"batch"|youAttack|countersPut/], [/\banother\b/, /"other":true/]]) if (re.test(h) && !holds.test(tr)) out.push('triggers on "' + re.exec(h)[0].trim() + '", read as ' + tr.slice(0, 120));
     if (/\beach (upkeep|end step)\b/.test(h) && a.trigger.whose) out.push('triggers in every player\'s turn, read as one player\'s');
     if (/^\s*when(ever)? (this|~)/.test(h) && !/\bor\b|deals|\bcast\b/.test(h) && !/"self":true/.test(tr) && /enters|dies|attacks/.test(h)) out.push('triggers for this card only, read as ' + tr.slice(0, 120));
@@ -127,12 +131,12 @@ function exact(E, face, a, line) {
   const lims = all(a, y => (Array.isArray(y.targets) ? y.targets.map(z => z.min + '-' + (typeof z.max === 'object' ? (z.max.opponents ? 1 : 'x') : z.max)).join() : undefined)).join(); for (const m of bare.matchAll(new RegExp('\\bup to ' + N + ' (?:other )?target', 'g'))) if (!lims.includes('0-' + num(m[1]))) out.push('up to ' + m[1] + ' target: the reading has ' + lims);
   for (const m of bare.matchAll(/\b(power|toughness|mana value) (\d+) or (less|greater)\b/g)) { const k = { power: 'power', toughness: 'toughness', 'mana value': 'manaValue' }[m[1]] + (m[3] === 'less' ? 'Max' : 'Min'); if (!/total mana value/.test(bare) && !new RegExp('"' + k + '":' + m[2] + '\\b').test(r) && !(new RegExp(k.slice(0, -3)).test(r) && new RegExp('"(max|min|le|ge|n)":(\\[[^\\]]*)?' + m[2]).test(r))) out.push('"' + m[0] + '" is not in the reading'); }
   // ---- and nothing is read that the line doesn't say
-  const wordy = t + (/^(flashback|lifelink|vigilance)$/i.test(face.name) ? own : ''), says = (re, what) => { if (!re.test(wordy)) out.push(what + ' is read, but not in the text'); };
+  const wordy = t + (/afterlife/.test(t) ? ' create token dies' : '') + (/annihilator/.test(t) ? ' attacks sacrifices' : '') + (/^(flashback|lifelink|vigilance|fear)$/i.test(face.name) ? own : ''), says = (re, what) => { if (!re.test(wordy)) out.push(what + ' is read, but not in the text'); };
   const groups = []; walk(a, (x, k) => { if (x.t === 'createToken' || x.t === 'createCopyToken' || k === 'token' || x.setTypes || x.addTypes || x.spells) return false; if (!x.t && !x.on) groups.push(x); });
-  for (const g of groups) for (const k of ['types', 'anyType', 'notTypes']) if (Array.isArray(g[k])) for (const ty of g[k]) if (typeof ty === 'string') says(ty === 'creature' ? /creature|attack|block|equip|crew|warrior|~|fight|ninja|token/ : ty === 'land' ? /land|earthbend|permanent|plains|island|swamp|mountain|forest|desert|gate/ : ty === 'instant' || ty === 'sorcery' ? /instant|sorcer/ : ty === 'enchantment' ? /enchantment|permanent|bargain|aura|saga/ : ty === 'artifact' ? /artifact|permanent|bargain|equipment|vehicle|treasure|food|clue/ : new RegExp(ty + '|permanent'), 'the type ' + ty);
-  walk(a, x => { if (x.kind === 'keyword' && x.name && !x.abilities) says(new RegExp(x.name.replace(/[^a-z]/gi, '.*'), 'i'), 'the keyword ' + x.name); });
+  for (const g of groups) for (const k of ['types', 'anyType', 'notTypes']) if (Array.isArray(g[k])) for (const ty of g[k]) if (typeof ty === 'string') says(ty === 'creature' ? /creature|attack|block|equip|crew|warrior|~|fight|ninja|token|permanent/ : ty === 'land' ? /land|earthbend|permanent|plains|island|swamp|mountain|forest|desert|gate/ : ty === 'instant' || ty === 'sorcery' ? /instant|sorcer/ : ty === 'enchantment' ? /enchantment|permanent|bargain|aura|saga/ : ty === 'artifact' ? /artifact|permanent|bargain|equipment|vehicle|treasure|food|clue/ : new RegExp(ty + '|permanent'), 'the type ' + ty);
+  walk(a, (x, k) => { if (k === 'token' && /afterlife/.test(t)) return false; if (x.kind === 'keyword' && x.name && !x.abilities) says(x.name === 'landwalk' ? new RegExp(String(x.landType || '') + 'walk', 'i') : new RegExp(x.name.replace(/[^a-z]/gi, '.*'), 'i'), 'the keyword ' + x.name); });
   walk(a, (x, k) => { if (k === 'token') return false; if (Array.isArray(x.mana) && !(x.kind === 'activated' && x.intrinsic)) for (const m of new Set(x.mana)) if (typeof m === 'string' && !/^\d+$/.test(m)) says(new RegExp('\\{' + m.replace('/', '\\/') + '\\}|treasure|any color', 'i'), 'the mana {' + m + '}'); });
-  const has = k => a.effect ? (() => { const l = []; walk(a.effect, (y, key) => { if (key === 'token' || y.abilities) return false; if (y.t === k) l.push(y); }); return l; })() : [], ACTS = { destroy: /destroy/, exile: /exile/, bounce: /return/, counter: /counter/, tap: /\btaps?\b/, untap: /untap/, sacrifice: /sacrifice/, draw: /draw/, scry: /scr(y|ies)/, surveil: /surveil/, mill: /mill/, gainLife: /gain|life/, loseLife: /lose|life/, damage: /damage/, may: /may/, copySpell: /copy|replicate/, transform: /transform/, discardChoose: /discard/, sacrificeChoose: /sacrifice/, createToken: /create|token/ };
+  const has = k => a.effect ? (() => { const l = []; walk(a.effect, (y, key) => { if (key === 'token' || y.abilities) return false; if (y.t === k) l.push(y); }); return l; })() : [], ACTS = { destroy: /destroy/, exile: /exile/, bounce: /return/, counter: /counter/, tap: /\btaps?\b/, untap: /untap/, sacrifice: /sacrifice/, draw: /draw/, scry: /scr(y|ies)/, surveil: /surveil/, mill: /mill/, gainLife: /gain|life/, loseLife: /lose|life/, damage: /damage/, may: /may/, copySpell: /copy|replicate/, transform: /transform/, discardChoose: /discard/, sacrificeChoose: /sacrifice/, createToken: /create|token|investigate/ };
   for (const k in ACTS) if (has(k).length) says(ACTS[k], 'the action ' + k);
   if (/\breturns?\b[^.]*\bhands?\b/.test(bare) && !/bounce|toHand|"hand"|commanderToHand|returnTotal/.test(r)) out.push('"return to hand" is not in the reading');
   // who draws, discards, gains, loses, mills: "you" for the plain verb, someone else for "draws", "loses" ...
@@ -146,10 +150,10 @@ function exact(E, face, a, line) {
   const mays = count(bare, /\b(you|player|opponent|controller|they|owner) may\b/g), choices = count(r, /"t":"(may|mayPay\w*|permitCast|castFree|payEnergyAny|playerEffect|ruleEffect)"|"optional":true|"min":0|unlessPayLife|entersAsCopy|"alt\w*"|"optional\w*"|"pick\w*"|"upTo"|"rest"|"any\w*Cast\w*"|"from":"(looked|exiled)"|"newTargets"|"chooseNew\w*"|"found"|"static"|"times"/g);
   if (mays > choices) out.push(mays + ' "may", ' + choices + ' choices in the reading');
   const yours = count(bare, /\byou control(led)?\b/g), theirs2 = count(bare, /\b(an|your|each|target)? ?opponents? controls?\b|\byou don't control\b/g), cy = count(r, /"controller":"you"/g), co = count(r, /"controller":"opponent"|"byOpponent":true|"controllerIs"|"opponents":true/g);
-  if (/each opponent/.test(r) && !/opponent/.test(t)) out.push('"each opponent" is read, but not in the text');
-  if (cy && !yours && !/\byour?\b|token|affinity|earthbend/.test(t)) out.push('"you control" is read, but not in the text'); if (co && !/opponent|don't control|each player|that player|its controller|target player/.test(t)) out.push('"an opponent controls" is read, but not in the text');
-  if (yours && !cy && !/tapOther|"control"|sacrifice|devotion|yours|onYourPermanent|yourCreature|commander|domain|earthbend|enteredUnder|discard/i.test(r)) out.push('"you control" is not in the reading');
-  if (yours > cy + 2 * count(r, /yourCreatureTargeted/g) + count(r, /tapOther|"yours"|"control"|devotion|onYourPermanent|yourCreatureTargeted|commander|"sacrifice\w*"|domain|youControl/gi)) out.push(yours + ' "you control", ' + cy + ' in the reading');
+  if (/each opponent/.test(r) && !/opponent|each other player/.test(t)) out.push('"each opponent" is read, but not in the text');
+  if (cy && !yours && !/\byour?\b|token|affinity|earthbend/.test(t)) out.push('"you control" is read, but not in the text'); if (co && !/opponent|don't control|\bward\b|each player|that player|its controller|target player/.test(t)) out.push('"an opponent controls" is read, but not in the text');
+  if (yours && !cy && !/tapOther|"control"|sacrifice|devotion|yours|onYourPermanent|yourCreature|commander|domain|earthbend|enteredUnder|discard|bounceChoose|returnGroup|untapInOthers|totalPower/i.test(r)) out.push('"you control" is not in the reading');
+  if (yours > cy + 2 * count(r, /yourCreatureTargeted/g) + count(r, /tapOther|"yours"|"control"|devotion|onYourPermanent|yourCreatureTargeted|commander|"sacrifice\w*"|domain|youControl|bounceChoose|returnGroup|totalPowerMin|"attackTax"/gi)) out.push(yours + ' "you control", ' + cy + ' in the reading');
   if (theirs2 && theirs2 > co + count(r, /yourCreatureTargeted|opponent/g)) out.push('"opponent controls" is not in the reading');
   // counters put on
   same(new RegExp('\\bputs? ' + N + ' (?:additional )?(?:[+-]\\d\\/[+-]\\d|\\w+) counters?', 'g'), ['putCounters', 'amass', 'adapt', 'earthbend', 'moveCounters'], 'counters');
@@ -169,11 +173,11 @@ exports.problems = (E, card, def) => {
     const plain = l => { let x = l.toLowerCase().replace(/’/g, '\''); for (const n of [face.name, String(face.name || '').split(',')[0]]) if (n) x = x.split(n.toLowerCase().replace(/’/g, '\'')).join('~'); return x.replace(/\bthis (creature|artifact|enchantment|land|planeswalker|battle|spell|card|saga|aura|equipment|vehicle|permanent|token|class|case)\b/g, '~').replace(/\s+/g, ' ').trim(); };
     const abs = face.abilities || [], other = new Set(abs.filter(a => a.kind !== 'spell' && a.said).map(a => plain(String(a.said).replace(/\([^)]*\)/g, ' '))));
     for (const a of abs) {
-      out.push(...broken(E, face, a)); if (a.kind === 'keyword' || a.name === 'ward' || /^partner with/i.test(a.said || '')) continue;
-      const modal = []; walk(a.effect, x => { if (x.t === 'modal' && x.say) modal.push(...x.say); });
+      out.push(...broken(E, face, a)); if (a.kind === 'keyword' || ['ward', 'crew', 'annihilator', 'afterlife', 'changeling'].includes(a.name) || /^partner with/i.test(a.said || '')) continue;
+      const modal = []; walk(a.effect, x => { if (x.t === 'modal' && x.say) modal.push(...x.say.map(m => m.replace(/^[A-Z][^—."{}•]*—\s/, ''))); });
       let line = a.kind === 'spell' ? text.split('\n').filter(l => l.trim() && !other.has(plain(l))).join('\n') : a.said ? String(a.said) + ' ' + modal.join(' ') : ''; if (!line) continue;
       line = line.replace(/\([^)]*\)/g, ' '); 
-      line = line.split('\n').map(l => l.replace(/(^|[•}] )[A-Z][^—.,"{}•]*—\s/g, '$1')).join('\n').replace(new RegExp(esc(face.name) + '|' + esc(String(face.name).split(',')[0]), 'g'), '~');   // no ability words, and "~" for its name
+      line = line.split('\n').map(l => l.replace(/(^|[•}] )[A-Z][^—.,"{}•]*—\s/g, '$1')).join('\n').replace(/• [A-Z][^—."{}•]*—\s/g, '• ').replace(new RegExp(esc(face.name) + '|' + esc(String(face.name).split(',')[0]), 'g'), '~');   // no ability words, and "~" for its name
       if (/dampLands|cagedCreatures/.test(J(a))) continue;   // one fixed sentence, read whole
       out.push(...lineProblems(face, a, line), ...exact(E, face, a, line));
     }
