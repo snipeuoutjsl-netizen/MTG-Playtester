@@ -16,6 +16,17 @@
   // "Your opponents can't cast spells during your turn."
   const cantCastBase = E.cantCast; E.cantCast = (g, p) => cantCastBase(g, p) || E.staticsWith(g, 'opponentsCantCastYourTurn').some(x => x.controller !== p && g.turn.active === x.controller);
 
+  // "During your turn, your opponents can't ... activate abilities of artifacts, creatures, or enchantments."
+  E.cantActivateNow = (g, o) => E.staticsWith(g, 'opponentsCantActivateYourTurn').some(x => x.controller !== o.controller && g.turn.active === x.controller && E.inGroup(g, Object.assign({}, E.chars(g, o.id), { id: o.id, controller: o.controller }), x.v, x));
+  // "You may cast creature spells as though they had flash."
+  E.flashFor = (g, p, id, f) => { const c = Object.assign({}, E.chars(g, id), f ? { types: f.types, subtypes: f.subtypes, colors: f.colors } : {}, { id, controller: p }); return playerEffects(g, p).some(e => e.flashFor && E.inGroup(g, c, e.flashFor, { controller: p })) || E.staticsWith(g, 'flashFor').some(x => x.controller === p && E.inGroup(g, c, x.v, x)); };
+
+  // How many lands a player may play this turn (305.2): one, and one more for each "additional land".
+  E.landsAllowed = (g, p) => 1 + E.staticsWith(g, 'extraLands').filter(x => x.controller === p && g.turn.active === p).reduce((n, x) => n + x.v, 0) + playerEffects(g, p).reduce((n, e) => n + (e.extraLands || 0), 0);
+  // "Players can't gain life.", "Your opponents can't gain life this turn." (119.7)
+  E.cantGainLife = (g, p) => E.staticsWith(g, 'cantGainLife').some(x => x.v === 'any' || (x.v === 'opponent' ? x.controller !== p : x.controller === p)) || playerEffects(g, p).some(e => e.cantGainLife);
+  E.noMaxHand = (g, p) => E.staticsWith(g, 'noMaxHand').some(x => x.controller === p) || playerEffects(g, p).some(e => e.noMaxHand);   // 402.2
+
   // Ascend on a permanent (702.131b): with ten or more permanents you get the city's blessing at once, for the rest of the game.
   E.checkBlessing = (g, all = null) => {
     for (const p of g.players) if (!p.blessing && !p.lost) { const mine = E.permanents(g).filter(o => o.controller === p.id); if (mine.length >= 10 && mine.some(o => E.hasKeyword((all = all || E.allChars(g))[o.id], 'ascend'))) { p.blessing = true; E.logEvent(g, { type: 'blessing', player: p.id }); } }
@@ -38,7 +49,7 @@
   };
   E.hasProtection = (g, ref, ctx) => {
     const qs = E.protections(g, ref); if (!qs.length) return false; if (qs.includes('everything')) return true;
-    const l = ctx && ctx.src != null ? E.lookup(g, ctx.src) : ctx && ctx.srcLki, c = l && l.chars; return !!c && qs.some(q => q.colors && q.colors.some(k => c.colors.includes(k)));
+    const l = ctx && ctx.src != null ? E.lookup(g, ctx.src) : ctx && ctx.srcLki, c = l && l.chars; return !!c && qs.some(q => (q.colors && q.colors.some(k => c.colors.includes(k))) || (q.group && E.inGroup(g, Object.assign({}, c, { id: ctx.src }), q.group, ctx)));
   };
   E.damageCantBePrevented = g => g.effects.some(e => e.rule === 'noPrevent');   // 615.12
 

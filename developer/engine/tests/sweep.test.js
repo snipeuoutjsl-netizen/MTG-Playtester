@@ -15,7 +15,7 @@ module.exports = async () => {
   await T('causes', seen + ' cards that are not read in full each say why, in their own printed words', () => ok(seen > 1000 && !wrong.length, wrong.slice(0, 6).join(' | ')));
   await T('causes', 'a keyword, a mana symbol, a kind of card and the place in a sentence are told apart', () => {
     const is = (n, ...want) => { const got = E.gapsOf(def(n)).map(x => x.kind + ':' + (x.name || (x.parts && x.parts[1]) || '')); ok(want.every(w => got.includes(w)), n + ': ' + got.join(', ')); };
-    is('Battlegrace Angel', 'keyword:Exalted'); is('Tower Above', 'mana:{2/G}'); is('Nirkana Cutthroat', 'layout:leveler'); is('Lavinia, Foil to Conspiracy', 'words:investigate'); is('Graveyard Trespasser // Graveyard Glutton', 'keyword:Daybound', 'keyword:Nightbound');
+    is('Gravel Slinger', 'keyword:Morph'); is('Spectral Procession', 'mana:{2/W}'); is('Nirkana Cutthroat', 'layout:leveler'); is('Lavinia, Foil to Conspiracy', 'words:during an opponent\'s turn'); is('Graveyard Trespasser // Graveyard Glutton', 'keyword:Daybound', 'keyword:Nightbound');
   });
   const r = await require('./play-all').all(+process.env.PLAY_EVERY || 12);
   await T('playing', r.played + ' of them played through without an error (all: node developer/engine/tests/play-all.js)', () => ok(r.played > 0 && !r.bad.length, r.bad.slice(0, 6).join(' | ')));

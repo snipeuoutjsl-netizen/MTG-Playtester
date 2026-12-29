@@ -7,7 +7,7 @@
     const isSpell = !o.ability; let c = E.chars(g, id);
     const ab = isSpell ? E.spellAbility(g, o) : o.ability;
     const ctx = { src: isSpell ? id : o.ability.src, controller: o.controller, srcLki: isSpell ? null : o.ability.srcLki, targets: o.targets || {}, modes: o.modes, x: o.x,
-      divide: o.divide, bound: o.bound || {}, event: o.ability ? o.ability.event : null, madeSeq: o.madeSeq, triggeredSeq: o.triggeredSeq, delayed: !!(o.ability && o.ability.delayed), createdSeq: o.ability ? o.ability.createdSeq : null, startSeq: g.seq };
+      divide: o.divide, bound: o.bound || {}, event: o.ability ? o.ability.event : null, madeSeq: o.madeSeq, triggeredSeq: o.triggeredSeq, sacrificed: o.sacrificed || (o.cast && o.cast.sacrificed) || [], delayed: !!(o.ability && o.ability.delayed), createdSeq: o.ability ? o.ability.createdSeq : null, startSeq: g.seq };
     E.logEvent(g, { type: 'resolve', id, card: o.card, ability: !isSpell });
 
     // 603.4: an intervening "if" is checked again; if it's no longer true the ability does nothing.

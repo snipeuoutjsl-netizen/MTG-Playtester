@@ -108,6 +108,9 @@
   const LEAST = /^(discard|sacrifice|exile to|exile from your|exile one you|tap to pay|return to its owner|put on the bottom|the creature that gets the -1|collect evidence)/;
   function quickCards(g, q) {
     const p = q.who, known = new Map(q.from.map(id => [id, q.keepType || /^(legend|keep)/.test(q.why) ? permanentWorth(g.obj[id], E.chars(g, id)) : cardWorth(g, p, id)])), w = id => known.has(id) ? known.get(id) : cardWorth(g, p, id), up = q.from.slice().sort((a, b) => w(a) - w(b)), down = up.slice().reverse();
+    if (q.power) { const out = []; let sum = 0; for (const id of q.from.slice().sort((a, b) => (E.chars(g, a).power || 0) - (E.chars(g, b).power || 0)).reverse()) { if (sum >= q.power) break; out.push(id); sum += E.chars(g, id).power || 0; } return out; }   // crew
+    if (q.share && q.max > 1) { let best = []; for (const t of E.LAND_TYPES) { const l = down.filter(id => E.chars(g, id).subtypes.includes(t)).slice(0, q.max); if (l.length > best.length) best = l; } return best.length ? best : down.slice(0, 1); }   // two lands that share a type
+    if (/^untap/.test(q.why)) return down.filter(id => g.obj[id].controller === p && g.obj[id].tapped).slice(0, q.max);
     if (q.orOne && q.orOne.length) return [q.orOne.slice().sort((a, b) => w(a) - w(b))[0]];   // one card of the kind that's enough
     if (q.total && q.total.atLeast != null) { const out = []; let sum = 0; for (const id of up.slice().sort((a, b) => E.chars(g, b).manaValue - E.chars(g, a).manaValue)) { if (sum >= q.total.atLeast) break; out.push(id); sum += E.chars(g, id).manaValue; } return out; }
     if (q.total != null) { const out = []; let left = q.total; for (const id of down) { const mv = E.chars(g, id).manaValue; if (out.length < q.max && mv <= left) { out.push(id); left -= mv; } } return out; }
@@ -133,6 +136,10 @@
 
   // Paying: ordinary mana first, then other help (delve, improvise, 2 life for a Phyrexian symbol).
   function plan(g, q) {
+    if (q.convoke) {   // the creatures tapped pay their part first; they can't be tapped for mana too
+      const ways = E.convokeCosts(g, q.cost, q.convoke), h = E.fork(g); for (const id of q.convoke) h.obj[id].tapped = true;
+      for (let w = 0; w < ways.length; w++) { const pay = ways[w].length ? plan(h, Object.assign({}, q, { cost: ways[w], convoke: null, phyrexian: ways[w].filter(s => /\/P$/.test(s)).length })) : { activate: [], spend: {} }; if (pay) return Object.assign(pay, { convokeWay: w }); } return null;
+    }
     const p = q.who, cost = q.cost, less = (list, k) => { const out = []; for (const s of list) { if (/^\d+$/.test(s) && k) { const m = Math.min(k, +s); k -= m; if (+s - m) out.push(String(+s - m)); } else out.push(s); } return out; };
     const lives = q.phyrexian || 0;
     for (let k = 0; k <= lives; k++) {
@@ -193,7 +200,12 @@
       case 'payOptional': { const x = plan(g, q); return x ? Object.assign({ pay: true }, x) : { pay: false }; }
       case 'chooseTargets': return quickTargets(g, q);
       case 'chooseNewTargets': { const t = quickTargets(g, Object.assign({}, q, { min: q.current.length, max: q.current.length })); return t.length === q.current.length ? t : q.current; }
-      case 'chooseCards': return quickCards(g, q);
+      case 'chooseCards':
+        if (q.convoke) {   // as few creatures as it takes, the least useful ones first
+          const list = q.from.slice().sort((a, b) => cardWorth(g, q.who, a) - cardWorth(g, q.who, b));
+          for (let n = 0; n <= q.max; n++) for (const some of n ? [list.slice(0, n), list.filter(id => E.chars(g, id).colors.length).concat(list.filter(id => !E.chars(g, id).colors.length)).slice(0, n)] : [[]]) if (plan(g, { who: q.who, type: 'pay', cost: q.convoke.cost, purpose: { spell: q.convoke.spell }, convoke: some.length ? some : null })) return some; return [];
+        }
+        return quickCards(g, q);
       case 'chooseModes': return q.legal.slice(0, q.count);
       case 'chooseColor': { const n = wantedColors(g, p); return q.options.slice().sort((a, b) => (n[b] || 0) - (n[a] || 0))[0]; }
       case 'chooseOption': {
@@ -203,7 +215,7 @@
         return q.options[0];
       }
       case 'chooseNumber': return q.max == null ? 0 : q.max;
-      case 'chooseX': return q.cost ? mostX(g, q.who, q.cost) : 0;
+      case 'chooseX': return q.max != null ? Math.min(3, Math.max(0, q.max - 8)) : q.cost ? mostX(g, q.who, q.cost) : 0;
       case 'chooseCost': return q.payable.slice().sort((a, b) => (q.options[a].life ? (pl.life > 8 ? 0 : 2) : 1) - (q.options[b].life ? (pl.life > 8 ? 0 : 2) : 1))[0];
       case 'chooseReplacement': return q.options[0];
       case 'chooseDefender': return q.options.slice().sort((a, b) => (a.player != null ? g.players[a.player].life : 99) - (b.player != null ? g.players[b.player].life : 99))[0];
@@ -300,6 +312,7 @@
     const quick = () => E.quickAnswer(im, q), judge = answers => { const u = answers[0], b = q.at ? best(answers, a => answerValue(mem, im, q, a), u) : null; return b ? b.a : u; };
     if (q.type === 'chooseTargets') return smartTargets(mem, im, q);
     if (q.type === 'chooseModes') return smartModes(mem, im, q);
+    if (q.type === 'chooseX' && q.max != null) { const n = Math.min(q.max - 1, 8); return n > 0 ? judge([...new Set([1, 2, 3, 5, n])].filter(x => x <= n)) : 0; }   // life for X
     if (q.type === 'chooseX') return q.cost ? quick() : hints.x != null ? hints.x : 0;
     if (q.commander) return quick();   // to the command zone rather than a graveyard, exile or the library; a hand is better still
     if (q.type === 'yesNo' && (q.kicker || q.optionalCost)) return hints.extra != null ? hints.extra : false;
@@ -348,13 +361,13 @@
   E.affordable = (g, p, act) => affordable(g, p, act);
   // Can the spell being cast be paid for with this added to its cost (a kicker)? Only a sure no is a no: where a cost can change, the player is asked.
   E.affordableWith = (g, p, id, more) => {
-    const o = g.obj[id], f = E.def(g, o).faces[o.castFace || 0]; if (!f.cost || (o.cast && o.cast.alt) || f.cost.concat(more).some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length || E.staticsWith(g, 'costLess').length) return true;
+    const o = g.obj[id], f = E.def(g, o).faces[o.castFace || 0]; if (!f.cost || (o.cast && o.cast.alt) || f.cost.concat(more).some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise' || a.name === 'convoke') || E.staticsWith(g, 'firstSpellCostsLess').length || E.staticsWith(g, 'spellsCostLess').length || E.staticsWith(g, 'costLess').length) return true;
     return g.players[p].special.length > 0 || E.permanents(g).some(x => x.controller === p && E.def(g, x).faces.some(y => y.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || E.couldPay(g, p, E.withX(f.cost, 0).concat(more), { spell: id });
   };
   function affordable(g, p, act) {
-    if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || E.couldPay(g, p, E.withX(a.cost.mana, 0), null, a.cost.tap ? act.id : null); }
+    if (act.act === 'activate') { const a = E.chars(g, act.id).abilities.find(x => x.idx === act.idx); return !a || a.costLess || !a.cost.mana || E.couldPay(g, p, E.withX(a.cost.mana, 0), { ability: act.id }, a.cost.tap ? act.id : null); }
     const f = E.def(g, g.obj[act.id]).faces[act.face || 0]; if (act.alt || !f.cost) return true;
-    if (f.cost.some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise') || E.staticsWith(g, 'firstSpellCostsLess').length) return true;
+    if (f.cost.some(s => /\/P$/.test(s)) || f.abilities.some(a => a.costLess || a.name === 'delve' || a.name === 'improvise' || a.name === 'convoke') || E.staticsWith(g, 'firstSpellCostsLess').length || E.staticsWith(g, 'spellsCostLess').length) return true;
     return g.players[p].special.length > 0 || E.permanents(g).some(o => o.controller === p && E.def(g, o).faces.some(x => x.abilities.some(a => a.mana && a.effect.some(e => e.spec)))) || E.couldPay(g, p, E.withX(f.cost, 0).concat(E.commanderTax(g, act.id) ? [String(E.commanderTax(g, act.id))] : []));
   }
   const myCreatures = (g, p) => E.permanents(g).filter(o => o.controller === p && is(E.chars(g, o.id), 'creature'));

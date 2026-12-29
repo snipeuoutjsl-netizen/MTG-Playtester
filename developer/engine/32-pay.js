@@ -13,16 +13,31 @@
     for (const m of E.manaAbilities(g, p)) {
       const c = m.ability.cost, [e, ...rest] = m.ability.effect; if (m.id === keep && c.tap) continue;
       if (!E.manaFits(g, p, { spec: e.spec, src: m.id }, purpose)) continue;
-      if (c.sacrifice || c.discard || c.tapOther || c.exert || c.exileGraveyard || e.t !== 'addMana' || rest.some(x => !ALSO.includes(x.t)) || (m.id === keep && c.sacrificeSelf)) { unsure = true; continue; }
+      if (c.sacrifice || c.discard || c.tapOther || c.exert || c.exileGraveyard || c.crew || c.removeCounters || c.exileHand || c.returnSelf || e.t !== 'addMana' || rest.some(x => !ALSO.includes(x.t)) || (m.id === keep && c.sacrificeSelf)) { unsure = true; continue; }
       const s = { id: m.id, idx: m.idx, cost: c.mana || [], life: c.life || 0, harm: 0, only: !!(e.spec && e.spec.only) };
       for (const x of rest) if (x.t === 'damage') { if (x.to === 'you' && typeof x.n === 'number') s.harm += x.n; else unsure = true; }
-      if (e.mana) s.fixed = e.mana.slice(); else if (e.oneOf) s.choice = e.oneOf.slice(); else if (e.anyColor === 1) s.choice = E.anyColors(g, p, e);
+      let ways = null;   // several ways to use it, each a list of mana with the name of the choice ("{U}{U}, {U}{R}, or {R}{R}", "three mana of any one color")
+      if (e.mana) s.fixed = e.mana.slice(); else if (e.oneOf && Array.isArray(e.oneOf[0])) ways = e.oneOf.map(x => [x.slice(), x.join('')]); else if (e.oneOf) s.choice = e.oneOf.slice(); else if (e.anyColor === 1) s.choice = E.anyColors(g, p, e, m.id);
+      else if (e.anyColor && e.same) { const n = E.quantity(g, { src: m.id, controller: p, bound: {} }, e.anyColor); ways = n > 0 ? E.anyColors(g, p, e, m.id).map(k => [Array(n).fill(k), k]) : []; }
+      else if (e.chooseColor) ways = E.COLORS.map(k => [Array(Math.max(0, E.quantity(g, { src: m.id, controller: p, bound: {} }, e.chooseColor.devotion ? { devotion: [k] } : e.chooseColor))).fill(k), k]).filter(w => w[0].length);
+      else if (e.eachColor) s.fixed = E.anyColors(g, p, { from: e.eachColor }, m.id);
       else if (e.kind) s.fixed = Array(Math.max(0, E.quantity(g, { src: m.id, controller: p, bound: {} }, e.amount))).fill(e.kind); else { unsure = true; continue; }
       if (damp && c.tap && s.fixed && s.fixed.length > 1 && E.chars(g, m.id).types.includes('land')) s.fixed = ['C'];   // Damping Sphere
+      const more = c.tap ? E.manaBonuses(g, m.id, p, E.chars(g, m.id)) : [], plus = [].concat(...more.map(x => x.effect.length === 1 && x.effect[0].mana ? x.effect[0].mana : []));   // what else it adds when tapped for mana
+      if (plus.length && s.choice) { ways = s.choice.map(k => [[k], k]); delete s.choice; } if (plus.length && s.fixed) s.fixed = s.fixed.concat(plus);
+      if (ways) {
+        const damped = damp && c.tap && E.chars(g, m.id).types.includes('land');
+        if (!ways.length) continue; if (!c.tap && !c.sacrificeSelf && !c.exileSelf) unsure = true;
+        for (const [made, name] of ways) {
+          const w = Object.assign({}, s, { fixed: (damped && made.length > 1 ? ['C'] : made).concat(plus), color: name }); w.tier = c.sacrificeSelf || c.exileSelf || c.exileField ? 2 : w.life + w.harm ? 1 : 0; w.size = w.fixed.length; w.gives = new Set(w.fixed);
+          w.rank = w.tier * 1000 + (w.life + w.harm) * 50 + w.cost.length * 20 + ways.length; w.like = JSON.stringify([w.fixed, null, w.cost, w.life, w.harm, w.only, w.rank]); out.push(w);
+        }
+        continue;
+      }
       if (s.choice && s.choice.length === 1) { s.fixed = s.choice; s.color = s.choice[0]; delete s.choice; }
       if (!(s.fixed || s.choice).length) continue;
-      if (!c.tap && !c.sacrificeSelf && !c.exileSelf) unsure = true;   // it could be used again and again: here only once
-      s.tier = c.sacrificeSelf || c.exileSelf ? 2 : s.life + s.harm ? 1 : 0;
+      if (!c.tap && !c.sacrificeSelf && !c.exileSelf && !m.ability.once) unsure = true;   // it could be used again and again: here only once
+      s.tier = c.sacrificeSelf || c.exileSelf || c.exileField ? 2 : s.life + s.harm ? 1 : 0;
       s.size = s.fixed ? s.fixed.length : 1; s.gives = new Set(s.fixed || s.choice);
       s.rank = s.tier * 1000 + (c.sacrificeSelf && !E.chars(g, m.id).subtypes.includes('Treasure') ? 500 : 0) + (s.life + s.harm) * 50 + (rest.some(x => x.t === 'gainLife' && x.who !== 'you') ? 40 : 0) + s.cost.length * 20 + s.gives.size;
       s.like = JSON.stringify([s.fixed, s.choice, s.cost, s.life, s.harm, s.only, s.rank]); out.push(s);
